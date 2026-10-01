@@ -1,9 +1,9 @@
 ---
 trdd-id: AHQORW85
 title: pnpm-strict-dep-builds <?version?> carries a known advisory — pnpm-strict-dep-builds-unset — project uses pnpm but `strictDepBuilds=true` is not set in any of {pn
-column: proposal
+column: superseded
 created: 2026-09-30T21:05:13+0200
-updated: 2026-09-30T21:05:13+0200
+updated: 2026-10-01T18:24:06+0200
 current-owner: janitor
 task-type: bugfix
 severity: high
@@ -12,6 +12,7 @@ ticket-severity: high
 ticket-evidence: [pnpm-strict-dep-builds]
 ticket-dedupe-key: DEP-001:pnpm-strict-dep-builds:pnpm-strict-dep-builds-unset — project uses pnpm but `strictDepBuilds=true` is not set in any of {pnpm-workspace.yaml, package.json#pnpm}. pnpm 10.3+ fails install on unr
 ticket-origin: supply-chain
+status: archived
 ---
 
 # pnpm-strict-dep-builds <?version?> carries a known advisory — pnpm-strict-dep-builds-unset — project uses pnpm but `strictDepBuilds=true` is not set in any of {pn
@@ -55,3 +56,8 @@ rotates credentials, never force-pushes, never pushes to `main`). It returns one
 path, and closes the ticket with an explicit status.
 
 ## Notes and lessons learned
+2026-10-01: addressed by 27736c2 (pnpm policy).
+
+## Approval log
+
+- 2026-10-01T18:24:06+0200 — SUPERSEDED by main-agent@apple-docs-mcp. addressed by 27736c2.
