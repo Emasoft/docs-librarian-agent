@@ -17,6 +17,7 @@ import AppleDeveloperDocsMCPServer from '../../src/index';
 import { handleSearchWWDCContent } from '../../src/tools/wwdc/wwdc-handlers';
 import { loadGlobalMetadata, loadYearIndex, loadVideoData } from '../../src/utils/wwdc-data-source';
 import { jevScoreCache, searchCache } from '../../src/utils/cache';
+import { fetchAppleDocsSearch } from '../../src/tools/apple-search-api';
 
 const mockFetch = global.fetch as jest.Mock;
 const ENV_KEYS = ['APPLE_DOCS_MCP_JEV_RERANK', 'APPLE_DOCS_MCP_JEV_PROVIDER', 'OPENROUTER_API_KEY'];
@@ -224,6 +225,56 @@ describe('search_apple_docs with Jev selection', () => {
       Promise.resolve(url.includes('systemone') ? jev(url, req) : { ok: true, status: 200, text: () => Promise.resolve(jsonl) }));
   };
   const server = new AppleDeveloperDocsMCPServer();
+
+
+  const resultUrls = (text: string): string[] => [...text.matchAll(/^\*\*URL:\*\* (.+)$/gm)].map(m => m[1]);
+  // Row ids restart at r0 in every 16-row batch, so score by the row's position in the candidate list (by url).
+  let candidateUrls: string[] = [];
+  const scoreByRow = (score: (rowIndex: number) => number) =>
+    jevResponse(r => score(candidateUrls.indexOf(String(r.url))));
+  beforeEach(async () => {
+    routeFetch(jevResponse(() => 0.5));
+    candidateUrls = (await fetchAppleDocsSearch('SwiftUI NavigationStack', 'all', 'https://developer.apple.com/search')).map(r => r.url);
+    searchCache.clear();
+    mockFetch.mockReset();
+  });
+
+  it('always keeps the direct #1 first, even when Jev scores it lowest, then fills by score', async () => {
+    enableJev();
+    routeFetch(scoreByRow(i => (i === 0 ? 0.1 : 0.9 - i * 0.01)));
+
+    const res = await server.searchAppleDocs('SwiftUI NavigationStack', 'all', undefined, 3);
+    const text = res.content[0].text;
+    const rows = sentBodies[0].state.rows;
+
+    expect(resultUrls(text)).toEqual([rows[0].url, rows[1].url, rows[2].url]);
+    expect(text).toContain('Top search result');
+    expect(text).toContain('**Relevance score:** 0.10');
+    expect(text.indexOf('### 1.')).toBeLessThan(text.indexOf('Top search result') + 1);
+    // flat list: no per-type section headings
+    expect(text).not.toMatch(/^## /m);
+  });
+
+  it('does not repeat the direct #1 when Jev also picks it, and presents the rest in score order', async () => {
+    enableJev();
+    routeFetch(scoreByRow(i => (i === 0 ? 0.95 : i === 3 ? 0.9 : i === 1 ? 0.8 : 0.1)));
+
+    const res = await server.searchAppleDocs('SwiftUI NavigationStack', 'all', undefined, 3);
+    const urls = resultUrls(res.content[0].text);
+    const rows = sentBodies[0].state.rows;
+
+    expect(urls).toEqual([rows[0].url, rows[3].url, rows[1].url]);
+    expect(new Set(urls).size).toBe(urls.length);
+  });
+
+  it('respects maxResults when the direct #1 is pinned', async () => {
+    enableJev();
+    routeFetch(scoreByRow(i => 0.9 - i * 0.001));
+
+    const res = await server.searchAppleDocs('SwiftUI NavigationStack', 'all', undefined, 2);
+
+    expect(resultUrls(res.content[0].text)).toHaveLength(2);
+  });
 
   it('keeps only the best results and prints scores', async () => {
     enableJev();

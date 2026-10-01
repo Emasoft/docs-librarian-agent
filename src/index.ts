@@ -11,7 +11,7 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 import { formatSearchResultsResponse } from './tools/search-parser.js';
 import { fetchAppleDocsSearch } from './tools/apple-search-api.js';
-import { selectWithJev, resolveSelect, type JevRow } from './utils/jev-select.js';
+import { selectWithJev, pinDirectTop, resolveSelect, type JevRow } from './utils/jev-select.js';
 import { fetchAppleDocJson } from './tools/doc-fetcher.js';
 import { handleListTechnologies } from './tools/list-technologies.js';
 import { searchFrameworkSymbols } from './tools/search-framework-symbols.js';
@@ -273,7 +273,8 @@ export default class AppleDeveloperDocsMCPServer {
           topics: r.framework,
         }));
         const jev = await selectWithJev(query, rows, { maxResults, source: 'docs' });
-        results = jev.selected.map(s => ({ ...results[s.index], score: s.score }));
+        // WHY pinDirectTop: the direct #1 is kept first, Jev only fills the other slots (see jev-select.ts).
+        results = pinDirectTop(jev, maxResults).map((s, i) => ({ ...results[s.index], score: s.score, pinned: i === 0 }));
         noStrongMatch = jev.noStrongMatch;
         scored = jev.scored;
       }

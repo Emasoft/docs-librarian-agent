@@ -23,7 +23,9 @@ export function formatSearchResults(
     content += `Selected ${results.length} of ${scored} candidates by relevance (Jev)\n\n`;
   }
   if (noStrongMatch) {
-    content += `> **No strong match:** no result scored above the relevance threshold; the best score is ${results[0]?.score?.toFixed(2)}. Treat the result below as a weak guess.\n\n`;
+    // The pinned direct #1 comes first and may score below the best pick, so report the maximum.
+    const best = Math.max(...results.map(r => r.score ?? 0));
+    content += `> **No strong match:** no result scored above the relevance threshold; the best score is ${best.toFixed(2)}. Treat the results below as weak guesses.\n\n`;
   }
 
   // Check if query might be video-related
@@ -37,13 +39,20 @@ export function formatSearchResults(
     return content;
   }
 
-  // Group results by type
-  const groupedResults = groupResultsByType(results);
+  if (scored !== undefined) {
+    // Jev selection: one flat list (pinned top result first, then score order); the type stays inline per result.
+    results.forEach((result, i) => {
+      content += formatSingleResult(result, i + 1);
+    });
+  } else {
+    // Group results by type
+    const groupedResults = groupResultsByType(results);
 
-  // Format each group
-  Object.entries(groupedResults).forEach(([type, typeResults]) => {
-    content += formatResultGroup(type, typeResults);
-  });
+    // Format each group
+    Object.entries(groupedResults).forEach(([type, typeResults]) => {
+      content += formatResultGroup(type, typeResults);
+    });
+  }
 
   // Add footer
   content += formatSearchFooter(searchUrl);
@@ -126,6 +135,9 @@ function formatSingleResult(result: SearchResult, index: number): string {
 
   // Add badges
   const badges = [];
+  if (result.pinned) {
+    badges.push('📌 Top search result');
+  }
   if (result.beta) {
     badges.push('🧪 Beta');
   }

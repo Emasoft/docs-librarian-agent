@@ -310,6 +310,7 @@ export APPLE_DOCS_MCP_WWDC_DATA_DIR=/path/to/wwdc-data
 
 `search_wwdc_content`와 `search_apple_docs`는 Jev 관련도 점수 서비스를 사용해 결과를 쿼리와 가장 잘 맞는 1~5개로 좁히고, 각 결과에 관련도 점수를 함께 표시할 수 있습니다. 기본값은 꺼짐입니다. 켜려면 `APPLE_DOCS_MCP_JEV_RERANK=1`을 설정하고, `APPLE_DOCS_MCP_JEV_PROVIDER`로 제공자를 선택한 다음 해당 제공자의 키(`TYPESAFE_API_KEY`, `OPENROUTER_API_KEY`, 또는 `JEV_GATEWAY_URL`과 `JEV_GATEWAY_API_KEY`)를 설정합니다.
 
+- **첫 번째 결과와 평가:** `search_apple_docs`에서는 선택이 항상 검색의 첫 번째 결과를 맨 앞에 유지하고 나머지 자리를 Jev가 채웁니다. 전체 목록은 `select: false`로 확인할 수 있습니다. 20개 쿼리 평가에서 WWDC 선택은 올바른 세션을 상위 5개에 8/8번 올렸고(선택 없이는 5/8), Apple 문서에서는 직접 검색의 첫 번째 결과가 대체로 이미 정답이었으므로 항상 유지합니다.
 - **매개변수:** 두 도구 모두 `select`(`true` 또는 `false`, 기본값은 `APPLE_DOCS_MCP_JEV_RERANK`를 따름)와 `maxResults`(1~5, 기본값 5, 선택이 꺼져 있으면 무시됨)를 받습니다. Jev가 켜져 있지 않을 때 `select: true`는 오류입니다. 관련도 임계값을 넘는 결과가 없으면 가장 좋은 결과 1개가 "No strong match" 경고와 함께 반환됩니다.
 - **`search_wwdc_content`의 `limit`:** 선택이 켜져 있으면 `limit`은 리콜 폭이 됩니다. 일치 횟수 순으로 정렬한 상위 그 개수의 비디오가 Jev로 점수가 매겨집니다(최대 256). `limit`을 생략하면 256개까지의 모든 후보에 점수를 매깁니다. 선택이 꺼져 있으면 `limit`은 기존 의미를 유지합니다(기본값 20, 최대 100). 스캔에서 일치한 비디오가 점수를 매긴 수보다 많으면 헤더에 "Selected N of M scored (of T matching)"이 표시됩니다.
 - **전송되는 내용과 전송 대상:** 선택이 켜져 있으면 쿼리와 각 후보의 제목, 요약(Apple 문서 결과에만 해당), URL, 주제, 그리고 WWDC의 경우 첫 번째 일치 부분의 발췌(스크립트 또는 코드)가 API 키와 함께 선택한 제공자에게 전송됩니다. 전송 대상은 `typesafe`는 `api.typesafe.ai`, `openrouter`는 `openrouter.ai`, `gateway`는 `JEV_GATEWAY_URL`의 URL입니다. 선택이 꺼져 있으면 아무것도 전송되지 않습니다.

@@ -15,6 +15,19 @@ Measured live against the bundled server (2026-10-01). Latencies are indicative.
 1. `find_similar_apis` with `apiUrl` `https://developer.apple.com/documentation/uikit/uiwebview` returns 10 results mostly from the same "Deprecated classes" group (`UIActionSheet`, `UIAlertView`), so they are siblings, not replacements.
 2. Run `search_apple_docs` with `query: "UIWebView replacement"` (or `WKWebView`) to get the real replacement, then `get_apple_doc_content` on it.
 
+## Broad task to identifier searches
+
+Task: use the embedded browser to run a Google search automatically in an iOS app. The single sentence "all apple docs on using the embedded browser to do a google search automatically for iOS" returned 21 results: `WKWebView` first, then about 15 WebKit delegate methods and an unrelated "default browser" article. With Jev on, 3 results came back with a top score of 0.39, and the legacy macOS `WebView` class was among them. `SFSafariViewController`, `WKWebView` `load(_:)`, `evaluateJavaScript` and `URLComponents` were missing from both lists.
+
+Decompose into one short search per API (run them in parallel); each found its target at #1 or #2:
+
+1. `SFSafariViewController`
+2. `WKWebView load URLRequest`
+3. `WKWebView evaluateJavaScript`
+4. `URLComponents queryItems`
+
+The search is keyword-based with no platform filter, so "for iOS" is ignored; check availability with `get_platform_compatibility` on each page instead. A low best Jev score (under about 0.5) is a sign the query needs this treatment.
+
 ## Availability
 
 `get_platform_compatibility` on `.../swiftui/navigationstack` (0.1 s): iOS 16.0, macOS 13.0, tvOS 16.0, watchOS 9.0, visionOS 1.0. With `compareMode: "framework"` on `.../documentation/swiftui` it took about 5 s and printed framework-level minimums (iOS 13.0, macOS 10.15).

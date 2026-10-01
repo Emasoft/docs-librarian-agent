@@ -11,7 +11,7 @@ Verify Apple API details with the `apple-docs` MCP tools rather than from memory
 
 1. API, class, method, or guide: `search_apple_docs`, then `get_apple_doc_content` on the best URL.
 2. Availability: `get_platform_compatibility` with `apiUrl`.
-3. Deprecated API: `search_apple_docs` for `<old name> replacement`, then read the replacement. `find_similar_apis` mostly returns siblings of the old API.
+3. Deprecated API: `find_similar_apis` first; if it returns only siblings of the old API (as with `UIWebView`), run `search_apple_docs` for `<old name> replacement` and read the replacement.
 4. Design or HIG: `search_apple_design_docs` with `contentType: "hig"`, then `get_apple_design_content`.
 5. WWDC: `search_wwdc_content` (with `limit` and `year`), then `get_wwdc_video`.
 6. Browsing: `list_technologies`, `get_sample_code`, `get_technology_overviews`, `get_documentation_updates`.
@@ -38,6 +38,8 @@ Also available: `resolve_references_batch` (resolve types a page references) and
 
 ## Writing queries
 
+- A task that spans several APIs or steps (for example web view, loading, script injection, URL building): first break it into the 2-5 APIs or frameworks involved and run one short identifier-level search for each, in parallel, then read the best pages. A single long multi-part sentence can return mostly delegate-method noise, and Jev cannot recover pages the search never returned. A single-concept question in plain English is fine as one search. See the worked example in [references/examples.md](references/examples.md).
+- The search has no platform filter; do not add "for iOS" to the query. Check availability with `get_platform_compatibility` or `includePlatformAnalysis` instead.
 - Use symbol or framework names: `NavigationStack`, `SwiftUI List`, `URLSession authentication`. Vague phrases such as `how to make a list` still work but return tutorials after the main hit.
 - `search_apple_docs` takes about 5-25 s (measured 9-11 s); identical queries are cached for 10 minutes, so do not repeat them. Every other tool answers in under a second except `get_platform_compatibility` with `compareMode: "framework"` (about 5 s).
 - `get_apple_doc_content` and the relation tools need a full URL starting `https://developer.apple.com/documentation/`; copy it from a search result. Design tools take `https://developer.apple.com/design/...` URLs.
@@ -45,7 +47,15 @@ Also available: `resolve_references_batch` (resolve types a page references) and
 
 ## Keep output small
 
-Several tools return tens of KB when unbounded: `list_technologies` (36 KB), `search_wwdc_content` (68 KB), `get_wwdc_code_examples` (89 KB), `get_wwdc_video` (55 KB). Pass `limit` (and `year`), and set `includeTranscript: false` or `includeCode: false` on `get_wwdc_video` when only one is needed.
+Several tools return tens of KB when unbounded: `list_technologies`, `search_wwdc_content`, `get_wwdc_code_examples`, `get_wwdc_video`. Pass `limit` (and `year`), and set `includeTranscript: false` or `includeCode: false` on `get_wwdc_video` when only one is needed.
+
+## Jev selection (optional)
+
+When the Jev opt-in is enabled, `search_apple_docs` and `search_wwdc_content` come back narrowed to 1-5 results, each with a relevance score and a header "Selected N of M". "No strong match" means even the best score is low. If the best score is under about 0.5, treat it as a sign the query needs decomposing into shorter identifier-level searches.
+
+- WWDC: keep selection on; it ranked the right session in the top 5 far more often than the plain match-count order.
+- Apple docs: the top search result is always kept first (marked as such), then the best-scoring others. Pass `select: false` to see the full unfiltered list.
+- Selection only reorders and trims. It cannot find sessions or pages the literal search missed: zero results stay zero, so try another term.
 
 ## Error recovery
 

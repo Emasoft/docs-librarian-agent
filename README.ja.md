@@ -310,6 +310,7 @@ export APPLE_DOCS_MCP_WWDC_DATA_DIR=/path/to/wwdc-data
 
 `search_wwdc_content` と `search_apple_docs` は、Jev 関連度スコアリングサービスを使って結果をクエリに最も合致する 1〜5 件に絞り込み、それぞれに関連度スコアを付けて表示できます。デフォルトではオフです。有効にするには、`APPLE_DOCS_MCP_JEV_RERANK=1` を設定し、`APPLE_DOCS_MCP_JEV_PROVIDER` でプロバイダーを選び、そのプロバイダーのキー (`TYPESAFE_API_KEY`、`OPENROUTER_API_KEY`、または `JEV_GATEWAY_URL` と `JEV_GATEWAY_API_KEY`) を設定します。
 
+- **先頭結果と評価:** `search_apple_docs` では、選択は常に検索の先頭結果を最初に残し、残りの枠を Jev が埋めます。完全な一覧は `select: false` で確認できます。20 クエリの評価では、WWDC の選択により正しいセッションが上位 5 件に入ったのは 8/8 件 (選択なしでは 5/8 件) で、Apple ドキュメントでは通常の検索の先頭結果がたいてい正解だったため、常に残します。
 - **パラメーター:** 両ツールとも `select` (`true` または `false`。デフォルトは `APPLE_DOCS_MCP_JEV_RERANK` に従います) と `maxResults` (1〜5、デフォルト 5、選択がオフのときは無視されます) を受け付けます。Jev が有効でないときの `select: true` はエラーです。関連度のしきい値を超える結果がない場合は、最も良い 1 件が「No strong match」の警告付きで返されます。
 - **`search_wwdc_content` の `limit`:** 選択がオンのとき、`limit` はリコール幅になります。一致数の順に並べた上位その本数のビデオが Jev でスコアリングされます (最大 256)。`limit` を省略すると、256 件までのすべての候補がスコアリングされます。選択がオフのときの `limit` は従来どおりです (デフォルト 20、最大 100)。スキャンで一致したビデオがスコアリングした数より多い場合、ヘッダーは「Selected N of M scored (of T matching)」と表示されます。
 - **送信される内容と送信先:** 選択がオンのとき、クエリと、各候補のタイトル、概要 (Apple ドキュメントの結果のみ)、URL、トピック、さらに WWDC では最初の一致箇所の抜粋 (文字起こしまたはコード) が、選択したプロバイダーに API キーとともに送信されます。送信先は、`typesafe` では `api.typesafe.ai`、`openrouter` では `openrouter.ai`、`gateway` では `JEV_GATEWAY_URL` の URL です。選択がオフのときは何も送信されません。

@@ -34616,7 +34616,8 @@ function formatSearchResults(results, query, filterType, searchUrl, noStrongMatc
 `;
   }
   if (noStrongMatch) {
-    content += `> **No strong match:** no result scored above the relevance threshold; the best score is ${results[0]?.score?.toFixed(2)}. Treat the result below as a weak guess.
+    const best = Math.max(...results.map((r) => r.score ?? 0));
+    content += `> **No strong match:** no result scored above the relevance threshold; the best score is ${best.toFixed(2)}. Treat the results below as weak guesses.
 
 `;
   }
@@ -34628,10 +34629,16 @@ function formatSearchResults(results, query, filterType, searchUrl, noStrongMatc
     content += formatNoResultsMessage(query, filterType, searchUrl);
     return content;
   }
-  const groupedResults = groupResultsByType(results);
-  Object.entries(groupedResults).forEach(([type, typeResults]) => {
-    content += formatResultGroup(type, typeResults);
-  });
+  if (scored !== void 0) {
+    results.forEach((result, i) => {
+      content += formatSingleResult(result, i + 1);
+    });
+  } else {
+    const groupedResults = groupResultsByType(results);
+    Object.entries(groupedResults).forEach(([type, typeResults]) => {
+      content += formatResultGroup(type, typeResults);
+    });
+  }
   content += formatSearchFooter(searchUrl);
   return content;
 }
@@ -34686,6 +34693,9 @@ function formatResultGroup(type, results) {
 function formatSingleResult(result, index2) {
   let content = `### ${index2}. ${result.title}`;
   const badges = [];
+  if (result.pinned) {
+    badges.push("\u{1F4CC} Top search result");
+  }
   if (result.beta) {
     badges.push("\u{1F9EA} Beta");
   }
@@ -35112,6 +35122,11 @@ function pickTop(scores, maxResults) {
     selected.push(cand);
   }
   return { selected, noStrongMatch: false };
+}
+function pinDirectTop(jev, maxResults) {
+  const cap = Math.min(Math.max(maxResults ?? JEV_CONFIG.MAX_RESULTS, 1), JEV_CONFIG.MAX_RESULTS);
+  const rest = jev.selected.filter((s) => s.index !== 0).slice(0, cap - 1);
+  return [{ index: 0, score: jev.scores[0] }, ...rest];
 }
 async function selectWithJev(query, candidates, opts = {}) {
   const maxResults = Math.min(Math.max(opts.maxResults ?? JEV_CONFIG.MAX_RESULTS, 1), JEV_CONFIG.MAX_RESULTS);
@@ -55357,7 +55372,7 @@ var AppleDeveloperDocsMCPServer = class {
           topics: r.framework
         }));
         const jev = await selectWithJev(query, rows, { maxResults, source: "docs" });
-        results = jev.selected.map((s) => ({ ...results[s.index], score: s.score }));
+        results = pinDirectTop(jev, maxResults).map((s, i) => ({ ...results[s.index], score: s.score, pinned: i === 0 }));
         noStrongMatch = jev.noStrongMatch;
         scored = jev.scored;
       }

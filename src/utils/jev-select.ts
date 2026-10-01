@@ -270,6 +270,19 @@ export function pickTop(scores: number[], maxResults: number): { selected: JevSe
   return { selected, noStrongMatch: false };
 }
 
+/**
+ * Apple-docs selection: the caller's direct #1 (candidate index 0) always comes first, Jev's picks fill the
+ * remaining maxResults-1 slots in score order. WHY: in the 20-query evaluation
+ * (reports/eval/20261001_235754+0200-jev-vs-direct.md) the direct #1 was the target in 9/10 Apple-docs
+ * queries and Jev dropped it in 3/10 (e.g. AVAudioPlayer for "play a sound effect in a game").
+ * WWDC selection is not pinned: Jev won there 8/8 vs 5/8 in the top 5.
+ */
+export function pinDirectTop(jev: JevResult, maxResults?: number): JevSelection[] {
+  const cap = Math.min(Math.max(maxResults ?? JEV_CONFIG.MAX_RESULTS, 1), JEV_CONFIG.MAX_RESULTS);
+  const rest = jev.selected.filter(s => s.index !== 0).slice(0, cap - 1);
+  return [{ index: 0, score: jev.scores[0] }, ...rest];
+}
+
 export async function selectWithJev(query: string, candidates: JevRow[], opts: JevOptions = {}): Promise<JevResult> {
   const maxResults = Math.min(Math.max(opts.maxResults ?? JEV_CONFIG.MAX_RESULTS, 1), JEV_CONFIG.MAX_RESULTS);
   const backend = resolveBackend(opts.env ?? process.env);

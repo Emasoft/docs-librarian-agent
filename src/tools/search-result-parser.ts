@@ -18,6 +18,8 @@ export interface SearchResult {
   beta?: boolean;
   /** Jev relevance score in [0,1]; present only when select ran. */
   score?: number;
+  /** True for the direct #1 result kept first under Jev selection. */
+  pinned?: boolean;
 }
 
 /**

@@ -319,6 +319,7 @@ export APPLE_DOCS_MCP_WWDC_DATA_DIR=/path/to/wwdc-data
 
 `search_wwdc_content` 和 `search_apple_docs` 可以使用 Jev 相关度评分服务，把结果缩小为与查询最匹配的 1-5 条，并为每条显示相关度分数。默认关闭。要启用，请设置 `APPLE_DOCS_MCP_JEV_RERANK=1`，用 `APPLE_DOCS_MCP_JEV_PROVIDER` 选择提供方，并设置该提供方的密钥（`TYPESAFE_API_KEY`、`OPENROUTER_API_KEY`，或 `JEV_GATEWAY_URL` 加 `JEV_GATEWAY_API_KEY`）。
 
+- **首条结果与评测：** 对 `search_apple_docs`，筛选始终把搜索的首条结果放在最前，其余名额由 Jev 填充；传 `select: false` 可查看完整列表。在 20 个查询的评测中，WWDC 筛选使正确的会话在前 5 名中出现了 8/8 次，而未筛选时为 5/8；对于 Apple 文档，直接搜索的首条结果通常已经正确，因此始终保留。
 - **参数：** 两个工具都接受 `select`（`true` 或 `false`；默认跟随 `APPLE_DOCS_MCP_JEV_RERANK`）和 `maxResults`（1-5，默认 5，关闭筛选时忽略）。Jev 未启用时传 `select: true` 会报错。如果没有结果的分数超过相关度阈值，则返回最佳的 1 条，并附带 “No strong match” 警告。
 - **`search_wwdc_content` 中的 `limit`：** 开启筛选时，`limit` 是召回宽度：按匹配数排序的前这么多个视频会交给 Jev 评分（最多 256）。省略 `limit` 时，会对最多 256 个的全部候选评分。关闭筛选时，`limit` 保持原有含义（默认 20，最大 100）。当扫描匹配的视频多于已评分的数量时，标题行显示 “Selected N of M scored (of T matching)”。
 - **发送的内容及接收方：** 开启筛选时，查询以及每个候选的标题、摘要（仅 Apple 文档结果）、URL、主题，对于 WWDC 还有其首个匹配处的摘录（字幕稿或代码），会连同您的 API 密钥发送给您选择的提供方：`typesafe` 为 `api.typesafe.ai`，`openrouter` 为 `openrouter.ai`，`gateway` 为 `JEV_GATEWAY_URL` 中的 URL。关闭筛选时不会发送任何内容。
