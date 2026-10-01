@@ -1997,14 +1997,24 @@ def _detect_layout(plugin_root: Path) -> tuple[str, dict]:
 
 
 def _gh_secret_exists(plugin_root: Path, secret_name: str) -> bool:
-    """Check whether a GitHub secret with the given name exists on this repo."""
+    """Check whether a GitHub secret with the given name exists on this repo.
+
+    Raises RuntimeError when the listing itself fails (auth, network, rate limit).
+    """
     gh = shutil.which("gh")
     if gh is None:
-        return False
-    r = subprocess.run([gh, "secret", "list"], cwd=str(plugin_root),
+        raise RuntimeError("gh CLI not installed")
+    # WHY explicit --repo: gh refuses an implicit repo when several remotes exist;
+    # this clone has origin + upstream, so a bare `gh secret list` fails.
+    slug = _current_repo_slug(plugin_root)
+    if slug is None:
+        raise RuntimeError("cannot derive owner/repo from the origin remote")
+    r = subprocess.run([gh, "secret", "list", "--repo", slug], cwd=str(plugin_root),
                        capture_output=True, text=True, timeout=60)
+    # WHY raise: a failed listing (auth/network/rate limit) is not "secret missing";
+    # reporting it as missing sends the operator to re-set a secret that exists.
     if r.returncode != 0:
-        return False
+        raise RuntimeError(f"gh secret list --repo {slug} failed (exit {r.returncode}): {r.stderr.strip()}")
     for line in r.stdout.splitlines():
         if line.split("\t", 1)[0].strip() == secret_name:
             return True

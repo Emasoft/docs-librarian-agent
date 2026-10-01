@@ -25,6 +25,10 @@ updates:
     commit-message:
       prefix: "chore(deps)"
     open-pull-requests-limit: 5
+    ignore:
+      # engines >=22 and .node-version 22: stay on the Node 22 type definitions.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
@@ -34,3 +38,7 @@ updates:
       default-days: 7
     commit-message:
       prefix: "chore(deps)"
+    ignore:
+      # The CPV canon deliberately pins v4.0.0 ("second-latest" policy,
+      # CPV tests/test_canon_repository_dispatch_sha_pin.py).
+      - dependency-name: "peter-evans/repository-dispatch"
