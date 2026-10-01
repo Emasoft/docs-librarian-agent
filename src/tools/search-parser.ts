@@ -116,9 +116,13 @@ function formatNoStrongMatch(results: SearchResult[]): string {
 
 /** Non-members in order, then one "Members of <Type> (N)" section per type, numbering continuing through the list. */
 function formatMemberGroups(results: SearchResult[]): string {
+  // WHY the pinned row is outside the groups: orderMembersGrouped pins #1 into the head whatever its kind, so a member
+  // there is not part of any "Members of X" section; counting it or opening a heading for it printed the heading twice
+  // with a count that covered rows not under it.
+  const grouped = (r: SearchResult): string | undefined => (r.pinned ? undefined : memberParent(r));
   const counts = new Map<string, number>();
   results.forEach(r => {
-    const parent = memberParent(r);
+    const parent = grouped(r);
     if (parent !== undefined) {
       counts.set(parent, (counts.get(parent) ?? 0) + 1);
     }
@@ -126,7 +130,7 @@ function formatMemberGroups(results: SearchResult[]): string {
   let content = '';
   let current: string | undefined;
   results.forEach((result, i) => {
-    const parent = memberParent(result);
+    const parent = grouped(result);
     if (parent !== undefined && parent !== current) {
       content += `## Members of ${parent} (${counts.get(parent)})\n\n`;
     }

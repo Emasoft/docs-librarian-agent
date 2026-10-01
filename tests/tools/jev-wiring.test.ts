@@ -537,6 +537,28 @@ describe('search_apple_docs ranking routes', () => {
       expect(res.content[0].text).toContain('wide-recall deadline (120 s) exceeded after ');
       expect(res.content[0].text).not.toContain('Apple Documentation Search Results');
     });
+
+    it('sends no Jev request when a sub-query settles after the deadline', async () => {
+      jest.useFakeTimers();
+      let settleSub: () => void = () => undefined;
+      route({
+        search: q => (q === 'NavigationStack'
+          ? new Promise<never>(resolve => {
+            // A late, otherwise valid response in the shape the fetch seam returns.
+            settleSub = () => resolve({ ok: true, status: 200, text: () => Promise.resolve(navJsonl) } as never);
+          })
+          : navJsonl),
+      });
+
+      const pending = server.searchAppleDocs('SwiftUI NavigationStack', 'all', true, 5, 'relevance');
+      await jest.advanceTimersByTimeAsync(121000);
+      expect(await pending).toHaveProperty('isError', true);
+
+      settleSub();
+      await jest.advanceTimersByTimeAsync(60000);
+
+      expect(mockFetch.mock.calls.filter(c => String(c[0]).includes('systemone'))).toHaveLength(0);
+    });
   });
 
   describe('relevance, select off', () => {

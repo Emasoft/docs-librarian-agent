@@ -333,13 +333,11 @@ async function searchWWDCRelevance(
 
     const videos: Array<WWDCVideo & { year: string }> = [];
     for (const y of year ? [year] : metadata.years) {
-      try {
-        const yearIndex = await loadYearIndex(y);
-        const loaded = await loadVideosData(yearIndex.videos.map((v: any) => v.dataFile));
-        videos.push(...loaded.map(v => ({ ...v, year: y })));
-      } catch (error) {
-        logger.warn(`Failed to search year ${y}:`, error);
-      }
+      // WHY no per-year catch: a failed year silently shrank the corpus and the ranked list looked complete. The
+      // failure now reaches the catch below (an error result); the classic route keeps its own tolerant loop.
+      const yearIndex = await loadYearIndex(y);
+      const loaded = await loadVideosData(yearIndex.videos.map((v: any) => v.dataFile));
+      videos.push(...loaded.map(v => ({ ...v, year: y })));
     }
 
     const { ranked, terms, matchers, allTerms } = rankVideos(corpusFor(videos, language), query, searchIn);

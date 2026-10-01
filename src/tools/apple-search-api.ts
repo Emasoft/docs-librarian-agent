@@ -166,6 +166,7 @@ export async function fetchAppleDocsSearch(
   query: string,
   filterType: string,
   searchUrl: string,
+  signal?: AbortSignal,
 ): Promise<SearchResult[]> {
   const cacheKey = `search:${filterType}:${query}`;
   const cached = searchCache.get<SearchResult[]>(cacheKey);
@@ -175,6 +176,14 @@ export async function fetchAppleDocsSearch(
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), REQUEST_CONFIG.TIMEOUT);
+  // The caller's signal (the wide-recall deadline) aborts the same controller, so a queued or in-flight request
+  // stops with the call instead of running to its own timeout.
+  const onAbort = (): void => controller.abort(signal?.reason);
+  if (signal?.aborted) {
+    onAbort();
+  } else {
+    signal?.addEventListener('abort', onAbort, { once: true });
+  }
 
   try {
     const requestBody: Record<string, unknown> = {
@@ -231,5 +240,6 @@ export async function fetchAppleDocsSearch(
     throw handleFetchError(error, searchUrl);
   } finally {
     clearTimeout(timeoutId);
+    signal?.removeEventListener('abort', onAbort);
   }
 }

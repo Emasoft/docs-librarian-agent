@@ -73,6 +73,29 @@ describe('orderMembersGrouped on the UICornerCurve fixture', () => {
   });
 });
 
+describe('a member pinned as #1', () => {
+  const base = 'https://developer.apple.com/documentation/webkit/wkwebview';
+  const entry = (title: string, path: string, hierarchy: string[]): SearchResult =>
+    ({ title, url: `${base}${path}`, type: 'documentation', description: '', hierarchy });
+
+  it('prints one "Members of X" heading, counted without the pinned row', () => {
+    const results = [
+      entry('evaluateJavaScript(_:)', '/evaluatejavascript(_:)', ['WebKit', 'WKWebView', 'evaluateJavaScript(_:)']),
+      entry('WKWebView', '', ['WebKit', 'WKWebView']),
+      entry('load(_:)', '/load(_:)', ['WebKit', 'WKWebView', 'load(_:)']),
+      entry('reload()', '/reload()', ['WebKit', 'WKWebView', 'reload()']),
+    ];
+
+    const text = formatSearchResults(orderMembersGrouped(results), 'evaluateJavaScript', 'all', SEARCH_URL, {
+      ranking: 'relevance',
+      layout: 'members',
+    });
+
+    expect([...text.matchAll(/^## (Members of .+)$/gm)].map(m => m[1])).toEqual(['Members of WKWebView (2)']);
+    expect(text.indexOf('### 1. evaluateJavaScript(_:)')).toBeLessThan(text.indexOf('## Members of WKWebView'));
+  });
+});
+
 describe('orderMembersGrouped edge cases', () => {
   it('returns [] for no results', () => {
     expect(orderMembersGrouped([])).toEqual([]);

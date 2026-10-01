@@ -49,6 +49,29 @@ describe('selectWithJev batching', () => {
     expect(res.costUsd).toBeCloseTo(0.0008);
   });
 
+  it('sends no request when the signal is already aborted, and fails with the abort reason', async () => {
+    const fetchImpl = fakeFetch(byNumber);
+    const controller = new AbortController();
+    controller.abort(new Error('deadline'));
+
+    await expect(selectWithJev('q', rows(120), { env: OPENROUTER_ENV, fetchImpl, signal: controller.signal })).rejects.toThrow('deadline');
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('starts no further batch once the signal aborts mid-run', async () => {
+    const controller = new AbortController();
+    // 20 batches of 16 rows run in waves of MAX_CONCURRENT_BATCHES (16): the abort lands during the first wave.
+    const fetchImpl = fakeFetch((body, call) => {
+      if (call === 0) {
+        controller.abort(new Error('deadline'));
+      }
+      return byNumber(body, call);
+    });
+
+    await expect(selectWithJev('q', rows(320), { env: OPENROUTER_ENV, fetchImpl, signal: controller.signal })).rejects.toThrow('deadline');
+    expect(fetchImpl.mock.calls.length).toBeLessThanOrEqual(16);
+  });
+
   it('caps candidates at 1024 (64 requests)', async () => {
     const fetchImpl = fakeFetch(byNumber);
     const res = await selectWithJev('q', rows(1100), { env: OPENROUTER_ENV, fetchImpl });

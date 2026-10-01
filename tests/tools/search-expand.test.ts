@@ -243,4 +243,37 @@ describe('expandHierarchy through the fetch seam', () => {
     expect(failures[0]).toMatch(/^"WKWebView" failed \(/);
     expect(rows.filter(r => r.origin === 'member of WKWebView')).toHaveLength(95);
   });
+
+  it('drops sample projects from the topic sections when the search type is documentation, and keeps them otherwise', async () => {
+    const withSample: DocJson = {
+      metadata: { title: 'WebKit' },
+      topicSections: [{ title: 'Samples', identifiers: ['sm', 'sy'] }],
+      references: {
+        sm: { title: 'A sample project', url: '/documentation/webkit/a-sample', role: 'sampleCode' },
+        sy: { title: 'WKUserScript', url: '/documentation/webkit/wkuserscript', role: 'symbol' },
+      },
+    };
+    const fw = [row('WebKit', `${SITE}/documentation/webkit`)];
+    mockFetch.mockImplementation(() => jsonResponse(withSample));
+
+    const filtered = await expandHierarchy(fw, { pinned: fw[0], filterType: 'documentation' });
+    expect(filtered.rows.map(r => r.title)).toEqual(['WKUserScript']);
+
+    apiCache.clear();
+    const all = await expandHierarchy(fw, { pinned: fw[0], filterType: 'all' });
+    expect(all.rows.map(r => r.title)).toEqual(['A sample project', 'WKUserScript']);
+  });
+
+  it('K = 5: a type found by a sub-query is expanded even when every original hit is a member', async () => {
+    mockFetch.mockImplementation(() => jsonResponse({}));
+    const members = Array.from({ length: 6 }, (_, i) => row(`m${i}`, `${SITE}/documentation/fw/type${i}/m${i}`));
+    const target = row('Target', `${SITE}/documentation/fw/target`);
+    // The same pool wideRecall builds: the original list first, then the sub-query hits.
+    const merged = mergeByUrl([members, [target]]);
+
+    await expandHierarchy(merged, { pinned: members[0] });
+
+    const fetched = mockFetch.mock.calls.map(c => String(c[0]));
+    expect(fetched.some(u => u.endsWith('/documentation/fw/target.json'))).toBe(true);
+  });
 });

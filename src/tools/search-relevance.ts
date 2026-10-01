@@ -19,9 +19,10 @@ export interface Budget {
 
 /**
  * Runs `run` under the wide-recall deadline. Past it the call FAILS (fail fast, never a partial list presented as
- * complete) and the signal aborts the page fetches still in flight. WHY a race and not just the signal: the search
- * and Jev requests do not take the signal, so only the race guarantees the caller is released at the deadline;
- * those requests end on their own per-request deadlines and every one of them has its rejection handled.
+ * complete) and the signal aborts the search and page fetches (the httpClient queue skips aborted tasks) and stops
+ * the Jev workers from starting new batches. WHY a race as well as the signal: a Jev batch already in flight does
+ * not take the signal, so only the race guarantees the caller is released at the deadline; every abandoned
+ * request has its rejection handled.
  */
 export async function withDeadline<T>(run: (budget: Budget) => Promise<T>, deadlineMs: number = WIDE_RECALL_CONFIG.DEADLINE_MS): Promise<T> {
   const controller = new AbortController();
@@ -65,22 +66,28 @@ interface WideRecall {
 async function wideRecall(query: string, type: string, searchUrl: string, budget: Budget): Promise<WideRecall> {
   const subQueries = deriveSubQueries(query);
   const incomplete: string[] = [];
-  // Started together: the httpClient queue and limiter pace them. A sub-query failure is named, not fatal; its
-  // handlers are attached here so an abandoned one can never become an unhandled rejection.
-  const subs = subQueries.map(q => budget.track(fetchAppleDocsSearch(q, type, searchUrl)).then(
+  // The original query is queued FIRST (latency: it must not wait behind the sub-queries on the small queue), then
+  // the sub-queries; the httpClient queue and limiter pace them. The original's failure is fatal, as in the classic
+  // route; its rejection is handled by the await below, in the same synchronous run as the sub-query starts.
+  const originalRows = budget.track(fetchAppleDocsSearch(query, type, searchUrl, budget.signal));
+  // A sub-query failure is named, not fatal; its handlers are attached here so an abandoned one can never become an
+  // unhandled rejection.
+  const subs = subQueries.map(q => budget.track(fetchAppleDocsSearch(q, type, searchUrl, budget.signal)).then(
     rows => tag(rows, `search: ${q}`),
     (err: unknown) => {
       incomplete.push(`"${q}" failed (${reason(err)})`);
       return [] as SearchResult[];
     },
   ));
-  // The original query's failure is fatal, as in the classic route.
-  const original = tag(await budget.track(fetchAppleDocsSearch(query, type, searchUrl)), 'search');
+  const original = tag(await originalRows, 'search');
   const subRows = await Promise.all(subs);
+  // WHY: past the deadline the caller is already released; expansion and Jev would only spend requests nobody reads.
+  budget.signal.throwIfAborted();
   const hits = mergeByUrl([original, ...subRows]);
   const expansion = type === 'sample'
     ? { rows: [], failures: [] }
-    : await expandHierarchy(hits, { pinned: original[0], signal: budget.signal, track: budget.track });
+    : await expandHierarchy(hits, { pinned: original[0], filterType: type, signal: budget.signal, track: budget.track });
+  budget.signal.throwIfAborted();
   return {
     original,
     pool: mergeByUrl([original, ...subRows, expansion.rows]),
@@ -108,7 +115,7 @@ export async function searchRelevanceSelected(query: string, type: string, searc
   return withDeadline(async budget => {
     const base: FormatOptions = { ranking: 'relevance', layout: 'flat' };
     if (maxResults === 1) {
-      const original = tag(await budget.track(fetchAppleDocsSearch(query, type, searchUrl)), 'search');
+      const original = tag(await budget.track(fetchAppleDocsSearch(query, type, searchUrl, budget.signal)), 'search');
       const results = original.slice(0, 1).map(r => ({ ...r, pinned: true }));
       return formatSearchResultsResponse(results, query, searchUrl, type, {
         ...base,
@@ -121,7 +128,7 @@ export async function searchRelevanceSelected(query: string, type: string, searc
     if (pool.length === 0) {
       return formatSearchResultsResponse([], query, searchUrl, type, { ...base, incomplete });
     }
-    const jev: JevResult = await budget.track(selectWithJev(query, pool.map(toJevRow), { maxResults, source: 'docs' }));
+    const jev: JevResult = await budget.track(selectWithJev(query, pool.map(toJevRow), { maxResults, source: 'docs', signal: budget.signal }));
     // WHY pinDirectTop: pool[0] is the direct #1 of the original query and is kept first; without one there is nothing to pin.
     const picks = original.length > 0 ? pinDirectTop(jev, maxResults) : jev.selected;
     const results = picks.map((s, i) => ({ ...pool[s.index], score: s.score, pinned: original.length > 0 && i === 0 }));

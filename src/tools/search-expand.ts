@@ -12,14 +12,9 @@ import { KIND_TO_TYPE, type SearchResult } from './search-result-parser.js';
 
 const SITE = 'https://developer.apple.com';
 
-// Words that carry no API meaning in a natural-language request; "ios"/"macos" are filters Apple cannot apply.
-const FILLER = new Set(
-  ('a an the and or of to in on for with how what is are be my your using use into from at by about all apple docs ' +
-    'documentation show me find get do automatically ios macos app apps api apis').split(' '),
-);
-
-const MAX_IDENTIFIERS = 3;
-const RELATED_SECTIONS = new Set(['inheritedBy', 'conformingTypes', 'inheritsFrom']); // conformsTo is Equatable/Hashable noise
+const FILLER = new Set(WIDE_RECALL_CONFIG.FILLER.split(' '));
+const MAX_IDENTIFIERS = WIDE_RECALL_CONFIG.MAX_IDENTIFIERS;
+const RELATED_SECTIONS = new Set<string>(WIDE_RECALL_CONFIG.RELATED_SECTIONS);
 
 const trimToken = (token: string): string => token.replace(/^["'`]+|[,.;?!"'`]+$/g, '');
 const isFiller = (token: string): boolean => FILLER.has(token.toLowerCase());
@@ -182,6 +177,8 @@ export interface ExpandOptions {
   /** The direct #1 of the original query: always expanded, first. */
   pinned?: SearchResult;
   topK?: number;
+  /** The search type filter; 'documentation' excludes sample projects, exactly as the search results do. */
+  filterType?: string;
   signal?: AbortSignal;
   /** Wraps each Apple request so the caller can count them (for the deadline message). */
   track?: <T>(p: Promise<T>) => Promise<T>;
@@ -209,6 +206,7 @@ function pickTargets(hits: SearchResult[], opts: ExpandOptions): SearchResult[] 
  */
 export async function expandHierarchy(hits: SearchResult[], opts: ExpandOptions = {}): Promise<Expansion> {
   const targets = pickTargets(hits, opts);
+  // opts.signal reaches the page fetches (and the httpClient queue skips aborted tasks), so past the deadline no new request goes out.
   const track = opts.track ?? (<T>(p: Promise<T>): Promise<T> => p);
   const failures: string[] = [];
   const pages = new Map<string, Promise<DocJson | undefined>>();
@@ -250,5 +248,8 @@ export async function expandHierarchy(hits: SearchResult[], opts: ExpandOptions 
       siblings.push(...rows.filter(r => urlKey(r.url) !== urlKey(hit.url)));
     }
   }
-  return { rows: [...children, ...siblings, ...related], failures };
+  // WHY: parseSearchResult drops sample code under type: documentation, but topic sections list sample projects
+  // (role sampleCode); without this filter they would leak into a documentation-only search.
+  const keep = (r: SearchResult): boolean => !(opts.filterType === 'documentation' && r.type === 'sample-code');
+  return { rows: [...children, ...siblings, ...related].filter(keep), failures };
 }

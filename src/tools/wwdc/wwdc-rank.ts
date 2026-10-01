@@ -9,6 +9,7 @@
  */
 
 import type { WWDCVideo } from '../../types/wwdc.js';
+import { WWDC_RANK_CONFIG } from '../../utils/constants.js';
 
 export type SearchScope = 'transcript' | 'code' | 'both';
 
@@ -57,15 +58,16 @@ const STOP = new Set(
   'a an the and or of to in on for with how what is are be my your using use into from at by about i do make'.split(' '),
 );
 const WORD_SPLIT = /[^a-z0-9@#+]+/;
-const W = { title: 6, topics: 2, code: 1.5, transcript: 1 };
-const K1 = 1.2;
-const B = 0.75;
-const MAX_TRANSCRIPT_EVIDENCE = 3;
+const { WEIGHTS: W, K1, B, MAX_EVIDENCE: MAX_TRANSCRIPT_EVIDENCE, PHRASE_BONUS_TITLE, PHRASE_BONUS_BODY, FIELD_SATURATION } = WWDC_RANK_CONFIG;
 
 export const fold = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
+// WHY the contraction strip: "what's" and "don't" would otherwise split into one-letter terms (s, t) that match every
+// possessive in every transcript, inflating coverage and tying real evidence lines with noise lines.
+const CONTRACTION = /['’](?:s|t|re|ve|ll|d|m)\b/g;
+
 export const tokens = (s: string): string[] =>
-  [...new Set(fold(s).split(WORD_SPLIT).filter(t => t && !STOP.has(t)))];
+  [...new Set(fold(s).replace(CONTRACTION, '').split(WORD_SPLIT).filter(t => t && !STOP.has(t)))];
 
 const esc = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -109,7 +111,7 @@ export function withinOneEdit(a: string, b: string): boolean {
 /** The term plus the vocabulary words one edit away (same first letter, terms of 5+ chars only). */
 export function expandTerm(term: string, vocab: ReadonlySet<string>): string[] {
   const alts = [term];
-  if (term.length >= 5) {
+  if (term.length >= WWDC_RANK_CONFIG.TYPO_MIN_LEN) {
     for (const w of vocab) {
       if (w[0] === term[0] && w !== term && withinOneEdit(term, w)) {
         alts.push(w);
@@ -138,7 +140,7 @@ export function buildCorpus(videos: WWDCVideo[], language?: string): Corpus {
   const vocab = new Set<string>();
   for (const d of docs) {
     for (const t of `${d.title} ${d.tr} ${d.code}`.split(WORD_SPLIT)) {
-      if (t.length >= 4) {
+      if (t.length >= WWDC_RANK_CONFIG.VOCAB_MIN_LEN) {
         vocab.add(t);
       }
     }
@@ -166,7 +168,7 @@ export function rankVideos(corpus: Corpus, query: string, scope: SearchScope = '
   }
   const matchers = terms.map(t =>
     new RegExp(
-      `(?<![a-z0-9])(${expandTerm(t, corpus.vocab).map(esc).join('|')})${t.length >= 4 ? '[a-z0-9]{0,3}' : ''}(?![a-z0-9])`,
+      `(?<![a-z0-9])(${expandTerm(t, corpus.vocab).map(esc).join('|')})${t.length >= WWDC_RANK_CONFIG.PREFIX_MIN_LEN ? `[a-z0-9]{0,${WWDC_RANK_CONFIG.PREFIX_SUFFIX_MAX}}` : ''}(?![a-z0-9])`,
       'g',
     ));
   const phraseRe = new RegExp(`(?<![a-z0-9])${esc(phrase)}(?![a-z0-9])`);
@@ -212,8 +214,8 @@ export function rankVideos(corpus: Corpus, query: string, scope: SearchScope = '
       if (tf.topics) {
         topicCov++;
       }
-      title += idf[i] * sat(tf.title, 0.5);
-      topics += idf[i] * sat(tf.topics, 0.5);
+      title += idf[i] * sat(tf.title, FIELD_SATURATION);
+      topics += idf[i] * sat(tf.topics, FIELD_SATURATION);
       body += idf[i] * (W.code * sat(tf.code) + W.transcript * ((tf.transcript * (K1 + 1)) / (tf.transcript + lenNorm)));
     });
     if (!covered) {
@@ -225,9 +227,9 @@ export function rankVideos(corpus: Corpus, query: string, scope: SearchScope = '
     let score = W.title * title * (titleCov / n) + W.topics * topics * (topicCov / n) + body;
     if (phrase) {
       if (useTitle && has(d.title, phraseRe)) {
-        score *= 1.5;
+        score *= PHRASE_BONUS_TITLE;
       } else if ((useTranscript && has(d.tr, phraseRe)) || (useCode && has(d.code, phraseRe))) {
-        score *= 1.2;
+        score *= PHRASE_BONUS_BODY;
       }
     }
     ranked.push({ video: d.video, score: score * (covered / n) ** 2, covered, total: n });

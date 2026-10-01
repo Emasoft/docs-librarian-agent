@@ -74,6 +74,12 @@ describe('tokens', () => {
     expect(tokens('Métal shaders')).toEqual(['metal', 'shaders']);
   });
 
+  it('drops contraction suffixes instead of producing one-letter terms', () => {
+    expect(tokens("What's new in Swift")).toEqual(['new', 'swift']);
+    expect(tokens("don't block the main thread")).toEqual(['don', 'block', 'main', 'thread']);
+    expect(tokens('Apple’s app')).toEqual(['apple', 'app']);
+  });
+
   it('returns no tokens for a non-Latin query (the matcher then falls back to the phrase)', () => {
     expect(tokens('日本語')).toEqual([]);
   });

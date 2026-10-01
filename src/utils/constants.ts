@@ -115,6 +115,30 @@ export const WIDE_RECALL_CONFIG = {
   MAX_SUBQUERIES: 6,
   EXPAND_TOP_K: 5,
   MAX_CANDIDATES: 1024, // = 64 Jev batches; the caller's own ranking decides which survive the cut
+  MAX_IDENTIFIERS: 3, // identifier-like query tokens searched alone; more would crowd out the content-word sub-queries
+  POOL_BREAKDOWN_SHOWN: 4, // origins named in the pool line before the rest collapse into "N more origins"
+  // conformsTo is left out on purpose: its targets (Equatable, Hashable) are noise, not related types.
+  RELATED_SECTIONS: ['inheritedBy', 'conformingTypes', 'inheritsFrom'],
+  // Words that carry no API meaning in a natural-language request; "ios"/"macos" are filters Apple cannot apply.
+  FILLER:
+    'a an the and or of to in on for with how what is are be my your using use into from at by about all apple docs ' +
+    'documentation show me find get do automatically ios macos app apps api apis',
+} as const;
+
+// WWDC relevance ranking (src/tools/wwdc/wwdc-rank.ts); values come from the measured prototype v4 in
+// reports/advisor/20261002_001347+0200-search-quality-advice.md (Appendix A).
+export const WWDC_RANK_CONFIG = {
+  WEIGHTS: { title: 6, topics: 2, code: 1.5, transcript: 1 }, // field weights: a title hit outranks a transcript hit
+  K1: 1.2, // BM25 term-frequency saturation
+  B: 0.75, // BM25 length normalisation
+  MAX_EVIDENCE: 3, // evidence snippets per video
+  FIELD_SATURATION: 0.5, // title/topic hits saturate fast: a repeated title word adds little
+  PHRASE_BONUS_TITLE: 1.5, // whole query as one phrase in the title
+  PHRASE_BONUS_BODY: 1.2, // whole query as one phrase in transcript or code
+  VOCAB_MIN_LEN: 4, // shorter words are not typo-tolerance candidates
+  TYPO_MIN_LEN: 5, // terms shorter than this must match exactly (one edit on a short word is a different word)
+  PREFIX_MIN_LEN: 4, // terms of this length or more also match as a prefix of a longer word
+  PREFIX_SUFFIX_MAX: 3, // ... with at most this many extra characters (plural, -ing, -ed)
 } as const;
 
 // Safari User-Agent Constants

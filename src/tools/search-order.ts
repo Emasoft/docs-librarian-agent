@@ -2,6 +2,7 @@
  * Ordering and summaries for the relevance route of search_apple_docs (select off, and the pool line).
  * Nothing here drops a result: members are grouped and counted, never hidden.
  */
+import { WIDE_RECALL_CONFIG } from '../utils/constants.js';
 import { docDepth } from './search-expand.js';
 import type { SearchResult } from './search-result-parser.js';
 
@@ -13,10 +14,6 @@ export function memberParent(result: SearchResult): string | undefined {
   return result.hierarchy?.at(-2) ?? new URL(result.url).pathname.split('/').filter(Boolean).at(-2);
 }
 
-/**
- * The first result of the original query is pinned; then types, articles and samples in Apple's order; then the
- * members, grouped by the type they belong to (groups in order of first appearance, members in Apple's order).
- */
 /**
  * The first result of the original query is pinned; then types, articles and samples in Apple's order; then the
  * members, grouped by the type they belong to. Groups of a type that is itself in the results come first, in that
@@ -44,7 +41,7 @@ export function orderMembersGrouped(results: SearchResult[]): SearchResult[] {
   return [...head, ...ordered.flatMap(([, members]) => members)];
 }
 
-const POOL_BREAKDOWN_SHOWN = 4;
+const POOL_BREAKDOWN_SHOWN = WIDE_RECALL_CONFIG.POOL_BREAKDOWN_SHOWN;
 
 /** `Pool: 430 candidates (95 member of WKWebView, 22 search, ...); raise maxResults or use select: false to see more`. */
 export function formatPoolLine(pool: SearchResult[]): string {

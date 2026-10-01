@@ -7209,7 +7209,7 @@ var require_dist = __commonJS({
 });
 
 // src/utils/constants.ts
-var API_LIMITS, SEARCH_DEPTH_LIMITS, CACHE_TTL, CACHE_SIZE, JEV_CONFIG, RANKING_CONFIG, WIDE_RECALL_CONFIG, SAFARI_USER_AGENTS, SAFARI_USER_AGENT_CATEGORIES, REQUEST_CONFIG, STDIN_EOF_BACKSTOP_MS, RATE_LIMIT, PROCESSING_LIMITS, APPLE_URLS, WWDC_CONFIG, WWDC_DATA, ERROR_MESSAGES;
+var API_LIMITS, SEARCH_DEPTH_LIMITS, CACHE_TTL, CACHE_SIZE, JEV_CONFIG, RANKING_CONFIG, WIDE_RECALL_CONFIG, WWDC_RANK_CONFIG, SAFARI_USER_AGENTS, SAFARI_USER_AGENT_CATEGORIES, REQUEST_CONFIG, STDIN_EOF_BACKSTOP_MS, RATE_LIMIT, PROCESSING_LIMITS, APPLE_URLS, WWDC_CONFIG, WWDC_DATA, ERROR_MESSAGES;
 var init_constants = __esm({
   "src/utils/constants.ts"() {
     "use strict";
@@ -7330,8 +7330,40 @@ var init_constants = __esm({
       DEADLINE_MS: 12e4,
       MAX_SUBQUERIES: 6,
       EXPAND_TOP_K: 5,
-      MAX_CANDIDATES: 1024
+      MAX_CANDIDATES: 1024,
       // = 64 Jev batches; the caller's own ranking decides which survive the cut
+      MAX_IDENTIFIERS: 3,
+      // identifier-like query tokens searched alone; more would crowd out the content-word sub-queries
+      POOL_BREAKDOWN_SHOWN: 4,
+      // origins named in the pool line before the rest collapse into "N more origins"
+      // conformsTo is left out on purpose: its targets (Equatable, Hashable) are noise, not related types.
+      RELATED_SECTIONS: ["inheritedBy", "conformingTypes", "inheritsFrom"],
+      // Words that carry no API meaning in a natural-language request; "ios"/"macos" are filters Apple cannot apply.
+      FILLER: "a an the and or of to in on for with how what is are be my your using use into from at by about all apple docs documentation show me find get do automatically ios macos app apps api apis"
+    };
+    WWDC_RANK_CONFIG = {
+      WEIGHTS: { title: 6, topics: 2, code: 1.5, transcript: 1 },
+      // field weights: a title hit outranks a transcript hit
+      K1: 1.2,
+      // BM25 term-frequency saturation
+      B: 0.75,
+      // BM25 length normalisation
+      MAX_EVIDENCE: 3,
+      // evidence snippets per video
+      FIELD_SATURATION: 0.5,
+      // title/topic hits saturate fast: a repeated title word adds little
+      PHRASE_BONUS_TITLE: 1.5,
+      // whole query as one phrase in the title
+      PHRASE_BONUS_BODY: 1.2,
+      // whole query as one phrase in transcript or code
+      VOCAB_MIN_LEN: 4,
+      // shorter words are not typo-tolerance candidates
+      TYPO_MIN_LEN: 5,
+      // terms shorter than this must match exactly (one edit on a short word is a different word)
+      PREFIX_MIN_LEN: 4,
+      // terms of this length or more also match as a prefix of a longer word
+      PREFIX_SUFFIX_MAX: 3
+      // ... with at most this many extra characters (plural, -ing, -ed)
     };
     SAFARI_USER_AGENTS = [
       // macOS Monterey (12.x) + Safari 15.x - 3 versions
@@ -9173,9 +9205,17 @@ var init_http_client = __esm({
       /**
        * Execute request with concurrency control
        */
-      async executeWithQueue(requestFn) {
+      async executeWithQueue(requestFn, signal) {
         return new Promise((resolve, reject) => {
           const execute = async () => {
+            if (signal?.aborted) {
+              reject(this.createAbortError());
+              const next2 = this.activeRequests < this.maxConcurrentRequests ? this.requestQueue.shift() : void 0;
+              if (next2) {
+                void next2();
+              }
+              return;
+            }
             if (this.activeRequests >= this.maxConcurrentRequests) {
               this.requestQueue.push(execute);
               return;
@@ -9223,7 +9263,7 @@ var init_http_client = __esm({
             redirect,
             signal: fetchSignalHolder.signal
           }, retries, retryDelay, allowManualRedirect, signal).finally(() => fetchSignalHolder.cleanup());
-        });
+        }, signal);
       }
       /**
        * Get text response with error handling
@@ -9255,7 +9295,7 @@ var init_http_client = __esm({
               signal: fetchSignalHolder.signal
             }, retries, retryDelay, allowManualRedirect, signal).finally(() => fetchSignalHolder.cleanup());
             return await response.text();
-          });
+          }, signal);
         } catch (error62) {
           const appError = handleFetchError(error62, url2);
           throw appError;
@@ -9289,7 +9329,7 @@ var init_http_client = __esm({
             body,
             signal: fetchSignalHolder.signal
           }, retries, retryDelay, false, signal).finally(() => fetchSignalHolder.cleanup());
-        });
+        }, signal);
       }
       /**
        * Fetch with retry logic, performance monitoring, and User-Agent rotation
@@ -34617,6 +34657,9 @@ var StdioServerTransport = class {
   }
 };
 
+// src/tools/search-order.ts
+init_constants();
+
 // src/tools/search-expand.ts
 init_cache();
 init_constants();
@@ -34722,11 +34765,9 @@ function parseSearchResult(item, filterType) {
 
 // src/tools/search-expand.ts
 var SITE = "https://developer.apple.com";
-var FILLER = new Set(
-  "a an the and or of to in on for with how what is are be my your using use into from at by about all apple docs documentation show me find get do automatically ios macos app apps api apis".split(" ")
-);
-var MAX_IDENTIFIERS = 3;
-var RELATED_SECTIONS = /* @__PURE__ */ new Set(["inheritedBy", "conformingTypes", "inheritsFrom"]);
+var FILLER = new Set(WIDE_RECALL_CONFIG.FILLER.split(" "));
+var MAX_IDENTIFIERS = WIDE_RECALL_CONFIG.MAX_IDENTIFIERS;
+var RELATED_SECTIONS = new Set(WIDE_RECALL_CONFIG.RELATED_SECTIONS);
 var trimToken = (token) => token.replace(/^["'`]+|[,.;?!"'`]+$/g, "");
 var isFiller = (token) => FILLER.has(token.toLowerCase());
 var isIdentifier = (token) => !isFiller(token) && /.[A-Z]|\d|[(:.@]/.test(token);
@@ -34886,7 +34927,8 @@ async function expandHierarchy(hits, opts = {}) {
       siblings2.push(...rows.filter((r) => urlKey(r.url) !== urlKey(hit.url)));
     }
   }
-  return { rows: [...children2, ...siblings2, ...related], failures };
+  const keep = (r) => !(opts.filterType === "documentation" && r.type === "sample-code");
+  return { rows: [...children2, ...siblings2, ...related].filter(keep), failures };
 }
 
 // src/tools/search-order.ts
@@ -34916,7 +34958,7 @@ function orderMembersGrouped(results) {
   const ordered = [...groups].sort(([a], [b]) => rank(a) - rank(b));
   return [...head, ...ordered.flatMap(([, members2]) => members2)];
 }
-var POOL_BREAKDOWN_SHOWN = 4;
+var POOL_BREAKDOWN_SHOWN = WIDE_RECALL_CONFIG.POOL_BREAKDOWN_SHOWN;
 function formatPoolLine(pool) {
   const counts = /* @__PURE__ */ new Map();
   for (const r of pool) {
@@ -35012,9 +35054,10 @@ function formatNoStrongMatch(results) {
 `;
 }
 function formatMemberGroups(results) {
+  const grouped = (r) => r.pinned ? void 0 : memberParent(r);
   const counts = /* @__PURE__ */ new Map();
   results.forEach((r) => {
-    const parent2 = memberParent(r);
+    const parent2 = grouped(r);
     if (parent2 !== void 0) {
       counts.set(parent2, (counts.get(parent2) ?? 0) + 1);
     }
@@ -35022,7 +35065,7 @@ function formatMemberGroups(results) {
   let content = "";
   let current;
   results.forEach((result, i) => {
-    const parent2 = memberParent(result);
+    const parent2 = grouped(result);
     if (parent2 !== void 0 && parent2 !== current) {
       content += `## Members of ${parent2} (${counts.get(parent2)})
 
@@ -35257,7 +35300,7 @@ async function readJsonlBody(response) {
   }
   return full;
 }
-async function fetchAppleDocsSearch(query, filterType, searchUrl) {
+async function fetchAppleDocsSearch(query, filterType, searchUrl, signal) {
   const cacheKey2 = `search:${filterType}:${query}`;
   const cached3 = searchCache.get(cacheKey2);
   if (cached3) {
@@ -35265,6 +35308,12 @@ async function fetchAppleDocsSearch(query, filterType, searchUrl) {
   }
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), REQUEST_CONFIG.TIMEOUT);
+  const onAbort = () => controller.abort(signal?.reason);
+  if (signal?.aborted) {
+    onAbort();
+  } else {
+    signal?.addEventListener("abort", onAbort, { once: true });
+  }
   try {
     const requestBody = {
       text: query,
@@ -35308,6 +35357,7 @@ async function fetchAppleDocsSearch(query, filterType, searchUrl) {
     throw handleFetchError(error62, searchUrl);
   } finally {
     clearTimeout(timeoutId);
+    signal?.removeEventListener("abort", onAbort);
   }
 }
 
@@ -35519,6 +35569,7 @@ async function selectWithJev(query, candidates, opts = {}) {
   let failed = false;
   const worker = async () => {
     while (!failed && next2 < batches.length) {
+      opts.signal?.throwIfAborted();
       const b = next2++;
       const idx = batches[b];
       try {
@@ -35593,17 +35644,20 @@ var reason = (err) => err instanceof Error ? err.message : String(err);
 async function wideRecall(query, type, searchUrl, budget) {
   const subQueries = deriveSubQueries(query);
   const incomplete = [];
-  const subs = subQueries.map((q) => budget.track(fetchAppleDocsSearch(q, type, searchUrl)).then(
+  const originalRows = budget.track(fetchAppleDocsSearch(query, type, searchUrl, budget.signal));
+  const subs = subQueries.map((q) => budget.track(fetchAppleDocsSearch(q, type, searchUrl, budget.signal)).then(
     (rows) => tag(rows, `search: ${q}`),
     (err) => {
       incomplete.push(`"${q}" failed (${reason(err)})`);
       return [];
     }
   ));
-  const original = tag(await budget.track(fetchAppleDocsSearch(query, type, searchUrl)), "search");
+  const original = tag(await originalRows, "search");
   const subRows = await Promise.all(subs);
+  budget.signal.throwIfAborted();
   const hits = mergeByUrl([original, ...subRows]);
-  const expansion = type === "sample" ? { rows: [], failures: [] } : await expandHierarchy(hits, { pinned: original[0], signal: budget.signal, track: budget.track });
+  const expansion = type === "sample" ? { rows: [], failures: [] } : await expandHierarchy(hits, { pinned: original[0], filterType: type, signal: budget.signal, track: budget.track });
+  budget.signal.throwIfAborted();
   return {
     original,
     pool: mergeByUrl([original, ...subRows, expansion.rows]),
@@ -35626,7 +35680,7 @@ async function searchRelevanceSelected(query, type, searchUrl, maxResults) {
   return withDeadline(async (budget) => {
     const base = { ranking: "relevance", layout: "flat" };
     if (maxResults === 1) {
-      const original2 = tag(await budget.track(fetchAppleDocsSearch(query, type, searchUrl)), "search");
+      const original2 = tag(await budget.track(fetchAppleDocsSearch(query, type, searchUrl, budget.signal)), "search");
       const results2 = original2.slice(0, 1).map((r) => ({ ...r, pinned: true }));
       return formatSearchResultsResponse(results2, query, searchUrl, type, {
         ...base,
@@ -35639,7 +35693,7 @@ async function searchRelevanceSelected(query, type, searchUrl, maxResults) {
     if (pool.length === 0) {
       return formatSearchResultsResponse([], query, searchUrl, type, { ...base, incomplete });
     }
-    const jev = await budget.track(selectWithJev(query, pool.map(toJevRow), { maxResults, source: "docs" }));
+    const jev = await budget.track(selectWithJev(query, pool.map(toJevRow), { maxResults, source: "docs", signal: budget.signal }));
     const picks = original.length > 0 ? pinDirectTop(jev, maxResults) : jev.selected;
     const results = picks.map((s, i) => ({ ...pool[s.index], score: s.score, pinned: original.length > 0 && i === 0 }));
     return formatSearchResultsResponse(results, query, searchUrl, type, {
@@ -37422,16 +37476,15 @@ init_constants();
 init_error();
 
 // src/tools/wwdc/wwdc-rank.ts
+init_constants();
 var STOP = new Set(
   "a an the and or of to in on for with how what is are be my your using use into from at by about i do make".split(" ")
 );
 var WORD_SPLIT = /[^a-z0-9@#+]+/;
-var W = { title: 6, topics: 2, code: 1.5, transcript: 1 };
-var K1 = 1.2;
-var B = 0.75;
-var MAX_TRANSCRIPT_EVIDENCE = 3;
+var { WEIGHTS: W, K1, B, MAX_EVIDENCE: MAX_TRANSCRIPT_EVIDENCE, PHRASE_BONUS_TITLE, PHRASE_BONUS_BODY, FIELD_SATURATION } = WWDC_RANK_CONFIG;
 var fold = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-var tokens = (s) => [...new Set(fold(s).split(WORD_SPLIT).filter((t) => t && !STOP.has(t)))];
+var CONTRACTION = /['’](?:s|t|re|ve|ll|d|m)\b/g;
+var tokens = (s) => [...new Set(fold(s).replace(CONTRACTION, "").split(WORD_SPLIT).filter((t) => t && !STOP.has(t)))];
 var esc2 = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 var count = (text3, re) => {
   let n = 0;
@@ -37466,7 +37519,7 @@ function withinOneEdit(a, b) {
 }
 function expandTerm(term, vocab) {
   const alts = [term];
-  if (term.length >= 5) {
+  if (term.length >= WWDC_RANK_CONFIG.TYPO_MIN_LEN) {
     for (const w of vocab) {
       if (w[0] === term[0] && w !== term && withinOneEdit(term, w)) {
         alts.push(w);
@@ -37487,7 +37540,7 @@ function buildCorpus(videos, language) {
   const vocab = /* @__PURE__ */ new Set();
   for (const d of docs) {
     for (const t of `${d.title} ${d.tr} ${d.code}`.split(WORD_SPLIT)) {
-      if (t.length >= 4) {
+      if (t.length >= WWDC_RANK_CONFIG.VOCAB_MIN_LEN) {
         vocab.add(t);
       }
     }
@@ -37506,7 +37559,7 @@ function rankVideos(corpus, query, scope = "both") {
     return { ranked: [], terms: [], matchers: [], allTerms: 0 };
   }
   const matchers = terms.map((t) => new RegExp(
-    `(?<![a-z0-9])(${expandTerm(t, corpus.vocab).map(esc2).join("|")})${t.length >= 4 ? "[a-z0-9]{0,3}" : ""}(?![a-z0-9])`,
+    `(?<![a-z0-9])(${expandTerm(t, corpus.vocab).map(esc2).join("|")})${t.length >= WWDC_RANK_CONFIG.PREFIX_MIN_LEN ? `[a-z0-9]{0,${WWDC_RANK_CONFIG.PREFIX_SUFFIX_MAX}}` : ""}(?![a-z0-9])`,
     "g"
   ));
   const phraseRe = new RegExp(`(?<![a-z0-9])${esc2(phrase)}(?![a-z0-9])`);
@@ -37550,8 +37603,8 @@ function rankVideos(corpus, query, scope = "both") {
       if (tf.topics) {
         topicCov++;
       }
-      title += idf[i] * sat(tf.title, 0.5);
-      topics += idf[i] * sat(tf.topics, 0.5);
+      title += idf[i] * sat(tf.title, FIELD_SATURATION);
+      topics += idf[i] * sat(tf.topics, FIELD_SATURATION);
       body += idf[i] * (W.code * sat(tf.code) + W.transcript * (tf.transcript * (K1 + 1) / (tf.transcript + lenNorm)));
     });
     if (!covered) {
@@ -37563,9 +37616,9 @@ function rankVideos(corpus, query, scope = "both") {
     let score = W.title * title * (titleCov / n) + W.topics * topics * (topicCov / n) + body;
     if (phrase) {
       if (useTitle && has(d.title, phraseRe)) {
-        score *= 1.5;
+        score *= PHRASE_BONUS_TITLE;
       } else if (useTranscript && has(d.tr, phraseRe) || useCode && has(d.code, phraseRe)) {
-        score *= 1.2;
+        score *= PHRASE_BONUS_BODY;
       }
     }
     ranked.push({ video: d.video, score: score * (covered / n) ** 2, covered, total: n });
@@ -37804,13 +37857,9 @@ async function searchWWDCRelevance(query, searchIn, year, language, limit, selec
     const metadata = await loadGlobalMetadata();
     const videos = [];
     for (const y of year ? [year] : metadata.years) {
-      try {
-        const yearIndex = await loadYearIndex(y);
-        const loaded = await loadVideosData(yearIndex.videos.map((v) => v.dataFile));
-        videos.push(...loaded.map((v) => ({ ...v, year: y })));
-      } catch (error62) {
-        logger.warn(`Failed to search year ${y}:`, error62);
-      }
+      const yearIndex = await loadYearIndex(y);
+      const loaded = await loadVideosData(yearIndex.videos.map((v) => v.dataFile));
+      videos.push(...loaded.map((v) => ({ ...v, year: y })));
     }
     const { ranked, terms, matchers, allTerms } = rankVideos(corpusFor(videos, language), query, searchIn);
     const withEvidence = (r) => ({

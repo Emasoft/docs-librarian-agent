@@ -180,9 +180,19 @@ class HttpClient {
   /**
    * Execute request with concurrency control
    */
-  private async executeWithQueue<T>(requestFn: () => Promise<T>): Promise<T> {
+  private async executeWithQueue<T>(requestFn: () => Promise<T>, signal?: AbortSignal): Promise<T> {
     return new Promise((resolve, reject) => {
       const execute = async () => {
+        // WHY: a task whose caller already gave up (wide-recall deadline) must not start; it would spend a request
+        // nobody reads. Rejecting here frees nothing by itself, so when called from the queue pass the turn on.
+        if (signal?.aborted) {
+          reject(this.createAbortError());
+          const next = this.activeRequests < this.maxConcurrentRequests ? this.requestQueue.shift() : undefined;
+          if (next) {
+            void next();
+          }
+          return;
+        }
         if (this.activeRequests >= this.maxConcurrentRequests) {
           // Add to queue
           this.requestQueue.push(execute);
@@ -246,7 +256,7 @@ class HttpClient {
         redirect,
         signal: fetchSignalHolder.signal,
       }, retries, retryDelay, allowManualRedirect, signal).finally(() => fetchSignalHolder.cleanup());
-    });
+    }, signal);
   }
 
   /**
@@ -290,7 +300,7 @@ class HttpClient {
         }, retries, retryDelay, allowManualRedirect, signal).finally(() => fetchSignalHolder.cleanup());
 
         return await response.text();
-      });
+      }, signal);
     } catch (error) {
       const appError = handleFetchError(error, url);
       throw appError;
@@ -328,7 +338,7 @@ class HttpClient {
         body,
         signal: fetchSignalHolder.signal,
       }, retries, retryDelay, false, signal).finally(() => fetchSignalHolder.cleanup());
-    });
+    }, signal);
   }
 
   /**

@@ -51,6 +51,8 @@ export interface JevOptions {
   source?: JevSource;
   env?: NodeJS.ProcessEnv;
   fetchImpl?: typeof fetch;
+  /** When it aborts, no worker starts another batch; the call then fails with the abort reason. */
+  signal?: AbortSignal;
   sleep?: (ms: number) => Promise<void>;
 }
 
@@ -317,6 +319,8 @@ export async function selectWithJev(query: string, candidates: JevRow[], opts: J
   let failed = false;
   const worker = async (): Promise<void> => {
     while (!failed && next < batches.length) {
+      // WHY throw: an abort must not yield a partial score table that pickTop would rank as if complete.
+      opts.signal?.throwIfAborted();
       const b = next++;
       const idx = batches[b];
       try {
