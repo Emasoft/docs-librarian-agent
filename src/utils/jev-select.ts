@@ -8,7 +8,7 @@
  */
 
 import { createHash } from 'node:crypto';
-import { JEV_CONFIG } from './constants.js';
+import { JEV_CONFIG, WIDE_RECALL_CONFIG } from './constants.js';
 import { jevScoreCache } from './cache.js';
 import { AppError, ErrorType } from '../types/error.js';
 
@@ -32,7 +32,9 @@ export interface JevResult {
   selected: JevSelection[];
   /** True when the best score is below NO_STRONG_MATCH: `selected` is then the single best row. */
   noStrongMatch: boolean;
-  /** Candidates actually scored (after the MAX_CANDIDATES cut). */
+  /** True when the best score is below WEAK_MATCH but not below NO_STRONG_MATCH: related, not a confident answer. */
+  weakMatch: boolean;
+  /** Candidates actually scored (after the WIDE_RECALL_CONFIG.MAX_CANDIDATES cut). */
   scored: number;
   /** Per-candidate score, same order as the input. */
   scores: number[];
@@ -278,19 +280,19 @@ export function pickTop(scores: number[], maxResults: number): { selected: JevSe
  * WWDC selection is not pinned: Jev won there 8/8 vs 5/8 in the top 5.
  */
 export function pinDirectTop(jev: JevResult, maxResults?: number): JevSelection[] {
-  const cap = Math.min(Math.max(maxResults ?? JEV_CONFIG.MAX_RESULTS, 1), JEV_CONFIG.MAX_RESULTS);
+  const cap = Math.min(Math.max(maxResults ?? JEV_CONFIG.DEFAULT_MAX_RESULTS, 1), JEV_CONFIG.MAX_RESULTS);
   const rest = jev.selected.filter(s => s.index !== 0).slice(0, cap - 1);
   return [{ index: 0, score: jev.scores[0] }, ...rest];
 }
 
 export async function selectWithJev(query: string, candidates: JevRow[], opts: JevOptions = {}): Promise<JevResult> {
-  const maxResults = Math.min(Math.max(opts.maxResults ?? JEV_CONFIG.MAX_RESULTS, 1), JEV_CONFIG.MAX_RESULTS);
+  const maxResults = Math.min(Math.max(opts.maxResults ?? JEV_CONFIG.DEFAULT_MAX_RESULTS, 1), JEV_CONFIG.MAX_RESULTS);
   const backend = resolveBackend(opts.env ?? process.env);
   const fetchImpl = opts.fetchImpl ?? globalThis.fetch; // resolved per call: tests replace global.fetch
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms)));
   const statement = matchStatement(query, opts.source);
-  // Recall cut, not a selection fallback: the caller's own ranking decides which 256 survive.
-  const rows = candidates.slice(0, JEV_CONFIG.MAX_CANDIDATES);
+  // Recall cut, not a selection fallback: the caller's own ranking decides which 1024 survive.
+  const rows = candidates.slice(0, WIDE_RECALL_CONFIG.MAX_CANDIDATES);
 
   const scores: number[] = new Array<number>(rows.length).fill(NaN);
   const misses: number[] = [];
@@ -307,18 +309,36 @@ export async function selectWithJev(query: string, candidates: JevRow[], opts: J
   for (let i = 0; i < misses.length; i += JEV_CONFIG.BATCH_SIZE) {
     batches.push(misses.slice(i, i + JEV_CONFIG.BATCH_SIZE));
   }
-  // ponytail: one wave (<=16 batches); add a semaphore if MAX_CANDIDATES ever exceeds BATCH_SIZE x 16.
-  const outcomes = await Promise.all(batches.map(async idx => {
-    const out = await postBatch(idx.map(i => rows[i]), statement, backend, fetchImpl, sleep);
-    idx.forEach((rowIdx, j) => {
-      scores[rowIdx] = out.scores[j];
-      jevScoreCache.set(cacheKey(backend.model, statement, rows[rowIdx]), out.scores[j]);
-    });
-    return out;
-  }));
+  // Semaphore: MAX_CONCURRENT_BATCHES workers pull the next batch until none is left. Scores are written by row
+  // index and outcomes by batch position, so the result is identical to a sequential run. After the first failure
+  // no worker starts another batch (fail fast: no point spending on a selection that is already lost).
+  const outcomes: BatchOutcome[] = new Array<BatchOutcome>(batches.length);
+  let next = 0;
+  let failed = false;
+  const worker = async (): Promise<void> => {
+    while (!failed && next < batches.length) {
+      const b = next++;
+      const idx = batches[b];
+      try {
+        const out = await postBatch(idx.map(i => rows[i]), statement, backend, fetchImpl, sleep);
+        idx.forEach((rowIdx, j) => {
+          scores[rowIdx] = out.scores[j];
+          jevScoreCache.set(cacheKey(backend.model, statement, rows[rowIdx]), out.scores[j]);
+        });
+        outcomes[b] = out;
+      } catch (err) {
+        failed = true;
+        throw err;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(JEV_CONFIG.MAX_CONCURRENT_BATCHES, batches.length) }, worker));
 
+  const picked = pickTop(scores, maxResults);
+  const best = picked.selected[0]?.score;
   return {
-    ...pickTop(scores, maxResults),
+    ...picked,
+    weakMatch: !picked.noStrongMatch && best !== undefined && best < JEV_CONFIG.WEAK_MATCH,
     scored: rows.length,
     scores,
     requests: batches.length,
@@ -326,4 +346,18 @@ export async function selectWithJev(query: string, candidates: JevRow[], opts: J
     costUsd: outcomes.reduce((a, o) => a + o.costUsd, 0),
     costEstimated: outcomes.some(o => o.costEstimated),
   };
+}
+
+const groupThousands = (n: number): string => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+
+/** One-line Jev cost for the tool output; undefined jev = the route never called Jev (e.g. maxResults 1). */
+export function formatJevUsage(jev: JevResult | undefined): string {
+  if (jev === undefined) {
+    return 'Jev: not called';
+  }
+  if (jev.requests === 0) {
+    return 'Jev: 0 requests (all scores cached)';
+  }
+  const requests = `${jev.requests} request${jev.requests === 1 ? '' : 's'}`;
+  return `Jev: ${requests}, ${groupThousands(jev.inputTokens)} input tokens, $${jev.costUsd.toFixed(4)}${jev.costEstimated ? ' (estimated)' : ''}`;
 }

@@ -1,5 +1,5 @@
 import https from 'node:https';
-import { selectWithJev, pickTop, isJevEnabled, type JevRow } from '../../src/utils/jev-select';
+import { selectWithJev, pickTop, isJevEnabled, formatJevUsage, type JevRow } from '../../src/utils/jev-select';
 import { jevScoreCache } from '../../src/utils/cache';
 import { AppError } from '../../src/types/error';
 import fixture from '../fixtures/jev-apple-navigationstack.json';
@@ -49,11 +49,44 @@ describe('selectWithJev batching', () => {
     expect(res.costUsd).toBeCloseTo(0.0008);
   });
 
-  it('caps candidates at 256 (16 requests)', async () => {
+  it('caps candidates at 1024 (64 requests)', async () => {
     const fetchImpl = fakeFetch(byNumber);
-    const res = await selectWithJev('q', rows(300), { env: OPENROUTER_ENV, fetchImpl });
-    expect(res.scored).toBe(256);
-    expect(fetchImpl).toHaveBeenCalledTimes(16);
+    const res = await selectWithJev('q', rows(1100), { env: OPENROUTER_ENV, fetchImpl });
+    expect(res.scored).toBe(1024);
+    expect(fetchImpl).toHaveBeenCalledTimes(64);
+  });
+
+  it('runs 1024 rows as 64 batches, at most 16 in flight, with scores identical to the sequential order', async () => {
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const expected = (n: number): number => ((n * 7919) % 1000) / 1000;
+    const fetchImpl = jest.fn(async (_url: string, init: RequestInit) => {
+      inFlight++;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise(resolve => setTimeout(resolve, 2));
+      inFlight--;
+      return answerWith(r => expected(Number(String(r.title).split(' ')[1])))(JSON.parse(init.body as string) as Sent, 0);
+    });
+    const res = await selectWithJev('q', rows(1024), { env: OPENROUTER_ENV, fetchImpl });
+    expect(res.requests).toBe(64);
+    expect(maxInFlight).toBe(16);
+    expect(res.scores).toEqual(Array.from({ length: 1024 }, (_, i) => expected(i)));
+    expect(res.inputTokens).toBe(6400);
+  });
+
+  it('stops starting new batches after the first failure', async () => {
+    const fetchImpl = jest.fn(async () => new Response('no', { status: 401 }));
+    await expect(selectWithJev('q', rows(1024), { env: OPENROUTER_ENV, fetchImpl })).rejects.toBeInstanceOf(AppError);
+    expect(fetchImpl.mock.calls.length).toBeLessThanOrEqual(16);
+  });
+
+  it('defaults maxResults to 5 and accepts up to 20', async () => {
+    const flat = answerWith(() => 0.9);
+    expect((await selectWithJev('q', rows(40), { env: OPENROUTER_ENV, fetchImpl: fakeFetch(flat) })).selected).toHaveLength(5);
+    jevScoreCache.clear();
+    expect((await selectWithJev('q', rows(40), { env: OPENROUTER_ENV, fetchImpl: fakeFetch(flat), maxResults: 20 })).selected).toHaveLength(20);
+    jevScoreCache.clear();
+    expect((await selectWithJev('q', rows(40), { env: OPENROUTER_ENV, fetchImpl: fakeFetch(flat), maxResults: 99 })).selected).toHaveLength(20);
   });
 
   it('builds the request from explicit row fields, with row ids that a row id field cannot overwrite', async () => {
@@ -69,6 +102,30 @@ describe('selectWithJev batching', () => {
     expect(body.questions['r0.match'].type).toBe('noul');
     expect(body.questions['r0.match'].instructions).toMatch(/^Look only at the row with id "r0"\. .*"my query"/);
     expect(body.state.rows[0].title).toBe('T');
+  });
+});
+
+describe('weakMatch and formatJevUsage', () => {
+  const scoreAll = (s: number) => fakeFetch(answerWith(() => s));
+  it.each([
+    [0.48, false, true],
+    [0.5, false, false],
+    [0.9, false, false],
+    [0.22, true, false],
+  ])('best score %s: noStrongMatch %s, weakMatch %s', async (score, noStrong, weak) => {
+    jevScoreCache.clear();
+    const res = await selectWithJev('q', rows(3), { env: OPENROUTER_ENV, fetchImpl: scoreAll(score) });
+    expect(res.noStrongMatch).toBe(noStrong);
+    expect(res.weakMatch).toBe(weak);
+  });
+
+  it('formats the cost line, the cached line, the not-called line and the estimated marker', async () => {
+    const res = await selectWithJev('q', rows(3), { env: OPENROUTER_ENV, fetchImpl: scoreAll(0.9) });
+    expect(formatJevUsage(res)).toBe('Jev: 1 request, 100 input tokens, $0.0001');
+    expect(formatJevUsage({ ...res, requests: 27, inputTokens: 29410, costUsd: 0.0041, costEstimated: true }))
+      .toBe('Jev: 27 requests, 29 410 input tokens, $0.0041 (estimated)');
+    expect(formatJevUsage({ ...res, requests: 0 })).toBe('Jev: 0 requests (all scores cached)');
+    expect(formatJevUsage(undefined)).toBe('Jev: not called');
   });
 });
 

@@ -4,6 +4,7 @@
 
 import { z } from 'zod';
 import { API_LIMITS, JEV_CONFIG } from '../utils/constants.js';
+import { RANKINGS } from '../utils/ranking.js';
 
 /**
  * Schema for list_wwdc_videos
@@ -30,8 +31,10 @@ export const searchWWDCContentSchema = z.object({
   ),
   select: z.boolean().optional()
     .describe('Jev semantic selection: keep only the best-matching videos. Default follows APPLE_DOCS_MCP_JEV_RERANK; true while it is not enabled is an error'),
-  maxResults: z.number().int().min(1).max(5).default(5)
-    .describe('With select on: how many videos to return at most (1-5)'),
+  maxResults: z.number().int().min(1).max(JEV_CONFIG.MAX_RESULTS).default(JEV_CONFIG.DEFAULT_MAX_RESULTS)
+    .describe(`With select on: how many videos to return at most (1-${JEV_CONFIG.MAX_RESULTS}, default ${JEV_CONFIG.DEFAULT_MAX_RESULTS})`),
+  ranking: z.enum(RANKINGS).optional()
+    .describe('Ranking route: classic = the original substring match; relevance = relaxed matching (any query word, prefixes, typos) ranked by coverage, then Jev. Default follows APPLE_DOCS_MCP_RANKING, else classic'),
 });
 
 /**

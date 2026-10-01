@@ -1,0 +1,18 @@
+# WWDC Content Search Results
+
+**Search Query:** "async await"
+**Search Scope:** Transcript
+**Found 2 related videos**
+
+## [Meet the Translation API](https://developer.apple.com/videos/play/wwdc2025/10188/)
+*WWDC2025 | 1 matches*
+
+**Transcript**
+> Welcome to Meet the Translation API ... Today we will explore async await patterns
+
+## [Meet the Translation API](https://developer.apple.com/videos/play/wwdc2025/10188/)
+*WWDC2024 | 1 matches*
+
+**Transcript**
+> Welcome to Meet the Translation API ... Today we will explore async await patterns
+

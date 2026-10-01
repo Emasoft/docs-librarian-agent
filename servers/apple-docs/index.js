@@ -7278,7 +7278,7 @@ var init_logger = __esm({
 });
 
 // src/utils/constants.ts
-var API_LIMITS, SEARCH_DEPTH_LIMITS, CACHE_TTL, CACHE_SIZE, JEV_CONFIG, SAFARI_USER_AGENTS, SAFARI_USER_AGENT_CATEGORIES, REQUEST_CONFIG, STDIN_EOF_BACKSTOP_MS, RATE_LIMIT, PROCESSING_LIMITS, APPLE_URLS, WWDC_CONFIG, WWDC_DATA, ERROR_MESSAGES;
+var API_LIMITS, SEARCH_DEPTH_LIMITS, CACHE_TTL, CACHE_SIZE, JEV_CONFIG, WIDE_RECALL_CONFIG, SAFARI_USER_AGENTS, SAFARI_USER_AGENT_CATEGORIES, REQUEST_CONFIG, STDIN_EOF_BACKSTOP_MS, RATE_LIMIT, PROCESSING_LIMITS, APPLE_URLS, WWDC_CONFIG, WWDC_DATA, ERROR_MESSAGES;
 var init_constants = __esm({
   "src/utils/constants.ts"() {
     "use strict";
@@ -7365,23 +7365,37 @@ var init_constants = __esm({
       // X-Title header (OpenRouter attribution)
       BATCH_SIZE: 16,
       // rows per request (one question each: 16 pairs, under the 64-pair request limit)
+      MAX_CONCURRENT_BATCHES: 16,
+      // in-flight Jev requests; larger candidate sets run in waves behind this semaphore
       MAX_CANDIDATES: 256,
-      // = 16 batches = one wave; larger sets are cut by the caller's own ranking
+      // classic recall width (WWDC limit cap); the relevance route scores up to WIDE_RECALL_CONFIG.MAX_CANDIDATES
       BATCH_DEADLINE_MS: 15e3,
       // per batch, INCLUDING retries
       ATTEMPT_TIMEOUT_MS: 1e4,
       MAX_RETRIES: 4,
       RETRY_BASE_MS: 500,
       RETRY_CAP_MS: 3e4,
-      MAX_RESULTS: 5,
+      DEFAULT_MAX_RESULTS: 5,
+      // maxResults when the caller omits it
+      MAX_RESULTS: 20,
+      // upper bound of maxResults (list-style queries: members, methods)
       RELATIVE_CUTOFF: 0.5,
       // drop rows scoring below this fraction of the top score
       MAX_GAP: 0.25,
       // stop at a gap this large between consecutive sorted scores
       NO_STRONG_MATCH: 0.3,
       // top score below this: return only the best row, labelled
+      WEAK_MATCH: 0.5,
+      // best score below this (but not NO_STRONG_MATCH): results are labelled weak (eval: Apple noise 0.28-0.41, lowest kept target 0.55)
       DEFAULT_PRICE_PER_MTOK: 0.042
       // USD per million input tokens (jgrep default); used only when the provider reports no cost
+    };
+    WIDE_RECALL_CONFIG = {
+      DEADLINE_MS: 12e4,
+      MAX_SUBQUERIES: 6,
+      EXPAND_TOP_K: 5,
+      MAX_CANDIDATES: 1024
+      // = 64 Jev batches; the caller's own ranking decides which survive the cut
     };
     SAFARI_USER_AGENTS = [
       // macOS Monterey (12.x) + Safari 15.x - 3 versions
@@ -7467,7 +7481,7 @@ var init_constants = __esm({
       DEFAULT_SAFARI_USER_AGENT: SAFARI_USER_AGENTS[19]
       // macOS 15.1, Safari 18.1, Apple Silicon
     };
-    STDIN_EOF_BACKSTOP_MS = REQUEST_CONFIG.TIMEOUT * 2;
+    STDIN_EOF_BACKSTOP_MS = WIDE_RECALL_CONFIG.DEADLINE_MS + REQUEST_CONFIG.TIMEOUT;
     RATE_LIMIT = {
       MAX_REQUESTS_PER_MINUTE: 100,
       WINDOW_MS: 6e4
@@ -35124,17 +35138,17 @@ function pickTop(scores, maxResults) {
   return { selected, noStrongMatch: false };
 }
 function pinDirectTop(jev, maxResults) {
-  const cap = Math.min(Math.max(maxResults ?? JEV_CONFIG.MAX_RESULTS, 1), JEV_CONFIG.MAX_RESULTS);
+  const cap = Math.min(Math.max(maxResults ?? JEV_CONFIG.DEFAULT_MAX_RESULTS, 1), JEV_CONFIG.MAX_RESULTS);
   const rest = jev.selected.filter((s) => s.index !== 0).slice(0, cap - 1);
   return [{ index: 0, score: jev.scores[0] }, ...rest];
 }
 async function selectWithJev(query, candidates, opts = {}) {
-  const maxResults = Math.min(Math.max(opts.maxResults ?? JEV_CONFIG.MAX_RESULTS, 1), JEV_CONFIG.MAX_RESULTS);
+  const maxResults = Math.min(Math.max(opts.maxResults ?? JEV_CONFIG.DEFAULT_MAX_RESULTS, 1), JEV_CONFIG.MAX_RESULTS);
   const backend = resolveBackend(opts.env ?? process.env);
   const fetchImpl = opts.fetchImpl ?? globalThis.fetch;
   const sleep = opts.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   const statement = matchStatement(query, opts.source);
-  const rows = candidates.slice(0, JEV_CONFIG.MAX_CANDIDATES);
+  const rows = candidates.slice(0, WIDE_RECALL_CONFIG.MAX_CANDIDATES);
   const scores = new Array(rows.length).fill(NaN);
   const misses = [];
   rows.forEach((row, i) => {
@@ -35149,16 +35163,32 @@ async function selectWithJev(query, candidates, opts = {}) {
   for (let i = 0; i < misses.length; i += JEV_CONFIG.BATCH_SIZE) {
     batches.push(misses.slice(i, i + JEV_CONFIG.BATCH_SIZE));
   }
-  const outcomes = await Promise.all(batches.map(async (idx) => {
-    const out = await postBatch(idx.map((i) => rows[i]), statement, backend, fetchImpl, sleep);
-    idx.forEach((rowIdx, j) => {
-      scores[rowIdx] = out.scores[j];
-      jevScoreCache.set(cacheKey(backend.model, statement, rows[rowIdx]), out.scores[j]);
-    });
-    return out;
-  }));
+  const outcomes = new Array(batches.length);
+  let next2 = 0;
+  let failed = false;
+  const worker = async () => {
+    while (!failed && next2 < batches.length) {
+      const b = next2++;
+      const idx = batches[b];
+      try {
+        const out = await postBatch(idx.map((i) => rows[i]), statement, backend, fetchImpl, sleep);
+        idx.forEach((rowIdx, j) => {
+          scores[rowIdx] = out.scores[j];
+          jevScoreCache.set(cacheKey(backend.model, statement, rows[rowIdx]), out.scores[j]);
+        });
+        outcomes[b] = out;
+      } catch (err) {
+        failed = true;
+        throw err;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(JEV_CONFIG.MAX_CONCURRENT_BATCHES, batches.length) }, worker));
+  const picked = pickTop(scores, maxResults);
+  const best = picked.selected[0]?.score;
   return {
-    ...pickTop(scores, maxResults),
+    ...picked,
+    weakMatch: !picked.noStrongMatch && best !== void 0 && best < JEV_CONFIG.WEAK_MATCH,
     scored: rows.length,
     scores,
     requests: batches.length,
@@ -35783,11 +35813,16 @@ var toolDefinitions = [
         },
         select: {
           type: "boolean",
-          description: "Jev semantic selection: score the results against the query and return only the best 1-5, each with a relevance score. Default: on when APPLE_DOCS_MCP_JEV_RERANK=1 is set, otherwise off. select: true while it is not enabled is an error. Adds a Jev provider call (up to about 15 s)."
+          description: "Jev semantic selection: score the results against the query and return only the best results (1-20), each with a relevance score. Default: on when APPLE_DOCS_MCP_JEV_RERANK=1 is set, otherwise off. select: true while it is not enabled is an error. Adds a Jev provider call (up to about 15 s on the classic route; relevance route with select: up to about 2 minutes)."
         },
         maxResults: {
           type: "number",
-          description: "With select on: the most results to return (1-5, default 5). Ignored with select off."
+          description: "With select on: the most results to return (1-20, default 5; use 20 for lists of members or methods). Ignored with select off."
+        },
+        ranking: {
+          type: "string",
+          enum: ["classic", "relevance"],
+          description: 'Ranking route. "classic" = the original search and grouping. "relevance" = wide recall (expanded sub-queries and pages in the same documentation hierarchy) then Jev; relevance route with select: up to about 2 minutes. Default: APPLE_DOCS_MCP_RANKING, else "classic".'
         }
       },
       required: ["query"]
@@ -36291,11 +36326,16 @@ var toolDefinitions = [
         },
         select: {
           type: "boolean",
-          description: "Jev semantic selection: score the candidate videos against the query and return only the best 1-5, each with a relevance score. Without limit it scores every candidate (up to 256). Default: on when APPLE_DOCS_MCP_JEV_RERANK=1 is set, otherwise off. select: true while it is not enabled is an error. Adds a Jev provider call (up to about 15 s)."
+          description: "Jev semantic selection: score the candidate videos against the query and return only the best videos (1-20), each with a relevance score. Without limit it scores every candidate (up to 256 on the classic route). Default: on when APPLE_DOCS_MCP_JEV_RERANK=1 is set, otherwise off. select: true while it is not enabled is an error. Adds a Jev provider call (up to about 15 s on the classic route; relevance route with select: up to about 2 minutes)."
         },
         maxResults: {
           type: "number",
-          description: "With select on: the most videos to return (1-5, default 5); limit is the recall width. Ignored with select off."
+          description: "With select on: the most videos to return (1-20, default 5); limit is the recall width. Ignored with select off."
+        },
+        ranking: {
+          type: "string",
+          enum: ["classic", "relevance"],
+          description: 'Ranking route. "classic" = the original substring match. "relevance" = relaxed matching (any query word, prefixes, typos) ranked by coverage, then Jev; relevance route with select: up to about 2 minutes. Default: APPLE_DOCS_MCP_RANKING, else "classic".'
         }
       },
       required: ["query"]
@@ -36453,11 +36493,20 @@ var toolDefinitions = [
 ];
 
 // src/schemas/search.schema.ts
+init_constants();
+
+// src/utils/ranking.ts
+init_constants();
+init_error();
+var RANKINGS = ["classic", "relevance"];
+
+// src/schemas/search.schema.ts
 var searchAppleDocsSchema = external_exports.object({
   query: external_exports.string().describe("Search query for Apple Developer Documentation"),
   type: external_exports.enum(["all", "documentation", "sample"]).default("all").describe("Type of content to search for (documentation=API reference, sample=code samples)"),
   select: external_exports.boolean().optional().describe("Jev semantic selection: keep only the best-matching results. Default follows APPLE_DOCS_MCP_JEV_RERANK; true while it is not enabled is an error"),
-  maxResults: external_exports.number().int().min(1).max(5).default(5).describe("With select on: how many results to return at most (1-5)")
+  maxResults: external_exports.number().int().min(1).max(JEV_CONFIG.MAX_RESULTS).default(JEV_CONFIG.DEFAULT_MAX_RESULTS).describe(`With select on: how many results to return at most (1-${JEV_CONFIG.MAX_RESULTS}, default ${JEV_CONFIG.DEFAULT_MAX_RESULTS})`),
+  ranking: external_exports.enum(RANKINGS).optional().describe("Ranking route: classic = the original search and grouping; relevance = wide recall (expanded queries and related pages) then Jev. Default follows APPLE_DOCS_MCP_RANKING, else classic")
 });
 
 // src/schemas/doc-content.schema.ts
@@ -36597,7 +36646,8 @@ var searchWWDCContentSchema = external_exports.object({
     `Maximum number of results (default ${API_LIMITS.WWDC_SEARCH_DEFAULT_LIMIT}, max ${API_LIMITS.WWDC_SEARCH_MAX_LIMIT}). With select on: the recall width scored by Jev (max ${JEV_CONFIG.MAX_CANDIDATES}); omitted = every candidate up to ${JEV_CONFIG.MAX_CANDIDATES}`
   ),
   select: external_exports.boolean().optional().describe("Jev semantic selection: keep only the best-matching videos. Default follows APPLE_DOCS_MCP_JEV_RERANK; true while it is not enabled is an error"),
-  maxResults: external_exports.number().int().min(1).max(5).default(5).describe("With select on: how many videos to return at most (1-5)")
+  maxResults: external_exports.number().int().min(1).max(JEV_CONFIG.MAX_RESULTS).default(JEV_CONFIG.DEFAULT_MAX_RESULTS).describe(`With select on: how many videos to return at most (1-${JEV_CONFIG.MAX_RESULTS}, default ${JEV_CONFIG.DEFAULT_MAX_RESULTS})`),
+  ranking: external_exports.enum(RANKINGS).optional().describe("Ranking route: classic = the original substring match; relevance = relaxed matching (any query word, prefixes, typos) ranked by coverage, then Jev. Default follows APPLE_DOCS_MCP_RANKING, else classic")
 });
 var getWWDCVideoSchema = external_exports.object({
   year: external_exports.string().describe("WWDC year"),

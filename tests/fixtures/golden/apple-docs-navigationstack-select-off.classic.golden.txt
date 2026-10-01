@@ -1,0 +1,153 @@
+# Apple Documentation Search Results
+
+**Query:** "SwiftUI NavigationStack"
+**Filter:** all
+**Results found:** 20
+
+## 📚 API Documentation
+
+### 1. NavigationStack
+
+**Framework:** SwiftUI
+**Type:** documentation
+**Description:** A view that displays a root view and enables you to present additional views over the root view.
+**URL:** https://developer.apple.com/documentation/swiftui/navigationstack
+
+### 2. NavigationPath
+
+**Framework:** SwiftUI
+**Type:** documentation
+**Description:** A type-erased list of data representing the content of a navigation stack.
+**URL:** https://developer.apple.com/documentation/swiftui/navigationpath
+
+### 3. navigationStack
+
+**Framework:** SwiftUI
+**Type:** documentation
+**Description:** The navigationStack role.
+**URL:** https://developer.apple.com/documentation/swiftui/toolbarrole/navigationstack
+
+### 4. init(path:root:)
+
+**Framework:** SwiftUI
+**Type:** documentation
+**Description:** Creates a navigation stack with heterogeneous navigation state that you can control.
+**URL:** https://developer.apple.com/documentation/swiftui/navigationstack/init(path:root:)-63x0h
+
+### 5. init(root:)
+
+**Framework:** SwiftUI
+**Type:** documentation
+**Description:** Creates a navigation stack that manages its own navigation state.
+**URL:** https://developer.apple.com/documentation/swiftui/navigationstack/init(root:)
+
+### 6. init(_:)
+
+**Framework:** SwiftUI
+**Type:** documentation
+**Description:** Creates a new navigation path from the contents of a sequence that contains codable elements.
+**URL:** https://developer.apple.com/documentation/swiftui/navigationpath/init(_:)-7orbl
+
+### 7. append(_:)
+
+**Framework:** SwiftUI
+**Type:** documentation
+**Description:** Appends a new codable value to the end of this path.
+**URL:** https://developer.apple.com/documentation/swiftui/navigationpath/append(_:)
+
+### 8. init(_:)
+
+**Framework:** SwiftUI
+**Type:** documentation
+**Description:** Creates a new navigation path from a serializable version.
+**URL:** https://developer.apple.com/documentation/swiftui/navigationpath/init(_:)-2fv0t
+
+### 9. init(_:)
+
+**Framework:** SwiftUI
+**Type:** documentation
+**Description:** Creates a new navigation path from a serializable version.
+**URL:** https://developer.apple.com/documentation/swiftui/navigationpath/init(_:)
+
+### 10. init(_:)
+
+**Framework:** SwiftUI
+**Type:** documentation
+**Description:** Creates a new navigation path from the contents of a sequence.
+**URL:** https://developer.apple.com/documentation/swiftui/navigationpath/init(_:)-dfls
+
+### 11. append(_:)
+
+**Framework:** SwiftUI
+**Type:** documentation
+**Description:** Appends a new codable value to the end of this path.
+**URL:** https://developer.apple.com/documentation/swiftui/navigationpath/append(_:)-7519w
+
+### 12. append(_:)
+
+**Framework:** SwiftUI
+**Type:** documentation
+**Description:** Appends a new value to the end of this path.
+**URL:** https://developer.apple.com/documentation/swiftui/navigationpath/append(_:)-64o0f
+
+### 13. count
+
+**Framework:** SwiftUI
+**Type:** documentation
+**Description:** The number of elements in this path.
+**URL:** https://developer.apple.com/documentation/swiftui/navigationpath/count
+
+### 14. init()
+
+**Framework:** SwiftUI
+**Type:** documentation
+**Description:** Creates a new, empty navigation path.
+**URL:** https://developer.apple.com/documentation/swiftui/navigationpath/init()
+
+### 15. removeLast(_:)
+
+**Framework:** SwiftUI
+**Type:** documentation
+**Description:** Removes values from the end of this path.
+**URL:** https://developer.apple.com/documentation/swiftui/navigationpath/removelast(_:)
+
+### 16. isEmpty
+
+**Framework:** SwiftUI
+**Type:** documentation
+**Description:** A Boolean that indicates whether this path is empty.
+**URL:** https://developer.apple.com/documentation/swiftui/navigationpath/isempty
+
+### 17. init(path:root:)
+
+**Framework:** SwiftUI
+**Type:** documentation
+**Description:** Creates a navigation stack with homogeneous navigation state that you can control.
+**URL:** https://developer.apple.com/documentation/swiftui/navigationstack/init(path:root:)
+
+### 18. init(path:root:)
+
+**Framework:** SwiftUI
+**Type:** documentation
+**Description:** Creates a navigation stack with homogeneous navigation state that you can control.
+**URL:** https://developer.apple.com/documentation/swiftui/navigationstack/init(path:root:)-3bt4q
+
+### 19. navigationDestination(isPresented:destination:)
+
+**Framework:** SwiftUI
+**Type:** documentation
+**Description:** Associates a destination view with a binding that can be used to push the view onto a .
+**URL:** https://developer.apple.com/documentation/swiftui/view/navigationdestination(ispresented:destination:)
+
+## 📄 Articles
+
+### 1. Understanding the navigation stack
+
+**Framework:** SwiftUI
+**Type:** documentation article
+**Description:** Learn about the navigation stack, links, and how to manage navigation types in your app’s structure.
+**URL:** https://developer.apple.com/documentation/swiftui/understanding-the-navigation-stack
+
+---
+
+[View all results on Apple Developer](https://developer.apple.com/search/?q=SwiftUI%20NavigationStack)

@@ -13,7 +13,7 @@
  *    deterministic in CI).
  * 2. The process exits fast on its own — via the event loop draining once
  *    responses are flushed and the cache/cache-warmer timers are unref'd —
- *    rather than by hitting the 120s "forced exit after grace period"
+ *    rather than by hitting the 180s "forced exit after grace period"
  *    backstop in src/index.ts. Asserting stderr does NOT contain that
  *    message, and that exit happens well under the grace period, is what
  *    turns this from "the backstop covers it" into "the real drain path
@@ -25,7 +25,7 @@
  */
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import path from 'node:path';
-import { STDIN_EOF_BACKSTOP_MS } from '../src/utils/constants.js';
+import { REQUEST_CONFIG, STDIN_EOF_BACKSTOP_MS, WIDE_RECALL_CONFIG } from '../src/utils/constants.js';
 
 describe('stdio server shutdown', () => {
   it('flushes all 20 in-flight responses then exits fast on its own after stdin EOF', async () => {
@@ -92,10 +92,12 @@ describe('stdio server shutdown', () => {
       // suite time out) guarantees no orphaned process survives the test run.
       // WHY 45s (was 12s): measured drain is 3-12s on a loaded machine; the failsafe only
       // exists to kill a server that genuinely hangs, so it must sit far above any load-induced
-      // slowness yet stay below the 120s forced-exit backstop in src/index.ts.
-      const FAILSAFE_MS = 45_000;
-      // Keeps the comment above true if TIMEOUT (and so the backstop) ever changes.
-      expect(FAILSAFE_MS).toBeLessThan(STDIN_EOF_BACKSTOP_MS);
+      // slowness yet stay far below the forced-exit backstop in src/index.ts (wide-recall deadline + TIMEOUT).
+      // Derived as a quarter of the backstop (45s today) so it follows the backstop if the budgets change.
+      const FAILSAFE_MS = STDIN_EOF_BACKSTOP_MS / 4;
+      // The backstop must outlast the longest legitimate tool call (the wide-recall deadline) plus one request deadline.
+      expect(STDIN_EOF_BACKSTOP_MS).toBe(WIDE_RECALL_CONFIG.DEADLINE_MS + REQUEST_CONFIG.TIMEOUT);
+      expect(FAILSAFE_MS).toBeGreaterThanOrEqual(30_000);
       const exitPromise = new Promise<number | null>((resolve, reject) => {
         const timer = setTimeout(() => {
           child.kill('SIGKILL');
@@ -117,7 +119,7 @@ describe('stdio server shutdown', () => {
       expect(exitCode).toBe(0);
 
       // Must drain via the real event-loop-empties-naturally path, not the
-      // 120s forced-exit backstop in setupProcessErrorHandling() (src/index.ts).
+      // 180s forced-exit backstop in setupProcessErrorHandling() (src/index.ts).
       // WHY 30s (was 6s): typical drain is 3-4s (up to ~12s cold / tsx under load), so 6s flaked
       // under CPU peaks. 30s still fails if the drain stalls toward the backstop or a response
       // is held until the server gives up.

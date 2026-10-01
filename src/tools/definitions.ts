@@ -26,11 +26,16 @@ export const toolDefinitions: Tool[] = [
         },
         select: {
           type: 'boolean',
-          description: 'Jev semantic selection: score the results against the query and return only the best 1-5, each with a relevance score. Default: on when APPLE_DOCS_MCP_JEV_RERANK=1 is set, otherwise off. select: true while it is not enabled is an error. Adds a Jev provider call (up to about 15 s).',
+          description: 'Jev semantic selection: score the results against the query and return only the best results (1-20), each with a relevance score. Default: on when APPLE_DOCS_MCP_JEV_RERANK=1 is set, otherwise off. select: true while it is not enabled is an error. Adds a Jev provider call (up to about 15 s on the classic route; relevance route with select: up to about 2 minutes).',
         },
         maxResults: {
           type: 'number',
-          description: 'With select on: the most results to return (1-5, default 5). Ignored with select off.',
+          description: 'With select on: the most results to return (1-20, default 5; use 20 for lists of members or methods). Ignored with select off.',
+        },
+        ranking: {
+          type: 'string',
+          enum: ['classic', 'relevance'],
+          description: 'Ranking route. "classic" = the original search and grouping. "relevance" = wide recall (expanded sub-queries and pages in the same documentation hierarchy) then Jev; relevance route with select: up to about 2 minutes. Default: APPLE_DOCS_MCP_RANKING, else "classic".',
         },
       },
       required: ['query'],
@@ -534,11 +539,16 @@ export const toolDefinitions: Tool[] = [
         },
         select: {
           type: 'boolean',
-          description: 'Jev semantic selection: score the candidate videos against the query and return only the best 1-5, each with a relevance score. Without limit it scores every candidate (up to 256). Default: on when APPLE_DOCS_MCP_JEV_RERANK=1 is set, otherwise off. select: true while it is not enabled is an error. Adds a Jev provider call (up to about 15 s).',
+          description: 'Jev semantic selection: score the candidate videos against the query and return only the best videos (1-20), each with a relevance score. Without limit it scores every candidate (up to 256 on the classic route). Default: on when APPLE_DOCS_MCP_JEV_RERANK=1 is set, otherwise off. select: true while it is not enabled is an error. Adds a Jev provider call (up to about 15 s on the classic route; relevance route with select: up to about 2 minutes).',
         },
         maxResults: {
           type: 'number',
-          description: 'With select on: the most videos to return (1-5, default 5); limit is the recall width. Ignored with select off.',
+          description: 'With select on: the most videos to return (1-20, default 5); limit is the recall width. Ignored with select off.',
+        },
+        ranking: {
+          type: 'string',
+          enum: ['classic', 'relevance'],
+          description: 'Ranking route. "classic" = the original substring match. "relevance" = relaxed matching (any query word, prefixes, typos) ranked by coverage, then Jev; relevance route with select: up to about 2 minutes. Default: APPLE_DOCS_MCP_RANKING, else "classic".',
         },
       },
       required: ['query'],

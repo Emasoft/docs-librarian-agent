@@ -1,0 +1,18 @@
+# WWDC Content Search Results
+
+**Search Query:** "translate"
+**Search Scope:** All Content
+**Found 2 related videos**
+
+## [Meet the Translation API](https://developer.apple.com/videos/play/wwdc2025/10188/)
+*WWDC2025 | 1 matches*
+
+**Code**
+> [swift] Basic Translation: let translation = await translator.translate("Hello")
+
+## [Meet the Translation API](https://developer.apple.com/videos/play/wwdc2025/10188/)
+*WWDC2024 | 1 matches*
+
+**Code**
+> [swift] Basic Translation: let translation = await translator.translate("Hello")
+

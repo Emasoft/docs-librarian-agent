@@ -85,17 +85,36 @@ export const JEV_CONFIG = {
   },
   APP_TITLE: 'apple-docs-mcp', // X-Title header (OpenRouter attribution)
   BATCH_SIZE: 16, // rows per request (one question each: 16 pairs, under the 64-pair request limit)
-  MAX_CANDIDATES: 256, // = 16 batches = one wave; larger sets are cut by the caller's own ranking
+  MAX_CONCURRENT_BATCHES: 16, // in-flight Jev requests; larger candidate sets run in waves behind this semaphore
+  MAX_CANDIDATES: 256, // classic recall width (WWDC limit cap); the relevance route scores up to WIDE_RECALL_CONFIG.MAX_CANDIDATES
   BATCH_DEADLINE_MS: 15000, // per batch, INCLUDING retries
   ATTEMPT_TIMEOUT_MS: 10000,
   MAX_RETRIES: 4,
   RETRY_BASE_MS: 500,
   RETRY_CAP_MS: 30000,
-  MAX_RESULTS: 5,
+  DEFAULT_MAX_RESULTS: 5, // maxResults when the caller omits it
+  MAX_RESULTS: 20, // upper bound of maxResults (list-style queries: members, methods)
   RELATIVE_CUTOFF: 0.5, // drop rows scoring below this fraction of the top score
   MAX_GAP: 0.25, // stop at a gap this large between consecutive sorted scores
   NO_STRONG_MATCH: 0.3, // top score below this: return only the best row, labelled
+  WEAK_MATCH: 0.5, // best score below this (but not NO_STRONG_MATCH): results are labelled weak (eval: Apple noise 0.28-0.41, lowest kept target 0.55)
   DEFAULT_PRICE_PER_MTOK: 0.042, // USD per million input tokens (jgrep default); used only when the provider reports no cost
+} as const;
+
+// Ranking route of the search tools: 'classic' = the original behaviour (byte-identical), 'relevance' = wide recall + Jev.
+// Precedence: tool argument, then ENV, then the per-tool default (flipped only on the comparison-harness verdict).
+export const RANKING_CONFIG = {
+  DEFAULT_DOCS: 'classic',
+  DEFAULT_WWDC: 'classic',
+  ENV: 'APPLE_DOCS_MCP_RANKING',
+} as const;
+
+// Wide-recall (relevance route with select) budgets. One deadline bounds the whole tool call.
+export const WIDE_RECALL_CONFIG = {
+  DEADLINE_MS: 120000,
+  MAX_SUBQUERIES: 6,
+  EXPAND_TOP_K: 5,
+  MAX_CANDIDATES: 1024, // = 64 Jev batches; the caller's own ranking decides which survive the cut
 } as const;
 
 // Safari User-Agent Constants
@@ -236,9 +255,11 @@ export const REQUEST_CONFIG = {
   DEFAULT_SAFARI_USER_AGENT: SAFARI_USER_AGENTS[19], // macOS 15.1, Safari 18.1, Apple Silicon
 } as const;
 
-// stdin-EOF forced-exit backstop (src/index.ts). WHY derived from TIMEOUT: it must stay
-// strictly longer than the per-request deadline, so it cannot drift below it.
-export const STDIN_EOF_BACKSTOP_MS = REQUEST_CONFIG.TIMEOUT * 2; // 2 x TIMEOUT
+// stdin-EOF forced-exit backstop (src/index.ts). WHY derived from the wide-recall deadline + TIMEOUT: the longest
+// legitimate tool call is the relevance route with select (WIDE_RECALL_CONFIG.DEADLINE_MS, many sequential
+// requests); the backstop must stay strictly longer than it plus one in-flight per-request deadline, so it cannot
+// cut a call that is still within budget. It only arms after the client disconnects.
+export const STDIN_EOF_BACKSTOP_MS = WIDE_RECALL_CONFIG.DEADLINE_MS + REQUEST_CONFIG.TIMEOUT;
 
 // Rate Limiting Configuration
 export const RATE_LIMIT = {
