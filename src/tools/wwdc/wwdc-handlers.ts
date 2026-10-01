@@ -10,9 +10,11 @@ import {
   loadYearIndex,
   loadVideoData,
 } from '../../utils/wwdc-data-source.js';
-import { selectWithJev, resolveSelect, type JevRow } from '../../utils/jev-select.js';
-import { API_LIMITS, JEV_CONFIG } from '../../utils/constants.js';
+import { selectWithJev, resolveSelect, formatJevUsage, type JevRow } from '../../utils/jev-select.js';
+import { API_LIMITS, JEV_CONFIG, WIDE_RECALL_CONFIG } from '../../utils/constants.js';
 import { AppError, ErrorType } from '../../types/error.js';
+import { resolveRanking, type Ranking } from '../../utils/ranking.js';
+import { buildCorpus, rankVideos, findEvidence, type Corpus, type SearchScope } from './wwdc-rank.js';
 
 /**
  * Helper function to load multiple video data files
@@ -135,9 +137,35 @@ export async function handleListWWDCVideos(
 }
 
 /**
- * Search WWDC content
+ * Search WWDC content. `ranking` picks the route: classic (literal whole-query match, unchanged) or relevance
+ * (wide-recall matcher, see wwdc-rank.ts); omitted, it resolves from APPLE_DOCS_MCP_RANKING and the per-tool default.
  */
 export async function handleSearchWWDCContent(
+  query: string,
+  searchIn: 'transcript' | 'code' | 'both' = 'both',
+  year?: string,
+  language?: string,
+  limit?: number,
+  select?: boolean,
+  maxResults?: number,
+  ranking?: Ranking,
+): Promise<string> {
+  let route: Ranking;
+  try {
+    route = resolveRanking(ranking, 'wwdc');
+  } catch (error) {
+    logger.error('Failed to search WWDC content:', error);
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    return `Error: Failed to search WWDC content: ${errorMessage}`;
+  }
+  return route === 'classic'
+    ? searchWWDCClassic(query, searchIn, year, language, limit, select, maxResults)
+    : searchWWDCRelevance(query, searchIn, year, language, limit, select, maxResults);
+}
+
+// Classic route: moved verbatim from the former handleSearchWWDCContent body; its output is pinned by
+// tests/tools/classic-golden.test.ts. Do not edit it to improve results: improvements belong to the relevance route.
+async function searchWWDCClassic(
   query: string,
   searchIn: 'transcript' | 'code' | 'both' = 'both',
   year?: string,
@@ -252,6 +280,98 @@ export async function handleSearchWWDCContent(
     const limitedResults = results.slice(0, effectiveLimit);
 
     return formatSearchResults(limitedResults, query, searchIn);
+
+  } catch (error) {
+    logger.error('Failed to search WWDC content:', error);
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    return `Error: Failed to search WWDC content: ${errorMessage}`;
+  }
+}
+
+// Relevance route: the folded corpus plus vocabulary costs seconds to build while the data is version-pinned, so the
+// last one is kept. The key is content-based (ids and field sizes), not a data-dir path, so a different corpus
+// can never be served stale. ponytail: one slot; a per-filter cache if alternating year/language filters matter.
+let corpusCache: { key: string; corpus: Corpus } | undefined;
+
+function corpusFor(videos: WWDCVideo[], language?: string): Corpus {
+  const key = `${language ?? ''}|${videos
+    .map(v => `${v.year}-${v.id}:${v.title.length}:${v.transcript?.fullText.length ?? 0}:${v.codeExamples?.length ?? 0}`)
+    .join(',')}`;
+  if (corpusCache?.key !== key) {
+    const started = Date.now();
+    corpusCache = { key, corpus: buildCorpus(videos, language) };
+    logger.info(`WWDC relevance corpus built in ${Date.now() - started} ms (${videos.length} videos)`);
+  }
+  return corpusCache.corpus;
+}
+
+/**
+ * Relevance route of search_wwdc_content: wide-recall OR matching ranked by wwdc-rank.ts, "(ASL)" twins dropped,
+ * Jev over up to WIDE_RECALL_CONFIG.MAX_CANDIDATES candidates with the best matching lines as evidence.
+ */
+async function searchWWDCRelevance(
+  query: string,
+  searchIn: SearchScope,
+  year?: string,
+  language?: string,
+  limit?: number,
+  select?: boolean,
+  maxResults?: number,
+): Promise<string> {
+  try {
+    // Fail before the scan when select: true cannot be honoured.
+    const useJev = resolveSelect(select);
+    if (!useJev && limit !== undefined && limit > API_LIMITS.WWDC_SEARCH_MAX_LIMIT) {
+      throw new AppError({
+        type: ErrorType.INVALID_INPUT,
+        message: `limit above ${API_LIMITS.WWDC_SEARCH_MAX_LIMIT} needs select on (Jev); with select off the maximum is ${API_LIMITS.WWDC_SEARCH_MAX_LIMIT}`,
+      });
+    }
+    // limit omitted: Jev scores every candidate up to the wide-recall cap; without Jev the plain default applies.
+    const effectiveLimit = limit ?? (useJev ? WIDE_RECALL_CONFIG.MAX_CANDIDATES : API_LIMITS.WWDC_SEARCH_DEFAULT_LIMIT);
+    const metadata = await loadGlobalMetadata();
+
+    const videos: Array<WWDCVideo & { year: string }> = [];
+    for (const y of year ? [year] : metadata.years) {
+      try {
+        const yearIndex = await loadYearIndex(y);
+        const loaded = await loadVideosData(yearIndex.videos.map((v: any) => v.dataFile));
+        videos.push(...loaded.map(v => ({ ...v, year: y })));
+      } catch (error) {
+        logger.warn(`Failed to search year ${y}:`, error);
+      }
+    }
+
+    const { ranked, terms, matchers, allTerms } = rankVideos(corpusFor(videos, language), query, searchIn);
+    const withEvidence = (r: (typeof ranked)[number]) => ({
+      video: r.video as WWDCVideo & { year: string },
+      matches: findEvidence(r.video, matchers, searchIn, language),
+      coverage: { covered: r.covered, total: r.total },
+    });
+
+    if (useJev) {
+      // A failure propagates to the catch below as an error result, never an unranked fallback.
+      const candidates = ranked.slice(0, effectiveLimit).map(withEvidence);
+      const rows: JevRow[] = candidates.map(r => ({
+        title: r.video.title,
+        url: r.video.url,
+        topics: r.video.topics.join(', '),
+        evidence: r.matches[0]?.context,
+      }));
+      const jev = await selectWithJev(query, rows, { maxResults, source: 'wwdc' });
+      const selected = jev.selected.map(s => ({ ...candidates[s.index], score: s.score }));
+      return formatSearchResults(selected, query, searchIn, jev.noStrongMatch, { scored: jev.scored, matching: ranked.length }, {
+        weakMatch: jev.weakMatch,
+        usage: formatJevUsage(jev),
+      });
+    }
+
+    const top = ranked.slice(0, effectiveLimit).map(withEvidence);
+    return formatSearchResults(top, query, searchIn, false, undefined, {
+      note: ranked.length > 0 && allTerms === 0
+        ? `No video contains every term; results match some of: ${terms.join(', ')}.`
+        : undefined,
+    });
 
   } catch (error) {
     logger.error('Failed to search WWDC content:', error);
@@ -540,12 +660,16 @@ function formatSearchResults(
     video: WWDCVideo & { year: string };
     matches: Array<{ type: 'transcript' | 'code'; context: string; timestamp?: string }>;
     score?: number;
+    // relevance route only: query terms found in this video
+    coverage?: { covered: number; total: number };
   }>,
   query: string,
   searchIn: string,
   noStrongMatch: boolean = false,
   // scored = rows Jev actually scored (after its cut); matching = every video the scan matched
   jevCounts?: { scored: number; matching: number },
+  // relevance route only: extra header lines (classic never passes it, so its output is unchanged)
+  extras?: { weakMatch?: boolean; usage?: string; note?: string },
 ): string {
   if (results.length === 0) {
     return `No ${searchIn === 'code' ? 'code' : searchIn === 'transcript' ? 'transcript' : 'content'} found containing "${query}".`;
@@ -555,19 +679,31 @@ function formatSearchResults(
   content += `**Search Query:** "${query}"\n`;
   content += `**Search Scope:** ${searchIn === 'code' ? 'Code' : searchIn === 'transcript' ? 'Transcript' : 'All Content'}\n`;
   content += `**Found ${results.length} related videos**\n\n`;
+  if (extras?.note) {
+    content += `${extras.note}\n\n`;
+  }
   if (jevCounts) {
     const { scored, matching } = jevCounts;
     content += matching > scored
       ? `Selected ${results.length} of ${scored} scored (of ${matching} matching) by relevance (Jev)\n\n`
       : `Selected ${results.length} of ${scored} candidates by relevance (Jev)\n\n`;
   }
+  if (extras?.usage) {
+    content += `${extras.usage}\n\n`;
+  }
   if (noStrongMatch) {
     content += `> **No strong match:** no video scored above the relevance threshold; the best score is ${results[0].score?.toFixed(2)}. Treat the result below as a weak guess.\n\n`;
+  }
+  if (extras?.weakMatch) {
+    content += `> **Weak match:** the best score is ${results[0].score?.toFixed(2)} (below ${JEV_CONFIG.WEAK_MATCH.toFixed(2)}). These results are related to the query, not a confident answer; try shorter identifier-level queries.\n\n`;
   }
 
   results.forEach(result => {
     content += `## [${result.video.title}](${result.video.url})\n`;
     content += `*WWDC${result.video.year} | ${result.matches.length} matches`;
+    if (result.coverage && result.coverage.covered < result.coverage.total) {
+      content += ` | matches ${result.coverage.covered} of ${result.coverage.total} terms`;
+    }
     if (result.score !== undefined) {
       content += ` | relevance score ${result.score.toFixed(2)}`;
     }

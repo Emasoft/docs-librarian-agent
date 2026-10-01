@@ -1,5 +1,29 @@
 import type { SearchResult } from './search-result-parser.js';
+import { memberParent } from './search-order.js';
+import { JEV_CONFIG } from '../utils/constants.js';
+import type { Ranking } from '../utils/ranking.js';
 import { logger } from '../utils/logger.js';
+
+export type SearchLayout = 'grouped' | 'flat' | 'members';
+
+export interface FormatOptions {
+  /** classic: the original output (grouped by type, pre-relevance header); relevance: candidates/usage/banners. */
+  ranking?: Ranking;
+  /** grouped = by type; flat = score order; members = types first, then "Members of X (N)" groups. Default grouped. */
+  layout?: SearchLayout;
+  noStrongMatch?: boolean;
+  weakMatch?: boolean;
+  /** Candidates Jev scored; present only when selection ran (or was skipped by maxResults 1, see selectedNote). */
+  scored?: number;
+  /** Replaces the "Selected N of M candidates by relevance (Jev)" line. */
+  selectedNote?: string;
+  /** formatJevUsage line (relevance route). */
+  usage?: string;
+  /** Pool summary printed after the results (relevance route). */
+  poolLine?: string;
+  /** Non-fatal expansion failures, each named in the output. */
+  incomplete?: string[];
+}
 
 /**
  * Formats search results for display
@@ -9,23 +33,33 @@ export function formatSearchResults(
   query: string,
   filterType: string,
   searchUrl: string,
-  noStrongMatch: boolean = false,
-  scored?: number,
+  opts: FormatOptions = {},
 ): string {
+  const { ranking = 'classic', layout = 'grouped', noStrongMatch = false, scored } = opts;
+  const relevance = ranking === 'relevance';
   let content = '';
 
   // Add header
   content += '# Apple Documentation Search Results\n\n';
   content += `**Query:** "${query}"\n`;
   content += `**Filter:** ${filterType}\n`;
-  content += `**Results found:** ${results.length}\n\n`;
+  content += relevance && scored !== undefined
+    ? `**Results found:** ${scored} candidates (${results.length} selected)\n\n`
+    : `**Results found:** ${results.length}\n\n`;
   if (scored !== undefined) {
-    content += `Selected ${results.length} of ${scored} candidates by relevance (Jev)\n\n`;
+    content += `${opts.selectedNote ?? `Selected ${results.length} of ${scored} candidates by relevance (Jev)`}\n\n`;
+  }
+  if (opts.usage) {
+    content += `${opts.usage}\n\n`;
+  }
+  for (const failure of opts.incomplete ?? []) {
+    content += `> Expansion incomplete: ${failure}\n\n`;
   }
   if (noStrongMatch) {
-    // The pinned direct #1 comes first and may score below the best pick, so report the maximum.
+    content += relevance ? formatNoStrongMatch(results) : formatClassicNoStrongMatch(results);
+  } else if (opts.weakMatch) {
     const best = Math.max(...results.map(r => r.score ?? 0));
-    content += `> **No strong match:** no result scored above the relevance threshold; the best score is ${best.toFixed(2)}. Treat the results below as weak guesses.\n\n`;
+    content += `> **Weak match:** the best score is ${best.toFixed(2)} (below ${JEV_CONFIG.WEAK_MATCH.toFixed(2)}). These results are related to the query, not a confident answer; try shorter identifier-level queries.\n\n`;
   }
 
   // Check if query might be video-related
@@ -39,11 +73,13 @@ export function formatSearchResults(
     return content;
   }
 
-  if (scored !== undefined) {
+  if (layout === 'flat') {
     // Jev selection: one flat list (pinned top result first, then score order); the type stays inline per result.
     results.forEach((result, i) => {
       content += formatSingleResult(result, i + 1);
     });
+  } else if (layout === 'members') {
+    content += formatMemberGroups(results);
   } else {
     // Group results by type
     const groupedResults = groupResultsByType(results);
@@ -54,9 +90,49 @@ export function formatSearchResults(
     });
   }
 
+  if (opts.poolLine) {
+    content += `${opts.poolLine}\n\n`;
+  }
+
   // Add footer
   content += formatSearchFooter(searchUrl);
 
+  return content;
+}
+
+// Classic route text, kept byte-identical to the pre-relevance-route output (golden files in tests/fixtures/golden).
+function formatClassicNoStrongMatch(results: SearchResult[]): string {
+  return `> **No strong match:** no result scored above the relevance threshold; the best score is ${results[0]?.score?.toFixed(2)}. Treat the result below as a weak guess.\n\n`;
+}
+
+function formatNoStrongMatch(results: SearchResult[]): string {
+  // The pinned direct #1 comes first and may score below the Jev best pick, so report the maximum.
+  const best = Math.max(...results.map(r => r.score ?? 0));
+  const entries = results.length > 1
+    ? "The first entry is the top search result (pinned); the second is Jev's best guess. Treat both as weak guesses."
+    : "The only entry is both the top search result and Jev's best guess. Treat it as a weak guess.";
+  return `> **No strong match:** no result scored above ${JEV_CONFIG.NO_STRONG_MATCH.toFixed(2)}; the best score is ${best.toFixed(2)}. ${entries}\n\n`;
+}
+
+/** Non-members in order, then one "Members of <Type> (N)" section per type, numbering continuing through the list. */
+function formatMemberGroups(results: SearchResult[]): string {
+  const counts = new Map<string, number>();
+  results.forEach(r => {
+    const parent = memberParent(r);
+    if (parent !== undefined) {
+      counts.set(parent, (counts.get(parent) ?? 0) + 1);
+    }
+  });
+  let content = '';
+  let current: string | undefined;
+  results.forEach((result, i) => {
+    const parent = memberParent(result);
+    if (parent !== undefined && parent !== current) {
+      content += `## Members of ${parent} (${counts.get(parent)})\n\n`;
+    }
+    current = parent;
+    content += formatSingleResult(result, i + 1);
+  });
   return content;
 }
 
@@ -155,6 +231,9 @@ function formatSingleResult(result: SearchResult, index: number): string {
   if (result.score !== undefined) {
     content += `**Relevance score:** ${result.score.toFixed(2)}\n`;
   }
+  if (result.origin) {
+    content += `**Found via:** ${result.origin}\n`;
+  }
 
   // Add description
   if (result.description) {
@@ -221,11 +300,10 @@ export function formatSearchResultsResponse(
   query: string,
   searchUrl: string,
   filterType: string = 'all',
-  noStrongMatch: boolean = false,
-  scored?: number,
+  opts: FormatOptions = {},
 ): { content: Array<{ type: string; text: string }> } {
   try {
-    const formattedContent = formatSearchResults(results, query, filterType, searchUrl, noStrongMatch, scored);
+    const formattedContent = formatSearchResults(results, query, filterType, searchUrl, opts);
 
     return {
       content: [{

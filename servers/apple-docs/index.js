@@ -2229,20 +2229,20 @@ var require_resolve = __commonJS({
       return false;
     }
     function countKeys(schema) {
-      let count = 0;
+      let count2 = 0;
       for (const key in schema) {
         if (key === "$ref")
           return Infinity;
-        count++;
+        count2++;
         if (SIMPLE_INLINED.has(key))
           continue;
         if (typeof schema[key] == "object") {
-          (0, util_1.eachItem)(schema[key], (sch) => count += countKeys(sch));
+          (0, util_1.eachItem)(schema[key], (sch) => count2 += countKeys(sch));
         }
-        if (count === Infinity)
+        if (count2 === Infinity)
           return Infinity;
       }
-      return count;
+      return count2;
     }
     function getFullPath(resolver, id = "", normalize) {
       if (normalize !== false)
@@ -5724,8 +5724,8 @@ var require_contains = __commonJS({
         cxt.result(valid, () => cxt.reset());
         function validateItemsWithCount() {
           const schValid = gen.name("_valid");
-          const count = gen.let("count", 0);
-          validateItems(schValid, () => gen.if(schValid, () => checkLimits(count)));
+          const count2 = gen.let("count", 0);
+          validateItems(schValid, () => gen.if(schValid, () => checkLimits(count2)));
         }
         function validateItems(_valid, block) {
           gen.forRange("i", 0, len, (i) => {
@@ -5738,16 +5738,16 @@ var require_contains = __commonJS({
             block();
           });
         }
-        function checkLimits(count) {
-          gen.code((0, codegen_1._)`${count}++`);
+        function checkLimits(count2) {
+          gen.code((0, codegen_1._)`${count2}++`);
           if (max === void 0) {
-            gen.if((0, codegen_1._)`${count} >= ${min}`, () => gen.assign(valid, true).break());
+            gen.if((0, codegen_1._)`${count2} >= ${min}`, () => gen.assign(valid, true).break());
           } else {
-            gen.if((0, codegen_1._)`${count} > ${max}`, () => gen.assign(valid, false).break());
+            gen.if((0, codegen_1._)`${count2} > ${max}`, () => gen.assign(valid, false).break());
             if (min === 1)
               gen.assign(valid, true);
             else
-              gen.if((0, codegen_1._)`${count} >= ${min}`, () => gen.assign(valid, true));
+              gen.if((0, codegen_1._)`${count2} >= ${min}`, () => gen.assign(valid, true));
           }
         }
       }
@@ -6571,7 +6571,7 @@ var require_discriminator = __commonJS({
     var util_1 = require_util();
     var error62 = {
       message: ({ params: { discrError, tagName } }) => discrError === types_1.DiscrError.Tag ? `tag "${tagName}" must be string` : `value of tag "${tagName}" must be in oneOf`,
-      params: ({ params: { discrError, tag, tagName } }) => (0, codegen_1._)`{error: ${discrError}, tag: ${tagName}, tagValue: ${tag}}`
+      params: ({ params: { discrError, tag: tag2, tagName } }) => (0, codegen_1._)`{error: ${discrError}, tag: ${tagName}, tagValue: ${tag2}}`
     };
     var def = {
       keyword: "discriminator",
@@ -6592,18 +6592,18 @@ var require_discriminator = __commonJS({
         if (!oneOf)
           throw new Error("discriminator: requires oneOf keyword");
         const valid = gen.let("valid", false);
-        const tag = gen.const("tag", (0, codegen_1._)`${data2}${(0, codegen_1.getProperty)(tagName)}`);
-        gen.if((0, codegen_1._)`typeof ${tag} == "string"`, () => validateMapping(), () => cxt.error(false, { discrError: types_1.DiscrError.Tag, tag, tagName }));
+        const tag2 = gen.const("tag", (0, codegen_1._)`${data2}${(0, codegen_1.getProperty)(tagName)}`);
+        gen.if((0, codegen_1._)`typeof ${tag2} == "string"`, () => validateMapping(), () => cxt.error(false, { discrError: types_1.DiscrError.Tag, tag: tag2, tagName }));
         cxt.ok(valid);
         function validateMapping() {
           const mapping = getMapping();
           gen.if(false);
           for (const tagValue in mapping) {
-            gen.elseIf((0, codegen_1._)`${tag} === ${tagValue}`);
+            gen.elseIf((0, codegen_1._)`${tag2} === ${tagValue}`);
             gen.assign(valid, applyTagSchema(mapping[tagValue]));
           }
           gen.else();
-          cxt.error(false, { discrError: types_1.DiscrError.Mapping, tag, tagName });
+          cxt.error(false, { discrError: types_1.DiscrError.Mapping, tag: tag2, tagName });
           gen.endIf();
         }
         function applyTagSchema(schemaProp) {
@@ -7208,77 +7208,8 @@ var require_dist = __commonJS({
   }
 });
 
-// src/utils/logger.ts
-var Logger, logger;
-var init_logger = __esm({
-  "src/utils/logger.ts"() {
-    "use strict";
-    Logger = class {
-      enabled = process.env.MCP_DEBUG === "true";
-      level = "info" /* INFO */;
-      /**
-       * Log debug message
-       */
-      debug(message, ...args) {
-        if (this.enabled && this.shouldLog("debug" /* DEBUG */)) {
-          console.error(`[DEBUG] ${message}`, ...args);
-        }
-      }
-      /**
-       * Log info message
-       */
-      info(message, ...args) {
-        if (this.enabled && this.shouldLog("info" /* INFO */)) {
-          console.error(`[INFO] ${message}`, ...args);
-        }
-      }
-      /**
-       * Log warning message
-       */
-      warn(message, ...args) {
-        if (this.shouldLog("warn" /* WARN */)) {
-          console.warn(`[WARN] ${message}`, ...args);
-        }
-      }
-      /**
-       * Log error message
-       */
-      error(message, error62) {
-        if (this.shouldLog("error" /* ERROR */)) {
-          console.error(`[ERROR] ${message}`);
-          if (error62) {
-            console.error(error62);
-          }
-        }
-      }
-      /**
-       * Check if should log based on level
-       */
-      shouldLog(level) {
-        const levels = ["debug" /* DEBUG */, "info" /* INFO */, "warn" /* WARN */, "error" /* ERROR */];
-        const currentLevelIndex = levels.indexOf(this.level);
-        const messageLevelIndex = levels.indexOf(level);
-        return messageLevelIndex >= currentLevelIndex;
-      }
-      /**
-       * Set log level
-       */
-      setLevel(level) {
-        this.level = level;
-      }
-      /**
-       * Turn debug/info output on or off
-       */
-      setEnabled(enabled) {
-        this.enabled = enabled;
-      }
-    };
-    logger = new Logger();
-  }
-});
-
 // src/utils/constants.ts
-var API_LIMITS, SEARCH_DEPTH_LIMITS, CACHE_TTL, CACHE_SIZE, JEV_CONFIG, WIDE_RECALL_CONFIG, SAFARI_USER_AGENTS, SAFARI_USER_AGENT_CATEGORIES, REQUEST_CONFIG, STDIN_EOF_BACKSTOP_MS, RATE_LIMIT, PROCESSING_LIMITS, APPLE_URLS, WWDC_CONFIG, WWDC_DATA, ERROR_MESSAGES;
+var API_LIMITS, SEARCH_DEPTH_LIMITS, CACHE_TTL, CACHE_SIZE, JEV_CONFIG, RANKING_CONFIG, WIDE_RECALL_CONFIG, SAFARI_USER_AGENTS, SAFARI_USER_AGENT_CATEGORIES, REQUEST_CONFIG, STDIN_EOF_BACKSTOP_MS, RATE_LIMIT, PROCESSING_LIMITS, APPLE_URLS, WWDC_CONFIG, WWDC_DATA, ERROR_MESSAGES;
 var init_constants = __esm({
   "src/utils/constants.ts"() {
     "use strict";
@@ -7389,6 +7320,11 @@ var init_constants = __esm({
       // best score below this (but not NO_STRONG_MATCH): results are labelled weak (eval: Apple noise 0.28-0.41, lowest kept target 0.55)
       DEFAULT_PRICE_PER_MTOK: 0.042
       // USD per million input tokens (jgrep default); used only when the provider reports no cost
+    };
+    RANKING_CONFIG = {
+      DEFAULT_DOCS: "classic",
+      DEFAULT_WWDC: "classic",
+      ENV: "APPLE_DOCS_MCP_RANKING"
     };
     WIDE_RECALL_CONFIG = {
       DEADLINE_MS: 12e4,
@@ -7820,6 +7756,75 @@ var init_error = __esm({
         this.suggestions = init.suggestions;
       }
     };
+  }
+});
+
+// src/utils/logger.ts
+var Logger, logger;
+var init_logger = __esm({
+  "src/utils/logger.ts"() {
+    "use strict";
+    Logger = class {
+      enabled = process.env.MCP_DEBUG === "true";
+      level = "info" /* INFO */;
+      /**
+       * Log debug message
+       */
+      debug(message, ...args) {
+        if (this.enabled && this.shouldLog("debug" /* DEBUG */)) {
+          console.error(`[DEBUG] ${message}`, ...args);
+        }
+      }
+      /**
+       * Log info message
+       */
+      info(message, ...args) {
+        if (this.enabled && this.shouldLog("info" /* INFO */)) {
+          console.error(`[INFO] ${message}`, ...args);
+        }
+      }
+      /**
+       * Log warning message
+       */
+      warn(message, ...args) {
+        if (this.shouldLog("warn" /* WARN */)) {
+          console.warn(`[WARN] ${message}`, ...args);
+        }
+      }
+      /**
+       * Log error message
+       */
+      error(message, error62) {
+        if (this.shouldLog("error" /* ERROR */)) {
+          console.error(`[ERROR] ${message}`);
+          if (error62) {
+            console.error(error62);
+          }
+        }
+      }
+      /**
+       * Check if should log based on level
+       */
+      shouldLog(level) {
+        const levels = ["debug" /* DEBUG */, "info" /* INFO */, "warn" /* WARN */, "error" /* ERROR */];
+        const currentLevelIndex = levels.indexOf(this.level);
+        const messageLevelIndex = levels.indexOf(level);
+        return messageLevelIndex >= currentLevelIndex;
+      }
+      /**
+       * Set log level
+       */
+      setLevel(level) {
+        this.level = level;
+      }
+      /**
+       * Turn debug/info output on or off
+       */
+      setEnabled(enabled) {
+        this.enabled = enabled;
+      }
+    };
+    logger = new Logger();
   }
 });
 
@@ -9511,18 +9516,18 @@ var init_http_client = __esm({
 `;
         if (Object.keys(stats.requestsByStatus).length > 0) {
           report += "## Response Status Codes\n\n";
-          Object.entries(stats.requestsByStatus).sort(([a], [b]) => parseInt(a) - parseInt(b)).forEach(([status, count]) => {
-            const percentage = (count / stats.totalRequests * 100).toFixed(1);
-            report += `- **${status}:** ${count} requests (${percentage}%)
+          Object.entries(stats.requestsByStatus).sort(([a], [b]) => parseInt(a) - parseInt(b)).forEach(([status, count2]) => {
+            const percentage = (count2 / stats.totalRequests * 100).toFixed(1);
+            report += `- **${status}:** ${count2} requests (${percentage}%)
 `;
           });
           report += "\n";
         }
         if (Object.keys(stats.requestsByDomain).length > 0) {
           report += "## Requests by Domain\n\n";
-          Object.entries(stats.requestsByDomain).sort(([, a], [, b]) => b - a).forEach(([domain2, count]) => {
-            const percentage = (count / stats.totalRequests * 100).toFixed(1);
-            report += `- **${domain2}:** ${count} requests (${percentage}%)
+          Object.entries(stats.requestsByDomain).sort(([, a], [, b]) => b - a).forEach(([domain2, count2]) => {
+            const percentage = (count2 / stats.totalRequests * 100).toFixed(1);
+            report += `- **${domain2}:** ${count2} requests (${percentage}%)
 `;
           });
           report += "\n";
@@ -9696,7 +9701,7 @@ function formatTechnologiesList(groups) {
       if (tech.languages.length > 0) {
         metadata.push(`Languages: ${tech.languages.join(", ")}`);
       }
-      const nonBetaTags = tech.tags.filter((tag) => tag !== "Beta");
+      const nonBetaTags = tech.tags.filter((tag2) => tag2 !== "Beta");
       if (nonBetaTags.length > 0) {
         metadata.push(`Categories: ${nonBetaTags.join(", ")}`);
       }
@@ -11125,7 +11130,7 @@ var require_parse = __commonJS({
     }
     exports.parse = parse10;
     function parseSelector(subselects2, selector, selectorIndex) {
-      var tokens = [];
+      var tokens2 = [];
       function getName2(offset) {
         var match = selector.slice(selectorIndex + offset).match(reName);
         if (!match) {
@@ -11164,20 +11169,20 @@ var require_parse = __commonJS({
         return (slashCount & 1) === 1;
       }
       function ensureNotTraversal() {
-        if (tokens.length > 0 && isTraversal3(tokens[tokens.length - 1])) {
+        if (tokens2.length > 0 && isTraversal3(tokens2[tokens2.length - 1])) {
           throw new Error("Did not expect successive traversals.");
         }
       }
       function addTraversal(type) {
-        if (tokens.length > 0 && tokens[tokens.length - 1].type === types_1.SelectorType.Descendant) {
-          tokens[tokens.length - 1].type = type;
+        if (tokens2.length > 0 && tokens2[tokens2.length - 1].type === types_1.SelectorType.Descendant) {
+          tokens2[tokens2.length - 1].type = type;
           return;
         }
         ensureNotTraversal();
-        tokens.push({ type });
+        tokens2.push({ type });
       }
       function addSpecialAttribute(name, action2) {
-        tokens.push({
+        tokens2.push({
           type: types_1.SelectorType.Attribute,
           name,
           action: action2,
@@ -11187,13 +11192,13 @@ var require_parse = __commonJS({
         });
       }
       function finalizeSubselector() {
-        if (tokens.length && tokens[tokens.length - 1].type === types_1.SelectorType.Descendant) {
-          tokens.pop();
+        if (tokens2.length && tokens2[tokens2.length - 1].type === types_1.SelectorType.Descendant) {
+          tokens2.pop();
         }
-        if (tokens.length === 0) {
+        if (tokens2.length === 0) {
           throw new Error("Empty sub-selector");
         }
-        subselects2.push(tokens);
+        subselects2.push(tokens2);
       }
       stripWhitespace(0);
       if (selector.length === selectorIndex) {
@@ -11208,9 +11213,9 @@ var require_parse = __commonJS({
           case 10:
           case 12:
           case 13: {
-            if (tokens.length === 0 || tokens[0].type !== types_1.SelectorType.Descendant) {
+            if (tokens2.length === 0 || tokens2[0].type !== types_1.SelectorType.Descendant) {
               ensureNotTraversal();
-              tokens.push({ type: types_1.SelectorType.Descendant });
+              tokens2.push({ type: types_1.SelectorType.Descendant });
             }
             stripWhitespace(1);
             break;
@@ -11317,12 +11322,12 @@ var require_parse = __commonJS({
               namespace,
               ignoreCase
             };
-            tokens.push(attributeSelector);
+            tokens2.push(attributeSelector);
             break;
           }
           case 58: {
             if (selector.charCodeAt(selectorIndex + 1) === 58) {
-              tokens.push({
+              tokens2.push({
                 type: types_1.SelectorType.PseudoElement,
                 name: getName2(2).toLowerCase(),
                 data: selector.charCodeAt(selectorIndex) === 40 ? readValueWithParenthesis() : null
@@ -11353,12 +11358,12 @@ var require_parse = __commonJS({
                 data2 = unescapeCSS(data2);
               }
             }
-            tokens.push({ type: types_1.SelectorType.Pseudo, name: name_2, data: data2 });
+            tokens2.push({ type: types_1.SelectorType.Pseudo, name: name_2, data: data2 });
             break;
           }
           case 44: {
             finalizeSubselector();
-            tokens = [];
+            tokens2 = [];
             stripWhitespace(1);
             break;
           }
@@ -11369,7 +11374,7 @@ var require_parse = __commonJS({
                 throw new Error("Comment was not terminated");
               }
               selectorIndex = endIndex + 2;
-              if (tokens.length === 0) {
+              if (tokens2.length === 0) {
                 stripWhitespace(0);
               }
               break;
@@ -11400,7 +11405,7 @@ var require_parse = __commonJS({
                 name_3 = getName2(1);
               }
             }
-            tokens.push(name_3 === "*" ? { type: types_1.SelectorType.Universal, namespace } : { type: types_1.SelectorType.Tag, name: name_3, namespace });
+            tokens2.push(name_3 === "*" ? { type: types_1.SelectorType.Universal, namespace } : { type: types_1.SelectorType.Tag, name: name_3, namespace });
           }
         }
       }
@@ -12536,14 +12541,14 @@ function codePointLength(str) {
   const units = str.length;
   if (!highSurrogate.test(str))
     return units;
-  let count = units;
+  let count2 = units;
   for (let i = 0; i < units - 1; i++) {
     if ((str.charCodeAt(i) & 64512) === 55296 && (str.charCodeAt(i + 1) & 64512) === 56320) {
-      count--;
+      count2--;
       i++;
     }
   }
-  return count;
+  return count2;
 }
 function getLengthableOrigin(input2) {
   if (Array.isArray(input2))
@@ -16898,8 +16903,8 @@ function az_default() {
 }
 
 // node_modules/.pnpm/zod@4.6.5/node_modules/zod/v4/locales/be.js
-function getBelarusianPlural(count, one, few, many) {
-  const absCount = Math.abs(count);
+function getBelarusianPlural(count2, one, few, many) {
+  const absCount = Math.abs(count2);
   const lastDigit = absCount % 10;
   const lastTwoDigits = absCount % 100;
   if (lastTwoDigits >= 11 && lastTwoDigits <= 19) {
@@ -19546,8 +19551,8 @@ function hu_default() {
 }
 
 // node_modules/.pnpm/zod@4.6.5/node_modules/zod/v4/locales/hy.js
-function getArmenianPlural(count, one, many) {
-  return Math.abs(count) === 1 ? one : many;
+function getArmenianPlural(count2, one, many) {
+  return Math.abs(count2) === 1 ? one : many;
 }
 function withDefiniteArticle(word) {
   if (!word)
@@ -22285,8 +22290,8 @@ function ro_default() {
 }
 
 // node_modules/.pnpm/zod@4.6.5/node_modules/zod/v4/locales/ru.js
-function getRussianPlural(count, one, few, many) {
-  const absCount = Math.abs(count);
+function getRussianPlural(count2, one, few, many) {
+  const absCount = Math.abs(count2);
   const lastDigit = absCount % 10;
   const lastTwoDigits = absCount % 100;
   if (lastTwoDigits >= 11 && lastTwoDigits <= 19) {
@@ -33432,7 +33437,7 @@ var Protocol = class {
           }
         };
       }
-      const cancel = (reason) => {
+      const cancel = (reason2) => {
         this._responseHandlers.delete(messageId);
         this._progressHandlers.delete(messageId);
         this._cleanupTimeout(messageId);
@@ -33441,10 +33446,10 @@ var Protocol = class {
           method: "notifications/cancelled",
           params: {
             requestId: messageId,
-            reason: String(reason)
+            reason: String(reason2)
           }
         }, { relatedRequestId, resumptionToken, onresumptiontoken }).catch((error63) => this._onerror(new Error(`Failed to send cancellation: ${error63}`)));
-        const error62 = reason instanceof McpError ? reason : new McpError(ErrorCode.RequestTimeout, String(reason));
+        const error62 = reason2 instanceof McpError ? reason2 : new McpError(ErrorCode.RequestTimeout, String(reason2));
         reject(error62);
       };
       this._responseHandlers.set(messageId, (response) => {
@@ -34612,26 +34617,357 @@ var StdioServerTransport = class {
   }
 };
 
+// src/tools/search-expand.ts
+init_cache();
+init_constants();
+init_http_client();
+
+// src/utils/url-converter.ts
+function convertToJsonApiUrl(webUrl) {
+  try {
+    if (webUrl.endsWith("/")) {
+      webUrl = webUrl.slice(0, -1);
+    }
+    const urlObj = new URL(webUrl);
+    if (urlObj.hostname !== "developer.apple.com") {
+      return null;
+    }
+    const designJsonUrl = convertToDesignJsonApiUrl(webUrl);
+    if (designJsonUrl) {
+      return designJsonUrl;
+    }
+    let path4 = urlObj.pathname;
+    if (path4.includes("/documentation/")) {
+      path4 = path4.replace("/documentation/", "");
+      return `https://developer.apple.com/tutorials/data/documentation/${path4}.json`;
+    }
+    if (path4.includes("/tutorials/")) {
+      const tutorialPath = path4.replace("/tutorials/", "");
+      return `https://developer.apple.com/tutorials/data/${tutorialPath}.json`;
+    }
+    return webUrl;
+  } catch {
+    return null;
+  }
+}
+function convertToDesignJsonApiUrl(webUrl) {
+  try {
+    const urlObj = new URL(webUrl);
+    if (urlObj.hostname !== "developer.apple.com") {
+      return null;
+    }
+    let path4 = urlObj.pathname;
+    if (path4.endsWith("/")) {
+      path4 = path4.slice(0, -1);
+    }
+    if (path4 !== "/design/human-interface-guidelines" && !path4.startsWith("/design/human-interface-guidelines/")) {
+      return null;
+    }
+    const designPath = path4.replace("/design/", "");
+    return `https://developer.apple.com/tutorials/data/design/${designPath}.json`;
+  } catch {
+    return null;
+  }
+}
+function isValidAppleDeveloperUrl(url2) {
+  try {
+    const urlObj = new URL(url2);
+    return urlObj.hostname === "developer.apple.com";
+  } catch {
+    return false;
+  }
+}
+function isAppleDesignUrl(url2) {
+  try {
+    const urlObj = new URL(url2);
+    return urlObj.hostname === "developer.apple.com" && (urlObj.pathname === "/design" || urlObj.pathname.startsWith("/design/"));
+  } catch {
+    return false;
+  }
+}
+
+// src/tools/search-result-parser.ts
+var KIND_TO_TYPE = {
+  symbol: "documentation",
+  article: "documentation-article",
+  tutorial: "documentation-tutorial",
+  collectionGroup: "guide",
+  collection: "guide",
+  sampleCode: "sample-code"
+};
+function parseSearchResult(item, filterType) {
+  const metadata = item.value?.metadata;
+  if (!metadata?.permalink || !metadata.title) {
+    return null;
+  }
+  const kind = metadata.kind ?? "symbol";
+  if (filterType === "documentation" && kind === "sampleCode") {
+    return null;
+  }
+  const type = KIND_TO_TYPE[kind] ?? "documentation";
+  const hierarchy = metadata.hierarchy?.split(">").map((part) => part.trim()).filter(Boolean);
+  const framework = hierarchy?.[0] || void 0;
+  const description = metadata.description ?? item.excerpt ?? "";
+  const beta = /\bBeta\b/.test(metadata.title) || /\bBeta\b/.test(description);
+  return {
+    title: metadata.title,
+    url: metadata.permalink,
+    type,
+    description,
+    framework,
+    beta,
+    hierarchy
+  };
+}
+
+// src/tools/search-expand.ts
+var SITE = "https://developer.apple.com";
+var FILLER = new Set(
+  "a an the and or of to in on for with how what is are be my your using use into from at by about all apple docs documentation show me find get do automatically ios macos app apps api apis".split(" ")
+);
+var MAX_IDENTIFIERS = 3;
+var RELATED_SECTIONS = /* @__PURE__ */ new Set(["inheritedBy", "conformingTypes", "inheritsFrom"]);
+var trimToken = (token) => token.replace(/^["'`]+|[,.;?!"'`]+$/g, "");
+var isFiller = (token) => FILLER.has(token.toLowerCase());
+var isIdentifier = (token) => !isFiller(token) && /.[A-Z]|\d|[(:.@]/.test(token);
+function deriveSubQueries(query) {
+  const tokens2 = query.split(/\s+/).map(trimToken).filter(Boolean);
+  const identifiers = tokens2.filter(isIdentifier).slice(0, MAX_IDENTIFIERS);
+  const words = tokens2.filter((t) => !isIdentifier(t) && !isFiller(t));
+  const bigrams = words.slice(1).map((w, i) => `${words[i]} ${w}`);
+  const seen = /* @__PURE__ */ new Set([query.trim().toLowerCase()]);
+  const out = [];
+  for (const candidate of [...identifiers, words.join(" "), ...bigrams]) {
+    if (candidate && !seen.has(candidate.toLowerCase())) {
+      seen.add(candidate.toLowerCase());
+      out.push(candidate);
+    }
+  }
+  return out.slice(0, WIDE_RECALL_CONFIG.MAX_SUBQUERIES);
+}
+var urlKey = (url2) => url2.toLowerCase().replace(/[?#].*$/, "").replace(/\/+$/, "");
+function docDepth(url2) {
+  try {
+    const segments = new URL(url2).pathname.split("/").filter(Boolean);
+    return segments[0] === "documentation" ? segments.length - 1 : 0;
+  } catch {
+    return 0;
+  }
+}
+function parentUrl(url2) {
+  if (docDepth(url2) < 2) {
+    return void 0;
+  }
+  return url2.replace(/[?#].*$/, "").replace(/\/+$/, "").replace(/\/[^/]*$/, "");
+}
+function mergeByUrl(lists, cap = WIDE_RECALL_CONFIG.MAX_CANDIDATES) {
+  const seen = /* @__PURE__ */ new Set();
+  const out = [];
+  for (const row of lists.flat()) {
+    const key = urlKey(row.url);
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(row);
+    }
+  }
+  return out.slice(0, cap);
+}
+var pageInfo = (json2, fallbackTitle, fallbackFramework) => ({
+  title: json2.metadata?.title ?? fallbackTitle,
+  framework: json2.metadata?.modules?.[0]?.name ?? fallbackFramework
+});
+function refToResult(ref, page, origin, section) {
+  if (!ref?.title || !ref.url?.startsWith("/documentation/")) {
+    return void 0;
+  }
+  const trail = [page.framework, page.title];
+  return {
+    title: ref.title,
+    url: SITE + ref.url,
+    type: KIND_TO_TYPE[ref.role ?? ""] ?? KIND_TO_TYPE[ref.kind ?? ""] ?? "documentation",
+    description: (ref.abstract ?? []).map((a) => a.text ?? a.code ?? "").join("").trim(),
+    framework: page.framework,
+    hierarchy: [...trail, ref.title].filter((p) => !!p),
+    origin,
+    // Apple's own grouping of the row ("Executing JavaScript") is a relevance signal Jev gets for free.
+    path: [...trail, section].filter(Boolean).join(" > ")
+  };
+}
+function childRows(json2, page, origin, onlySectionWith) {
+  const rows = [];
+  const refs = json2.references ?? {};
+  for (const section of json2.topicSections ?? []) {
+    const ids = section.identifiers ?? [];
+    if (onlySectionWith && !ids.some((id) => refs[id]?.url && urlKey(SITE + refs[id].url) === urlKey(onlySectionWith))) {
+      continue;
+    }
+    for (const id of ids) {
+      const row = refToResult(refs[id], page, origin, section.title);
+      if (row) {
+        rows.push(row);
+      }
+    }
+  }
+  return rows;
+}
+function relatedRows(json2, page) {
+  const rows = [];
+  for (const rel of json2.relationshipsSections ?? []) {
+    if (!rel.type || !RELATED_SECTIONS.has(rel.type)) {
+      continue;
+    }
+    for (const id of rel.identifiers ?? []) {
+      const row = refToResult(json2.references?.[id], page, `${rel.type} of ${page.title}`, rel.type);
+      if (row) {
+        rows.push(row);
+      }
+    }
+  }
+  return rows;
+}
+async function fetchPage(url2, signal) {
+  const apiUrl = convertToJsonApiUrl(url2);
+  if (!apiUrl) {
+    return void 0;
+  }
+  const hit = apiCache.get(apiUrl);
+  if (hit) {
+    return hit;
+  }
+  const json2 = await httpClient.getJson(apiUrl, { signal });
+  apiCache.set(apiUrl, json2);
+  return json2;
+}
+function pickTargets(hits, opts) {
+  const expandable = (h) => (h.type === "documentation" || h.type === "guide") && docDepth(h.url) >= 1;
+  const rest = hits.filter((h) => h !== opts.pinned && expandable(h));
+  const types = rest.filter((h) => docDepth(h.url) <= 2);
+  const members2 = rest.filter((h) => docDepth(h.url) > 2);
+  const first2 = opts.pinned && docDepth(opts.pinned.url) >= 1 ? [opts.pinned] : [];
+  return [...first2, ...types, ...members2].slice(0, opts.topK ?? WIDE_RECALL_CONFIG.EXPAND_TOP_K);
+}
+async function expandHierarchy(hits, opts = {}) {
+  const targets = pickTargets(hits, opts);
+  const track = opts.track ?? ((p) => p);
+  const failures = [];
+  const pages = /* @__PURE__ */ new Map();
+  const load2 = (url2, title) => {
+    const key = urlKey(url2);
+    let page = pages.get(key);
+    if (!page) {
+      page = track(fetchPage(url2, opts.signal)).catch((err) => {
+        if (!opts.signal?.aborted) {
+          failures.push(`"${title}" failed (${err instanceof Error ? err.message : String(err)})`);
+        }
+        return void 0;
+      });
+      pages.set(key, page);
+    }
+    return page;
+  };
+  const loaded = await Promise.all(targets.map(async (hit) => {
+    const parent2 = parentUrl(hit.url);
+    const [json2, parentJson] = await Promise.all([load2(hit.url, hit.title), parent2 ? load2(parent2, hit.title) : void 0]);
+    return { hit, parent: parent2, json: json2, parentJson };
+  }));
+  const children2 = [];
+  const siblings2 = [];
+  const related = [];
+  for (const { hit, parent: parent2, json: json2, parentJson } of loaded) {
+    if (json2) {
+      const page = pageInfo(json2, hit.title, hit.framework);
+      children2.push(...childRows(json2, page, `member of ${page.title}`));
+      related.push(...relatedRows(json2, page));
+    }
+    if (parent2 && parentJson) {
+      const page = pageInfo(parentJson, parent2.split("/").pop() ?? hit.title, hit.framework);
+      const atFramework = docDepth(parent2) < 2;
+      const rows = childRows(parentJson, page, `sibling of ${hit.title}`, atFramework ? hit.url : void 0);
+      siblings2.push(...rows.filter((r) => urlKey(r.url) !== urlKey(hit.url)));
+    }
+  }
+  return { rows: [...children2, ...siblings2, ...related], failures };
+}
+
+// src/tools/search-order.ts
+function memberParent(result) {
+  if (result.type !== "documentation" || docDepth(result.url) < 3) {
+    return void 0;
+  }
+  return result.hierarchy?.at(-2) ?? new URL(result.url).pathname.split("/").filter(Boolean).at(-2);
+}
+function orderMembersGrouped(results) {
+  const [top, ...rest] = results;
+  if (!top) {
+    return [];
+  }
+  const head = [{ ...top, pinned: true }, ...rest.filter((r) => memberParent(r) === void 0)];
+  const groups = /* @__PURE__ */ new Map();
+  for (const r of rest) {
+    const parent2 = memberParent(r);
+    if (parent2 !== void 0) {
+      groups.set(parent2, [...groups.get(parent2) ?? [], r]);
+    }
+  }
+  const rank = (parent2) => {
+    const at = head.findIndex((r) => r.title === parent2);
+    return at === -1 ? Infinity : at;
+  };
+  const ordered = [...groups].sort(([a], [b]) => rank(a) - rank(b));
+  return [...head, ...ordered.flatMap(([, members2]) => members2)];
+}
+var POOL_BREAKDOWN_SHOWN = 4;
+function formatPoolLine(pool) {
+  const counts = /* @__PURE__ */ new Map();
+  for (const r of pool) {
+    const origin = r.origin ?? "search";
+    counts.set(origin, (counts.get(origin) ?? 0) + 1);
+  }
+  const sorted = [...counts].sort((a, b) => b[1] - a[1]);
+  const shown = sorted.slice(0, POOL_BREAKDOWN_SHOWN).map(([origin, n]) => `${n} ${origin}`);
+  if (sorted.length > POOL_BREAKDOWN_SHOWN) {
+    shown.push(`${sorted.length - POOL_BREAKDOWN_SHOWN} more origins`);
+  }
+  return `Pool: ${pool.length} candidates (${shown.join(", ")}); raise maxResults or use select: false to see more`;
+}
+
 // src/tools/search-parser.ts
+init_constants();
 init_logger();
-function formatSearchResults(results, query, filterType, searchUrl, noStrongMatch = false, scored) {
+function formatSearchResults(results, query, filterType, searchUrl, opts = {}) {
+  const { ranking = "classic", layout = "grouped", noStrongMatch = false, scored } = opts;
+  const relevance = ranking === "relevance";
   let content = "";
   content += "# Apple Documentation Search Results\n\n";
   content += `**Query:** "${query}"
 `;
   content += `**Filter:** ${filterType}
 `;
-  content += `**Results found:** ${results.length}
+  content += relevance && scored !== void 0 ? `**Results found:** ${scored} candidates (${results.length} selected)
+
+` : `**Results found:** ${results.length}
 
 `;
   if (scored !== void 0) {
-    content += `Selected ${results.length} of ${scored} candidates by relevance (Jev)
+    content += `${opts.selectedNote ?? `Selected ${results.length} of ${scored} candidates by relevance (Jev)`}
+
+`;
+  }
+  if (opts.usage) {
+    content += `${opts.usage}
+
+`;
+  }
+  for (const failure2 of opts.incomplete ?? []) {
+    content += `> Expansion incomplete: ${failure2}
 
 `;
   }
   if (noStrongMatch) {
+    content += relevance ? formatNoStrongMatch(results) : formatClassicNoStrongMatch(results);
+  } else if (opts.weakMatch) {
     const best = Math.max(...results.map((r) => r.score ?? 0));
-    content += `> **No strong match:** no result scored above the relevance threshold; the best score is ${best.toFixed(2)}. Treat the results below as weak guesses.
+    content += `> **Weak match:** the best score is ${best.toFixed(2)} (below ${JEV_CONFIG.WEAK_MATCH.toFixed(2)}). These results are related to the query, not a confident answer; try shorter identifier-level queries.
 
 `;
   }
@@ -34643,17 +34979,58 @@ function formatSearchResults(results, query, filterType, searchUrl, noStrongMatc
     content += formatNoResultsMessage(query, filterType, searchUrl);
     return content;
   }
-  if (scored !== void 0) {
+  if (layout === "flat") {
     results.forEach((result, i) => {
       content += formatSingleResult(result, i + 1);
     });
+  } else if (layout === "members") {
+    content += formatMemberGroups(results);
   } else {
     const groupedResults = groupResultsByType(results);
     Object.entries(groupedResults).forEach(([type, typeResults]) => {
       content += formatResultGroup(type, typeResults);
     });
   }
+  if (opts.poolLine) {
+    content += `${opts.poolLine}
+
+`;
+  }
   content += formatSearchFooter(searchUrl);
+  return content;
+}
+function formatClassicNoStrongMatch(results) {
+  return `> **No strong match:** no result scored above the relevance threshold; the best score is ${results[0]?.score?.toFixed(2)}. Treat the result below as a weak guess.
+
+`;
+}
+function formatNoStrongMatch(results) {
+  const best = Math.max(...results.map((r) => r.score ?? 0));
+  const entries = results.length > 1 ? "The first entry is the top search result (pinned); the second is Jev's best guess. Treat both as weak guesses." : "The only entry is both the top search result and Jev's best guess. Treat it as a weak guess.";
+  return `> **No strong match:** no result scored above ${JEV_CONFIG.NO_STRONG_MATCH.toFixed(2)}; the best score is ${best.toFixed(2)}. ${entries}
+
+`;
+}
+function formatMemberGroups(results) {
+  const counts = /* @__PURE__ */ new Map();
+  results.forEach((r) => {
+    const parent2 = memberParent(r);
+    if (parent2 !== void 0) {
+      counts.set(parent2, (counts.get(parent2) ?? 0) + 1);
+    }
+  });
+  let content = "";
+  let current;
+  results.forEach((result, i) => {
+    const parent2 = memberParent(result);
+    if (parent2 !== void 0 && parent2 !== current) {
+      content += `## Members of ${parent2} (${counts.get(parent2)})
+
+`;
+    }
+    current = parent2;
+    content += formatSingleResult(result, i + 1);
+  });
   return content;
 }
 function formatNoResultsMessage(query, filterType, searchUrl) {
@@ -34727,6 +35104,10 @@ function formatSingleResult(result, index2) {
     content += `**Relevance score:** ${result.score.toFixed(2)}
 `;
   }
+  if (result.origin) {
+    content += `**Found via:** ${result.origin}
+`;
+  }
   if (result.description) {
     content += `**Description:** ${result.description}
 `;
@@ -34777,9 +35158,9 @@ This search covers documentation and samples, but not WWDC videos. For WWDC cont
   }
   return null;
 }
-function formatSearchResultsResponse(results, query, searchUrl, filterType = "all", noStrongMatch = false, scored) {
+function formatSearchResultsResponse(results, query, searchUrl, filterType = "all", opts = {}) {
   try {
-    const formattedContent = formatSearchResults(results, query, filterType, searchUrl, noStrongMatch, scored);
+    const formattedContent = formatSearchResults(results, query, filterType, searchUrl, opts);
     return {
       content: [{
         type: "text",
@@ -34803,40 +35184,6 @@ init_cache();
 init_error_handler();
 init_http_client();
 init_logger();
-
-// src/tools/search-result-parser.ts
-var KIND_TO_TYPE = {
-  symbol: "documentation",
-  article: "documentation-article",
-  tutorial: "documentation-tutorial",
-  collectionGroup: "guide",
-  collection: "guide",
-  sampleCode: "sample-code"
-};
-function parseSearchResult(item, filterType) {
-  const metadata = item.value?.metadata;
-  if (!metadata?.permalink || !metadata.title) {
-    return null;
-  }
-  const kind = metadata.kind ?? "symbol";
-  if (filterType === "documentation" && kind === "sampleCode") {
-    return null;
-  }
-  const type = KIND_TO_TYPE[kind] ?? "documentation";
-  const framework = metadata.hierarchy?.split(">")[0]?.trim() || void 0;
-  const description = metadata.description ?? item.excerpt ?? "";
-  const beta = /\bBeta\b/.test(metadata.title) || /\bBeta\b/.test(description);
-  return {
-    title: metadata.title,
-    url: metadata.permalink,
-    type,
-    description,
-    framework,
-    beta
-  };
-}
-
-// src/tools/apple-search-api.ts
 var SEARCH_API_URL = "https://devintserv.msc.sbz.apple.com/api/v1/query";
 function buildSearchScope(filterType) {
   if (filterType === "sample") {
@@ -34963,6 +35310,10 @@ async function fetchAppleDocsSearch(query, filterType, searchUrl) {
     clearTimeout(timeoutId);
   }
 }
+
+// src/tools/search-relevance.ts
+init_error();
+init_constants();
 
 // src/utils/jev-select.ts
 init_constants();
@@ -35197,75 +35548,139 @@ async function selectWithJev(query, candidates, opts = {}) {
     costEstimated: outcomes.some((o) => o.costEstimated)
   };
 }
+var groupThousands = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+function formatJevUsage(jev) {
+  if (jev === void 0) {
+    return "Jev: not called";
+  }
+  if (jev.requests === 0) {
+    return "Jev: 0 requests (all scores cached)";
+  }
+  const requests = `${jev.requests} request${jev.requests === 1 ? "" : "s"}`;
+  return `Jev: ${requests}, ${groupThousands(jev.inputTokens)} input tokens, $${jev.costUsd.toFixed(4)}${jev.costEstimated ? " (estimated)" : ""}`;
+}
+
+// src/tools/search-relevance.ts
+async function withDeadline(run, deadlineMs = WIDE_RECALL_CONFIG.DEADLINE_MS) {
+  const controller = new AbortController();
+  let started = 0;
+  let finished = 0;
+  const track = (p) => {
+    started++;
+    return p.finally(() => {
+      finished++;
+    });
+  };
+  let timer;
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new AppError({
+        type: "TIMEOUT" /* TIMEOUT */,
+        message: `Jev selection failed: wide-recall deadline (${deadlineMs / 1e3} s) exceeded after ${finished} of ${started} requests`,
+        suggestions: ["Retry with ranking: classic, or with select: false."]
+      }));
+    }, deadlineMs);
+  });
+  try {
+    return await Promise.race([run({ signal: controller.signal, track }), deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+var tag = (rows, origin) => rows.map((r) => ({ ...r, origin }));
+var reason = (err) => err instanceof Error ? err.message : String(err);
+async function wideRecall(query, type, searchUrl, budget) {
+  const subQueries = deriveSubQueries(query);
+  const incomplete = [];
+  const subs = subQueries.map((q) => budget.track(fetchAppleDocsSearch(q, type, searchUrl)).then(
+    (rows) => tag(rows, `search: ${q}`),
+    (err) => {
+      incomplete.push(`"${q}" failed (${reason(err)})`);
+      return [];
+    }
+  ));
+  const original = tag(await budget.track(fetchAppleDocsSearch(query, type, searchUrl)), "search");
+  const subRows = await Promise.all(subs);
+  const hits = mergeByUrl([original, ...subRows]);
+  const expansion = type === "sample" ? { rows: [], failures: [] } : await expandHierarchy(hits, { pinned: original[0], signal: budget.signal, track: budget.track });
+  return {
+    original,
+    pool: mergeByUrl([original, ...subRows, expansion.rows]),
+    incomplete: [...incomplete, ...expansion.failures]
+  };
+}
+var toJevRow = (r) => ({
+  title: r.title,
+  // An empty description is omitted, not sent as an empty field.
+  summary: r.description || void 0,
+  url: r.url,
+  // Expanded rows carry the page path ("WebKit > WKWebView > Executing JavaScript"); search rows the framework.
+  topics: r.path ?? r.framework
+});
+async function searchRelevanceUnselected(query, type, searchUrl) {
+  const results = orderMembersGrouped(await fetchAppleDocsSearch(query, type, searchUrl));
+  return formatSearchResultsResponse(results, query, searchUrl, type, { ranking: "relevance", layout: "members" });
+}
+async function searchRelevanceSelected(query, type, searchUrl, maxResults) {
+  return withDeadline(async (budget) => {
+    const base = { ranking: "relevance", layout: "flat" };
+    if (maxResults === 1) {
+      const original2 = tag(await budget.track(fetchAppleDocsSearch(query, type, searchUrl)), "search");
+      const results2 = original2.slice(0, 1).map((r) => ({ ...r, pinned: true }));
+      return formatSearchResultsResponse(results2, query, searchUrl, type, {
+        ...base,
+        scored: original2.length,
+        selectedNote: `Selected ${results2.length} of ${original2.length} (top search result pinned; Jev not called because maxResults is 1)`,
+        usage: formatJevUsage(void 0)
+      });
+    }
+    const { original, pool, incomplete } = await wideRecall(query, type, searchUrl, budget);
+    if (pool.length === 0) {
+      return formatSearchResultsResponse([], query, searchUrl, type, { ...base, incomplete });
+    }
+    const jev = await budget.track(selectWithJev(query, pool.map(toJevRow), { maxResults, source: "docs" }));
+    const picks = original.length > 0 ? pinDirectTop(jev, maxResults) : jev.selected;
+    const results = picks.map((s, i) => ({ ...pool[s.index], score: s.score, pinned: original.length > 0 && i === 0 }));
+    return formatSearchResultsResponse(results, query, searchUrl, type, {
+      ...base,
+      noStrongMatch: jev.noStrongMatch,
+      weakMatch: jev.weakMatch,
+      scored: jev.scored,
+      usage: formatJevUsage(jev),
+      poolLine: pool.length > results.length ? formatPoolLine(pool) : void 0,
+      incomplete
+    });
+  });
+}
+
+// src/utils/ranking.ts
+init_constants();
+init_error();
+var RANKINGS = ["classic", "relevance"];
+function resolveRanking(arg, tool, env = process.env) {
+  if (arg !== void 0) {
+    return assertRanking(arg, "ranking argument");
+  }
+  const fromEnv = env[RANKING_CONFIG.ENV]?.trim();
+  if (fromEnv) {
+    return assertRanking(fromEnv, RANKING_CONFIG.ENV);
+  }
+  return tool === "docs" ? RANKING_CONFIG.DEFAULT_DOCS : RANKING_CONFIG.DEFAULT_WWDC;
+}
+function assertRanking(value, source) {
+  if (!RANKINGS.includes(value)) {
+    throw new AppError({
+      type: "INVALID_INPUT" /* INVALID_INPUT */,
+      message: `Invalid ranking "${value}" from ${source}: expected one of ${RANKINGS.join(", ")}.`,
+      suggestions: [`Set ${RANKING_CONFIG.ENV} to one of ${RANKINGS.join(", ")}, or pass ranking explicitly.`]
+    });
+  }
+  return value;
+}
 
 // src/tools/doc-fetcher.ts
 init_cache();
-
-// src/utils/url-converter.ts
-function convertToJsonApiUrl(webUrl) {
-  try {
-    if (webUrl.endsWith("/")) {
-      webUrl = webUrl.slice(0, -1);
-    }
-    const urlObj = new URL(webUrl);
-    if (urlObj.hostname !== "developer.apple.com") {
-      return null;
-    }
-    const designJsonUrl = convertToDesignJsonApiUrl(webUrl);
-    if (designJsonUrl) {
-      return designJsonUrl;
-    }
-    let path4 = urlObj.pathname;
-    if (path4.includes("/documentation/")) {
-      path4 = path4.replace("/documentation/", "");
-      return `https://developer.apple.com/tutorials/data/documentation/${path4}.json`;
-    }
-    if (path4.includes("/tutorials/")) {
-      const tutorialPath = path4.replace("/tutorials/", "");
-      return `https://developer.apple.com/tutorials/data/${tutorialPath}.json`;
-    }
-    return webUrl;
-  } catch {
-    return null;
-  }
-}
-function convertToDesignJsonApiUrl(webUrl) {
-  try {
-    const urlObj = new URL(webUrl);
-    if (urlObj.hostname !== "developer.apple.com") {
-      return null;
-    }
-    let path4 = urlObj.pathname;
-    if (path4.endsWith("/")) {
-      path4 = path4.slice(0, -1);
-    }
-    if (path4 !== "/design/human-interface-guidelines" && !path4.startsWith("/design/human-interface-guidelines/")) {
-      return null;
-    }
-    const designPath = path4.replace("/design/", "");
-    return `https://developer.apple.com/tutorials/data/design/${designPath}.json`;
-  } catch {
-    return null;
-  }
-}
-function isValidAppleDeveloperUrl(url2) {
-  try {
-    const urlObj = new URL(url2);
-    return urlObj.hostname === "developer.apple.com";
-  } catch {
-    return false;
-  }
-}
-function isAppleDesignUrl(url2) {
-  try {
-    const urlObj = new URL(url2);
-    return urlObj.hostname === "developer.apple.com" && (urlObj.pathname === "/design" || urlObj.pathname.startsWith("/design/"));
-  } catch {
-    return false;
-  }
-}
-
-// src/tools/doc-fetcher.ts
 init_http_client();
 init_logger();
 init_constants();
@@ -36492,15 +36907,150 @@ var toolDefinitions = [
   }
 ];
 
+// src/tools/get-related-apis.ts
+init_http_client();
+init_logger();
+init_constants();
+async function handleGetRelatedApis(apiUrl, includeInherited = true, includeConformance = true, includeSeeAlso = true) {
+  try {
+    logger.info(`Fetching related APIs for: ${apiUrl}`);
+    const jsonApiUrl = convertToJsonApiUrl(apiUrl);
+    if (!jsonApiUrl) {
+      throw new Error("Invalid Apple Developer Documentation URL");
+    }
+    const data2 = await httpClient.getJson(jsonApiUrl);
+    const relatedApis = [];
+    if (data2.relationshipsSections) {
+      for (const section of data2.relationshipsSections) {
+        const shouldInclude = includeInherited && (section.type === "inheritsFrom" || section.type === "inheritedBy") || includeConformance && (section.type === "conformsTo" || section.type === "conformingTypes");
+        if (shouldInclude && section.identifiers) {
+          for (const identifier of section.identifiers) {
+            const api = extractApiFromIdentifier(identifier, section.title, data2.references);
+            if (api) {
+              relatedApis.push(api);
+            }
+          }
+        }
+      }
+    }
+    if (includeSeeAlso && data2.seeAlsoSections) {
+      for (const section of data2.seeAlsoSections) {
+        if (section.identifiers) {
+          for (const identifier of section.identifiers) {
+            const api = extractApiFromIdentifier(identifier, `See Also: ${section.title}`, data2.references);
+            if (api) {
+              relatedApis.push(api);
+            }
+          }
+        }
+      }
+    }
+    if (data2.topicSections) {
+      for (const section of data2.topicSections) {
+        if (section.identifiers && section.identifiers.length > 0) {
+          const limitedIdentifiers = section.identifiers.slice(0, PROCESSING_LIMITS.MAX_RELATED_APIS_PER_SECTION);
+          for (const identifier of limitedIdentifiers) {
+            const api = extractApiFromIdentifier(identifier, `Related: ${section.title}`, data2.references);
+            if (api) {
+              relatedApis.push(api);
+            }
+          }
+        }
+      }
+    }
+    const uniqueApis = deduplicateApis(relatedApis);
+    return formatRelatedApis(apiUrl, uniqueApis);
+  } catch (error62) {
+    const errorMessage = error62 instanceof Error ? error62.message : String(error62);
+    return `Error: Failed to get related APIs: ${errorMessage}`;
+  }
+}
+function extractApiFromIdentifier(identifier, relationship, references) {
+  if (references?.[identifier]) {
+    const ref = references[identifier];
+    return {
+      title: ref.title || "Unknown",
+      url: ref.url ? `https://developer.apple.com${ref.url}` : "#",
+      identifier,
+      type: ref.kind || ref.type || "unknown",
+      relationship,
+      abstract: ref.abstract ? ref.abstract.map((a) => a.text || "").join(" ").trim() : void 0
+    };
+  }
+  if (identifier.startsWith("doc://")) {
+    const parts = identifier.split("/");
+    const apiName = parts[parts.length - 1] || "Unknown";
+    const pathPart = identifier.replace(/^doc:\/\/[^\/]+\/documentation\//, "");
+    return {
+      title: apiName,
+      url: `https://developer.apple.com/documentation/${pathPart}`,
+      identifier,
+      type: "symbol",
+      relationship
+    };
+  }
+  return null;
+}
+function deduplicateApis(apis) {
+  const seen = /* @__PURE__ */ new Set();
+  return apis.filter((api) => {
+    if (seen.has(api.identifier)) {
+      return false;
+    }
+    seen.add(api.identifier);
+    return true;
+  });
+}
+function formatRelatedApis(originalUrl, relatedApis) {
+  if (relatedApis.length === 0) {
+    return `No related APIs found for: ${originalUrl}`;
+  }
+  const apiName = new URL(originalUrl).pathname.split("/").pop() || "API";
+  let content = `# Related APIs for ${apiName}
+
+`;
+  content += `**Source:** [${originalUrl}](${originalUrl})
+
+`;
+  content += `**Found ${relatedApis.length} related APIs:**
+
+`;
+  const groupedApis = groupApisByRelationship(relatedApis);
+  for (const [relationship, apis] of Object.entries(groupedApis)) {
+    content += `## ${relationship}
+
+`;
+    for (const api of apis) {
+      content += `### [${api.title}](${api.url})
+`;
+      if (api.abstract) {
+        content += `${api.abstract}
+
+`;
+      }
+      content += `*Type: ${api.type}*
+
+`;
+    }
+  }
+  content += `---
+
+*Total: ${relatedApis.length} related APIs*`;
+  return content;
+}
+function groupApisByRelationship(apis) {
+  const groups = {};
+  for (const api of apis) {
+    if (!groups[api.relationship]) {
+      groups[api.relationship] = [];
+    }
+    groups[api.relationship].push(api);
+  }
+  return groups;
+}
+
 // src/schemas/search.schema.ts
 init_constants();
-
-// src/utils/ranking.ts
-init_constants();
-init_error();
-var RANKINGS = ["classic", "relevance"];
-
-// src/schemas/search.schema.ts
 var searchAppleDocsSchema = external_exports.object({
   query: external_exports.string().describe("Search query for Apple Developer Documentation"),
   type: external_exports.enum(["all", "documentation", "sample"]).default("all").describe("Type of content to search for (documentation=API reference, sample=code samples)"),
@@ -36716,12 +37266,12 @@ async function pathExists(target) {
     return false;
   }
 }
-function installError(dir, url2, reason, cause) {
+function installError(dir, url2, reason2, cause) {
   return new AppError({
     type: "NETWORK_ERROR" /* NETWORK_ERROR */,
     // The interpolated values come BEFORE the curl command in each string: the CPV scanner flags a
     // curl command followed by a template interpolation on the same line, so keep that order.
-    message: `WWDC data is not installed and could not be installed: ${reason}. URL: ${url2}; target directory: ${dir}. Offline: to use ${WWDC_DATA.DIR_ENV}=<dir>, run mkdir -p <dir>, then curl -L -o wwdc-data.tar.gz <url>, then tar xzf wwdc-data.tar.gz -C <dir>.`,
+    message: `WWDC data is not installed and could not be installed: ${reason2}. URL: ${url2}; target directory: ${dir}. Offline: to use ${WWDC_DATA.DIR_ENV}=<dir>, run mkdir -p <dir>, then curl -L -o wwdc-data.tar.gz <url>, then tar xzf wwdc-data.tar.gz -C <dir>.`,
     originalError: cause instanceof Error ? cause : void 0
   });
 }
@@ -36730,7 +37280,7 @@ async function installWWDCData(dir, { url: url2 = WWDC_DATA.URL, sha256 = WWDC_D
   if (await pathExists(marker)) {
     return dir;
   }
-  const fail = (reason, cause) => installError(dir, url2, reason, cause);
+  const fail = (reason2, cause) => installError(dir, url2, reason2, cause);
   logger.info(`Downloading WWDC data from ${url2}`);
   let archive;
   try {
@@ -36870,6 +37420,207 @@ async function loadVideoData(year, videoId) {
 // src/tools/wwdc/wwdc-handlers.ts
 init_constants();
 init_error();
+
+// src/tools/wwdc/wwdc-rank.ts
+var STOP = new Set(
+  "a an the and or of to in on for with how what is are be my your using use into from at by about i do make".split(" ")
+);
+var WORD_SPLIT = /[^a-z0-9@#+]+/;
+var W = { title: 6, topics: 2, code: 1.5, transcript: 1 };
+var K1 = 1.2;
+var B = 0.75;
+var MAX_TRANSCRIPT_EVIDENCE = 3;
+var fold = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+var tokens = (s) => [...new Set(fold(s).split(WORD_SPLIT).filter((t) => t && !STOP.has(t)))];
+var esc2 = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+var count = (text3, re) => {
+  let n = 0;
+  re.lastIndex = 0;
+  while (re.exec(text3)) {
+    n++;
+  }
+  return n;
+};
+var has = (text3, re) => {
+  re.lastIndex = 0;
+  return re.test(text3);
+};
+var sat = (x, k = K1) => x ? x * (k + 1) / (x + k) : 0;
+function withinOneEdit(a, b) {
+  if (a === b) {
+    return true;
+  }
+  const la = a.length;
+  const lb = b.length;
+  if (Math.abs(la - lb) > 1) {
+    return false;
+  }
+  let i = 0;
+  while (i < la && i < lb && a[i] === b[i]) {
+    i++;
+  }
+  if (la === lb) {
+    return a.slice(i + 1) === b.slice(i + 1) || a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2);
+  }
+  return la > lb ? a.slice(i + 1) === b.slice(i) : b.slice(i + 1) === a.slice(i);
+}
+function expandTerm(term, vocab) {
+  const alts = [term];
+  if (term.length >= 5) {
+    for (const w of vocab) {
+      if (w[0] === term[0] && w !== term && withinOneEdit(term, w)) {
+        alts.push(w);
+      }
+    }
+  }
+  return alts;
+}
+function buildCorpus(videos, language) {
+  const wanted = language?.toLowerCase();
+  const docs = videos.filter((v) => !/\(ASL\)$/.test(v.title)).map((v) => ({
+    video: v,
+    title: fold(v.title),
+    topics: fold((v.topics ?? []).join(" ")),
+    code: fold(codeExamplesOf(v, wanted).map((e) => e.code).join("\n")),
+    tr: fold(v.transcript?.fullText ?? "")
+  }));
+  const vocab = /* @__PURE__ */ new Set();
+  for (const d of docs) {
+    for (const t of `${d.title} ${d.tr} ${d.code}`.split(WORD_SPLIT)) {
+      if (t.length >= 4) {
+        vocab.add(t);
+      }
+    }
+  }
+  const avgLen = docs.length ? docs.reduce((a, d) => a + d.tr.length, 0) / docs.length : 0;
+  return { docs, vocab, avgLen };
+}
+function codeExamplesOf(v, wantedLanguage) {
+  return (v.codeExamples ?? []).filter((e) => !wantedLanguage || e.language.toLowerCase() === wantedLanguage);
+}
+function rankVideos(corpus, query, scope = "both") {
+  const phrase = fold(query).trim();
+  const queryTerms = tokens(query);
+  const terms = queryTerms.length ? queryTerms : phrase ? [phrase] : [];
+  if (!terms.length) {
+    return { ranked: [], terms: [], matchers: [], allTerms: 0 };
+  }
+  const matchers = terms.map((t) => new RegExp(
+    `(?<![a-z0-9])(${expandTerm(t, corpus.vocab).map(esc2).join("|")})${t.length >= 4 ? "[a-z0-9]{0,3}" : ""}(?![a-z0-9])`,
+    "g"
+  ));
+  const phraseRe = new RegExp(`(?<![a-z0-9])${esc2(phrase)}(?![a-z0-9])`);
+  const useTitle = scope === "both";
+  const useCode = scope !== "transcript";
+  const useTranscript = scope !== "code";
+  const n = terms.length;
+  const df = matchers.map(() => 0);
+  const tfs = corpus.docs.map((d) => matchers.map((re, i) => {
+    const tf = {
+      title: useTitle ? count(d.title, re) : 0,
+      topics: useTitle ? count(d.topics, re) : 0,
+      code: useCode ? count(d.code, re) : 0,
+      transcript: useTranscript ? count(d.tr, re) : 0
+    };
+    if (tf.title || tf.topics || tf.code || tf.transcript) {
+      df[i]++;
+    }
+    return tf;
+  }));
+  const N = corpus.docs.length;
+  const idf = df.map((f) => Math.log(1 + (N - f + 0.5) / (f + 0.5)));
+  const ranked = [];
+  let allTerms = 0;
+  corpus.docs.forEach((d, di) => {
+    let covered = 0;
+    let titleCov = 0;
+    let topicCov = 0;
+    let title = 0;
+    let topics = 0;
+    let body = 0;
+    const lenNorm = K1 * (1 - B + B * d.tr.length / corpus.avgLen);
+    tfs[di].forEach((tf, i) => {
+      if (!(tf.title + tf.topics + tf.code + tf.transcript)) {
+        return;
+      }
+      covered++;
+      if (tf.title) {
+        titleCov++;
+      }
+      if (tf.topics) {
+        topicCov++;
+      }
+      title += idf[i] * sat(tf.title, 0.5);
+      topics += idf[i] * sat(tf.topics, 0.5);
+      body += idf[i] * (W.code * sat(tf.code) + W.transcript * (tf.transcript * (K1 + 1) / (tf.transcript + lenNorm)));
+    });
+    if (!covered) {
+      return;
+    }
+    if (covered === n) {
+      allTerms++;
+    }
+    let score = W.title * title * (titleCov / n) + W.topics * topics * (topicCov / n) + body;
+    if (phrase) {
+      if (useTitle && has(d.title, phraseRe)) {
+        score *= 1.5;
+      } else if (useTranscript && has(d.tr, phraseRe) || useCode && has(d.code, phraseRe)) {
+        score *= 1.2;
+      }
+    }
+    ranked.push({ video: d.video, score: score * (covered / n) ** 2, covered, total: n });
+  });
+  ranked.sort((a, b) => b.score - a.score || Number(b.video.year) - Number(a.video.year) || a.video.id.localeCompare(b.video.id));
+  return { ranked, terms, matchers, allTerms };
+}
+function findEvidence(video, matchers, scope = "both", language) {
+  const found = [];
+  const distinctIn = (foldedLine) => matchers.reduce((a, re) => a + (has(foldedLine, re) ? 1 : 0), 0);
+  if (scope !== "code" && video.transcript?.fullText) {
+    const lines = video.transcript.fullText.split("\n");
+    const foldedLines = fold(video.transcript.fullText).split("\n");
+    const lineHits = [];
+    foldedLines.forEach((line, i) => {
+      const distinct = distinctIn(line);
+      if (distinct) {
+        lineHits.push({ i, distinct });
+      }
+    });
+    lineHits.sort((a, b) => b.distinct - a.distinct || a.i - b.i);
+    for (const { i, distinct } of lineHits.slice(0, MAX_TRANSCRIPT_EVIDENCE)) {
+      found.push({
+        type: "transcript",
+        // Same context shape as the classic route: the line with its neighbours.
+        context: [lines[i - 1] || "", lines[i], lines[i + 1] || ""].filter((l) => l.trim()).join(" ... "),
+        distinct
+      });
+    }
+  }
+  if (scope !== "transcript") {
+    for (const example of codeExamplesOf(video, language?.toLowerCase())) {
+      const codeLines = example.code.split("\n");
+      const foldedCode = fold(example.code).split("\n");
+      let best;
+      foldedCode.forEach((folded, i) => {
+        const distinct = distinctIn(folded);
+        if (distinct && (!best || distinct > best.distinct)) {
+          best = { line: codeLines[i], distinct };
+        }
+      });
+      if (best) {
+        found.push({
+          type: "code",
+          context: `[${example.language}] ${example.title || ""}: ${best.line}`,
+          timestamp: example.timestamp,
+          distinct: best.distinct
+        });
+      }
+    }
+  }
+  return found.sort((a, b) => b.distinct - a.distinct).slice(0, MAX_TRANSCRIPT_EVIDENCE).map(({ type, context, timestamp }) => ({ type, context, timestamp }));
+}
+
+// src/tools/wwdc/wwdc-handlers.ts
 async function loadVideosData(videoFiles) {
   const videos = [];
   for (const file2 of videoFiles) {
@@ -36941,7 +37692,18 @@ async function handleListWWDCVideos(year, topic, hasCode, limit = 50) {
     return `Error: Failed to list WWDC videos: ${errorMessage}`;
   }
 }
-async function handleSearchWWDCContent(query, searchIn = "both", year, language, limit, select2, maxResults) {
+async function handleSearchWWDCContent(query, searchIn = "both", year, language, limit, select2, maxResults, ranking) {
+  let route;
+  try {
+    route = resolveRanking(ranking, "wwdc");
+  } catch (error62) {
+    logger.error("Failed to search WWDC content:", error62);
+    const errorMessage = error62 instanceof Error ? error62.message : String(error62);
+    return `Error: Failed to search WWDC content: ${errorMessage}`;
+  }
+  return route === "classic" ? searchWWDCClassic(query, searchIn, year, language, limit, select2, maxResults) : searchWWDCRelevance(query, searchIn, year, language, limit, select2, maxResults);
+}
+async function searchWWDCClassic(query, searchIn = "both", year, language, limit, select2, maxResults) {
   try {
     const useJev = resolveSelect(select2);
     if (!useJev && limit !== void 0 && limit > API_LIMITS.WWDC_SEARCH_MAX_LIMIT) {
@@ -37013,6 +37775,68 @@ async function handleSearchWWDCContent(query, searchIn = "both", year, language,
     }
     const limitedResults = results.slice(0, effectiveLimit);
     return formatSearchResults2(limitedResults, query, searchIn);
+  } catch (error62) {
+    logger.error("Failed to search WWDC content:", error62);
+    const errorMessage = error62 instanceof Error ? error62.message : String(error62);
+    return `Error: Failed to search WWDC content: ${errorMessage}`;
+  }
+}
+var corpusCache;
+function corpusFor(videos, language) {
+  const key = `${language ?? ""}|${videos.map((v) => `${v.year}-${v.id}:${v.title.length}:${v.transcript?.fullText.length ?? 0}:${v.codeExamples?.length ?? 0}`).join(",")}`;
+  if (corpusCache?.key !== key) {
+    const started = Date.now();
+    corpusCache = { key, corpus: buildCorpus(videos, language) };
+    logger.info(`WWDC relevance corpus built in ${Date.now() - started} ms (${videos.length} videos)`);
+  }
+  return corpusCache.corpus;
+}
+async function searchWWDCRelevance(query, searchIn, year, language, limit, select2, maxResults) {
+  try {
+    const useJev = resolveSelect(select2);
+    if (!useJev && limit !== void 0 && limit > API_LIMITS.WWDC_SEARCH_MAX_LIMIT) {
+      throw new AppError({
+        type: "INVALID_INPUT" /* INVALID_INPUT */,
+        message: `limit above ${API_LIMITS.WWDC_SEARCH_MAX_LIMIT} needs select on (Jev); with select off the maximum is ${API_LIMITS.WWDC_SEARCH_MAX_LIMIT}`
+      });
+    }
+    const effectiveLimit = limit ?? (useJev ? WIDE_RECALL_CONFIG.MAX_CANDIDATES : API_LIMITS.WWDC_SEARCH_DEFAULT_LIMIT);
+    const metadata = await loadGlobalMetadata();
+    const videos = [];
+    for (const y of year ? [year] : metadata.years) {
+      try {
+        const yearIndex = await loadYearIndex(y);
+        const loaded = await loadVideosData(yearIndex.videos.map((v) => v.dataFile));
+        videos.push(...loaded.map((v) => ({ ...v, year: y })));
+      } catch (error62) {
+        logger.warn(`Failed to search year ${y}:`, error62);
+      }
+    }
+    const { ranked, terms, matchers, allTerms } = rankVideos(corpusFor(videos, language), query, searchIn);
+    const withEvidence = (r) => ({
+      video: r.video,
+      matches: findEvidence(r.video, matchers, searchIn, language),
+      coverage: { covered: r.covered, total: r.total }
+    });
+    if (useJev) {
+      const candidates = ranked.slice(0, effectiveLimit).map(withEvidence);
+      const rows = candidates.map((r) => ({
+        title: r.video.title,
+        url: r.video.url,
+        topics: r.video.topics.join(", "),
+        evidence: r.matches[0]?.context
+      }));
+      const jev = await selectWithJev(query, rows, { maxResults, source: "wwdc" });
+      const selected = jev.selected.map((s) => ({ ...candidates[s.index], score: s.score }));
+      return formatSearchResults2(selected, query, searchIn, jev.noStrongMatch, { scored: jev.scored, matching: ranked.length }, {
+        weakMatch: jev.weakMatch,
+        usage: formatJevUsage(jev)
+      });
+    }
+    const top = ranked.slice(0, effectiveLimit).map(withEvidence);
+    return formatSearchResults2(top, query, searchIn, false, void 0, {
+      note: ranked.length > 0 && allTerms === 0 ? `No video contains every term; results match some of: ${terms.join(", ")}.` : void 0
+    });
   } catch (error62) {
     logger.error("Failed to search WWDC content:", error62);
     const errorMessage = error62 instanceof Error ? error62.message : String(error62);
@@ -37193,7 +38017,7 @@ function formatVideoList(videos, year, topic, hasCode) {
   });
   return content;
 }
-function formatSearchResults2(results, query, searchIn, noStrongMatch = false, jevCounts) {
+function formatSearchResults2(results, query, searchIn, noStrongMatch = false, jevCounts, extras) {
   if (results.length === 0) {
     return `No ${searchIn === "code" ? "code" : searchIn === "transcript" ? "transcript" : "content"} found containing "${query}".`;
   }
@@ -37205,6 +38029,11 @@ function formatSearchResults2(results, query, searchIn, noStrongMatch = false, j
   content += `**Found ${results.length} related videos**
 
 `;
+  if (extras?.note) {
+    content += `${extras.note}
+
+`;
+  }
   if (jevCounts) {
     const { scored, matching } = jevCounts;
     content += matching > scored ? `Selected ${results.length} of ${scored} scored (of ${matching} matching) by relevance (Jev)
@@ -37213,8 +38042,18 @@ function formatSearchResults2(results, query, searchIn, noStrongMatch = false, j
 
 `;
   }
+  if (extras?.usage) {
+    content += `${extras.usage}
+
+`;
+  }
   if (noStrongMatch) {
     content += `> **No strong match:** no video scored above the relevance threshold; the best score is ${results[0].score?.toFixed(2)}. Treat the result below as a weak guess.
+
+`;
+  }
+  if (extras?.weakMatch) {
+    content += `> **Weak match:** the best score is ${results[0].score?.toFixed(2)} (below ${JEV_CONFIG.WEAK_MATCH.toFixed(2)}). These results are related to the query, not a confident answer; try shorter identifier-level queries.
 
 `;
   }
@@ -37222,6 +38061,9 @@ function formatSearchResults2(results, query, searchIn, noStrongMatch = false, j
     content += `## [${result.video.title}](${result.video.url})
 `;
     content += `*WWDC${result.video.year} | ${result.matches.length} matches`;
+    if (result.coverage && result.coverage.covered < result.coverage.total) {
+      content += ` | matches ${result.coverage.covered} of ${result.coverage.total} terms`;
+    }
     if (result.score !== void 0) {
       content += ` | relevance score ${result.score.toFixed(2)}`;
     }
@@ -37722,7 +38564,7 @@ var toolHandlers = {
   },
   search_apple_docs: async (args, server) => {
     const validatedArgs = searchAppleDocsSchema.parse(args);
-    return await server.searchAppleDocs(validatedArgs.query, validatedArgs.type, validatedArgs.select, validatedArgs.maxResults);
+    return await server.searchAppleDocs(validatedArgs.query, validatedArgs.type, validatedArgs.select, validatedArgs.maxResults, validatedArgs.ranking);
   },
   get_apple_doc_content: async (args, server) => {
     const validatedArgs = getAppleDocContentSchema.parse(args);
@@ -37877,7 +38719,8 @@ var toolHandlers = {
       validatedArgs.language,
       validatedArgs.limit,
       validatedArgs.select,
-      validatedArgs.maxResults
+      validatedArgs.maxResults,
+      validatedArgs.ranking
     );
     return { content: [{ type: "text", text: result }] };
   },
@@ -37945,148 +38788,6 @@ async function handleToolCall(toolName, args, server) {
       isError: true
     };
   }
-}
-
-// src/tools/get-related-apis.ts
-init_http_client();
-init_logger();
-init_constants();
-async function handleGetRelatedApis(apiUrl, includeInherited = true, includeConformance = true, includeSeeAlso = true) {
-  try {
-    logger.info(`Fetching related APIs for: ${apiUrl}`);
-    const jsonApiUrl = convertToJsonApiUrl(apiUrl);
-    if (!jsonApiUrl) {
-      throw new Error("Invalid Apple Developer Documentation URL");
-    }
-    const data2 = await httpClient.getJson(jsonApiUrl);
-    const relatedApis = [];
-    if (data2.relationshipsSections) {
-      for (const section of data2.relationshipsSections) {
-        const shouldInclude = includeInherited && (section.type === "inheritsFrom" || section.type === "inheritedBy") || includeConformance && (section.type === "conformsTo" || section.type === "conformingTypes");
-        if (shouldInclude && section.identifiers) {
-          for (const identifier of section.identifiers) {
-            const api = extractApiFromIdentifier(identifier, section.title, data2.references);
-            if (api) {
-              relatedApis.push(api);
-            }
-          }
-        }
-      }
-    }
-    if (includeSeeAlso && data2.seeAlsoSections) {
-      for (const section of data2.seeAlsoSections) {
-        if (section.identifiers) {
-          for (const identifier of section.identifiers) {
-            const api = extractApiFromIdentifier(identifier, `See Also: ${section.title}`, data2.references);
-            if (api) {
-              relatedApis.push(api);
-            }
-          }
-        }
-      }
-    }
-    if (data2.topicSections) {
-      for (const section of data2.topicSections) {
-        if (section.identifiers && section.identifiers.length > 0) {
-          const limitedIdentifiers = section.identifiers.slice(0, PROCESSING_LIMITS.MAX_RELATED_APIS_PER_SECTION);
-          for (const identifier of limitedIdentifiers) {
-            const api = extractApiFromIdentifier(identifier, `Related: ${section.title}`, data2.references);
-            if (api) {
-              relatedApis.push(api);
-            }
-          }
-        }
-      }
-    }
-    const uniqueApis = deduplicateApis(relatedApis);
-    return formatRelatedApis(apiUrl, uniqueApis);
-  } catch (error62) {
-    const errorMessage = error62 instanceof Error ? error62.message : String(error62);
-    return `Error: Failed to get related APIs: ${errorMessage}`;
-  }
-}
-function extractApiFromIdentifier(identifier, relationship, references) {
-  if (references?.[identifier]) {
-    const ref = references[identifier];
-    return {
-      title: ref.title || "Unknown",
-      url: ref.url ? `https://developer.apple.com${ref.url}` : "#",
-      identifier,
-      type: ref.kind || ref.type || "unknown",
-      relationship,
-      abstract: ref.abstract ? ref.abstract.map((a) => a.text || "").join(" ").trim() : void 0
-    };
-  }
-  if (identifier.startsWith("doc://")) {
-    const parts = identifier.split("/");
-    const apiName = parts[parts.length - 1] || "Unknown";
-    const pathPart = identifier.replace(/^doc:\/\/[^\/]+\/documentation\//, "");
-    return {
-      title: apiName,
-      url: `https://developer.apple.com/documentation/${pathPart}`,
-      identifier,
-      type: "symbol",
-      relationship
-    };
-  }
-  return null;
-}
-function deduplicateApis(apis) {
-  const seen = /* @__PURE__ */ new Set();
-  return apis.filter((api) => {
-    if (seen.has(api.identifier)) {
-      return false;
-    }
-    seen.add(api.identifier);
-    return true;
-  });
-}
-function formatRelatedApis(originalUrl, relatedApis) {
-  if (relatedApis.length === 0) {
-    return `No related APIs found for: ${originalUrl}`;
-  }
-  const apiName = new URL(originalUrl).pathname.split("/").pop() || "API";
-  let content = `# Related APIs for ${apiName}
-
-`;
-  content += `**Source:** [${originalUrl}](${originalUrl})
-
-`;
-  content += `**Found ${relatedApis.length} related APIs:**
-
-`;
-  const groupedApis = groupApisByRelationship(relatedApis);
-  for (const [relationship, apis] of Object.entries(groupedApis)) {
-    content += `## ${relationship}
-
-`;
-    for (const api of apis) {
-      content += `### [${api.title}](${api.url})
-`;
-      if (api.abstract) {
-        content += `${api.abstract}
-
-`;
-      }
-      content += `*Type: ${api.type}*
-
-`;
-    }
-  }
-  content += `---
-
-*Total: ${relatedApis.length} related APIs*`;
-  return content;
-}
-function groupApisByRelationship(apis) {
-  const groups = {};
-  for (const api of apis) {
-    if (!groups[api.relationship]) {
-      groups[api.relationship] = [];
-    }
-    groups[api.relationship].push(api);
-  }
-  return groups;
 }
 
 // src/tools/resolve-references-batch.ts
@@ -38317,13 +39018,13 @@ async function analyzeRelatedCompatibility(data2, maxRelated = 3) {
   if (!data2.topicSections || !data2.references) {
     return analyses;
   }
-  let count = 0;
+  let count2 = 0;
   for (const section of data2.topicSections) {
-    if (count >= maxRelated) {
+    if (count2 >= maxRelated) {
       break;
     }
     for (const identifier of section.identifiers.slice(0, PROCESSING_LIMITS.MAX_PLATFORM_COMPATIBILITY_ITEMS)) {
-      if (count >= maxRelated) {
+      if (count2 >= maxRelated) {
         break;
       }
       const ref = data2.references[identifier];
@@ -38343,7 +39044,7 @@ async function analyzeRelatedCompatibility(data2, maxRelated = 3) {
               relatedData.metadata.platforms
             );
             analyses.push(analysis);
-            count++;
+            count2++;
           }
         } catch (error62) {
           logger.error(`Failed to fetch related API ${identifier}:`, error62);
@@ -40269,10 +40970,10 @@ function renderTag(elem, opts) {
   if (!opts.xmlMode && foreignElements.has(elem.name)) {
     opts = { ...opts, xmlMode: "foreign" };
   }
-  let tag = `<${elem.name}`;
+  let tag2 = `<${elem.name}`;
   const attribs = formatAttributes(elem.attribs, opts);
   if (attribs) {
-    tag += ` ${attribs}`;
+    tag2 += ` ${attribs}`;
   }
   if (elem.children.length === 0 && (opts.xmlMode ? (
     // In XML mode or foreign mode, and user hasn't explicitly turned off self-closing tags
@@ -40282,18 +40983,18 @@ function renderTag(elem, opts) {
     opts.selfClosingTags && singleTag.has(elem.name)
   ))) {
     if (!opts.xmlMode)
-      tag += " ";
-    tag += "/>";
+      tag2 += " ";
+    tag2 += "/>";
   } else {
-    tag += ">";
+    tag2 += ">";
     if (elem.children.length > 0) {
-      tag += render(elem.children, opts);
+      tag2 += render(elem.children, opts);
     }
     if (opts.xmlMode || !singleTag.has(elem.name)) {
-      tag += `</${elem.name}>`;
+      tag2 += `</${elem.name}>`;
     }
   }
-  return tag;
+  return tag2;
 }
 function renderDirective(elem) {
   return `<${elem.data}>`;
@@ -42995,7 +43696,7 @@ __export(traversing_exports, {
   find: () => find3,
   first: () => first,
   get: () => get,
-  has: () => has,
+  has: () => has2,
   index: () => index,
   is: () => is3,
   last: () => last,
@@ -43726,7 +44427,7 @@ function compileGeneralSelector(next2, selector, options, context, compileToken2
       if (!options.xmlMode || options.lowerCaseTags) {
         name = name.toLowerCase();
       }
-      return function tag(elem) {
+      return function tag2(elem) {
         return adapter2.getName(elem) === name && next2(elem);
       };
     }
@@ -44397,7 +45098,7 @@ function not(match) {
   }
   return this._make(nodes);
 }
-function has(selectorOrHaystack) {
+function has2(selectorOrHaystack) {
   return this.filter(typeof selectorOrHaystack === "string" ? (
     // Using the `:has` selector here short-circuits searches.
     `:has(${selectorOrHaystack})`
@@ -45433,8 +46134,8 @@ var Preprocessor = class {
       this._err(ERR.noncharacterInInputStream);
     }
   }
-  retreat(count) {
-    this.pos -= count;
+  retreat(count2) {
+    this.pos -= count2;
     while (this.pos < this.lastGapPos) {
       this.lastGapPos = this.gapStack.pop();
       this.pos--;
@@ -46621,9 +47322,9 @@ var Tokenizer2 = class {
     this.consumedAfterSnapshot++;
     return this.preprocessor.advance();
   }
-  _advanceBy(count) {
-    this.consumedAfterSnapshot += count;
-    for (let i = 0; i < count; i++) {
+  _advanceBy(count2) {
+    this.consumedAfterSnapshot += count2;
+    for (let i = 0; i < count2; i++) {
       this.preprocessor.advance();
     }
   }
@@ -55281,13 +55982,13 @@ function isAppError(error62) {
 }
 var isShuttingDown = false;
 var errorHandlersRegistered = false;
-function shutdown(exitCode = 0, reason) {
+function shutdown(exitCode = 0, reason2) {
   if (isShuttingDown) {
     return;
   }
   isShuttingDown = true;
-  if (reason) {
-    logger.info(`Shutting down MCP server: ${reason}`);
+  if (reason2) {
+    logger.info(`Shutting down MCP server: ${reason2}`);
   }
   process.exit(exitCode);
 }
@@ -55309,8 +56010,8 @@ function setupProcessErrorHandling() {
       shutdown(0, "stdin end: forced exit after grace period");
     }, STDIN_EOF_BACKSTOP_MS).unref();
   });
-  process.on("unhandledRejection", (reason) => {
-    logger.error("Unhandled Rejection, reason:", reason);
+  process.on("unhandledRejection", (reason2) => {
+    logger.error("Unhandled Rejection, reason:", reason2);
     shutdown(1, "unhandledRejection");
   });
   process.on("uncaughtException", (error62) => {
@@ -55401,15 +56102,19 @@ var AppleDeveloperDocsMCPServer = class {
       return await readCachedDesignResource(request.params.uri);
     });
   }
-  async searchAppleDocs(query, type = "all", select2, maxResults) {
+  async searchAppleDocs(query, type = "all", select2, maxResults, ranking) {
     try {
       const queryValidation = validateInput(query, "Search query");
       if (queryValidation) {
         return createToolErrorResponse(queryValidation, "search_apple_docs");
       }
+      const route = resolveRanking(ranking, "docs");
       const useJev = resolveSelect(select2);
       const searchUrl = `${APPLE_URLS.SEARCH}?q=${encodeURIComponent(query)}`;
-      logger.info(`Searching Apple docs for: ${query}`);
+      logger.info(`Searching Apple docs for: ${query} (ranking: ${route})`);
+      if (route === "relevance") {
+        return useJev ? await searchRelevanceSelected(query, type, searchUrl, maxResults) : await searchRelevanceUnselected(query, type, searchUrl);
+      }
       let results = await fetchAppleDocsSearch(query, type, searchUrl);
       let noStrongMatch = false;
       let scored;
@@ -55422,11 +56127,11 @@ var AppleDeveloperDocsMCPServer = class {
           topics: r.framework
         }));
         const jev = await selectWithJev(query, rows, { maxResults, source: "docs" });
-        results = pinDirectTop(jev, maxResults).map((s, i) => ({ ...results[s.index], score: s.score, pinned: i === 0 }));
+        results = jev.selected.map((s) => ({ ...results[s.index], score: s.score }));
         noStrongMatch = jev.noStrongMatch;
         scored = jev.scored;
       }
-      return formatSearchResultsResponse(results, query, searchUrl, type, noStrongMatch, scored);
+      return formatSearchResultsResponse(results, query, searchUrl, type, { noStrongMatch, scored });
     } catch (error62) {
       if (error62 && typeof error62 === "object" && "type" in error62) {
         return createToolErrorResponse(error62, "search_apple_docs");

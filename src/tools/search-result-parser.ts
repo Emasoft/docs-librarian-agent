@@ -20,6 +20,12 @@ export interface SearchResult {
   score?: number;
   /** True for the direct #1 result kept first under Jev selection. */
   pinned?: boolean;
+  /** Apple's breadcrumb, framework first ("SwiftUI > NavigationStack > init(root:)"); members are grouped by hierarchy[-2]. */
+  hierarchy?: string[];
+  /** Relevance route only: how the row reached the pool ("search", "member of WKWebView", ...). */
+  origin?: string;
+  /** Expanded rows only: the page path that locates the row for Jev ("WebKit > WKWebView > Executing JavaScript"). */
+  path?: string;
 }
 
 /**
@@ -42,7 +48,7 @@ export interface ApiResultItem {
 
 // Maps the API's `metadata.kind` to the type labels formatSearchResults/getDisplayType
 // (search-parser.ts) already know how to group and display.
-const KIND_TO_TYPE: Record<string, string> = {
+export const KIND_TO_TYPE: Record<string, string> = {
   symbol: 'documentation',
   article: 'documentation-article',
   tutorial: 'documentation-tutorial',
@@ -74,7 +80,8 @@ export function parseSearchResult(item: ApiResultItem, filterType: string): Sear
   }
 
   const type = KIND_TO_TYPE[kind] ?? 'documentation';
-  const framework = metadata.hierarchy?.split('>')[0]?.trim() || undefined;
+  const hierarchy = metadata.hierarchy?.split('>').map(part => part.trim()).filter(Boolean);
+  const framework = hierarchy?.[0] || undefined;
   const description = metadata.description ?? item.excerpt ?? '';
   const beta = /\bBeta\b/.test(metadata.title) || /\bBeta\b/.test(description);
 
@@ -85,5 +92,6 @@ export function parseSearchResult(item: ApiResultItem, filterType: string): Sear
     description,
     framework,
     beta,
+    hierarchy,
   };
 }

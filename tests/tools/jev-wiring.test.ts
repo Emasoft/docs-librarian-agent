@@ -13,11 +13,11 @@ jest.mock('../../src/utils/wwdc-data-source', () => ({
   loadVideoData: jest.fn(),
 }));
 
-import AppleDeveloperDocsMCPServer from '../../src/index';
-import { handleSearchWWDCContent } from '../../src/tools/wwdc/wwdc-handlers';
-import { loadGlobalMetadata, loadYearIndex, loadVideoData } from '../../src/utils/wwdc-data-source';
-import { jevScoreCache, searchCache } from '../../src/utils/cache';
-import { fetchAppleDocsSearch } from '../../src/tools/apple-search-api';
+import AppleDeveloperDocsMCPServer from '../../src/index.js';
+import { handleSearchWWDCContent } from '../../src/tools/wwdc/wwdc-handlers.js';
+import { loadGlobalMetadata, loadYearIndex, loadVideoData } from '../../src/utils/wwdc-data-source.js';
+import { apiCache, jevScoreCache, searchCache } from '../../src/utils/cache.js';
+import { fetchAppleDocsSearch } from '../../src/tools/apple-search-api.js';
 
 const mockFetch = global.fetch as jest.Mock;
 const ENV_KEYS = ['APPLE_DOCS_MCP_JEV_RERANK', 'APPLE_DOCS_MCP_JEV_PROVIDER', 'OPENROUTER_API_KEY'];
@@ -221,8 +221,16 @@ describe('search_wwdc_content with Jev selection', () => {
 describe('search_apple_docs with Jev selection', () => {
   const jsonl = readFileSync(join(__dirname, '..', 'fixtures', 'apple-search-navigationstack.jsonl'), 'utf-8');
   const routeFetch = (jev: (url: string, req: RequestInit) => Response): void => {
-    mockFetch.mockImplementation((url: string, req: RequestInit) =>
-      Promise.resolve(url.includes('systemone') ? jev(url, req) : { ok: true, status: 200, text: () => Promise.resolve(jsonl) }));
+    mockFetch.mockImplementation((url: string, req: RequestInit) => {
+      if (url.includes('systemone')) {
+        return Promise.resolve(jev(url, req));
+      }
+      // Documentation JSON (hierarchy expansion): an empty page, so these tests exercise the search pool only.
+      if (url.includes('/tutorials/data/')) {
+        return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({}) });
+      }
+      return Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve(jsonl) });
+    });
   };
   const server = new AppleDeveloperDocsMCPServer();
 
@@ -243,7 +251,7 @@ describe('search_apple_docs with Jev selection', () => {
     enableJev();
     routeFetch(scoreByRow(i => (i === 0 ? 0.1 : 0.9 - i * 0.01)));
 
-    const res = await server.searchAppleDocs('SwiftUI NavigationStack', 'all', undefined, 3);
+    const res = await server.searchAppleDocs('SwiftUI NavigationStack', 'all', undefined, 3, 'relevance');
     const text = res.content[0].text;
     const rows = sentBodies[0].state.rows;
 
@@ -259,7 +267,7 @@ describe('search_apple_docs with Jev selection', () => {
     enableJev();
     routeFetch(scoreByRow(i => (i === 0 ? 0.95 : i === 3 ? 0.9 : i === 1 ? 0.8 : 0.1)));
 
-    const res = await server.searchAppleDocs('SwiftUI NavigationStack', 'all', undefined, 3);
+    const res = await server.searchAppleDocs('SwiftUI NavigationStack', 'all', undefined, 3, 'relevance');
     const urls = resultUrls(res.content[0].text);
     const rows = sentBodies[0].state.rows;
 
@@ -271,7 +279,7 @@ describe('search_apple_docs with Jev selection', () => {
     enableJev();
     routeFetch(scoreByRow(i => 0.9 - i * 0.001));
 
-    const res = await server.searchAppleDocs('SwiftUI NavigationStack', 'all', undefined, 2);
+    const res = await server.searchAppleDocs('SwiftUI NavigationStack', 'all', undefined, 2, 'relevance');
 
     expect(resultUrls(res.content[0].text)).toHaveLength(2);
   });
@@ -316,5 +324,259 @@ describe('search_apple_docs with Jev selection', () => {
     expect(res).toHaveProperty('isError', true);
     expect(res.content[0].text).toContain('401');
     expect(res.content[0].text).not.toContain('Apple Documentation Search Results');
+  });
+});
+
+
+describe('search_apple_docs ranking routes', () => {
+  const DOCS = 'https://developer.apple.com/documentation';
+  const fixture = (name: string): string => readFileSync(join(__dirname, '..', 'fixtures', name), 'utf-8');
+  const navJsonl = fixture('apple-search-navigationstack.jsonl');
+  const GOLDEN = fixture('golden/apple-docs-navigationstack-jev-select.classic.golden.txt');
+  const server = new AppleDeveloperDocsMCPServer();
+
+  /** A search response in the real streamed shape: one "search" diff line holding the whole results array. */
+  const searchJsonl = (items: Array<{ title: string; permalink: string; hierarchy: string; description?: string }>): string =>
+    JSON.stringify({
+      kind: 'search',
+      diff: {
+        append: JSON.stringify({
+          results: items.map(i => ({
+            excerpt: i.description ?? '',
+            value: { metadata: { kind: 'symbol', description: i.description ?? '', ...i } },
+          })),
+        }),
+        removeLast: 0,
+      },
+    }) + '\n' + JSON.stringify({ kind: 'searchFinished' }) + '\n';
+
+  interface Routes {
+    jev?: (url: string, req: RequestInit) => Response;
+    /** Response text for a search query, or an HTTP status number, or a promise that never settles. */
+    search: (query: string) => string | number | Promise<never>;
+    page?: (url: string) => unknown;
+  }
+  const searchedQueries: string[] = [];
+  const route = (r: Routes): void => {
+    mockFetch.mockImplementation((url: string, req: RequestInit) => {
+      if (url.includes('systemone')) {
+        return Promise.resolve((r.jev ?? jevResponse(() => 0.5))(url, req));
+      }
+      if (url.includes('/tutorials/data/')) {
+        return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(r.page?.(url) ?? {}) });
+      }
+      const query = (JSON.parse(req.body as string) as { text: string }).text;
+      searchedQueries.push(query);
+      const out = r.search(query);
+      if (typeof out === 'number') {
+        return Promise.resolve({ ok: false, status: out, statusText: 'Service Unavailable' });
+      }
+      return typeof out === 'string' ? Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve(out) }) : out;
+    });
+  };
+  const titles = (text: string): string[] =>
+    [...text.matchAll(/^### \d+\. (.+)$/gm)].map(m => m[1].replace(' 📌 Top search result', ''));
+  const byTitle = (scores: Record<string, number>, fallback: number) => jevResponse(r => scores[String(r.title)] ?? fallback);
+
+  beforeEach(() => {
+    apiCache.clear();
+    searchedQueries.length = 0;
+    enableJev();
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+    delete process.env.APPLE_DOCS_MCP_RANKING;
+  });
+
+  describe('classic', () => {
+    it('select on prints the pre-relevance output byte for byte: unpinned, grouped, maxResults omitted', async () => {
+      const scores: Record<string, number> = {
+        [`${DOCS}/swiftui/navigationpath`]: 0.89,
+        [`${DOCS}/swiftui/toolbarrole/navigationstack`]: 0.88,
+        [`${DOCS}/swiftui/understanding-the-navigation-stack`]: 0.87,
+      };
+      route({ jev: jevResponse(r => scores[String(r.url)] ?? 0.1), search: () => navJsonl });
+
+      const explicit = await server.searchAppleDocs('SwiftUI NavigationStack', 'all', true, undefined, 'classic');
+      const byDefault = await server.searchAppleDocs('SwiftUI NavigationStack', 'all', true);
+
+      expect(explicit.content[0].text).toBe(GOLDEN);
+      expect(byDefault.content[0].text).toBe(GOLDEN);
+    });
+
+    it('keeps the pre-relevance no-strong-match sentence', async () => {
+      route({ jev: byTitle({}, 0.12), search: () => navJsonl });
+
+      const res = await server.searchAppleDocs('SwiftUI NavigationStack', 'all', true);
+
+      expect(res.content[0].text).toContain('the best score is 0.12. Treat the result below as a weak guess.');
+      expect(res.content[0].text).not.toContain('Jev:');
+    });
+  });
+
+  describe('relevance, select on', () => {
+    const Q = 'all apple docs on using the embedded browser to do a google search automatically for iOS';
+    const embeddedBrowser = (): Routes => ({
+      search: (q) => {
+        if (q === Q) {
+          return searchJsonl([{ title: 'SFSafariViewController', permalink: `${DOCS}/safariservices/sfsafariviewcontroller`, hierarchy: 'SafariServices > SFSafariViewController' }]);
+        }
+        if (q === 'embedded browser') {
+          return searchJsonl([{ title: 'WKWebView', permalink: `${DOCS}/webkit/wkwebview`, hierarchy: 'WebKit > WKWebView' }]);
+        }
+        return searchJsonl([]);
+      },
+      page: url => (url.endsWith('/documentation/webkit/wkwebview.json') ? JSON.parse(fixture('apple-docjson-wkwebview.json')) : {}),
+      jev: byTitle({
+        'evaluateJavaScript(_:completionHandler:)': 0.95,
+        WKWebView: 0.93,
+        SFSafariViewController: 0.9,
+        'load(_:)': 0.8,
+      }, 0.1),
+    });
+
+    it('finds WKWebView through a sub-query and evaluateJavaScript through its children, with the direct #1 pinned', async () => {
+      route(embeddedBrowser());
+
+      const res = await server.searchAppleDocs(Q, 'all', true, 8, 'relevance');
+      const text = res.content[0].text;
+
+      expect(titles(text)).toEqual(['SFSafariViewController', 'evaluateJavaScript(_:completionHandler:)', 'WKWebView', 'load(_:)', 'load(_:)']);
+      expect(text).toContain('### 1. SFSafariViewController 📌 Top search result');
+      expect(text).toContain('**Found via:** search: embedded browser');
+      expect(text).toContain('**Found via:** member of WKWebView');
+      expect(text).not.toMatch(/^## /m); // one flat list
+      expect([...new Set(searchedQueries)].sort()).toEqual(
+        [Q, 'embedded browser', 'embedded browser google search', 'browser google', 'google search'].sort(),
+      );
+      const rows = sentBodies.flatMap(b => b.state.rows);
+      expect(rows.find(r => r.title === 'evaluateJavaScript(_:completionHandler:)')?.topics).toMatch(/^WebKit > WKWebView > .+/);
+    });
+
+    it('prints the candidate count, the Jev cost line and the pool breakdown', async () => {
+      route(embeddedBrowser());
+
+      const text = (await server.searchAppleDocs(Q, 'all', true, 8, 'relevance')).content[0].text;
+
+      // pool = 1 original + 1 sub-query hit + 95 WKWebView children + 2 inheritsFrom rows
+      expect(text).toMatch(/\*\*Results found:\*\* 99 candidates \(5 selected\)/);
+      expect(text).toMatch(/Selected 5 of 99 candidates by relevance \(Jev\)/);
+      expect(text).toMatch(/^Jev: \d+ requests, [\d ]+ input tokens, \$0\.\d{4}$/m);
+      expect(text).toMatch(/^Pool: 99 candidates \(.*95 member of WKWebView.*\); raise maxResults or use select: false to see more$/m);
+    });
+
+    it('prints the Jev request count, tokens and cost from the fake usage', async () => {
+      route({ search: () => navJsonl });
+
+      const text = (await server.searchAppleDocs('SwiftUI NavigationStack', 'all', true, 5, 'relevance')).content[0].text;
+
+      expect(text).toContain('Jev: 2 requests, 20 input tokens, $0.0002');
+    });
+
+    it('maxResults 1 returns the pinned #1 without calling Jev or fetching anything else', async () => {
+      route({ search: () => navJsonl });
+
+      const text = (await server.searchAppleDocs('SwiftUI NavigationStack', 'all', true, 1, 'relevance')).content[0].text;
+
+      expect(sentBodies).toHaveLength(0);
+      expect(searchedQueries).toEqual(['SwiftUI NavigationStack']);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(titles(text)).toEqual(['NavigationStack']);
+      expect(text).toContain('Selected 1 of 20 (top search result pinned; Jev not called because maxResults is 1)');
+      expect(text).toContain('Jev: not called');
+    });
+
+    it('no strong match returns the pinned #1 plus the Jev best guess, with the explanatory banner', async () => {
+      route({ jev: byTitle({ NavigationStack: 0.1, NavigationPath: 0.2 }, 0.1), search: () => navJsonl });
+
+      const text = (await server.searchAppleDocs('SwiftUI NavigationStack', 'all', true, 5, 'relevance')).content[0].text;
+
+      expect(titles(text)).toEqual(['NavigationStack', 'NavigationPath']);
+      expect(text).toContain(
+        "> **No strong match:** no result scored above 0.30; the best score is 0.20. The first entry is the top search result (pinned); the second is Jev's best guess. Treat both as weak guesses.",
+      );
+    });
+
+    it('labels a best score under 0.50 as a weak match, and prints no label at 0.55', async () => {
+      route({ jev: byTitle({ NavigationStack: 0.45 }, 0.1), search: () => navJsonl });
+      const weak = (await server.searchAppleDocs('SwiftUI NavigationStack', 'all', true, 5, 'relevance')).content[0].text;
+      expect(weak).toContain('> **Weak match:** the best score is 0.45 (below 0.50).');
+      expect(weak).not.toContain('No strong match');
+
+      jevScoreCache.clear();
+      route({ jev: byTitle({ NavigationStack: 0.55 }, 0.1), search: () => navJsonl });
+      const fine = (await server.searchAppleDocs('SwiftUI NavigationStack', 'all', true, 5, 'relevance')).content[0].text;
+      expect(fine).not.toContain('Weak match');
+    });
+
+    it('a sub-query that fails with HTTP 503 is named in the output, not fatal', async () => {
+      jest.useFakeTimers();
+      route({ search: q => (q === 'NavigationStack' ? 503 : navJsonl) });
+
+      const pending = server.searchAppleDocs('SwiftUI NavigationStack', 'all', true, 5, 'relevance');
+      await jest.advanceTimersByTimeAsync(60000);
+      const res = await pending;
+
+      expect(res).not.toHaveProperty('isError');
+      expect(res.content[0].text).toContain('> Expansion incomplete: "NavigationStack" failed (');
+      expect(res.content[0].text).toContain('### 1. NavigationStack 📌 Top search result');
+    });
+
+    it('fails with the deadline message when a request never settles, and releases the caller at the deadline', async () => {
+      jest.useFakeTimers();
+      route({ search: q => (q === 'NavigationStack' ? new Promise<never>(() => undefined) : navJsonl) });
+
+      const pending = server.searchAppleDocs('SwiftUI NavigationStack', 'all', true, 5, 'relevance');
+      await jest.advanceTimersByTimeAsync(119000);
+      const early = await Promise.race([pending, Promise.resolve('still waiting')]);
+      expect(early).toBe('still waiting');
+      await jest.advanceTimersByTimeAsync(2000);
+      const res = await pending;
+
+      expect(res).toHaveProperty('isError', true);
+      expect(res.content[0].text).toContain('wide-recall deadline (120 s) exceeded after ');
+      expect(res.content[0].text).not.toContain('Apple Documentation Search Results');
+    });
+  });
+
+  describe('relevance, select off', () => {
+    it('pins #1, keeps the order, groups members as "Members of X (N)", fetches nothing but the search, drops nothing', async () => {
+      route({ search: () => navJsonl });
+
+      const text = (await server.searchAppleDocs('SwiftUI NavigationStack', 'all', false, undefined, 'relevance')).content[0].text;
+
+      expect(titles(text)).toHaveLength(20);
+      expect(text).toContain('### 1. NavigationStack 📌 Top search result');
+      expect([...text.matchAll(/^## (Members of .+)$/gm)].map(m => m[1])).toEqual([
+        'Members of NavigationStack (4)',
+        'Members of NavigationPath (11)',
+        'Members of ToolbarRole (1)',
+        'Members of View (1)',
+      ]);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(sentBodies).toHaveLength(0);
+    });
+  });
+
+  describe('ranking resolution', () => {
+    it('APPLE_DOCS_MCP_RANKING=bogus is a tool error naming the value', async () => {
+      process.env.APPLE_DOCS_MCP_RANKING = 'bogus';
+      route({ search: () => navJsonl });
+
+      const res = await server.searchAppleDocs('SwiftUI NavigationStack', 'all', false);
+
+      expect(res).toHaveProperty('isError', true);
+      expect(res.content[0].text).toContain('bogus');
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it('APPLE_DOCS_MCP_RANKING=relevance switches the route when the argument is omitted', async () => {
+      process.env.APPLE_DOCS_MCP_RANKING = 'relevance';
+      route({ search: () => navJsonl });
+
+      const text = (await server.searchAppleDocs('SwiftUI NavigationStack', 'all', false)).content[0].text;
+
+      expect(text).toContain('## Members of NavigationStack (4)');
+    });
   });
 });

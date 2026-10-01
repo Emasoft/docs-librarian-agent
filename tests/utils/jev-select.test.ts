@@ -60,12 +60,12 @@ describe('selectWithJev batching', () => {
     let inFlight = 0;
     let maxInFlight = 0;
     const expected = (n: number): number => ((n * 7919) % 1000) / 1000;
-    const fetchImpl = jest.fn(async (_url: string, init: RequestInit) => {
+    const fetchImpl = jest.fn(async (_url: string | URL | Request, init?: RequestInit) => {
       inFlight++;
       maxInFlight = Math.max(maxInFlight, inFlight);
       await new Promise(resolve => setTimeout(resolve, 2));
       inFlight--;
-      return answerWith(r => expected(Number(String(r.title).split(' ')[1])))(JSON.parse(init.body as string) as Sent, 0);
+      return answerWith(r => expected(Number(String(r.title).split(' ')[1])))(JSON.parse(init?.body as string) as Sent, 0);
     });
     const res = await selectWithJev('q', rows(1024), { env: OPENROUTER_ENV, fetchImpl });
     expect(res.requests).toBe(64);

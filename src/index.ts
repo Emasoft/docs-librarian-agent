@@ -11,13 +11,15 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 import { formatSearchResultsResponse } from './tools/search-parser.js';
 import { fetchAppleDocsSearch } from './tools/apple-search-api.js';
-import { selectWithJev, pinDirectTop, resolveSelect, type JevRow } from './utils/jev-select.js';
+import { searchRelevanceSelected, searchRelevanceUnselected } from './tools/search-relevance.js';
+import { selectWithJev, resolveSelect, type JevRow } from './utils/jev-select.js';
+import { resolveRanking, type Ranking } from './utils/ranking.js';
 import { fetchAppleDocJson } from './tools/doc-fetcher.js';
 import { handleListTechnologies } from './tools/list-technologies.js';
 import { searchFrameworkSymbols } from './tools/search-framework-symbols.js';
 import { toolDefinitions } from './tools/definitions.js';
-import { handleToolCall } from './tools/handlers.js';
 import { handleGetRelatedApis } from './tools/get-related-apis.js';
+import { handleToolCall } from './tools/handlers.js';
 import { handleResolveReferencesBatch } from './tools/resolve-references-batch.js';
 import { handleGetPlatformCompatibility } from './tools/get-platform-compatibility.js';
 import { handleFindSimilarApis } from './tools/find-similar-apis.js';
@@ -242,21 +244,29 @@ export default class AppleDeveloperDocsMCPServer {
     });
   }
 
-  public async searchAppleDocs(query: string, type: string = 'all', select?: boolean, maxResults?: number) {
+  public async searchAppleDocs(query: string, type: string = 'all', select?: boolean, maxResults?: number, ranking?: Ranking) {
     try {
       // 输入验证
       const queryValidation = validateInput(query, 'Search query');
       if (queryValidation) {
         return createToolErrorResponse(queryValidation, 'search_apple_docs');
       }
-      // Fail before the slow Apple fetch when select: true cannot be honoured.
+      // Fail before the slow Apple fetch when the ranking route or select: true cannot be honoured.
+      const route = resolveRanking(ranking, 'docs');
       const useJev = resolveSelect(select);
 
       // 创建 Apple Developer Documentation 搜索 URL（仅用于展示/回退链接，实际请求走 JSON API）
       const searchUrl = `${APPLE_URLS.SEARCH}?q=${encodeURIComponent(query)}`;
 
-      logger.info(`Searching Apple docs for: ${query}`);
+      logger.info(`Searching Apple docs for: ${query} (ranking: ${route})`);
 
+      if (route === 'relevance') {
+        return useJev
+          ? await searchRelevanceSelected(query, type, searchUrl, maxResults)
+          : await searchRelevanceUnselected(query, type, searchUrl);
+      }
+
+      // Classic route: the pre-relevance behaviour, kept byte-identical (golden files in tests/fixtures/golden).
       // 获取搜索结果：developer.apple.com/search 现在是客户端渲染的，HTML 里不再包含结果
       // (issue #51, #43)，改为直接调用该页面自己使用的内部 JSON 搜索接口。
       let results = await fetchAppleDocsSearch(query, type, searchUrl);
@@ -273,14 +283,13 @@ export default class AppleDeveloperDocsMCPServer {
           topics: r.framework,
         }));
         const jev = await selectWithJev(query, rows, { maxResults, source: 'docs' });
-        // WHY pinDirectTop: the direct #1 is kept first, Jev only fills the other slots (see jev-select.ts).
-        results = pinDirectTop(jev, maxResults).map((s, i) => ({ ...results[s.index], score: s.score, pinned: i === 0 }));
+        results = jev.selected.map(s => ({ ...results[s.index], score: s.score }));
         noStrongMatch = jev.noStrongMatch;
         scored = jev.scored;
       }
 
       // 格式化并返回搜索结果
-      return formatSearchResultsResponse(results, query, searchUrl, type, noStrongMatch, scored);
+      return formatSearchResultsResponse(results, query, searchUrl, type, { noStrongMatch, scored });
     } catch (error) {
       if (error && typeof error === 'object' && 'type' in error) {
         return createToolErrorResponse(error as any, 'search_apple_docs');
