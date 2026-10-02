@@ -4,7 +4,7 @@ title: Search quality via a relevance route with wide recall and Jev selection
 column: dev
 status: tasked
 created: 2026-10-02T18:44:49+0200
-updated: 2026-10-02T19:42:21+0200
+updated: 2026-10-02T20:17:39+0200
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -15,7 +15,7 @@ mandated-by: none
 approved: true
 approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-10-02T18:44:49+0200
-implementation-commits: [0c27b07, c24ac1d, 6390896, 9f574fa, 1c6443e, 2b4ef03, a22c933]
+implementation-commits: [0c27b07, c24ac1d, 6390896, 9f574fa, 1c6443e, 2b4ef03]
 ---
 
 # Search quality via a relevance route with wide recall and Jev selection
