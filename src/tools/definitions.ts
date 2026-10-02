@@ -35,7 +35,7 @@ export const toolDefinitions: Tool[] = [
         ranking: {
           type: 'string',
           enum: ['classic', 'relevance'],
-          description: 'Ranking route. "classic" = the original search and grouping. "relevance" = wide recall (expanded sub-queries and pages in the same documentation hierarchy) then Jev; relevance route with select: up to about 2 minutes. Default: APPLE_DOCS_MCP_RANKING, else "classic".',
+          description: 'Ranking route. "classic" = the original search and grouping. "relevance" = wide recall (expanded sub-queries and pages in the same documentation hierarchy) then Jev; relevance route with select: up to about 2 minutes. Default: APPLE_DOCS_MCP_RANKING, else "relevance".',
         },
       },
       required: ['query'],
@@ -548,7 +548,7 @@ export const toolDefinitions: Tool[] = [
         ranking: {
           type: 'string',
           enum: ['classic', 'relevance'],
-          description: 'Ranking route. "classic" = the original substring match. "relevance" = relaxed matching (any query word, prefixes, typos) ranked by coverage, then Jev; relevance route with select: up to about 2 minutes. Default: APPLE_DOCS_MCP_RANKING, else "classic".',
+          description: 'Ranking route. "classic" = the original substring match. "relevance" = relaxed matching (any query word, prefixes, typos) ranked by coverage, then Jev; relevance route with select: up to about 2 minutes. Default: APPLE_DOCS_MCP_RANKING, else "relevance".',
         },
       },
       required: ['query'],

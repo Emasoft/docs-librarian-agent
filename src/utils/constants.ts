@@ -104,8 +104,9 @@ export const JEV_CONFIG = {
 // Ranking route of the search tools: 'classic' = the original behaviour (byte-identical), 'relevance' = wide recall + Jev.
 // Precedence: tool argument, then ENV, then the per-tool default (flipped only on the comparison-harness verdict).
 export const RANKING_CONFIG = {
-  DEFAULT_DOCS: 'classic',
-  DEFAULT_WWDC: 'classic',
+  // relevance is the default: it never ranked the expected result worse than classic (41 examples; docs 3 better/0 worse/19 same, WWDC 14/0/5), see reports/eval/20261002_012902+0200-routes-ABCD-full.md
+  DEFAULT_DOCS: 'relevance',
+  DEFAULT_WWDC: 'relevance',
   ENV: 'APPLE_DOCS_MCP_RANKING',
 } as const;
 

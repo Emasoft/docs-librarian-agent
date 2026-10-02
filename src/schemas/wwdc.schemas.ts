@@ -34,7 +34,7 @@ export const searchWWDCContentSchema = z.object({
   maxResults: z.number().int().min(1).max(JEV_CONFIG.MAX_RESULTS).default(JEV_CONFIG.DEFAULT_MAX_RESULTS)
     .describe(`With select on: how many videos to return at most (1-${JEV_CONFIG.MAX_RESULTS}, default ${JEV_CONFIG.DEFAULT_MAX_RESULTS})`),
   ranking: z.enum(RANKINGS).optional()
-    .describe('Ranking route: classic = the original substring match; relevance = relaxed matching (any query word, prefixes, typos) ranked by coverage, then Jev. Default follows APPLE_DOCS_MCP_RANKING, else classic'),
+    .describe('Ranking route: classic = the original substring match; relevance = relaxed matching (any query word, prefixes, typos) ranked by coverage, then Jev. Default follows APPLE_DOCS_MCP_RANKING, else relevance'),
 });
 
 /**

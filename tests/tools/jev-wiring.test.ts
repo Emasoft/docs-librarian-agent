@@ -20,7 +20,7 @@ import { apiCache, jevScoreCache, searchCache } from '../../src/utils/cache.js';
 import { fetchAppleDocsSearch } from '../../src/tools/apple-search-api.js';
 
 const mockFetch = global.fetch as jest.Mock;
-const ENV_KEYS = ['APPLE_DOCS_MCP_JEV_RERANK', 'APPLE_DOCS_MCP_JEV_PROVIDER', 'OPENROUTER_API_KEY'];
+const ENV_KEYS = ['APPLE_DOCS_MCP_JEV_RERANK', 'APPLE_DOCS_MCP_JEV_PROVIDER', 'OPENROUTER_API_KEY', 'APPLE_DOCS_MCP_RANKING'];
 const savedEnv: Record<string, string | undefined> = {};
 
 const enableJev = (): void => {
@@ -238,6 +238,12 @@ describe('search_apple_docs with Jev selection', () => {
   const resultUrls = (text: string): string[] => [...text.matchAll(/^\*\*URL:\*\* (.+)$/gm)].map(m => m[1]);
   // Row ids restart at r0 in every 16-row batch, so score by the row's position in the candidate list (by url).
   let candidateUrls: string[] = [];
+
+  // The default route is relevance; this block pins the classic route's Jev wiring.
+  beforeEach(() => {
+    process.env.APPLE_DOCS_MCP_RANKING = 'classic';
+  });
+
   const scoreByRow = (score: (rowIndex: number) => number) =>
     jevResponse(r => score(candidateUrls.indexOf(String(r.url))));
   beforeEach(async () => {
@@ -378,6 +384,11 @@ describe('search_apple_docs ranking routes', () => {
     [...text.matchAll(/^### \d+\. (.+)$/gm)].map(m => m[1].replace(' 📌 Top search result', ''));
   const byTitle = (scores: Record<string, number>, fallback: number) => jevResponse(r => scores[String(r.title)] ?? fallback);
 
+  // The default route is relevance; tests of the classic route and of the env switch pin it explicitly.
+  beforeEach(() => {
+    process.env.APPLE_DOCS_MCP_RANKING = 'classic';
+  });
+
   beforeEach(() => {
     apiCache.clear();
     searchedQueries.length = 0;
@@ -398,6 +409,7 @@ describe('search_apple_docs ranking routes', () => {
       route({ jev: jevResponse(r => scores[String(r.url)] ?? 0.1), search: () => navJsonl });
 
       const explicit = await server.searchAppleDocs('SwiftUI NavigationStack', 'all', true, undefined, 'classic');
+      process.env.APPLE_DOCS_MCP_RANKING = 'classic';
       const byDefault = await server.searchAppleDocs('SwiftUI NavigationStack', 'all', true);
 
       expect(explicit.content[0].text).toBe(GOLDEN);

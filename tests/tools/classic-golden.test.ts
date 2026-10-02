@@ -32,6 +32,15 @@ const check = (name: string, actual: string): void => {
   expect(actual).toBe(readFileSync(file, 'utf-8'));
 };
 
+
+// The default route is relevance; the goldens pin the classic route, selected through the env.
+beforeEach(() => {
+  process.env.APPLE_DOCS_MCP_RANKING = 'classic';
+});
+afterEach(() => {
+  delete process.env.APPLE_DOCS_MCP_RANKING;
+});
+
 describe('classic route golden output', () => {
   it('search_apple_docs, select off, NavigationStack fixture', async () => {
     const jsonl = readFileSync(join(__dirname, '..', 'fixtures', 'apple-search-navigationstack.jsonl'), 'utf-8');

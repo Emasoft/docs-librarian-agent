@@ -7322,8 +7322,9 @@ var init_constants = __esm({
       // USD per million input tokens (jgrep default); used only when the provider reports no cost
     };
     RANKING_CONFIG = {
-      DEFAULT_DOCS: "classic",
-      DEFAULT_WWDC: "classic",
+      // relevance is the default: it never ranked the expected result worse than classic (41 examples; docs 3 better/0 worse/19 same, WWDC 14/0/5), see reports/eval/20261002_012902+0200-routes-ABCD-full.md
+      DEFAULT_DOCS: "relevance",
+      DEFAULT_WWDC: "relevance",
       ENV: "APPLE_DOCS_MCP_RANKING"
     };
     WIDE_RECALL_CONFIG = {
@@ -36291,7 +36292,7 @@ var toolDefinitions = [
         ranking: {
           type: "string",
           enum: ["classic", "relevance"],
-          description: 'Ranking route. "classic" = the original search and grouping. "relevance" = wide recall (expanded sub-queries and pages in the same documentation hierarchy) then Jev; relevance route with select: up to about 2 minutes. Default: APPLE_DOCS_MCP_RANKING, else "classic".'
+          description: 'Ranking route. "classic" = the original search and grouping. "relevance" = wide recall (expanded sub-queries and pages in the same documentation hierarchy) then Jev; relevance route with select: up to about 2 minutes. Default: APPLE_DOCS_MCP_RANKING, else "relevance".'
         }
       },
       required: ["query"]
@@ -36804,7 +36805,7 @@ var toolDefinitions = [
         ranking: {
           type: "string",
           enum: ["classic", "relevance"],
-          description: 'Ranking route. "classic" = the original substring match. "relevance" = relaxed matching (any query word, prefixes, typos) ranked by coverage, then Jev; relevance route with select: up to about 2 minutes. Default: APPLE_DOCS_MCP_RANKING, else "classic".'
+          description: 'Ranking route. "classic" = the original substring match. "relevance" = relaxed matching (any query word, prefixes, typos) ranked by coverage, then Jev; relevance route with select: up to about 2 minutes. Default: APPLE_DOCS_MCP_RANKING, else "relevance".'
         }
       },
       required: ["query"]
@@ -37110,7 +37111,7 @@ var searchAppleDocsSchema = external_exports.object({
   type: external_exports.enum(["all", "documentation", "sample"]).default("all").describe("Type of content to search for (documentation=API reference, sample=code samples)"),
   select: external_exports.boolean().optional().describe("Jev semantic selection: keep only the best-matching results. Default follows APPLE_DOCS_MCP_JEV_RERANK; true while it is not enabled is an error"),
   maxResults: external_exports.number().int().min(1).max(JEV_CONFIG.MAX_RESULTS).default(JEV_CONFIG.DEFAULT_MAX_RESULTS).describe(`With select on: how many results to return at most (1-${JEV_CONFIG.MAX_RESULTS}, default ${JEV_CONFIG.DEFAULT_MAX_RESULTS})`),
-  ranking: external_exports.enum(RANKINGS).optional().describe("Ranking route: classic = the original search and grouping; relevance = wide recall (expanded queries and related pages) then Jev. Default follows APPLE_DOCS_MCP_RANKING, else classic")
+  ranking: external_exports.enum(RANKINGS).optional().describe("Ranking route: classic = the original search and grouping; relevance = wide recall (expanded queries and related pages) then Jev. Default follows APPLE_DOCS_MCP_RANKING, else relevance")
 });
 
 // src/schemas/doc-content.schema.ts
@@ -37251,7 +37252,7 @@ var searchWWDCContentSchema = external_exports.object({
   ),
   select: external_exports.boolean().optional().describe("Jev semantic selection: keep only the best-matching videos. Default follows APPLE_DOCS_MCP_JEV_RERANK; true while it is not enabled is an error"),
   maxResults: external_exports.number().int().min(1).max(JEV_CONFIG.MAX_RESULTS).default(JEV_CONFIG.DEFAULT_MAX_RESULTS).describe(`With select on: how many videos to return at most (1-${JEV_CONFIG.MAX_RESULTS}, default ${JEV_CONFIG.DEFAULT_MAX_RESULTS})`),
-  ranking: external_exports.enum(RANKINGS).optional().describe("Ranking route: classic = the original substring match; relevance = relaxed matching (any query word, prefixes, typos) ranked by coverage, then Jev. Default follows APPLE_DOCS_MCP_RANKING, else classic")
+  ranking: external_exports.enum(RANKINGS).optional().describe("Ranking route: classic = the original substring match; relevance = relaxed matching (any query word, prefixes, typos) ranked by coverage, then Jev. Default follows APPLE_DOCS_MCP_RANKING, else relevance")
 });
 var getWWDCVideoSchema = external_exports.object({
   year: external_exports.string().describe("WWDC year"),

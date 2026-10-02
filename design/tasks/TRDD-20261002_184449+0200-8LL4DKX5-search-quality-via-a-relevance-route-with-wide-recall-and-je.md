@@ -4,7 +4,7 @@ title: Search quality via a relevance route with wide recall and Jev selection
 column: dev
 status: tasked
 created: 2026-10-02T18:44:49+0200
-updated: 2026-10-02T18:48:52+0200
+updated: 2026-10-02T19:00:12+0200
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -23,7 +23,7 @@ implementation-commits: [0c27b07, c24ac1d, 6390896]
 ## ⏵ STATE — READ THIS FIRST ON RESUME (authoritative; supersedes the body) — 2026-10-02
 
 - DONE: route switch (`ranking: classic|relevance`, env APPLE_DOCS_MCP_RANKING); WWDC relevance matcher (tokenised OR, prefix, 1-edit typo tolerance, BM25 field weights); Apple-docs wide recall (up to 6 sub-queries + doc-hierarchy expansion, 120 s deadline, up to 1024 candidates); Jev selection with the direct #1 pinned; review fixes 6390896.
-- IN PROGRESS: default switched to relevance for both tools (comparison: relevance without Jev never worse than classic on 41 examples). Authorization INFERRED from the user's "continue. finish the pending tasks." (2026-10-02), not stated explicitly; revert to classic if the user objects. Root-causing two Jev misses (#104: withAnimation was IN the pool and Jev did not select it; #115: the embedded-browser query never reaches SFSafariViewController).
+- DONE (pending user confirmation): relevance is the default route for both tools (comparison: relevance without Jev never worse than classic on 41 examples, single run; Apple's own result order varies between runs). Authorization INFERRED from the user's "continue. finish the pending tasks." (2026-10-02); revert to classic if the user objects. Jev misses root-caused (reports/eval/20261002_185433+0200-jev-misses-root-cause.md, local): #104 withAnimation was in the pool, scored 0.40 (rank 14 of 191), cut by maxResults 5; #115 SFSafariViewController appears in no route's output in the comparison run; Apple returns it for "in-app browser", not for the user's "embedded browser" wording. No Jev tuning: both misses flip with Apple's run-to-run order.
 - NEXT: README (4 languages) + skill docs, release 2.1.3.
 - Evidence: reports/eval/20261002_012902+0200-routes-ABCD-full.md (gitignored, local).
 

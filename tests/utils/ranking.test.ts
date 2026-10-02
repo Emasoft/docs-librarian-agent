@@ -2,9 +2,9 @@ import { resolveRanking } from '../../src/utils/ranking';
 import { AppError } from '../../src/types/error';
 
 describe('resolveRanking', () => {
-  it('uses the per-tool default when neither argument nor env is set', () => {
-    expect(resolveRanking(undefined, 'docs', {})).toBe('classic');
-    expect(resolveRanking(undefined, 'wwdc', {})).toBe('classic');
+  it('defaults to relevance for both tools when neither argument nor env is set', () => {
+    expect(resolveRanking(undefined, 'docs', {})).toBe('relevance');
+    expect(resolveRanking(undefined, 'wwdc', {})).toBe('relevance');
   });
 
   it('uses the env value when the argument is omitted', () => {
@@ -16,7 +16,7 @@ describe('resolveRanking', () => {
   });
 
   it('treats an empty env value as unset', () => {
-    expect(resolveRanking(undefined, 'docs', { APPLE_DOCS_MCP_RANKING: ' ' })).toBe('classic');
+    expect(resolveRanking(undefined, 'docs', { APPLE_DOCS_MCP_RANKING: ' ' })).toBe('relevance');
   });
 
   it('fails on an invalid env value, naming the value and the choices', () => {
