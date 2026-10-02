@@ -315,6 +315,10 @@ export const PROCESSING_LIMITS = {
   RESPONSE_TIME_MODERATE_THRESHOLD: 3000,
 } as const;
 
+// Reference types that are binary assets. Apple gives image, video and file assets no url and no title; a download
+// asset (sample-code project archive) does carry a url, so callers drop an asset only when it also lacks a url.
+export const ASSET_REFERENCE_TYPES: ReadonlySet<string> = new Set(['image', 'video', 'file', 'download']);
+
 // Apple Developer URLs
 export const APPLE_URLS = {
   BASE: 'https://developer.apple.com',

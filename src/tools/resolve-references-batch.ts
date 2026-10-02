@@ -47,6 +47,8 @@ interface AppleDocData {
   };
 }
 
+import { ASSET_REFERENCE_TYPES } from '../utils/constants.js';
+
 
 /**
  * Pick the references worth resolving, in the order the page presents them.
@@ -58,10 +60,14 @@ function orderReferences(
   references: Record<string, ReferenceData>,
   topicSections: AppleDocData['topicSections'],
 ): Array<[string, ReferenceData]> {
-  // WHY: only type "image" is a pure asset (no url, no title). Dropping every url-less reference, as this did
-  // before, would also hide any other kind of reference that merely lacks a url. Across more than 15 real pages
-  // (SwiftData, Vision, SwiftUI, UIKit, RealityKit, Xcode, ...) image was the only url-less type Apple emitted.
-  const kept = new Map(Object.entries(references).filter(([, ref]) => ref.type !== 'image'));
+  // WHY: drop a reference only when it is an asset type AND has no url. Assets are url-less and title-less, so
+  // they would take maxReferences slots as "[Unknown](#)"; but a url-less non-asset reference must stay visible,
+  // and a `download` reference on sample-code pages carries the project archive url and must stay too. Real pages
+  // carry url-less assets of type image, video and file (SwiftUI tutorial creating-and-combining-views: 48 image,
+  // 28 file, 2 video; visionOS world: 25 image, 2 video), so dropping image alone is not enough.
+  const kept = new Map(
+    Object.entries(references).filter(([, ref]) => ref.url || !ASSET_REFERENCE_TYPES.has(ref.type ?? '')),
+  );
   const ordered = new Set<string>();
   for (const section of topicSections ?? []) {
     for (const id of section.identifiers ?? []) {

@@ -27,9 +27,40 @@ const served: Record<string, string> = {
   [`${DATA}/documentation/vision/detectbarcodesrequest.json`]: 'apple-docjson-vision-detectbarcodesrequest.json',
   [`${DATA}/documentation/vision/detectdocumentsegmentationrequest.json`]: 'apple-docjson-vision-detectdocumentsegmentationrequest.json',
   [`${DATA}/documentation/vision/detecttextrectanglesrequest.json`]: 'apple-docjson-vision-detecttextrectanglesrequest.json',
+  [`${DATA}/documentation/swiftui/food-truck-building-a-swiftui-multiplatform-app.json`]: 'apple-docjson-swiftui-food-truck.json',
+  [`${DATA}/tutorials/swiftui/creating-and-combining-views.json`]: 'apple-tutorialjson-creating-and-combining-views.json',
   [`${DATA}/index/uikit`]: 'apple-index-uikit-uiwindowscene.json',
 };
 const requested: string[] = [];
+
+describe('resolve_references_batch asset references on real pages', () => {
+  it('renders no url-less asset entry (image, video, file) on a tutorial page', async () => {
+    // creating-and-combining-views carries 48 image, 28 file and 2 video references, none with a url.
+    const page = JSON.parse(fixture('apple-tutorialjson-creating-and-combining-views.json'));
+    const urlless = Object.values<{ type: string; url?: string }>(page.references).filter(r => !r.url);
+    expect(new Set(urlless.map(r => r.type))).toEqual(new Set(['image', 'file', 'video']));
+
+    // convertToJsonApiUrl drops the first /tutorials/ segment, so the doubled one reaches data/tutorials/swiftui/...
+    const text = await handleResolveReferencesBatch('https://developer.apple.com/tutorials/tutorials/swiftui/creating-and-combining-views', 1000);
+
+    expect(text).toContain('# References from Creating and combining views');
+    expect(text).not.toContain('(#)');
+    // the page's one untitled reference is the download archive, which has a url and must stay listed
+    expect(text.split('[Unknown]').length - 1).toBe(1);
+    expect(text).toContain('[Unknown](https://developer.apple.com/downloads/com.apple.SwiftUI/CreatingAndCombiningViews.zip)');
+  });
+
+  it('keeps the download reference of a sample-code page, which carries the archive url', async () => {
+    const page = JSON.parse(fixture('apple-docjson-swiftui-food-truck.json'));
+    const downloads = Object.values<{ type: string; url?: string }>(page.references).filter(r => r.type === 'download');
+    expect(downloads.length).toBeGreaterThan(0);
+    expect(downloads[0].url).toBeTruthy();
+
+    const text = await handleResolveReferencesBatch('https://developer.apple.com/documentation/swiftui/food-truck-building-a-swiftui-multiplatform-app', 1000);
+
+    expect(text).toContain('FoodTruckBuildingASwiftUIMultiplatformApp.zip');
+  });
+});
 
 
 describe('resolve_references_batch url-less references', () => {

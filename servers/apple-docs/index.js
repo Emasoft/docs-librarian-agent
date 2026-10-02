@@ -7209,7 +7209,7 @@ var require_dist = __commonJS({
 });
 
 // src/utils/constants.ts
-var API_LIMITS, SEARCH_DEPTH_LIMITS, CACHE_TTL, CACHE_SIZE, JEV_CONFIG, RANKING_CONFIG, WIDE_RECALL_CONFIG, WWDC_RANK_CONFIG, SAFARI_USER_AGENTS, SAFARI_USER_AGENT_CATEGORIES, REQUEST_CONFIG, STDIN_EOF_BACKSTOP_MS, RATE_LIMIT, PROCESSING_LIMITS, APPLE_URLS, WWDC_CONFIG, WWDC_DATA, ERROR_MESSAGES;
+var API_LIMITS, SEARCH_DEPTH_LIMITS, CACHE_TTL, CACHE_SIZE, JEV_CONFIG, RANKING_CONFIG, WIDE_RECALL_CONFIG, WWDC_RANK_CONFIG, SAFARI_USER_AGENTS, SAFARI_USER_AGENT_CATEGORIES, REQUEST_CONFIG, STDIN_EOF_BACKSTOP_MS, RATE_LIMIT, PROCESSING_LIMITS, ASSET_REFERENCE_TYPES, APPLE_URLS, WWDC_CONFIG, WWDC_DATA, ERROR_MESSAGES;
 var init_constants = __esm({
   "src/utils/constants.ts"() {
     "use strict";
@@ -7476,6 +7476,7 @@ var init_constants = __esm({
       RESPONSE_TIME_GOOD_THRESHOLD: 1e3,
       RESPONSE_TIME_MODERATE_THRESHOLD: 3e3
     };
+    ASSET_REFERENCE_TYPES = /* @__PURE__ */ new Set(["image", "video", "file", "download"]);
     APPLE_URLS = {
       BASE: "https://developer.apple.com",
       SEARCH: "https://developer.apple.com/search/",
@@ -38853,8 +38854,11 @@ async function handleToolCall(toolName, args, server) {
 // src/tools/resolve-references-batch.ts
 init_http_client();
 init_logger();
+init_constants();
 function orderReferences(references, topicSections) {
-  const kept = new Map(Object.entries(references).filter(([, ref]) => ref.type !== "image"));
+  const kept = new Map(
+    Object.entries(references).filter(([, ref]) => ref.url || !ASSET_REFERENCE_TYPES.has(ref.type ?? ""))
+  );
   const ordered = /* @__PURE__ */ new Set();
   for (const section of topicSections ?? []) {
     for (const id of section.identifiers ?? []) {
