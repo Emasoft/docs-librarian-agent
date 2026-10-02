@@ -40,14 +40,13 @@ describe('resolve_references_batch asset references on real pages', () => {
     const urlless = Object.values<{ type: string; url?: string }>(page.references).filter(r => !r.url);
     expect(new Set(urlless.map(r => r.type))).toEqual(new Set(['image', 'file', 'video']));
 
-    // convertToJsonApiUrl drops the first /tutorials/ segment, so the doubled one reaches data/tutorials/swiftui/...
-    const text = await handleResolveReferencesBatch('https://developer.apple.com/tutorials/tutorials/swiftui/creating-and-combining-views', 1000);
+    const text = await handleResolveReferencesBatch('https://developer.apple.com/tutorials/swiftui/creating-and-combining-views', 1000);
 
     expect(text).toContain('# References from Creating and combining views');
     expect(text).not.toContain('(#)');
-    // the page's one untitled reference is the download archive, which has a url and must stay listed
-    expect(text.split('[Unknown]').length - 1).toBe(1);
-    expect(text).toContain('[Unknown](https://developer.apple.com/downloads/com.apple.SwiftUI/CreatingAndCombiningViews.zip)');
+    // the page's one untitled reference is the download archive: it has a url, stays listed, and is labelled by its file name
+    expect(text).not.toContain('[Unknown]');
+    expect(text).toContain('[CreatingAndCombiningViews.zip](https://developer.apple.com/downloads/com.apple.SwiftUI/CreatingAndCombiningViews.zip)');
   });
 
   it('keeps the download reference of a sample-code page, which carries the archive url', async () => {
@@ -65,8 +64,8 @@ describe('resolve_references_batch asset references on real pages', () => {
 
 describe('resolve_references_batch url-less references', () => {
   it('keeps a url-less non-image reference as a "#" entry while still dropping every image asset', async () => {
-    // Apple emitted no url-less reference other than type image in any page checked, so one is injected
-    // into the real SwiftData page (topic type, no url) to prove only images are dropped.
+    // The tutorial page above carries url-less image, file and video references, so a url-less topic
+    // is injected into the real SwiftData page to prove asset types are dropped and other types are kept.
     const page = JSON.parse(fixture('apple-docjson-swiftdata.json'));
     const imageIds = Object.keys(page.references).filter(id => page.references[id].type === 'image');
     expect(imageIds.length).toBeGreaterThan(0);

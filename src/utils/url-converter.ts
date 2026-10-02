@@ -37,12 +37,11 @@ export function convertToJsonApiUrl(webUrl: string): string | null {
       return `https://developer.apple.com/tutorials/data/documentation/${path}.json`;
     }
 
-    // For tutorial URLs, try to format for the JSON API
+    // For tutorial URLs, format for the JSON API
     if (path.includes('/tutorials/')) {
-      // Try to convert tutorials URL to JSON API format
-      // Remove /tutorials/ prefix and add .json
-      const tutorialPath = path.replace('/tutorials/', '');
-      return `https://developer.apple.com/tutorials/data/${tutorialPath}.json`;
+      // Apple serves /tutorials/<collection>/<page> at /tutorials/data/tutorials/<collection>/<page>.json,
+      // so the tutorials/ segment must stay; stripping it gives a 404 (data/<collection>/<page>.json).
+      return `https://developer.apple.com/tutorials/data${path}.json`;
     }
 
     // If not a recognized URL format, return the original URL

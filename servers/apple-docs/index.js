@@ -34697,8 +34697,7 @@ function convertToJsonApiUrl(webUrl) {
       return `https://developer.apple.com/tutorials/data/documentation/${path4}.json`;
     }
     if (path4.includes("/tutorials/")) {
-      const tutorialPath = path4.replace("/tutorials/", "");
-      return `https://developer.apple.com/tutorials/data/${tutorialPath}.json`;
+      return `https://developer.apple.com/tutorials/data${path4}.json`;
     }
     return webUrl;
   } catch {
@@ -38915,7 +38914,8 @@ async function resolveReference(identifier, refData) {
   try {
     const resolved = {
       identifier,
-      title: refData.title || "Unknown",
+      // WHY: a download reference can carry no title; its archive file name (last url segment) is the only label there is.
+      title: refData.title || refData.type === "download" && refData.url?.split("/").pop() || "Unknown",
       url: refData.url ? `https://developer.apple.com${refData.url}` : "#",
       type: refData.type || "unknown",
       role: refData.role || "unknown",

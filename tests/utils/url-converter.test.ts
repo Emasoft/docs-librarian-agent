@@ -28,7 +28,7 @@ describe('URL Converter', () => {
 
     it('should convert tutorial URL to JSON API URL', () => {
       const webUrl = 'https://developer.apple.com/tutorials/swiftui/creating-and-combining-views';
-      const expected = 'https://developer.apple.com/tutorials/data/swiftui/creating-and-combining-views.json';
+      const expected = 'https://developer.apple.com/tutorials/data/tutorials/swiftui/creating-and-combining-views.json';
 
       expect(convertToJsonApiUrl(webUrl)).toBe(expected);
     });

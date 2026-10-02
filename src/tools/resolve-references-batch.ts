@@ -1,6 +1,7 @@
 import { convertToJsonApiUrl } from '../utils/url-converter.js';
 import { httpClient } from '../utils/http-client.js';
 import { logger } from '../utils/logger.js';
+import { ASSET_REFERENCE_TYPES } from '../utils/constants.js';
 
 /**
  * 解析的引用信息接口
@@ -46,9 +47,6 @@ interface AppleDocData {
     title?: string;
   };
 }
-
-import { ASSET_REFERENCE_TYPES } from '../utils/constants.js';
-
 
 /**
  * Pick the references worth resolving, in the order the page presents them.
@@ -170,7 +168,8 @@ async function resolveReference(
     // 基本信息
     const resolved: ResolvedReference = {
       identifier,
-      title: refData.title || 'Unknown',
+      // WHY: a download reference can carry no title; its archive file name (last url segment) is the only label there is.
+      title: refData.title || (refData.type === 'download' && refData.url?.split('/').pop()) || 'Unknown',
       url: refData.url ? `https://developer.apple.com${refData.url}` : '#',
       type: refData.type || 'unknown',
       role: refData.role || 'unknown',
