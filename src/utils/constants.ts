@@ -300,6 +300,9 @@ export const PROCESSING_LIMITS = {
   MAX_PLATFORM_COMPATIBILITY_ITEMS: 2,
   // Symbol children sampled when a framework page lists no platforms itself
   MAX_FRAMEWORK_SYMBOLS_SAMPLED: 3,
+  // WHY: a page whose symbols list no platforms never advances the sampled count, so fetches need their own
+  // cap (3 x MAX_FRAMEWORK_SYMBOLS_SAMPLED; a literal because an `as const` object cannot reference itself).
+  MAX_FRAMEWORK_SYMBOL_FETCHES: 9,
   MAX_SIMILAR_APIS_FOR_DEEP_SEARCH: 3,
   MAX_TOPIC_IDENTIFIERS: 4,
   MAX_DOC_FETCHER_RELATED_APIS: 10,

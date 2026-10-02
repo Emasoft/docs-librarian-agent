@@ -25,7 +25,8 @@ export const searchFrameworkSymbolsTool: Tool = {
       },
       namePattern: {
         type: 'string',
-        description: 'Filter by name pattern. Use "*View" for all views, "UI*" for UI-prefixed symbols, "*Delegate" for delegates. Case-sensitive. Leave empty for all symbols.',
+        // WHY: matchesPattern builds its RegExp with the 'i' flag, so matching is case-insensitive.
+        description: 'Filter by name pattern. Use "*View" for all views, "UI*" for UI-prefixed symbols, "*Delegate" for delegates. Case-insensitive. Leave empty for all symbols.',
       },
       language: {
         type: 'string',

@@ -58,19 +58,22 @@ function orderReferences(
   references: Record<string, ReferenceData>,
   topicSections: AppleDocData['topicSections'],
 ): Array<[string, ReferenceData]> {
-  const linked = new Map(Object.entries(references).filter(([, ref]) => ref.url));
+  // WHY: only type "image" is a pure asset (no url, no title). Dropping every url-less reference, as this did
+  // before, would also hide any other kind of reference that merely lacks a url. Across more than 15 real pages
+  // (SwiftData, Vision, SwiftUI, UIKit, RealityKit, Xcode, ...) image was the only url-less type Apple emitted.
+  const kept = new Map(Object.entries(references).filter(([, ref]) => ref.type !== 'image'));
   const ordered = new Set<string>();
   for (const section of topicSections ?? []) {
     for (const id of section.identifiers ?? []) {
-      if (linked.has(id)) {
+      if (kept.has(id)) {
         ordered.add(id);
       }
     }
   }
-  for (const id of linked.keys()) {
+  for (const id of kept.keys()) {
     ordered.add(id);
   }
-  return [...ordered].map(id => [id, linked.get(id) as ReferenceData]);
+  return [...ordered].map(id => [id, kept.get(id) as ReferenceData]);
 }
 
 /**

@@ -7463,6 +7463,9 @@ var init_constants = __esm({
       MAX_PLATFORM_COMPATIBILITY_ITEMS: 2,
       // Symbol children sampled when a framework page lists no platforms itself
       MAX_FRAMEWORK_SYMBOLS_SAMPLED: 3,
+      // WHY: a page whose symbols list no platforms never advances the sampled count, so fetches need their own
+      // cap (3 x MAX_FRAMEWORK_SYMBOLS_SAMPLED; a literal because an `as const` object cannot reference itself).
+      MAX_FRAMEWORK_SYMBOL_FETCHES: 9,
       MAX_SIMILAR_APIS_FOR_DEEP_SEARCH: 3,
       MAX_TOPIC_IDENTIFIERS: 4,
       MAX_DOC_FETCHER_RELATED_APIS: 10,
@@ -10385,7 +10388,8 @@ var init_search_framework_symbols = __esm({
           },
           namePattern: {
             type: "string",
-            description: 'Filter by name pattern. Use "*View" for all views, "UI*" for UI-prefixed symbols, "*Delegate" for delegates. Case-sensitive. Leave empty for all symbols.'
+            // WHY: matchesPattern builds its RegExp with the 'i' flag, so matching is case-insensitive.
+            description: 'Filter by name pattern. Use "*View" for all views, "UI*" for UI-prefixed symbols, "*Delegate" for delegates. Case-insensitive. Leave empty for all symbols.'
           },
           language: {
             type: "string",
@@ -38850,19 +38854,19 @@ async function handleToolCall(toolName, args, server) {
 init_http_client();
 init_logger();
 function orderReferences(references, topicSections) {
-  const linked = new Map(Object.entries(references).filter(([, ref]) => ref.url));
+  const kept = new Map(Object.entries(references).filter(([, ref]) => ref.type !== "image"));
   const ordered = /* @__PURE__ */ new Set();
   for (const section of topicSections ?? []) {
     for (const id of section.identifiers ?? []) {
-      if (linked.has(id)) {
+      if (kept.has(id)) {
         ordered.add(id);
       }
     }
   }
-  for (const id of linked.keys()) {
+  for (const id of kept.keys()) {
     ordered.add(id);
   }
-  return [...ordered].map((id) => [id, linked.get(id)]);
+  return [...ordered].map((id) => [id, kept.get(id)]);
 }
 async function handleResolveReferencesBatch(sourceUrl, maxReferences = 20, filterByType = "all") {
   try {
@@ -39107,13 +39111,17 @@ async function analyzeRelatedCompatibility(data2, maxRelated = 3, symbolsOnly = 
     return analyses;
   }
   let count2 = 0;
+  let fetches = 0;
+  let failures = 0;
+  let lastError;
+  const fetchesExhausted = () => symbolsOnly && fetches >= PROCESSING_LIMITS.MAX_FRAMEWORK_SYMBOL_FETCHES;
   for (const section of data2.topicSections) {
-    if (count2 >= maxRelated) {
+    if (count2 >= maxRelated || fetchesExhausted()) {
       break;
     }
     const identifiers = symbolsOnly ? section.identifiers : section.identifiers.slice(0, PROCESSING_LIMITS.MAX_PLATFORM_COMPATIBILITY_ITEMS);
     for (const identifier of identifiers) {
-      if (count2 >= maxRelated) {
+      if (count2 >= maxRelated || fetchesExhausted()) {
         break;
       }
       const ref = data2.references[identifier];
@@ -39128,6 +39136,7 @@ async function analyzeRelatedCompatibility(data2, maxRelated = 3, symbolsOnly = 
             logger.warn(`Failed to convert URL: ${relatedUrl}`);
             continue;
           }
+          fetches++;
           const relatedData = await httpClient.getJson(relatedJsonUrl);
           if (relatedData.metadata?.platforms) {
             const analysis = analyzeCompatibility(
@@ -39139,10 +39148,16 @@ async function analyzeRelatedCompatibility(data2, maxRelated = 3, symbolsOnly = 
             count2++;
           }
         } catch (error62) {
+          failures++;
+          lastError = error62;
           logger.error(`Failed to fetch related API ${identifier}:`, error62);
         }
       }
     }
+  }
+  if (symbolsOnly && fetches > 0 && failures === fetches) {
+    const reason2 = lastError instanceof Error ? lastError.message : String(lastError);
+    throw new Error(`All ${fetches} symbol page fetches failed: ${reason2}`);
   }
   return analyses;
 }

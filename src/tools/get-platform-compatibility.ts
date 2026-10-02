@@ -149,8 +149,16 @@ async function analyzeRelatedCompatibility(
   }
 
   let count = 0;
+  // WHY: in symbolsOnly mode `count` advances only for symbols that list platforms, so a page whose symbols
+  // lack them would fetch every identifier; fetches are capped separately, and a run where every fetch threw
+  // must surface as an error instead of looking like "no platform information".
+  let fetches = 0;
+  let failures = 0;
+  let lastError: unknown;
+  const fetchesExhausted = (): boolean =>
+    symbolsOnly && fetches >= PROCESSING_LIMITS.MAX_FRAMEWORK_SYMBOL_FETCHES;
   for (const section of data.topicSections) {
-    if (count >= maxRelated) {
+    if (count >= maxRelated || fetchesExhausted()) {
       break;
     }
 
@@ -159,7 +167,7 @@ async function analyzeRelatedCompatibility(
       ? section.identifiers
       : section.identifiers.slice(0, PROCESSING_LIMITS.MAX_PLATFORM_COMPATIBILITY_ITEMS); // 每个section最多2个
     for (const identifier of identifiers) {
-      if (count >= maxRelated) {
+      if (count >= maxRelated || fetchesExhausted()) {
         break;
       }
 
@@ -177,6 +185,7 @@ async function analyzeRelatedCompatibility(
             continue;
           }
 
+          fetches++;
           const relatedData = await httpClient.getJson<AppleDocData>(relatedJsonUrl);
           if (relatedData.metadata?.platforms) {
             const analysis = analyzeCompatibility(
@@ -189,10 +198,17 @@ async function analyzeRelatedCompatibility(
           }
         } catch (error) {
           // 忽略单个相关API的错误
+          failures++;
+          lastError = error;
           logger.error(`Failed to fetch related API ${identifier}:`, error);
         }
       }
     }
+  }
+
+  if (symbolsOnly && fetches > 0 && failures === fetches) {
+    const reason = lastError instanceof Error ? lastError.message : String(lastError);
+    throw new Error(`All ${fetches} symbol page fetches failed: ${reason}`);
   }
 
   return analyses;
