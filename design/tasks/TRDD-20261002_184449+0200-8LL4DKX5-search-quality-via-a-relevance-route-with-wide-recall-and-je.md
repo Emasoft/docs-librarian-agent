@@ -4,7 +4,7 @@ title: Search quality via a relevance route with wide recall and Jev selection
 column: dev
 status: tasked
 created: 2026-10-02T18:44:49+0200
-updated: 2026-10-02T18:45:35+0200
+updated: 2026-10-02T18:48:52+0200
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
