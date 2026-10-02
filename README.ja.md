@@ -298,6 +298,7 @@ export APPLE_DOCS_MCP_WWDC_DATA_DIR=/path/to/wwdc-data
 | `DISABLE_SEC_FETCH` | `true` に設定すると Sec-Fetch-* ヘッダーを送信しない | オフ |
 | `DISABLE_DNT` | `true` に設定すると DNT ヘッダーを送信しない | オフ |
 | `SIMPLE_HEADERS_MODE` | `true` に設定すると最小限のリクエストヘッダーを送信 | オフ |
+| `APPLE_DOCS_MCP_RANKING` | `search_apple_docs` と `search_wwdc_content` のデフォルトのランキングルート: `classic` または `relevance` (下記参照) | `relevance` |
 | `APPLE_DOCS_MCP_JEV_RERANK` | `1` に設定すると Jev セマンティック選択をデフォルトで有効化 (下記参照) | オフ |
 | `APPLE_DOCS_MCP_JEV_PROVIDER` | Jev プロバイダー: `typesafe`、`openrouter`、`gateway`。Jev を有効にする場合は必須 | なし |
 | `TYPESAFE_API_KEY` | `typesafe` プロバイダー用の API キー | なし |
@@ -308,13 +309,15 @@ export APPLE_DOCS_MCP_WWDC_DATA_DIR=/path/to/wwdc-data
 
 ### Jev セマンティック選択 (オプション、有料)
 
-`search_wwdc_content` と `search_apple_docs` は、Jev 関連度スコアリングサービスを使って結果をクエリに最も合致する 1〜5 件に絞り込み、それぞれに関連度スコアを付けて表示できます。デフォルトではオフです。有効にするには、`APPLE_DOCS_MCP_JEV_RERANK=1` を設定し、`APPLE_DOCS_MCP_JEV_PROVIDER` でプロバイダーを選び、そのプロバイダーのキー (`TYPESAFE_API_KEY`、`OPENROUTER_API_KEY`、または `JEV_GATEWAY_URL` と `JEV_GATEWAY_API_KEY`) を設定します。
+`search_wwdc_content` と `search_apple_docs` は、Jev 関連度スコアリングサービスを使って結果をクエリに最も合致する少数 (デフォルト 5 件、最大 20 件) に絞り込み、それぞれに関連度スコアを付けて表示できます。デフォルトではオフです。有効にするには、`APPLE_DOCS_MCP_JEV_RERANK=1` を設定し、`APPLE_DOCS_MCP_JEV_PROVIDER` でプロバイダーを選び、そのプロバイダーのキー (`TYPESAFE_API_KEY`、`OPENROUTER_API_KEY`、または `JEV_GATEWAY_URL` と `JEV_GATEWAY_API_KEY`) を設定します。
 
-- **先頭結果と評価:** `search_apple_docs` では、選択は常に検索の先頭結果を最初に残し、残りの枠を Jev が埋めます。完全な一覧は `select: false` で確認できます。20 クエリの評価では、WWDC の選択により正しいセッションが上位 5 件に入ったのは 8/8 件 (選択なしでは 5/8 件) で、Apple ドキュメントでは通常の検索の先頭結果がたいてい正解だったため、常に残します。
-- **パラメーター:** 両ツールとも `select` (`true` または `false`。デフォルトは `APPLE_DOCS_MCP_JEV_RERANK` に従います) と `maxResults` (1〜5、デフォルト 5、選択がオフのときは無視されます) を受け付けます。Jev が有効でないときの `select: true` はエラーです。関連度のしきい値を超える結果がない場合は、最も良い 1 件が「No strong match」の警告付きで返されます。
+- **ランキングルート:** 両ツールとも `ranking` (`classic` または `relevance`) を受け付けます。デフォルトは `relevance` で、`APPLE_DOCS_MCP_RANKING` で上書きでき、ツールの引数が両方より優先されます。`classic` は従来の動作で、`search_apple_docs` では従来の検索とグループ化、`search_wwdc_content` では部分文字列マッチです。`relevance` は広範リコールです。`search_apple_docs` で Jev 選択がオフのときは `classic` と同じ 1 回の検索を行い、結果の並び順とグループ化だけが変わります。広範リコールは選択がオンのときだけ行われ、クエリから派生した最大 6 個のサブクエリと、上位ヒットと同じドキュメント階層のページから Jev が選びます。`search_wwdc_content` では緩やかなマッチ (クエリの単語のいずれか、前方一致、1 文字までの誤字を許容) を使い、ビデオがカバーするクエリ単語の数で順位付けします。選択がオンのとき、`relevance` の呼び出しには最大で約 2 分かかることがあります (期限 120 秒)。
+- **先頭結果と評価:** `search_apple_docs` では、選択は常に元のクエリの検索の先頭結果を (固定として表示して) 最初に残し、残りの枠を Jev が埋めます。完全な一覧は `select: false` で確認できます。20 クエリの評価では、WWDC の選択により正しいセッションが上位 5 件に入ったのは 8/8 件 (選択なしでは 5/8 件) で、Apple ドキュメントでは通常の検索の先頭結果がたいてい正解だったため、常に残します。
+- **パラメーター:** 両ツールとも `select` (`true` または `false`。デフォルトは `APPLE_DOCS_MCP_JEV_RERANK` に従います) と `maxResults` (1〜20、デフォルト 5、選択がオフのときは無視されます) を受け付けます。一覧形式のリクエスト (「すべての X」「すべての Y を列挙」) では `maxResults: 20` か `select: false` を指定してください。Jev が有効でないときの `select: true` はエラーです。
+- **弱い一致と強い一致なしの通知:** 最高スコアが 0.50 未満の場合、結果に「Weak match: the best score is ... These results are related to the query, not a confident answer; try shorter identifier-level queries.」という注記が付きます。0.30 を超えるスコアの結果がない場合は、最も良い結果のみ (`relevance` ルートの `search_apple_docs` では、固定された先頭結果と Jev の最善の推測) が「No strong match: no result scored above 0.30; the best score is ...」という注記付きで返されます。
 - **`search_wwdc_content` の `limit`:** 選択がオンのとき、`limit` はリコール幅になります。一致数の順に並べた上位その本数のビデオが Jev でスコアリングされます (最大 256)。`limit` を省略すると、256 件までのすべての候補がスコアリングされます。選択がオフのときの `limit` は従来どおりです (デフォルト 20、最大 100)。スキャンで一致したビデオがスコアリングした数より多い場合、ヘッダーは「Selected N of M scored (of T matching)」と表示されます。
 - **送信される内容と送信先:** 選択がオンのとき、クエリと、各候補のタイトル、概要 (Apple ドキュメントの結果のみ)、URL、トピック、さらに WWDC では最初の一致箇所の抜粋 (文字起こしまたはコード) が、選択したプロバイダーに API キーとともに送信されます。送信先は、`typesafe` では `api.typesafe.ai`、`openrouter` では `openrouter.ai`、`gateway` では `JEV_GATEWAY_URL` の URL です。選択がオフのときは何も送信されません。
-- **コスト:** 有料サービスで、プロバイダーがあなたのキーに課金します。実測の目安: Apple ドキュメントの結果約 17 件で約 $0.0001、WWDC の候補約 90 件で約 $0.001、上限の 256 件で最大約 $0.003 です。選択による遅延は通常 2 秒未満で、プロバイダーが遅い場合やリトライする場合でも最大約 15 秒です。
+- **コスト:** 有料サービスで、プロバイダーがあなたのキーに課金します。実測の目安: Apple ドキュメントの結果約 17 件で約 $0.0001、WWDC の候補約 90 件で約 $0.001、上限の 256 件で最大約 $0.003 です。Jev 選択をオンにした検索 1 回の費用は通常 1 セントを大きく下回ります。選択による遅延は `classic` ルートでは通常 2 秒未満で、プロバイダーが遅い場合やリトライする場合でも最大約 15 秒です。
 - **フェイルファスト:** 選択がオンのとき、いかなる失敗 (キーの未設定、無効なプロバイダー、リトライ後のネットワークまたはプロバイダーのエラー) も、順位付けされていない結果ではなくエラーを返します。絞り込まれていない結果が必要な場合は `select: false` を渡してください。
 
 選択の設計は [jgrep](https://github.com/kyu1204/jgrep) (MIT) から移植したものです。

@@ -6,10 +6,10 @@ Parameters verified against `src/tools/definitions.ts`. Required parameters are 
 
 | Tool | Parameters |
 |---|---|
-| `search_apple_docs` | `query` (req); `type` `all`/`documentation`/`sample`; `select`, `maxResults` (1-5) only with Jev enabled |
+| `search_apple_docs` | `query` (req); `type` `all`/`documentation`/`sample`; `ranking` `classic`/`relevance`; `select`, `maxResults` (1-20) only with Jev enabled |
 | `get_apple_doc_content` | `url` (req, must start `https://developer.apple.com/documentation/`); booleans `includeRelatedApis`, `includeReferences`, `includeSimilarApis`, `includePlatformAnalysis` (all default false) |
 | `list_technologies` | `category`, `language` `swift`/`occ`, `includeBeta`, `limit` |
-| `search_framework_symbols` | `framework` (req, lowercase id such as `swiftui`); `symbolType` `all`/`class`/`struct`/`enum`/`protocol`/`method`/`property`/`init`/`func`/`var`/`let`/`typealias`; `namePattern` (case-sensitive wildcard such as `Navigation*`); `language` `swift`/`occ`; `limit` |
+| `search_framework_symbols` | `framework` (req, lowercase id such as `swiftui`); `symbolType` `all`/`class`/`struct`/`enum`/`protocol`/`method`/`property`/`init`/`func`/`var`/`let`/`typealias`; `namePattern` (`*` wildcard matched against the whole name, such as `Navigation*` or `UIView*`); `language` `swift`/`occ`; `limit` (results come in Apple's tree order and `limit` cuts that list, so use `namePattern` to reach a specific type) |
 | `get_related_apis` | `apiUrl` (req); `includeInherited`, `includeConformance`, `includeSeeAlso` |
 | `resolve_references_batch` | `sourceUrl` (req); `maxReferences`; `filterByType` `all`/`symbol`/`collection`/`article`/`protocol`/`class`/`struct`/`enum` |
 | `get_platform_compatibility` | `apiUrl` (req); `compareMode` `single`/`framework`; `includeRelated` |
@@ -35,11 +35,13 @@ Parameters verified against `src/tools/definitions.ts`. Required parameters are 
 | `list_wwdc_years` | none |
 | `browse_wwdc_topics` | `topicId`, `includeVideos`, `year`, `limit` |
 | `list_wwdc_videos` | `year` (`2014`-`2026` or `all`), `topic` (topic ID or title keyword), `hasCode`, `limit` (default 50) |
-| `search_wwdc_content` | `query` (req); `searchIn` `transcript`/`code`/`both`; `year`; `language`; `limit` 1-100 (default 20); `select`, `maxResults` |
+| `search_wwdc_content` | `query` (req); `searchIn` `transcript`/`code`/`both`; `year`; `language`; `limit` 1-100 (default 20); `ranking` `classic`/`relevance`; `select`, `maxResults` (1-20) |
 | `get_wwdc_video` | `year` (req), `videoId` (req); `includeTranscript`, `includeCode` |
 | `get_wwdc_code_examples` | `framework`, `topic`, `year`, `language` (`swift`/`objc`/`javascript`/`metal`), `limit` (default 30) |
 | `find_related_wwdc_videos` | `videoId` (req), `year`; `includeExplicitRelated`, `includeTopicRelated`, `includeYearRelated`, `limit` (default 15) |
 
 ## Jev selection (optional)
 
-`select` and `maxResults` on `search_apple_docs` and `search_wwdc_content` return only the best 1-5 results with a relevance score. Off unless `APPLE_DOCS_MCP_JEV_RERANK=1` and `APPLE_DOCS_MCP_JEV_PROVIDER` are set; `select: true` otherwise returns `Jev selection failed: select: true requires ...`. Omit `select` to avoid it.
+`ranking` (`classic` or `relevance`, default `relevance`, overridable with `APPLE_DOCS_MCP_RANKING`) is accepted by `search_apple_docs` and `search_wwdc_content` whether or not Jev is on. With selection off, `relevance` on `search_apple_docs` is the same single search as `classic`, reordered and grouped; the wide recall (sub-queries plus pages from the same documentation hierarchy, up to about 2 minutes) runs only with selection on.
+
+`select` and `maxResults` on `search_apple_docs` and `search_wwdc_content` return only the best 1-20 results (default 5) with a relevance score; use `maxResults: 20` or `select: false` for list-style requests. Off unless `APPLE_DOCS_MCP_JEV_RERANK=1` and `APPLE_DOCS_MCP_JEV_PROVIDER` are set; `select: true` otherwise returns `Jev selection failed: select: true requires ...`. Omit `select` to avoid it.

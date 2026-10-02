@@ -110,6 +110,7 @@ Claude Code 会为插件 MCP 服务器的工具添加命名空间，因此工具
 ```text
 "显示 SwiftUI 框架 API 索引"
 "列出所有 UIKit 类和方法"
+"列出名称匹配 UIView* 的 UIKit 类"
 "浏览 ARKit 框架结构"
 "获取 WeatherKit API 层次结构"
 ```
@@ -307,6 +308,7 @@ export APPLE_DOCS_MCP_WWDC_DATA_DIR=/path/to/wwdc-data
 | `DISABLE_SEC_FETCH` | 设为 `true` 以去掉 Sec-Fetch-* 请求头 | 关闭 |
 | `DISABLE_DNT` | 设为 `true` 以去掉 DNT 请求头 | 关闭 |
 | `SIMPLE_HEADERS_MODE` | 设为 `true` 以发送最简请求头 | 关闭 |
+| `APPLE_DOCS_MCP_RANKING` | `search_apple_docs` 和 `search_wwdc_content` 的默认排序路线：`classic` 或 `relevance`（见下文） | `relevance` |
 | `APPLE_DOCS_MCP_JEV_RERANK` | 设为 `1` 以默认开启 Jev 语义筛选（见下文） | 关闭 |
 | `APPLE_DOCS_MCP_JEV_PROVIDER` | Jev 提供方：`typesafe`、`openrouter` 或 `gateway`；启用 Jev 时必填 | 无 |
 | `TYPESAFE_API_KEY` | `typesafe` 提供方的 API 密钥 | 无 |
@@ -317,13 +319,15 @@ export APPLE_DOCS_MCP_WWDC_DATA_DIR=/path/to/wwdc-data
 
 ### Jev 语义筛选（可选，付费）
 
-`search_wwdc_content` 和 `search_apple_docs` 可以使用 Jev 相关度评分服务，把结果缩小为与查询最匹配的 1-5 条，并为每条显示相关度分数。默认关闭。要启用，请设置 `APPLE_DOCS_MCP_JEV_RERANK=1`，用 `APPLE_DOCS_MCP_JEV_PROVIDER` 选择提供方，并设置该提供方的密钥（`TYPESAFE_API_KEY`、`OPENROUTER_API_KEY`，或 `JEV_GATEWAY_URL` 加 `JEV_GATEWAY_API_KEY`）。
+`search_wwdc_content` 和 `search_apple_docs` 可以使用 Jev 相关度评分服务，把结果缩小为与查询最匹配的少数几条（默认 5 条，最多 20 条），并为每条显示相关度分数。默认关闭。要启用，请设置 `APPLE_DOCS_MCP_JEV_RERANK=1`，用 `APPLE_DOCS_MCP_JEV_PROVIDER` 选择提供方，并设置该提供方的密钥（`TYPESAFE_API_KEY`、`OPENROUTER_API_KEY`，或 `JEV_GATEWAY_URL` 加 `JEV_GATEWAY_API_KEY`）。
 
-- **首条结果与评测：** 对 `search_apple_docs`，筛选始终把搜索的首条结果放在最前，其余名额由 Jev 填充；传 `select: false` 可查看完整列表。在 20 个查询的评测中，WWDC 筛选使正确的会话在前 5 名中出现了 8/8 次，而未筛选时为 5/8；对于 Apple 文档，直接搜索的首条结果通常已经正确，因此始终保留。
-- **参数：** 两个工具都接受 `select`（`true` 或 `false`；默认跟随 `APPLE_DOCS_MCP_JEV_RERANK`）和 `maxResults`（1-5，默认 5，关闭筛选时忽略）。Jev 未启用时传 `select: true` 会报错。如果没有结果的分数超过相关度阈值，则返回最佳的 1 条，并附带 “No strong match” 警告。
+- **排序路线：** 两个工具都接受 `ranking`：`classic` 或 `relevance`。默认是 `relevance`；`APPLE_DOCS_MCP_RANKING` 可覆盖默认值，工具参数优先于两者。`classic` 是原有行为：`search_apple_docs` 使用原有的搜索和分组，`search_wwdc_content` 使用子串匹配。`relevance` 是广召回。对 `search_apple_docs`，关闭 Jev 筛选时，它与 `classic` 执行同一次搜索，只改变结果的排序和分组；广召回仅在开启筛选时发生：最多 6 个由您的查询派生的子查询，加上与最佳命中位于同一文档层级的页面，再由 Jev 从中挑选。对 `search_wwdc_content`，它使用宽松匹配（任一查询词、前缀、容忍一处拼写错误），按视频覆盖的查询词数量排序。开启筛选时，一次 `relevance` 调用最多可能耗时约 2 分钟（截止时间 120 秒）。
+- **首条结果与评测：** 对 `search_apple_docs`，筛选始终把原始查询的直接首条结果（标记为置顶）放在最前，其余名额由 Jev 填充；传 `select: false` 可查看完整列表。在 20 个查询的评测中，WWDC 筛选使正确的会话在前 5 名中出现了 8/8 次，而未筛选时为 5/8；对于 Apple 文档，直接搜索的首条结果通常已经正确，因此始终保留。
+- **参数：** 两个工具都接受 `select`（`true` 或 `false`；默认跟随 `APPLE_DOCS_MCP_JEV_RERANK`）和 `maxResults`（1-20，默认 5，关闭筛选时忽略）。对于列表式请求（“所有 X”“列出每个 Y”），请传 `maxResults: 20` 或 `select: false`。Jev 未启用时传 `select: true` 会报错。
+- **弱匹配与无强匹配提示：** 如果最佳分数低于 0.50，结果会带有提示 “Weak match: the best score is ... These results are related to the query, not a confident answer; try shorter identifier-level queries.”。如果没有结果的分数超过 0.30，则只返回最佳结果（对 `relevance` 路线上的 `search_apple_docs`：置顶的首条结果加 Jev 的最佳猜测），并附带提示 “No strong match: no result scored above 0.30; the best score is ...”。
 - **`search_wwdc_content` 中的 `limit`：** 开启筛选时，`limit` 是召回宽度：按匹配数排序的前这么多个视频会交给 Jev 评分（最多 256）。省略 `limit` 时，会对最多 256 个的全部候选评分。关闭筛选时，`limit` 保持原有含义（默认 20，最大 100）。当扫描匹配的视频多于已评分的数量时，标题行显示 “Selected N of M scored (of T matching)”。
 - **发送的内容及接收方：** 开启筛选时，查询以及每个候选的标题、摘要（仅 Apple 文档结果）、URL、主题，对于 WWDC 还有其首个匹配处的摘录（字幕稿或代码），会连同您的 API 密钥发送给您选择的提供方：`typesafe` 为 `api.typesafe.ai`，`openrouter` 为 `openrouter.ai`，`gateway` 为 `JEV_GATEWAY_URL` 中的 URL。关闭筛选时不会发送任何内容。
-- **费用：** 这是付费服务，由提供方向您的密钥计费。实测数量级：约 17 条 Apple 文档结果约 $0.0001，约 90 个 WWDC 候选约 $0.001，达到 256 个候选上限时最多约 $0.003。筛选通常增加不到 2 秒延迟；提供方较慢或重试时最多约 15 秒。
+- **费用：** 这是付费服务，由提供方向您的密钥计费。实测数量级：约 17 条 Apple 文档结果约 $0.0001，约 90 个 WWDC 候选约 $0.001，达到 256 个候选上限时最多约 $0.003；开启 Jev 筛选的一次搜索通常远低于一美分。在 `classic` 路线上，筛选通常增加不到 2 秒延迟；提供方较慢或重试时最多约 15 秒。
 - **快速失败：** 开启筛选时，任何失败（缺少密钥、提供方无效、重试后仍出现网络或提供方错误）都会返回错误，而不是未排序的结果。如需未过滤的结果，请传 `select: false`。
 
 筛选设计移植自 [jgrep](https://github.com/kyu1204/jgrep)（MIT）。

@@ -51,11 +51,14 @@ Several tools return tens of KB when unbounded: `list_technologies`, `search_wwd
 
 ## Jev selection (optional)
 
-When the Jev opt-in is enabled, `search_apple_docs` and `search_wwdc_content` come back narrowed to 1-5 results, each with a relevance score and a header "Selected N of M". "No strong match" means even the best score is low. If the best score is under about 0.5, treat it as a sign the query needs decomposing into shorter identifier-level searches.
+`search_apple_docs` and `search_wwdc_content` take `ranking: "classic" | "relevance"`; the default is `relevance` (the `APPLE_DOCS_MCP_RANKING` environment variable overrides it). `classic` is the original search; `relevance` casts a wider net. For Apple docs, wide recall (up to 6 derived sub-queries plus pages from the same documentation hierarchy, up to about 2 minutes) happens only when Jev selection is on; with selection off it is the same single search as `classic`, reordered and grouped. For WWDC it matches any query word, prefixes and one-typo variants, ranked by how many query words a video covers.
 
+When the Jev opt-in is enabled (`APPLE_DOCS_MCP_JEV_RERANK=1` plus `APPLE_DOCS_MCP_JEV_PROVIDER` and its key), both tools come back narrowed to `maxResults` results (1-20, default 5), each with a relevance score and a header "Selected N of M". For list-style requests ("all X", "list every Y") pass `maxResults: 20` or `select: false`. A search with selection on costs well under a cent.
+
+- A "Weak match" note means the best score is under 0.50; a "No strong match" note means no score is above 0.30 and only the best guess is returned (for Apple docs: the top search result plus Jev's best guess). Either is a sign the query needs decomposing into shorter identifier-level searches.
 - WWDC: keep selection on; it ranked the right session in the top 5 far more often than the plain match-count order.
-- Apple docs: the top search result is always kept first (marked as such), then the best-scoring others. Pass `select: false` to see the full unfiltered list.
-- Selection only reorders and trims. It cannot find sessions or pages the literal search missed: zero results stay zero, so try another term.
+- Apple docs: the direct top result of the original query is always kept first (marked as pinned), then the best-scoring others. Pass `select: false` to see the full unfiltered list.
+- Selection only reorders and trims. It cannot find sessions or pages the search missed: zero results stay zero, so try another term.
 
 ## Error recovery
 
