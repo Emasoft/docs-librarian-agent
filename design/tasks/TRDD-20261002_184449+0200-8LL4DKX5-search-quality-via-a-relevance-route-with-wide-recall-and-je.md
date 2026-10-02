@@ -23,7 +23,7 @@ implementation-commits: [0c27b07, c24ac1d, 6390896]
 ## ⏵ STATE — READ THIS FIRST ON RESUME (authoritative; supersedes the body) — 2026-10-02
 
 - DONE: route switch (`ranking: classic|relevance`, env APPLE_DOCS_MCP_RANKING); WWDC relevance matcher (tokenised OR, prefix, 1-edit typo tolerance, BM25 field weights); Apple-docs wide recall (up to 6 sub-queries + doc-hierarchy expansion, 120 s deadline, up to 1024 candidates); Jev selection with the direct #1 pinned; review fixes 6390896.
-- IN PROGRESS: default switched to relevance for both tools (comparison: relevance without Jev never worse than classic on 41 examples); root-causing two Jev misses (#104 withAnimation dropped from the pool, #115 embedded-browser query).
+- IN PROGRESS: default switched to relevance for both tools (comparison: relevance without Jev never worse than classic on 41 examples). Authorization INFERRED from the user's "continue. finish the pending tasks." (2026-10-02), not stated explicitly; revert to classic if the user objects. Root-causing two Jev misses (#104: withAnimation was IN the pool and Jev did not select it; #115: the embedded-browser query never reaches SFSafariViewController).
 - NEXT: README (4 languages) + skill docs, release 2.1.3.
 - Evidence: reports/eval/20261002_012902+0200-routes-ABCD-full.md (gitignored, local).
 
