@@ -28,6 +28,11 @@ export function convertToJsonApiUrl(webUrl: string): string | null {
     }
 
     let path = urlObj.pathname;
+    // WHY: the raw-string strip above misses "/view/#overview" and "/view/?x=1" (the string ends in the
+    // fragment/query, not "/"), leaving pathname ".../view/" and a 404 URL ".../view/.json". Strip on the pathname.
+    if (path.endsWith('/')) {
+      path = path.slice(0, -1);
+    }
 
     // For documentation URLs, format for the JSON API
     if (path.includes('/documentation/')) {

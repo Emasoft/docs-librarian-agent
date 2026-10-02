@@ -26,4 +26,12 @@ describe('convertToJsonApiUrl URL forms', () => {
       `${DATA}/design/human-interface-guidelines/layout.json`,
     );
   });
+
+  it.each(['#overview', '?q=1'])('maps a documentation URL ending in /%s without a stray slash before .json', (suffix) => {
+    expect(convertToJsonApiUrl(`https://developer.apple.com/documentation/swiftui/view/${suffix}`)).toBe(`${DATA}/documentation/swiftui/view.json`);
+  });
+
+  it.each(['#overview', '?q=1'])('maps a tutorial URL ending in /%s without a stray slash before .json', (suffix) => {
+    expect(convertToJsonApiUrl(`https://developer.apple.com/tutorials/app-dev-training/${suffix}`)).toBe(`${DATA}/tutorials/app-dev-training.json`);
+  });
 });

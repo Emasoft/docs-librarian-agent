@@ -34692,6 +34692,9 @@ function convertToJsonApiUrl(webUrl) {
       return designJsonUrl;
     }
     let path4 = urlObj.pathname;
+    if (path4.endsWith("/")) {
+      path4 = path4.slice(0, -1);
+    }
     if (path4.includes("/documentation/")) {
       path4 = path4.replace("/documentation/", "");
       return `https://developer.apple.com/tutorials/data/documentation/${path4}.json`;
