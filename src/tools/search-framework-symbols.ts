@@ -74,6 +74,7 @@ function findSymbolsRecursive(
   limit: number,
   symbols: IndexItem[],
   depth: number = 0,
+  seenPaths: Set<string> = new Set<string>(),
 ): boolean {
   if (depth > 6) {
     return false;
@@ -88,7 +89,12 @@ function findSymbolsRecursive(
     if (symbolType === 'all' || item.type === symbolType) {
       // Check name pattern if provided
       if (!namePattern || matchesPattern(item.title, namePattern)) {
-        symbols.push(item);
+        // WHY: Apple's index lists one symbol under every topic group that references it
+        // (86 of 461 UIKit class paths repeat), so dedupe by path before counting toward limit.
+        if (!seenPaths.has(item.path)) {
+          seenPaths.add(item.path);
+          symbols.push(item);
+        }
       }
     }
 
@@ -100,6 +106,7 @@ function findSymbolsRecursive(
         limit,
         symbols,
         depth + 1,
+        seenPaths,
       );
       if (limitReached) {
         return true;

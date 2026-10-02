@@ -19,6 +19,7 @@ jest.mock('../../src/utils/cache.js', () => ({
 
 describe('formatSearchResultsResponse', () => {
   const mockSearchUrl = 'https://developer.apple.com/search/?q=test';
+  const CLASSIC = { ranking: 'classic' as const };
 
   const result = (overrides: Partial<SearchResult>): SearchResult => ({
     title: 'UIView',
@@ -37,6 +38,8 @@ describe('formatSearchResultsResponse', () => {
       ],
       'test',
       mockSearchUrl,
+      'all',
+      CLASSIC,
     );
 
     const text = response.content[0].text;
@@ -48,7 +51,7 @@ describe('formatSearchResultsResponse', () => {
   });
 
   it('reports "No Results Found" for an empty results array', () => {
-    const response = formatSearchResultsResponse([], 'test', mockSearchUrl);
+    const response = formatSearchResultsResponse([], 'test', mockSearchUrl, 'all', CLASSIC);
     const text = response.content[0].text;
 
     expect(text).toContain('No Results Found');
@@ -58,7 +61,7 @@ describe('formatSearchResultsResponse', () => {
 
   it('escapes nothing and passes special characters in the query through verbatim', () => {
     const specialQuery = 'test & <special> "quoted"';
-    const response = formatSearchResultsResponse([result({})], specialQuery, mockSearchUrl);
+    const response = formatSearchResultsResponse([result({})], specialQuery, mockSearchUrl, 'all', CLASSIC);
 
     expect(response.content[0].text).toContain(`**Query:** "${specialQuery}"`);
   });
@@ -69,6 +72,7 @@ describe('formatSearchResultsResponse', () => {
       'fruta',
       mockSearchUrl,
       'sample',
+      CLASSIC,
     );
 
     expect(response.content[0].text).toContain('💻 Sample Code');

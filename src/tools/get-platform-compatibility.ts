@@ -81,7 +81,23 @@ async function analyzeSingleApiCompatibility(
   const data = await httpClient.getJson<AppleDocData>(jsonApiUrl);
 
   if (!data.metadata?.platforms) {
-    return `No platform information available for: ${apiUrl}`;
+    // WHY: framework pages (e.g. Vision) carry no metadata.platforms. Returning here before the
+    // related branch made it unreachable for exactly those pages, although their symbol children
+    // do list platforms. Sample the first symbols instead and only fail when none has any.
+    const sampled = includeRelated && data.topicSections
+      ? await analyzeRelatedCompatibility(data, PROCESSING_LIMITS.MAX_FRAMEWORK_SYMBOLS_SAMPLED, true)
+      : [];
+    if (sampled.length === 0) {
+      return `No platform information available for: ${apiUrl}`;
+    }
+    let sampledResult = `# Platform Compatibility: ${data.metadata?.title || 'Unknown API'}\n\n`;
+    sampledResult += `**API:** [${apiUrl}](${apiUrl})\n\n`;
+    sampledResult += `This page itself lists no platforms. Platforms of its first ${sampled.length} symbols follow.\n\n`;
+    sampledResult += '## Related APIs Compatibility\n\n';
+    for (const sampledAnalysis of sampled) {
+      sampledResult += formatCompatibilityAnalysis(sampledAnalysis, true) + '\n';
+    }
+    return sampledResult;
   }
 
   const analysis = analyzeCompatibility(
@@ -124,6 +140,7 @@ async function analyzeFrameworkCompatibility(
 async function analyzeRelatedCompatibility(
   data: AppleDocData,
   maxRelated: number = 3,
+  symbolsOnly: boolean = false,
 ): Promise<CompatibilityAnalysis[]> {
   const analyses: CompatibilityAnalysis[] = [];
 
@@ -137,12 +154,19 @@ async function analyzeRelatedCompatibility(
       break;
     }
 
-    for (const identifier of section.identifiers.slice(0, PROCESSING_LIMITS.MAX_PLATFORM_COMPATIBILITY_ITEMS)) { // 每个section最多2个
+    // symbolsOnly walks every identifier: leading entries of a framework page are articles and sample code
+    const identifiers = symbolsOnly
+      ? section.identifiers
+      : section.identifiers.slice(0, PROCESSING_LIMITS.MAX_PLATFORM_COMPATIBILITY_ITEMS); // 每个section最多2个
+    for (const identifier of identifiers) {
       if (count >= maxRelated) {
         break;
       }
 
       const ref = data.references[identifier];
+      if (symbolsOnly && ref?.role !== 'symbol') {
+        continue;
+      }
       if (ref?.url) {
         try {
           const relatedUrl = `https://developer.apple.com${ref.url}`;

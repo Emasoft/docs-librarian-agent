@@ -7,8 +7,8 @@ import { logger } from '../utils/logger.js';
 export type SearchLayout = 'grouped' | 'flat' | 'members';
 
 export interface FormatOptions {
-  /** classic: the original output (grouped by type, pre-relevance header); relevance: candidates/usage/banners. */
-  ranking?: Ranking;
+  /** classic: the original output (grouped by type, pre-relevance header); relevance: candidates/usage/banners. Required: no implicit route. */
+  ranking: Ranking;
   /** grouped = by type; flat = score order; members = types first, then "Members of X (N)" groups. Default grouped. */
   layout?: SearchLayout;
   noStrongMatch?: boolean;
@@ -33,9 +33,9 @@ export function formatSearchResults(
   query: string,
   filterType: string,
   searchUrl: string,
-  opts: FormatOptions = {},
+  opts: FormatOptions,
 ): string {
-  const { ranking = 'classic', layout = 'grouped', noStrongMatch = false, scored } = opts;
+  const { ranking, layout = 'grouped', noStrongMatch = false, scored } = opts;
   const relevance = ranking === 'relevance';
   let content = '';
 
@@ -303,8 +303,8 @@ export function formatSearchResultsResponse(
   results: SearchResult[],
   query: string,
   searchUrl: string,
-  filterType: string = 'all',
-  opts: FormatOptions = {},
+  filterType: string,
+  opts: FormatOptions,
 ): { content: Array<{ type: string; text: string }> } {
   try {
     const formattedContent = formatSearchResults(results, query, filterType, searchUrl, opts);

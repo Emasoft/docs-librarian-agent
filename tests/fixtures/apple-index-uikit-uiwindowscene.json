@@ -1,0 +1,70 @@
+{
+ "interfaceLanguages": {
+  "swift": [
+   {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "path": "/documentation/uikit/uiwindowscene",
+          "title": "UIWindowScene",
+          "type": "class"
+         }
+        ],
+        "path": "/documentation/uikit/scenes",
+        "title": "Scenes",
+        "type": "collection"
+       },
+       {
+        "children": [
+         {
+          "children": [
+           {
+            "path": "/documentation/uikit/uiwindowscene",
+            "title": "UIWindowScene",
+            "type": "class"
+           }
+          ],
+          "path": "/documentation/uikit/scenes",
+          "title": "Scenes",
+          "type": "collection"
+         }
+        ],
+        "path": "/documentation/uikit/multitasking-on-ipad-mac-and-apple-vision-pro",
+        "title": "Multitasking on iPad, Mac, and Apple Vision Pro",
+        "type": "collection"
+       }
+      ],
+      "path": "/documentation/uikit/app-and-environment",
+      "title": "App and environment",
+      "type": "collection"
+     },
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "path": "/documentation/uikit/uiwindowscene",
+          "title": "UIWindowScene",
+          "type": "class"
+         }
+        ],
+        "path": "/documentation/uikit/scenes",
+        "title": "Scenes",
+        "type": "collection"
+       }
+      ],
+      "path": "/documentation/uikit/windows-and-screens",
+      "title": "Windows and screens",
+      "type": "collection"
+     }
+    ],
+    "path": "/documentation/uikit",
+    "title": "UIKit",
+    "type": "module"
+   }
+  ]
+ }
+}

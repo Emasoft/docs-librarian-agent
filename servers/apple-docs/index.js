@@ -7461,6 +7461,8 @@ var init_constants = __esm({
       MAX_COLLECTIONS_TO_SHOW: 5,
       MAX_RELATED_APIS_PER_SECTION: 3,
       MAX_PLATFORM_COMPATIBILITY_ITEMS: 2,
+      // Symbol children sampled when a framework page lists no platforms itself
+      MAX_FRAMEWORK_SYMBOLS_SAMPLED: 3,
       MAX_SIMILAR_APIS_FOR_DEEP_SEARCH: 3,
       MAX_TOPIC_IDENTIFIERS: 4,
       MAX_DOC_FETCHER_RELATED_APIS: 10,
@@ -10171,7 +10173,7 @@ var init_framework_mapper = __esm({
 });
 
 // src/tools/search-framework-symbols.ts
-function findSymbolsRecursive(items, symbolType, namePattern, limit, symbols, depth = 0) {
+function findSymbolsRecursive(items, symbolType, namePattern, limit, symbols, depth = 0, seenPaths = /* @__PURE__ */ new Set()) {
   if (depth > 6) {
     return false;
   }
@@ -10181,7 +10183,10 @@ function findSymbolsRecursive(items, symbolType, namePattern, limit, symbols, de
     }
     if (symbolType === "all" || item.type === symbolType) {
       if (!namePattern || matchesPattern(item.title, namePattern)) {
-        symbols.push(item);
+        if (!seenPaths.has(item.path)) {
+          seenPaths.add(item.path);
+          symbols.push(item);
+        }
       }
     }
     if (item.children && symbols.length < limit) {
@@ -10191,7 +10196,8 @@ function findSymbolsRecursive(items, symbolType, namePattern, limit, symbols, de
         namePattern,
         limit,
         symbols,
-        depth + 1
+        depth + 1,
+        seenPaths
       );
       if (limitReached) {
         return true;
@@ -34977,8 +34983,8 @@ function formatPoolLine(pool) {
 // src/tools/search-parser.ts
 init_constants();
 init_logger();
-function formatSearchResults(results, query, filterType, searchUrl, opts = {}) {
-  const { ranking = "classic", layout = "grouped", noStrongMatch = false, scored } = opts;
+function formatSearchResults(results, query, filterType, searchUrl, opts) {
+  const { ranking, layout = "grouped", noStrongMatch = false, scored } = opts;
   const relevance = ranking === "relevance";
   let content = "";
   content += "# Apple Documentation Search Results\n\n";
@@ -35202,7 +35208,7 @@ This search covers documentation and samples, but not WWDC videos. For WWDC cont
   }
   return null;
 }
-function formatSearchResultsResponse(results, query, searchUrl, filterType = "all", opts = {}) {
+function formatSearchResultsResponse(results, query, searchUrl, filterType, opts) {
   try {
     const formattedContent = formatSearchResults(results, query, filterType, searchUrl, opts);
     return {
@@ -38843,6 +38849,21 @@ async function handleToolCall(toolName, args, server) {
 // src/tools/resolve-references-batch.ts
 init_http_client();
 init_logger();
+function orderReferences(references, topicSections) {
+  const linked = new Map(Object.entries(references).filter(([, ref]) => ref.url));
+  const ordered = /* @__PURE__ */ new Set();
+  for (const section of topicSections ?? []) {
+    for (const id of section.identifiers ?? []) {
+      if (linked.has(id)) {
+        ordered.add(id);
+      }
+    }
+  }
+  for (const id of linked.keys()) {
+    ordered.add(id);
+  }
+  return [...ordered].map((id) => [id, linked.get(id)]);
+}
 async function handleResolveReferencesBatch(sourceUrl, maxReferences = 20, filterByType = "all") {
   try {
     logger.info(`Resolving references from: ${sourceUrl}`);
@@ -38855,7 +38876,7 @@ async function handleResolveReferencesBatch(sourceUrl, maxReferences = 20, filte
       return `No references found in: ${sourceUrl}`;
     }
     const filteredReferences = filterReferences(data2.references, filterByType);
-    const limitedReferences = Object.entries(filteredReferences).slice(0, maxReferences);
+    const limitedReferences = orderReferences(filteredReferences, data2.topicSections).slice(0, maxReferences);
     const resolvedReferences = [];
     for (const [identifier, refData] of limitedReferences) {
       const resolved = await resolveReference(identifier, refData);
@@ -39041,7 +39062,24 @@ async function analyzeSingleApiCompatibility(apiUrl, includeRelated) {
   }
   const data2 = await httpClient.getJson(jsonApiUrl);
   if (!data2.metadata?.platforms) {
-    return `No platform information available for: ${apiUrl}`;
+    const sampled = includeRelated && data2.topicSections ? await analyzeRelatedCompatibility(data2, PROCESSING_LIMITS.MAX_FRAMEWORK_SYMBOLS_SAMPLED, true) : [];
+    if (sampled.length === 0) {
+      return `No platform information available for: ${apiUrl}`;
+    }
+    let sampledResult = `# Platform Compatibility: ${data2.metadata?.title || "Unknown API"}
+
+`;
+    sampledResult += `**API:** [${apiUrl}](${apiUrl})
+
+`;
+    sampledResult += `This page itself lists no platforms. Platforms of its first ${sampled.length} symbols follow.
+
+`;
+    sampledResult += "## Related APIs Compatibility\n\n";
+    for (const sampledAnalysis of sampled) {
+      sampledResult += formatCompatibilityAnalysis(sampledAnalysis, true) + "\n";
+    }
+    return sampledResult;
   }
   const analysis = analyzeCompatibility(
     data2.metadata.title || "Unknown API",
@@ -39063,7 +39101,7 @@ async function analyzeSingleApiCompatibility(apiUrl, includeRelated) {
 async function analyzeFrameworkCompatibility(frameworkUrl, includeRelated) {
   return await analyzeSingleApiCompatibility(frameworkUrl, includeRelated || true);
 }
-async function analyzeRelatedCompatibility(data2, maxRelated = 3) {
+async function analyzeRelatedCompatibility(data2, maxRelated = 3, symbolsOnly = false) {
   const analyses = [];
   if (!data2.topicSections || !data2.references) {
     return analyses;
@@ -39073,11 +39111,15 @@ async function analyzeRelatedCompatibility(data2, maxRelated = 3) {
     if (count2 >= maxRelated) {
       break;
     }
-    for (const identifier of section.identifiers.slice(0, PROCESSING_LIMITS.MAX_PLATFORM_COMPATIBILITY_ITEMS)) {
+    const identifiers = symbolsOnly ? section.identifiers : section.identifiers.slice(0, PROCESSING_LIMITS.MAX_PLATFORM_COMPATIBILITY_ITEMS);
+    for (const identifier of identifiers) {
       if (count2 >= maxRelated) {
         break;
       }
       const ref = data2.references[identifier];
+      if (symbolsOnly && ref?.role !== "symbol") {
+        continue;
+      }
       if (ref?.url) {
         try {
           const relatedUrl = `https://developer.apple.com${ref.url}`;
@@ -56181,7 +56223,7 @@ var AppleDeveloperDocsMCPServer = class {
         noStrongMatch = jev.noStrongMatch;
         scored = jev.scored;
       }
-      return formatSearchResultsResponse(results, query, searchUrl, type, { noStrongMatch, scored });
+      return formatSearchResultsResponse(results, query, searchUrl, type, { ranking: "classic", noStrongMatch, scored });
     } catch (error62) {
       if (error62 && typeof error62 === "object" && "type" in error62) {
         return createToolErrorResponse(error62, "search_apple_docs");

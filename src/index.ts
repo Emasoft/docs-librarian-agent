@@ -289,7 +289,7 @@ export default class AppleDeveloperDocsMCPServer {
       }
 
       // 格式化并返回搜索结果
-      return formatSearchResultsResponse(results, query, searchUrl, type, { noStrongMatch, scored });
+      return formatSearchResultsResponse(results, query, searchUrl, type, { ranking: 'classic', noStrongMatch, scored });
     } catch (error) {
       if (error && typeof error === 'object' && 'type' in error) {
         return createToolErrorResponse(error as any, 'search_apple_docs');

@@ -409,11 +409,10 @@ describe('search_apple_docs ranking routes', () => {
       route({ jev: jevResponse(r => scores[String(r.url)] ?? 0.1), search: () => navJsonl });
 
       const explicit = await server.searchAppleDocs('SwiftUI NavigationStack', 'all', true, undefined, 'classic');
-      process.env.APPLE_DOCS_MCP_RANKING = 'classic';
-      const byDefault = await server.searchAppleDocs('SwiftUI NavigationStack', 'all', true);
+      const byEnv = await server.searchAppleDocs('SwiftUI NavigationStack', 'all', true);
 
       expect(explicit.content[0].text).toBe(GOLDEN);
-      expect(byDefault.content[0].text).toBe(GOLDEN);
+      expect(byEnv.content[0].text).toBe(GOLDEN);
     });
 
     it('keeps the pre-relevance no-strong-match sentence', async () => {

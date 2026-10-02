@@ -41,9 +41,36 @@ interface ReferenceData {
 
 interface AppleDocData {
   references?: Record<string, ReferenceData>;
+  topicSections?: Array<{ identifiers?: string[] }>;
   metadata?: {
     title?: string;
   };
+}
+
+
+/**
+ * Pick the references worth resolving, in the order the page presents them.
+ * WHY: Apple serializes `references` alphabetically, so slicing the raw dict returned
+ * only A..D symbols and spent slots on image assets (no url, rendered as "Unknown").
+ * Referenced pages follow topicSections order first (the page's own priority), then the rest.
+ */
+function orderReferences(
+  references: Record<string, ReferenceData>,
+  topicSections: AppleDocData['topicSections'],
+): Array<[string, ReferenceData]> {
+  const linked = new Map(Object.entries(references).filter(([, ref]) => ref.url));
+  const ordered = new Set<string>();
+  for (const section of topicSections ?? []) {
+    for (const id of section.identifiers ?? []) {
+      if (linked.has(id)) {
+        ordered.add(id);
+      }
+    }
+  }
+  for (const id of linked.keys()) {
+    ordered.add(id);
+  }
+  return [...ordered].map(id => [id, linked.get(id) as ReferenceData]);
 }
 
 /**
@@ -72,7 +99,7 @@ export async function handleResolveReferencesBatch(
 
     // 过滤和限制引用数量
     const filteredReferences = filterReferences(data.references, filterByType);
-    const limitedReferences = Object.entries(filteredReferences).slice(0, maxReferences);
+    const limitedReferences = orderReferences(filteredReferences, data.topicSections).slice(0, maxReferences);
 
     // 解析引用信息
     const resolvedReferences: ResolvedReference[] = [];
