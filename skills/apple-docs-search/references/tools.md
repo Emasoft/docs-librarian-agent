@@ -35,7 +35,7 @@ Parameters verified against `src/tools/definitions.ts`. Required parameters are 
 | `list_wwdc_years` | none |
 | `browse_wwdc_topics` | `topicId`, `includeVideos`, `year`, `limit` |
 | `list_wwdc_videos` | `year` (`2014`-`2026` or `all`), `topic` (topic ID or title keyword), `hasCode`, `limit` (default 50) |
-| `search_wwdc_content` | `query` (req); `searchIn` `transcript`/`code`/`both`; `year`; `language`; `limit` 1-100 (default 20); `ranking` `classic`/`relevance`; `select`, `maxResults` (1-20) |
+| `search_wwdc_content` | `query` (req); `searchIn` `transcript`/`code`/`both`; `year`; `language`; `limit` 1-100 (default 20); `ranking` `classic`/`relevance`; `select`, `maxResults` (1-20) only with Jev enabled |
 | `get_wwdc_video` | `year` (req), `videoId` (req); `includeTranscript`, `includeCode` |
 | `get_wwdc_code_examples` | `framework`, `topic`, `year`, `language` (`swift`/`objc`/`javascript`/`metal`), `limit` (default 30) |
 | `find_related_wwdc_videos` | `videoId` (req), `year`; `includeExplicitRelated`, `includeTopicRelated`, `includeYearRelated`, `limit` (default 15) |
