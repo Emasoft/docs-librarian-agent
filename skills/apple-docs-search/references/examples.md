@@ -2,6 +2,17 @@
 
 Measured live against the bundled server (2026-10-01). Latencies are indicative.
 
+## Contents
+
+- [Search quality](#search-quality)
+- [Deprecated API to replacement](#deprecated-api-to-replacement)
+- [Broad task to identifier searches](#broad-task-to-identifier-searches)
+- [Availability](#availability)
+- [Reading pages](#reading-pages)
+- [Design](#design)
+- [WWDC](#wwdc)
+- [Listing](#listing)
+
 ## Search quality
 
 | Query | Result |
