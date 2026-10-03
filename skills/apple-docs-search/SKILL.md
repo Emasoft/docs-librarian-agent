@@ -7,6 +7,8 @@ description: Looks up official Apple documentation through the apple-docs MCP se
 
 Verify Apple API details with the `apple-docs` MCP tools rather than from memory, and cite the `developer.apple.com` URL of every page you rely on. In Claude Code the tools are named `mcp__plugin_emasoft-apple-documentation-plugin_apple-docs__<tool>`. Full parameters: [references/tools.md](references/tools.md). Measured outputs and examples: [references/examples.md](references/examples.md).
 
+`examples.md` covers: Search quality, Deprecated API to replacement, Broad task to identifier searches, Availability, Reading pages, Design, WWDC, Listing.
+
 ## Decision flow
 
 1. API, class, method, or guide: `search_apple_docs`, then `get_apple_doc_content` on the best URL.
