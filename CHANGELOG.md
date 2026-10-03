@@ -2,11 +2,51 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.2.0] — 2026-10-03
+
+### Bug Fixes
+
+- **ci:** Make the next publish cycle pass (CPV audit 2026-10-01) (98cfa42)
+- Apple-docs Jev selection keeps the direct #1; skill query guidance (560fe5b)
+- Relevance route review fixes (deadline, filters, abort, dedup) (6390896)
+- Reference order, framework platform compatibility, symbol dedupe (TRDD-8LL4DKX5) (a22c933)
+- Cap framework platform sampling, drop only image references (95f0108)
+- Drop url-less asset references of every asset type (TRDD-VM6HX22Q) (7e17e81)
+- Tutorial URLs fetched the wrong JSON; label download archives (TRDD-VM6HX22Q) (8a98231)
+- Trailing slash before a fragment or query broke the JSON URL (f9b9794)
+- Make scripts/publish.py executable (9703c4e)
+
+### Documentation
+
+- Close TRDD-4P6OWTBS after the v2.1.2 release; park TRDD-GZECHF9J (4305af3)
+- Add TRDD-8LL4DKX5 — search quality via the relevance route (40d1ceb)
+- Correct TRDD-8LL4DKX5 STATE — #104 cause and inferred authorization (163c6c6)
+- Bump TRDD-8LL4DKX5 updated after the STATE correction (e453b9d)
+- Ranking route, relevance default, maxResults 1-20 (TRDD-8LL4DKX5) (1c6443e)
+- Per-route no-strong-match wording, relevance-only pin, latency (TRDD-8LL4DKX5) (2b4ef03)
+- TRDD-8LL4DKX5 NEXT lists every open pre-release item with an owner step (c66e2ef)
+- TRDD-8LL4DKX5 commits list and NEXT after the a22c933 review (03e8ea0)
+- Add TRDD-VM6HX22Q (tool bug fixes, complete) and TRDD-A3YGP6I1 (test typecheck, blocked) (ab9832c)
+- TRDD-A3YGP6I1 — the draft tsconfig.test.json moved to docs_dev (c950764)
+- Cold first-call latency per tool, WWDC no-strong-match wording (TRDD-8LL4DKX5) (dddd938)
+- Add a Contents section to the skill examples reference (6c71139)
+- Name the examples reference sections in SKILL.md (7853c14)
+
+### Features
+
+- **skill:** Rewrite apple-docs-search from live tool runs (b7005cf)
+- Route switch and Jev plumbing for the wide-recall search (step 1) (0c27b07)
+- Relevance route, wide recall + Jev (WWDC and Apple docs), step 2 (c24ac1d)
+- Make relevance the default ranking route for both search tools (TRDD-8LL4DKX5) (9f574fa)
 ## [2.1.2] — 2026-10-01
 
 ### Bug Fixes
 
 - Install node dependencies in the Release workflow's Validate job (9b43b75)
+
+### Miscellaneous Tasks
+
+- Bump version to 2.1.2 (1ae5891)
 ## [2.1.1] — 2026-10-01
 
 ### Bug Fixes

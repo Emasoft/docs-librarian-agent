@@ -1,6 +1,6 @@
 {
   "name": "emasoft-apple-documentation-plugin",
-  "version": "2.1.2",
+  "version": "2.2.0",
   "private": true,
   "description": "Apple Developer Documentation for Claude Code: search iOS/macOS/SwiftUI/UIKit docs, WWDC videos, Swift/Objective-C APIs and code examples through a bundled MCP server",
   "type": "module",
