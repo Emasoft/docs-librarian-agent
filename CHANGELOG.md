@@ -38,6 +38,10 @@ All notable changes to this project will be documented in this file.
 - Route switch and Jev plumbing for the wide-recall search (step 1) (0c27b07)
 - Relevance route, wide recall + Jev (WWDC and Apple docs), step 2 (c24ac1d)
 - Make relevance the default ranking route for both search tools (TRDD-8LL4DKX5) (9f574fa)
+
+### Miscellaneous Tasks
+
+- Bump version to 2.2.0 (747ffbd)
 ## [2.1.2] — 2026-10-01
 
 ### Bug Fixes
