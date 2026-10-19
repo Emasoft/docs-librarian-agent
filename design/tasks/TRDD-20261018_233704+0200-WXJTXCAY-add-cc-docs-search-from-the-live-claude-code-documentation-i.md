@@ -1,10 +1,10 @@
 ---
 trdd-id: WXJTXCAY
 title: Add cc-docs-search from the live Claude Code documentation index
-column: todo
+column: dev
 status: tasked
 created: 2026-10-18T23:37:04+0200
-updated: 2026-10-18T23:39:10+0200
+updated: 2026-10-19T19:42:00+0200
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -29,6 +29,7 @@ NO-GO=Do not publish, push, rename, rebrand, release, alter Apple search behavio
 ## Approval log
 
 - 2026-10-18T23:37:04+0200 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-10-19T19:42:00+0200 — column → dev. increments 1-3 landed and verified (812d94c latest); implementation in progress
 
 ## User decisions
 
