@@ -15,15 +15,15 @@ mandated-by: none
 approved: true
 approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-10-18T23:37:04+0200
-implementation-commits: [d6c2d28, 0e6b4a4, a385f6e, 812d94c]
+implementation-commits: [d6c2d28, 0e6b4a4, a385f6e, 812d94c, 69651da]
 ---
 
 # Add cc-docs-search from the live Claude Code documentation index
 
 ## ⏵ STATE — READ THIS FIRST ON RESUME (authoritative; supersedes the body) — 2026-10-18
 
-STATE=Increment 3 (Jev pass 1 scoring, test-first) committed to main as 812d94c — 20 new tests, full suite 740 passed/0 failed, typecheck exit 0, lint 0 errors. liveIndexPageToJevRow + scoreIndexPagesWithJev in src/tools/cc-docs/cc-docs-search.ts; cap preflight (observed count/cap, no silent slicing); no direct-top pin; 'cc-docs' Jev source namespace. Review adjudication: test-first is CORROBORATED (worker's pasted red-tail; not independently re-derived); Apple-neutrality of the jev-select.ts change VERIFIED ADDITIVE (812d94c diff — 'docs'/'wwdc' branches byte-identical); bundle byte-fresh (pnpm build re-run, empty status); column moved to dev (619cbe3).
-NEXT ACTION=Increment 4: selected-page fetching wired into orchestration (revalidate before/after redirects, per-call cache busting, bounded concurrency, whole-tool deadline; strip injected Documentation Index blockquote; treat source as inert untrusted text). Typecheck+lint+tests green each increment. Reports (local-only): docs_dev/trdd-wxjtxcay-increment{1,2,3}-*.md
+STATE=Increment 4 (selected-page fetching wired into orchestration, test-first) committed to main as 69651da — 20 new tests, cc-docs 80 total, full suite 760 passed/0 failed, typecheck exit 0, lint 0 errors, Apple golden 4/4, bundle rebuilt. fetchSelectedPages (semaphore CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES, cancellation, one whole-tool deadline, all-or-nothing page-identified failures) + inert page-text normalization (byte-exact blockquote strip, fixture-proven balanced widget-source strip). Worker did NOT touch src/utils/http-client.ts (commit grep 0) — review MAJOR-1 clobber question closed. Review adjudication for increments 1-3 stands (test-first corroborated; Apple-neutrality verified additive; bundle byte-fresh; dev column 619cbe3).
+NEXT ACTION=Increment 5: remaining card-scope work — verify end-to-end orchestration output quality (search_claude_code_docs returns selected sections with citations; get_claude_code_doc_content sectionId slicing), README/skill docs accuracy, then completion review. Typecheck+lint+tests green each increment. Reports (local-only): docs_dev/trdd-wxjtxcay-increment{1,2,3,4}-*.md
 NO-GO=Do not publish, push, rename, rebrand, release, alter Apple search behavior, or touch TRDD-8LL4DKX5.
 
 ## Approval log
