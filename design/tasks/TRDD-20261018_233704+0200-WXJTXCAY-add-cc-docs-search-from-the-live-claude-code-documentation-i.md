@@ -21,8 +21,8 @@ approval-datetime: 2026-10-18T23:37:04+0200
 
 ## ⏵ STATE — READ THIS FIRST ON RESUME (authoritative; supersedes the body) — 2026-10-18
 
-STATE=Approved design captured; implementation has not started.
-NEXT ACTION=Implement test-first in bounded increments, beginning with live-index parsing and fetch safety, then run TypeScript and ESLint checks after each increment.
+STATE=Increment 1 (live-index fetch safety, test-first) committed to main as 0e6b4a4 — 28 passing tests, typecheck/lint clean. No tool registration or Jev yet.
+NEXT ACTION=Increment 2: tool registration + schemas for search_claude_code_docs and get_claude_code_doc_content (test-first), then Jev pass 1 scoring of index pages. Typecheck+lint+tests green each increment. Report: docs_dev/trdd-wxjtxcay-increment1-20261019-180638.md.
 NO-GO=Do not publish, push, rename, rebrand, release, alter Apple search behavior, or touch TRDD-8LL4DKX5.
 
 ## Approval log
