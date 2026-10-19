@@ -20,6 +20,8 @@ import {
   listAppleDesignResourcesSchema,
   downloadAppleDesignResourceSchema,
   getAppleDesignExamplesSchema,
+  searchClaudeCodeDocsSchema,
+  getClaudeCodeDocContentSchema,
 } from '../schemas/index.js';
 import {
   listWWDCVideosSchema,
@@ -38,6 +40,10 @@ import {
   handleFindRelatedWWDCVideos,
   handleListWWDCYears,
 } from './wwdc/wwdc-handlers.js';
+import {
+  handleSearchClaudeCodeDocs,
+  handleGetClaudeCodeDocContent,
+} from './cc-docs/cc-docs-handlers.js';
 
 /**
  * Tool handler function type
@@ -369,6 +375,23 @@ export const toolHandlers: Record<string, ToolHandler> = {
 
   list_wwdc_years: async (_args, _server) => {
     const result = await handleListWWDCYears();
+    return { content: [{ type: 'text', text: result }] };
+  },
+
+  // Claude Code docs tools
+  search_claude_code_docs: async (args, _server) => {
+    const validatedArgs = searchClaudeCodeDocsSchema.parse(args);
+    const result = await handleSearchClaudeCodeDocs(
+      validatedArgs.query,
+      validatedArgs.maxPages,
+      validatedArgs.maxResults,
+    );
+    return { content: [{ type: 'text', text: result }] };
+  },
+
+  get_claude_code_doc_content: async (args, _server) => {
+    const validatedArgs = getClaudeCodeDocContentSchema.parse(args);
+    const result = await handleGetClaudeCodeDocContent(validatedArgs.url, validatedArgs.sectionId);
     return { content: [{ type: 'text', text: result }] };
   },
 };

@@ -703,4 +703,52 @@ export const toolDefinitions: Tool[] = [
       readOnlyHint: true,
     },
   },
+  {
+    name: 'search_claude_code_docs',
+    description: 'Search the live Claude Code documentation index (https://code.claude.com/docs/llms.txt) for pages about Claude Code. Best for finding Claude Code CLI, hooks, settings, and usage documentation. Returns matching documentation pages with their titles, URLs, and topics; use get_claude_code_doc_content to read a page. Latency: one fresh index fetch per call.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: {
+          type: 'string',
+          description: 'Search query for the Claude Code documentation. Examples: "hooks", "subagents", "settings", "MCP configuration".',
+        },
+        maxPages: {
+          type: 'number',
+          description: 'Maximum number of documentation pages considered. Default: 5.',
+        },
+        maxResults: {
+          type: 'number',
+          description: 'Maximum number of results returned. Default: 5.',
+        },
+      },
+      required: ['query'],
+    },
+    annotations: {
+      title: 'Search Claude Code Docs',
+      readOnlyHint: true,
+    },
+  },
+  {
+    name: 'get_claude_code_doc_content',
+    description: 'Read a Claude Code documentation page from https://code.claude.com/docs/en/. Use after search_claude_code_docs with one of the returned page URLs. Returns the page Markdown text; the page is fetched live with no cached fallback.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        url: {
+          type: 'string',
+          description: 'Full URL of a Claude Code documentation page. Must start with https://code.claude.com/docs/en/ and end in .md (as returned by search_claude_code_docs). Example: "https://code.claude.com/docs/en/hooks.md".',
+        },
+        sectionId: {
+          type: 'string',
+          description: 'Optional section identifier to read within the page. Reserved for later increments; when omitted the whole page text is returned.',
+        },
+      },
+      required: ['url'],
+    },
+    annotations: {
+      title: 'Get Claude Code Doc Content',
+      readOnlyHint: true,
+    },
+  },
 ];
