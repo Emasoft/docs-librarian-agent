@@ -47,15 +47,29 @@ jest.mock('../../../src/tools/cc-docs/live-index.js', () => ({
   fetchClaudeCodeDocPage: jest.fn(),
 }));
 
+jest.mock('../../../src/tools/cc-docs/cc-docs-search.js', () => ({
+  scoreIndexPagesWithJev: jest.fn(),
+  liveIndexPageToJevRow: jest.fn(),
+}));
+
+jest.mock('../../../src/tools/cc-docs/cc-docs-fetch.js', () => ({
+  fetchSelectedPages: jest.fn(),
+  CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES: 4,
+}));
+
 import { toolDefinitions } from '../../../src/tools/definitions.js';
 import { handleToolCall, toolHandlers } from '../../../src/tools/handlers.js';
 import {
   fetchLiveIndex,
   fetchClaudeCodeDocPage,
 } from '../../../src/tools/cc-docs/live-index.js';
+import { scoreIndexPagesWithJev } from '../../../src/tools/cc-docs/cc-docs-search.js';
+import { fetchSelectedPages } from '../../../src/tools/cc-docs/cc-docs-fetch.js';
 
 const mockedFetchLiveIndex = jest.mocked(fetchLiveIndex);
 const mockedFetchClaudeCodeDocPage = jest.mocked(fetchClaudeCodeDocPage);
+const mockedScoreIndexPagesWithJev = jest.mocked(scoreIndexPagesWithJev);
+const mockedFetchSelectedPages = jest.mocked(fetchSelectedPages);
 
 const SEARCH_TOOL = 'search_claude_code_docs';
 const CONTENT_TOOL = 'get_claude_code_doc_content';
@@ -131,27 +145,45 @@ describe('cc-docs handler registration and dispatch (TRDD-WXJTXCAY increment 2)'
     expect(typeof toolHandlers[CONTENT_TOOL]).toBe('function');
   });
 
-  it('dispatches search_claude_code_docs through handleToolCall and returns parsed live-index entries', async () => {
+  it('dispatches search_claude_code_docs through handleToolCall: index, Jev pass 1, selected-page fetching (increment 4)', async () => {
+    const pages = [
+      { url: 'https://code.claude.com/docs/en/getting-started.md', title: 'Getting started', topic: 'Getting started' },
+      { url: 'https://code.claude.com/docs/en/cli-reference.md', title: 'CLI reference', topic: 'Getting started/CLI reference' },
+    ];
     mockedFetchLiveIndex.mockResolvedValue({
-      pages: [
-        { url: 'https://code.claude.com/docs/en/getting-started.md', title: 'Getting started', topic: 'Getting started' },
-        { url: 'https://code.claude.com/docs/en/cli-reference.md', title: 'CLI reference', topic: 'Getting started/CLI reference' },
-      ],
+      pages,
       counts: { totalEntries: 2, retainedPages: 2, duplicatesDropped: 0, excluded: 0 },
     });
+    mockedScoreIndexPagesWithJev.mockResolvedValue({
+      selected: [{ index: 1, score: 0.9, page: pages[1] }],
+      noStrongMatch: false,
+      weakMatch: false,
+      jev: {} as never,
+      usage: '1 request',
+    });
+    mockedFetchSelectedPages.mockResolvedValue([
+      {
+        index: 1,
+        score: 0.9,
+        page: pages[1],
+        text: '# CLI reference\n\nFetched page body.',
+      },
+    ]);
 
     const result = await handleToolCall(SEARCH_TOOL, { query: 'hooks' }, mockServer);
     expect(result.isError).toBeUndefined();
     expect(result.content).toHaveLength(1);
     expect(result.content[0].type).toBe('text');
     const text = result.content[0].type === 'text' ? result.content[0].text : '';
-    expect(text).toContain('2');
-    expect(text).toContain('https://code.claude.com/docs/en/getting-started.md');
-    expect(text).toContain('Getting started');
+    expect(text).toContain('hooks');
+    expect(text).toContain('CLI reference');
     expect(text).toContain('https://code.claude.com/docs/en/cli-reference.md');
-    // Thin orchestration: the live index is fetched (and parsed inside it),
-    // nothing else.
+    expect(text).toContain('Fetched page body.');
+    // Increment-4 orchestration: pass 1 selected from the full index, then
+    // ONLY the selected pages were fetched.
     expect(mockedFetchLiveIndex).toHaveBeenCalledTimes(1);
+    expect(mockedScoreIndexPagesWithJev).toHaveBeenCalledWith('hooks', pages, { maxResults: 5 });
+    expect(mockedFetchSelectedPages).toHaveBeenCalledTimes(1);
     expect(mockedFetchClaudeCodeDocPage).not.toHaveBeenCalled();
   });
 

@@ -38802,6 +38802,7 @@ async function fetchClaudeCodeDocPage(rawUrl, options = {}) {
     return existing;
   }
   const promise2 = (async () => {
+    options.signal?.throwIfAborted();
     const fetchImpl = options.fetchImpl ?? globalThis.fetch;
     const maxBytes = options.maxBytes ?? MAX_PAGE_BYTES;
     const bustUrl = `${canonical}?cb=${cacheBuster()}`;
@@ -38809,10 +38810,12 @@ async function fetchClaudeCodeDocPage(rawUrl, options = {}) {
     let text3;
     for (let hop = 0; hop < 5; hop++) {
       let response;
+      options.signal?.throwIfAborted();
       try {
         response = await fetchImpl(currentUrl, {
           headers: noCacheHeaders(),
-          redirect: "manual"
+          redirect: "manual",
+          signal: options.signal
         });
       } catch (error62) {
         throw new AppError({
@@ -38845,18 +38848,243 @@ async function fetchClaudeCodeDocPage(rawUrl, options = {}) {
   }
 }
 
+// src/tools/cc-docs/cc-docs-search.ts
+init_error();
+init_constants();
+function liveIndexPageToJevRow(page) {
+  const row = { title: page.title, url: page.url };
+  if (page.summary) {
+    row.summary = page.summary;
+  }
+  if (page.topic) {
+    row.topics = page.topic;
+  }
+  return row;
+}
+async function scoreIndexPagesWithJev(query, pages, opts = {}) {
+  if (pages.length > WIDE_RECALL_CONFIG.MAX_CANDIDATES) {
+    throw new AppError({
+      type: "INVALID_INPUT" /* INVALID_INPUT */,
+      message: `Claude Code docs index has ${pages.length} candidate pages, above the active Jev candidate cap (${WIDE_RECALL_CONFIG.MAX_CANDIDATES}). Scoring fewer than every candidate would silently drop pages Jev must see.`,
+      suggestions: ["Retry later; if the index keeps growing, the cap needs a documented bump in the source."]
+    });
+  }
+  const rows = pages.map(liveIndexPageToJevRow);
+  const jev = await selectWithJev(query, rows, {
+    maxResults: opts.maxResults,
+    source: "cc-docs",
+    env: opts.env,
+    fetchImpl: opts.fetchImpl,
+    signal: opts.signal,
+    sleep: opts.sleep
+  });
+  const selected = jev.selected.map((s) => ({ index: s.index, score: s.score, page: pages[s.index] }));
+  return {
+    selected,
+    noStrongMatch: jev.noStrongMatch,
+    weakMatch: jev.weakMatch,
+    jev,
+    usage: formatJevUsage(jev)
+  };
+}
+
+// src/tools/cc-docs/cc-docs-fetch.ts
+init_error();
+init_constants();
+
+// src/tools/cc-docs/page-text.ts
+init_error();
+var INJECTED_BLOCKQUOTE = [
+  "> ## Documentation Index",
+  "> Fetch the complete documentation index at: https://code.claude.com/docs/llms.txt",
+  "> Use this file to discover all available pages before exploring further."
+].join("\n");
+function stripDocumentationIndexBlockquote(body) {
+  if (!body.startsWith(INJECTED_BLOCKQUOTE)) {
+    return body;
+  }
+  const rest = body.slice(INJECTED_BLOCKQUOTE.length);
+  return rest.startsWith("\n\n") ? rest.slice(2) : rest;
+}
+function findBalancedWidgetSource(body, openLineStart) {
+  const openLineEnd = body.indexOf("\n", openLineStart);
+  if (openLineEnd === -1) {
+    return null;
+  }
+  let depth = 0;
+  for (let i = openLineStart; i < body.length; i++) {
+    const ch = body[i];
+    if (ch === "{") {
+      depth++;
+    } else if (ch === "}") {
+      depth--;
+      if (depth < 0) {
+        return null;
+      }
+      if (depth === 0) {
+        const lineStart = body.lastIndexOf("\n", i - 1) + 1;
+        if (body.slice(lineStart, i + 2).startsWith("};") && (i + 2 >= body.length || body[i + 2] === "\n")) {
+          return { start: openLineStart, end: i + 2 };
+        }
+      }
+    }
+  }
+  return null;
+}
+function stripTopLevelWidgetSources(body) {
+  let result = body;
+  let searchFrom = 0;
+  for (; ; ) {
+    let openerStart = -1;
+    let inFence = false;
+    let fenceMarker = "";
+    for (let lineStart = 0; lineStart < result.length; ) {
+      const lineEnd = result.indexOf("\n", lineStart);
+      const line = (lineEnd === -1 ? result : result.slice(lineStart, lineEnd)).trimEnd();
+      const fenceMatch = line.startsWith("```") || line.startsWith("~~~") ? line.slice(0, 3) : null;
+      if (fenceMatch) {
+        if (!inFence) {
+          inFence = true;
+          fenceMarker = fenceMatch;
+        } else if (fenceMatch === fenceMarker) {
+          inFence = false;
+        }
+      } else if (!inFence && lineStart >= searchFrom && /^export const [A-Za-z_$][\w$]* = /.test(line)) {
+        openerStart = lineStart;
+        break;
+      }
+      lineStart = lineEnd === -1 ? result.length : lineEnd + 1;
+    }
+    if (openerStart === -1) {
+      break;
+    }
+    const widget = findBalancedWidgetSource(result, openerStart);
+    if (!widget) {
+      const lineEnd = result.indexOf("\n", openerStart);
+      if (lineEnd === -1) {
+        break;
+      }
+      searchFrom = lineEnd + 1;
+      continue;
+    }
+    result = result.slice(0, widget.start) + result.slice(widget.end);
+    if (widget.start > 0 && result[widget.start - 1] === "\n" && result[widget.start - 2] === "\n" && result[widget.start] === "\n") {
+      result = result.slice(0, widget.start - 1) + result.slice(widget.start);
+    }
+    searchFrom = 0;
+  }
+  return result;
+}
+function stripCcDocsPageText(body) {
+  return stripTopLevelWidgetSources(stripDocumentationIndexBlockquote(body));
+}
+
+// src/tools/cc-docs/cc-docs-fetch.ts
+var CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES = 4;
+function failSelectedPage(page, cause) {
+  const reason2 = cause instanceof Error ? cause.message : String(cause);
+  if (cause instanceof AppError && cause.type === "TIMEOUT" /* TIMEOUT */) {
+    throw cause;
+  }
+  return new AppError({
+    type: "NETWORK_ERROR" /* NETWORK_ERROR */,
+    message: `Claude Code docs selected page failed: "${page.page.title}" (${page.page.url}): ${reason2}`,
+    suggestions: ["Retry the search; a selected page must succeed or the whole search fails (no partial results)."]
+  });
+}
+async function fetchSelectedPages(selected, options = {}) {
+  if (selected.length === 0) {
+    throw new AppError({
+      type: "INVALID_INPUT" /* INVALID_INPUT */,
+      message: "Claude Code docs search selected no pages; nothing to fetch."
+    });
+  }
+  options.signal?.throwIfAborted();
+  const fetchPageImpl = options.fetchPageImpl ?? ((url2, opts) => fetchClaudeCodeDocPage(url2, { signal: opts?.signal }));
+  const deadlineMs = options.deadlineMs ?? WIDE_RECALL_CONFIG.DEADLINE_MS;
+  const deadlineController = new AbortController();
+  let timer;
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      deadlineController.abort();
+      reject(
+        new AppError({
+          type: "TIMEOUT" /* TIMEOUT */,
+          message: `Claude Code docs selected-page fetching exceeded the whole-tool deadline (${deadlineMs} ms)`,
+          suggestions: ["Retry the search; the deadline bounds the whole tool call and no partial results are returned."]
+        })
+      );
+    }, deadlineMs);
+  });
+  try {
+    const run = (async () => {
+      const results = /* @__PURE__ */ new Map();
+      let next2 = 0;
+      let firstError = void 0;
+      const worker = async () => {
+        while (next2 < selected.length && firstError === void 0) {
+          options.signal?.throwIfAborted();
+          deadlineController.signal.throwIfAborted();
+          const item = selected[next2++];
+          try {
+            const fetched = await fetchPageImpl(item.page.url, { signal: deadlineController.signal });
+            results.set(item.index, {
+              index: item.index,
+              score: item.score,
+              page: item.page,
+              text: stripCcDocsPageText(fetched.text)
+            });
+          } catch (error62) {
+            if (firstError === void 0) {
+              firstError = error62;
+            }
+            return;
+          }
+        }
+      };
+      await Promise.all(
+        Array.from(
+          { length: Math.min(CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES, selected.length) },
+          worker
+        )
+      );
+      if (firstError !== void 0) {
+        const failed = selected.find((s) => !results.has(s.index)) ?? selected[selected.length - 1];
+        throw failSelectedPage(failed, firstError);
+      }
+      options.signal?.throwIfAborted();
+      deadlineController.signal.throwIfAborted();
+      return selected.map((s) => results.get(s.index));
+    });
+    return await Promise.race([run(), deadline]);
+  } finally {
+    clearTimeout(timer);
+    deadlineController.abort();
+  }
+}
+
 // src/tools/cc-docs/cc-docs-handlers.ts
-async function handleSearchClaudeCodeDocs(_query, _maxPages, _maxResults) {
+async function handleSearchClaudeCodeDocs(query, maxPages, maxResults) {
   const index2 = await fetchLiveIndex();
+  const pass1 = await scoreIndexPagesWithJev(query, index2.pages, { maxResults });
+  const toFetch = pass1.selected.slice(0, maxPages);
+  const fetched = await fetchSelectedPages(toFetch);
   const lines = [
-    `# Claude Code documentation index (${index2.pages.length} pages)`,
-    ""
+    `# Claude Code documentation search: ${query}`,
+    "",
+    `Pass 1: ${index2.pages.length} candidate pages scored, ${pass1.selected.length} selected, ${fetched.length} fetched.`
   ];
-  for (const page of index2.pages) {
-    lines.push(`- ${page.title} \u2014 ${page.url} (${page.topic})`);
+  if (pass1.weakMatch) {
+    lines.push("> **Weak match:** the best pass-1 score is low.");
+  }
+  if (pass1.noStrongMatch) {
+    lines.push("> **No strong match** in the Claude Code documentation for this query.");
+  }
+  lines.push("", `Jev usage: ${pass1.usage}`, "");
+  for (const page of fetched) {
+    lines.push(`## ${page.page.title} (score ${page.score.toFixed(2)})`, "", `Source: ${page.page.url}`, "", page.text, "");
   }
   lines.push(
-    "",
     `Diagnostics: totalEntries=${index2.counts.totalEntries}, retainedPages=${index2.counts.retainedPages}, duplicatesDropped=${index2.counts.duplicatesDropped}, excluded=${index2.counts.excluded}.`
   );
   return lines.join("\n");

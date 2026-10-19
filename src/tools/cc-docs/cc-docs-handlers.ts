@@ -1,34 +1,56 @@
 /**
- * TRDD-WXJTXCAY increment 2 — thin orchestration handlers for the Claude Code
+ * TRDD-WXJTXCAY increment 2+4 — orchestration handlers for the Claude Code
  * docs tools.
  *
- * Scope of THIS increment only: registration-level wiring. The search handler
- * fetches the live index (which parses it inside fetchLiveIndex) and returns
- * the parsed entries; the content handler fetches one allowlisted page and
- * returns its text. NO Jev, NO section trees, NO scoring — later increments.
+ * Increment 4 scope: the search handler now wires Jev pass 1 (page selection)
+ * and selected-page fetching into the orchestration: fetch+parse the live
+ * index, score every page with Jev (all-or-nothing), fetch ONLY the selected
+ * pages under bounded concurrency/cancellation/one whole-tool deadline (any
+ * selected-page failure fails the whole search and identifies the page), and
+ * normalize the fetched text (strip the injected Documentation Index
+ * blockquote and fixture-proven balanced widget sources; source is inert).
+ * NO section trees, NO scoring windows, NO Jev pass 2, NO response assembly —
+ * later increments.
  */
 
 import { fetchLiveIndex, fetchClaudeCodeDocPage } from './live-index.js';
+import { scoreIndexPagesWithJev } from './cc-docs-search.js';
+import { fetchSelectedPages } from './cc-docs-fetch.js';
 
 /**
  * Handle search_claude_code_docs.
- * Thin orchestration: fetch+parse the live index and report the parsed entries.
+ * Orchestration: live index → Jev pass 1 → fetch selected pages (inert).
  */
 export async function handleSearchClaudeCodeDocs(
-  _query: string,
-  _maxPages?: number,
-  _maxResults?: number,
+  query: string,
+  maxPages?: number,
+  maxResults?: number,
 ): Promise<string> {
   const index = await fetchLiveIndex();
+  // Jev pass 1 selects from the FULL deduplicated page list (all-or-nothing;
+  // maxResults bounds the selection size).
+  const pass1 = await scoreIndexPagesWithJev(query, index.pages, { maxResults });
+  // maxPages caps how many selected pages are fetched (user-provided limit;
+  // the pass-1 order is score-then-index, so the cut is deterministic).
+  const toFetch = pass1.selected.slice(0, maxPages);
+  const fetched = await fetchSelectedPages(toFetch);
+
   const lines: string[] = [
-    `# Claude Code documentation index (${index.pages.length} pages)`,
+    `# Claude Code documentation search: ${query}`,
     '',
+    `Pass 1: ${index.pages.length} candidate pages scored, ${pass1.selected.length} selected, ${fetched.length} fetched.`,
   ];
-  for (const page of index.pages) {
-    lines.push(`- ${page.title} — ${page.url} (${page.topic})`);
+  if (pass1.weakMatch) {
+    lines.push('> **Weak match:** the best pass-1 score is low.');
+  }
+  if (pass1.noStrongMatch) {
+    lines.push('> **No strong match** in the Claude Code documentation for this query.');
+  }
+  lines.push('', `Jev usage: ${pass1.usage}`, '');
+  for (const page of fetched) {
+    lines.push(`## ${page.page.title} (score ${page.score.toFixed(2)})`, '', `Source: ${page.page.url}`, '', page.text, '');
   }
   lines.push(
-    '',
     `Diagnostics: totalEntries=${index.counts.totalEntries}, retainedPages=${index.counts.retainedPages}, duplicatesDropped=${index.counts.duplicatesDropped}, excluded=${index.counts.excluded}.`,
   );
   return lines.join('\n');
@@ -36,7 +58,8 @@ export async function handleSearchClaudeCodeDocs(
 
 /**
  * Handle get_claude_code_doc_content.
- * Thin orchestration: fetch the allowlisted page and return its text as-is.
+ * Direct read: fetch the allowlisted page and return its text as-is
+ * (sectionId resolution is a later increment).
  */
 export async function handleGetClaudeCodeDocContent(url: string, _sectionId?: string): Promise<string> {
   const page = await fetchClaudeCodeDocPage(url);

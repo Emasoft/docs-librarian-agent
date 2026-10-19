@@ -210,6 +210,8 @@ export function parseLiveIndex(body: string): LiveIndex {
 interface FetchOptions {
   fetchImpl?: typeof fetch;
   maxBytes?: number;
+  /** Cancellation signal honoured by the page-fetch seam (increment 4). */
+  signal?: AbortSignal;
 }
 
 /** Shared response-safety gate: status, MIME, byte limits, final URL. */
@@ -317,6 +319,7 @@ export async function fetchClaudeCodeDocPage(
     return existing;
   }
   const promise = (async (): Promise<FetchedDocPage> => {
+    options.signal?.throwIfAborted();
     const fetchImpl = options.fetchImpl ?? globalThis.fetch;
     const maxBytes = options.maxBytes ?? MAX_PAGE_BYTES;
     const bustUrl = `${canonical}?cb=${cacheBuster()}`;
@@ -325,10 +328,12 @@ export async function fetchClaudeCodeDocPage(
     // Bounded redirect hops: every hop is revalidated; the final URL must be allowlisted.
     for (let hop = 0; hop < 5; hop++) {
       let response: Response;
+      options.signal?.throwIfAborted();
       try {
         response = await fetchImpl(currentUrl, {
           headers: noCacheHeaders(),
           redirect: 'manual',
+          signal: options.signal,
         });
       } catch (error) {
         throw new AppError({
