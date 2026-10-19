@@ -15,14 +15,15 @@ mandated-by: none
 approved: true
 approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-10-18T23:37:04+0200
+implementation-commits: [d6c2d28, 0e6b4a4, a385f6e, 812d94c]
 ---
 
 # Add cc-docs-search from the live Claude Code documentation index
 
 ## ⏵ STATE — READ THIS FIRST ON RESUME (authoritative; supersedes the body) — 2026-10-18
 
-STATE=Increment 2 (tool registration + schemas, test-first) committed to main as a385f6e — 12 new tests, full suite 720 passed/0 failed, typecheck+lint clean. Both search_claude_code_docs and get_claude_code_doc_content registered; live-index fetch safety (increment 1, 0e6b4a4) underneath. No Jev yet.
-NEXT ACTION=Increment 3: Jev pass 1 scoring of index pages. Typecheck+lint+tests green each increment. Reports: docs_dev/trdd-wxjtxcay-increment1-20261019-180638.md (local-only), docs_dev/trdd-wxjtxcay-increment2-20261019-190200.md (local-only).
+STATE=Increment 3 (Jev pass 1 scoring, test-first) committed to main as 812d94c — 20 new tests, full suite 740 passed/0 failed, typecheck exit 0, lint 0 errors. liveIndexPageToJevRow + scoreIndexPagesWithJev in src/tools/cc-docs/cc-docs-search.ts; cap preflight (observed count/cap, no silent slicing); no direct-top pin; 'cc-docs' Jev source namespace; orchestrator-verified independently (git show, typecheck, full jest, lint) BEFORE this card edit.
+NEXT ACTION=Increment 4: selected-page fetching wired into orchestration (revalidate before/after redirects, per-call cache busting, bounded concurrency, whole-tool deadline; strip injected Documentation Index blockquote; treat source as inert untrusted text). Typecheck+lint+tests green each increment. Reports (local-only): docs_dev/trdd-wxjtxcay-increment{1,2,3}-*.md
 NO-GO=Do not publish, push, rename, rebrand, release, alter Apple search behavior, or touch TRDD-8LL4DKX5.
 
 ## Approval log
