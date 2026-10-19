@@ -35384,7 +35384,7 @@ init_constants();
 init_cache();
 init_error();
 import { createHash } from "node:crypto";
-var matchStatement = (query, source = "docs") => source === "wwdc" ? `This WWDC session is what a developer looking for ${JSON.stringify(query)} should watch.` : `This is the result a developer searching Apple developer documentation for ${JSON.stringify(query)} wants.`;
+var matchStatement = (query, source = "docs") => source === "wwdc" ? `This WWDC session is what a developer looking for ${JSON.stringify(query)} should watch.` : source === "cc-docs" ? `This Claude Code documentation page is what a developer looking for ${JSON.stringify(query)} should read.` : `This is the result a developer searching Apple developer documentation for ${JSON.stringify(query)} wants.`;
 var RETRYABLE = /* @__PURE__ */ new Set([408, 429, 500, 502, 503, 504, 529]);
 var NO_ESCAPE = "Retry with select: false to get the unfiltered results.";
 function isJevEnabled(env = process.env) {
@@ -38688,6 +38688,7 @@ function parseLiveIndex(body) {
     totalEntries++;
     const title = entryMatch[1]?.trim() ?? "";
     const rawUrl = entryMatch[2]?.trim() ?? "";
+    const summary = /^-\s+\[[^\]]+\]\([^)]+\):\s+(.+)$/.exec(line)?.[1]?.trim();
     if (inWhatsNewSubtree) {
       excluded++;
       continue;
@@ -38708,7 +38709,8 @@ function parseLiveIndex(body) {
     retained.push({
       url: canonical,
       title,
-      topic: topicParts.join("/")
+      topic: topicParts.join("/"),
+      summary
     });
   }
   if (totalEntries === 0) {

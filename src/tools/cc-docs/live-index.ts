@@ -38,6 +38,8 @@ export interface LiveIndexPage {
   title: string;
   /** Deepest primary topic path collected from H2+ headings (e.g. "Getting started/CLI reference"). */
   topic: string;
+  /** Entry description from the index line (": text" suffix); undefined when the entry has none. */
+  summary?: string;
 }
 
 /** Parsed live index. */
@@ -156,6 +158,8 @@ export function parseLiveIndex(body: string): LiveIndex {
     totalEntries++;
     const title = entryMatch[1]?.trim() ?? '';
     const rawUrl = entryMatch[2]?.trim() ?? '';
+    // Entry description: the ": text" suffix after the URL, per the llms.txt convention.
+    const summary = /^-\s+\[[^\]]+\]\([^)]+\):\s+(.+)$/.exec(line)?.[1]?.trim();
 
     if (inWhatsNewSubtree) {
       excluded++;
@@ -180,6 +184,7 @@ export function parseLiveIndex(body: string): LiveIndex {
       url: canonical,
       title,
       topic: topicParts.join('/'),
+      summary,
     });
   }
 
