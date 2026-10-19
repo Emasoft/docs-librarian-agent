@@ -1,0 +1,27 @@
+# Claude Code documentation
+
+> Complete documentation for Claude Code, Anthropic's CLI tool for agentic coding.
+
+- [Overview](https://code.claude.com/docs/en/overview.md): Build with Claude Code
+- [Quickstart](https://code.claude.com/docs/en/quickstart.md): Learn how to set up and use Claude Code
+- [Quickstart (menu copy)](https://code.claude.com/docs/en/quickstart.md?ref=menu): Same page linked from the menu
+- [Japanese overview](https://code.claude.com/docs/ja/overview.md): Japanese localization (not English)
+- [Platform API overview](https://docs.anthropic.com/en/api/overview.md): Not part of the Claude Code docs corpus
+- [Changelog page](https://code.claude.com/docs/en/whats-new/changelog.md): Excluded changelog content
+- [Setup guide](https://code.claude.com/docs/en/setup.md): Install and authenticate Claude Code
+
+## Getting started
+
+- [Common workflows](https://code.claude.com/docs/en/common-workflows.md): Explore example workflows
+
+### CLI reference
+
+- [CLI reference](https://code.claude.com/docs/en/cli-reference.md): Complete reference for Claude Code commands
+
+## What’s New
+
+- [Release notes](https://code.claude.com/docs/en/release-notes.md): Latest features and fixes
+
+## Resources
+
+- [Resources](https://code.claude.com/docs/en/resources.md): Community, support, and data usage
