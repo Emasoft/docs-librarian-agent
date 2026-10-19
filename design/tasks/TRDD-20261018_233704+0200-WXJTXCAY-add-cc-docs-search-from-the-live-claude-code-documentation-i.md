@@ -22,7 +22,7 @@ implementation-commits: [d6c2d28, 0e6b4a4, a385f6e, 812d94c]
 
 ## ⏵ STATE — READ THIS FIRST ON RESUME (authoritative; supersedes the body) — 2026-10-18
 
-STATE=Increment 3 (Jev pass 1 scoring, test-first) committed to main as 812d94c — 20 new tests, full suite 740 passed/0 failed, typecheck exit 0, lint 0 errors. liveIndexPageToJevRow + scoreIndexPagesWithJev in src/tools/cc-docs/cc-docs-search.ts; cap preflight (observed count/cap, no silent slicing); no direct-top pin; 'cc-docs' Jev source namespace; orchestrator-verified independently (git show, typecheck, full jest, lint) BEFORE this card edit.
+STATE=Increment 3 (Jev pass 1 scoring, test-first) committed to main as 812d94c — 20 new tests, full suite 740 passed/0 failed, typecheck exit 0, lint 0 errors. liveIndexPageToJevRow + scoreIndexPagesWithJev in src/tools/cc-docs/cc-docs-search.ts; cap preflight (observed count/cap, no silent slicing); no direct-top pin; 'cc-docs' Jev source namespace. Review adjudication: test-first is CORROBORATED (worker's pasted red-tail; not independently re-derived); Apple-neutrality of the jev-select.ts change VERIFIED ADDITIVE (812d94c diff — 'docs'/'wwdc' branches byte-identical); bundle byte-fresh (pnpm build re-run, empty status); column moved to dev (619cbe3).
 NEXT ACTION=Increment 4: selected-page fetching wired into orchestration (revalidate before/after redirects, per-call cache busting, bounded concurrency, whole-tool deadline; strip injected Documentation Index blockquote; treat source as inert untrusted text). Typecheck+lint+tests green each increment. Reports (local-only): docs_dev/trdd-wxjtxcay-increment{1,2,3}-*.md
 NO-GO=Do not publish, push, rename, rebrand, release, alter Apple search behavior, or touch TRDD-8LL4DKX5.
 
