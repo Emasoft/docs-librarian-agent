@@ -27,8 +27,15 @@
  * unit only when its lead carries content — an H2 whose lead is empty
  * contributes NO unit, and its H3 children stand alone (their heading path
  * still names the H2). A level-3 heading yields a unit only under an
- * enclosing level-2 heading. The sectionId derivation is a later increment
- * (see TRDD-WXJTXCAY).
+ * enclosing level-2 heading.
+ *
+ * A CONSEQUENCE OF THE PROMOTION RULE A CONSUMER MUST KNOW: a promoted
+ * child reports `level` 3 while NO level-2 unit for its parent exists in
+ * the array, so walking `level` to rebuild the hierarchy finds an orphan.
+ * The hierarchy is carried by `headingPath`, which still names the parent —
+ * `level` is the heading's own depth, not the tree's shape.
+ *
+ * The sectionId derivation is a later increment (see TRDD-WXJTXCAY).
  */
 
 /** One section unit of a documentation page. */
@@ -49,6 +56,13 @@ export interface SectionUnit {
    * ranges of consecutive units adjacent (the previous unit's `end` equals the
    * next unit's `start`) without overlapping. A consumer that slices with
    * `end` INCLUSIVE would pick up the next heading's first byte.
+   *
+   * THE ONE GAP IN THAT ADJACENCY, STATED: a level-2 heading whose lead is
+   * EMPTY contributes no unit at all (see the promotion rule below), so its
+   * heading line and its empty lead are covered by NO unit's range — the
+   * first promoted child starts at the level-3 heading. A consumer mapping
+   * units back onto the page will find that gap; the parent's heading TEXT
+   * is not lost, it survives in the promoted children's `headingPath`.
    */
   byteRange: { start: number; end: number };
   /** The heading level: 2 for a level-2 unit, 3 for a level-3 unit. */
@@ -128,15 +142,25 @@ interface OpenChildUnit {
 }
 
 /**
- * True when the span [bodyStart, bodyEnd) carries CONTENT — that is, at
- * least one non-whitespace character.
+ * True when the span [bodyStart, bodyEnd) holds any non-whitespace text.
  *
- * WHY a whitespace-only span counts as empty: an H2 whose lead is a single
- * blank line between its heading and its first H3 has no content to
- * contribute, and emitting it as a unit would produce a unit with an empty
- * body. Whitespace is not content.
+ * THE RULE THIS ENFORCES, STATED EXPLICITLY: a lead that holds ANY
+ * non-whitespace text counts as content, and only a lead that is entirely
+ * whitespace is empty. So a lead holding only a Markdown construct — a `---`
+ * separator, an image, a link reference definition — COUNTS AS CONTENT and
+ * the H2 keeps its unit, whose body is then that construct. That is a
+ * RECORDED LIMITATION of this slice, not an oversight: deciding whether a
+ * span holds PROSE rather than syntax needs a Markdown-aware notion of
+ * content, which is a rule decision this slice has not made. The shape is
+ * common in the corpus's MDX pages (a `---` between a section heading and
+ * its first subheading), so the limitation is real and is stated here
+ * rather than left to a caller to discover.
+ *
+ * WHY the name says what it checks: this predicate answers "is there
+ * non-whitespace text here", NOT "does this lead have anything to say" — a
+ * caller needing the latter must not infer it from this one.
  */
-function hasContent(bodyStart: number, bodyEnd: number, text: string): boolean {
+function hasNonWhitespaceText(bodyStart: number, bodyEnd: number, text: string): boolean {
   return text.slice(bodyStart, bodyEnd).trim().length > 0;
 }
 
@@ -197,7 +221,7 @@ export function buildSectionTree(text: string): SectionUnit[] {
         // never emitted (it would be a unit with no text, and the rules forbid
         // one). Its H3 children stand on their own, and their heading path
         // still names the H2, so the breadcrumb is not lost.
-        if (hasContent(open.bodyStart, line.start, text)) {
+        if (hasNonWhitespaceText(open.bodyStart, line.start, text)) {
           units.push(closeUnit(text, open, line.start));
         }
         open.hasH3Child = true;

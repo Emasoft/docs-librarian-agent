@@ -175,7 +175,11 @@ describe('TRDD-WXJTXCAY increment 5 slice 2 — section tree', () => {
       ['Overview', 'Install'],
       ['Overview', 'Configure'],
     ]);
-    expect(units).toHaveLength(2);
+    // THE RULE, NAMED: the H2 contributes NO unit of its own — it is not
+    // merely absent from the expectation above, it is DROPPED.
+    expect(units.some((unit) => unit.headingPath.length === 1)).toBe(false);
+    // No unit anywhere has an empty body — an empty-bodied parent is never
+    // emitted.
     for (const unit of units) {
       expect(unit.body.trim().length).toBeGreaterThan(0);
     }
@@ -237,8 +241,13 @@ describe('TRDD-WXJTXCAY increment 5 slice 2 — section tree', () => {
       // The slice is the unit's heading line, ITS TERMINATOR, and its body —
       // nothing else. The terminator is part of the range because the body
       // starts just past it.
-      const headingLine = text.slice(unit.byteRange.start).split('\n')[0];
-      expect(slice).toBe(`${headingLine}\n${unit.body}`);
+      const headingLine = text.slice(unit.byteRange.start).split('\n')[0].replace(/\r$/, '');
+      // The slice is the heading line, ITS TERMINATOR, and the body — and
+      // nothing else. The terminator form is not asserted: the rule does not
+      // pin a line ending, and a CRLF page would break a test that did.
+      expect(slice.startsWith(headingLine)).toBe(true);
+      expect(slice.endsWith(unit.body)).toBe(true);
+      expect(slice.length).toBe(headingLine.length + unit.body.length + 1);
     }
     // The H2's range does NOT reach into the H3's heading line: it ends at
     // that line's FIRST BYTE, exclusively. (The H3's own range does contain
