@@ -32,8 +32,10 @@ PRECEDENCE: where this work order and the spec differ, THE SPEC GOVERNS. This fi
 7. src/tools/cc-docs/cc-docs-handlers.ts — the `Diagnostics:` template line ONLY: replace the `duplicatesDropped=${index.counts.duplicatesDropped}` field with `placements=${index.counts.placements}`. Change NOTHING else in that file. This is a CONSEQUENCE of the counter removal in THE COUNTERS below (placements replaces duplicatesDropped), not new work.
 8. tests/tools/cc-docs/tool-registration.test.ts — the one counts object literal ONLY: replace the `duplicatesDropped: 0` entry with `placements: 0`. Also a CONSEQUENCE of the counter removal in THE COUNTERS below, not new work.
 
+The eight files in SCOPE are four `src/` files (1, 2, 3, 7) and four test/fixture files (4, 5, 6, 8).
+
 DO NOT touch src/tools/cc-docs/page-text.ts, src/index.ts, search-relevance.ts, wwdc-handlers.ts,
-src/utils/http-client.ts, or anything under src/ outside the four files named above.
+src/utils/http-client.ts, or anything under src/ outside the four `src/` files named above.
 DO NOT create src/tools/cc-docs/section-tree.ts — that is slice 2, a different increment.
 
 ## THE TWO DECISIONS (already made and recorded — IMPLEMENT them, do not re-decide)
@@ -47,7 +49,17 @@ DO NOT create src/tools/cc-docs/section-tree.ts — that is slice 2, a different
 
 ### DECISION 2 — THE TIE-BREAK: ONE TOTAL ORDER
 The primary placement of a page is the one whose **H3 index WITHIN ITS OWN H2 IS GREATEST**;
-ties go to the EARLIEST in document order; a placement with no H3 (an H2-only path, or an empty path) has index -1 and therefore loses to any H3 placement. ANY placement without an H3 CARRIES -1, INCLUDING AN EMPTY PATH, so the empty path and the H2-only path CANNOT BE IMPLEMENTED DIFFERENTLY — give the empty path its own index (say -2) and every test below would still pass on today's corpus, because the empty path does not occur.
+ties go to the EARLIEST in document order; a placement with no H3 (an H2-only path, or an empty path) has index -1 and therefore loses to any H3 placement. ANY placement without an H3 CARRIES -1, INCLUDING AN EMPTY PATH, so the empty path and the H2-only path CANNOT BE IMPLEMENTED DIFFERENTLY — implement -1 for both.
+- WHY -1 IS ALSO THE EMPTY PATH'S INDEX, and why the two are not observable apart in the
+  fixture: there are FOUR empty-path PLACEMENTS in the fixture, and every RETAINED page
+  carrying an empty path has ONLY empty-path placements — overview, quickstart (twice) and
+  setup — so no retained page has an empty-path placement AND an H3 placement, and -1 and -2
+  cannot be told apart by the fixture's tests. `quickstart.md` lists twice with BOTH placements
+  empty (under no heading at all), so the two indices are equal (-1) and the earliest wins.
+  ON THE LIVE INDEX the empty path does not occur at all (spec:99), so the -1 branch is
+  exercised today by the FIXTURE only. NOTE: the fixture does NOT exercise the spec's
+  same-H3-twice case (a page appearing twice under ONE H3); that branch is untested here and
+  the worker is NOT asked to close that gap.
 - "H3 index within its own H2" = the 0-based position of the H3 among the H3s of that H2.
   The FIRST H3 of an H2 has index 0. A path with no H3 has index -1.
 - INDICES FROM DIFFERENT H2s ARE COMPARED AGAINST EACH OTHER (a page under H2-A's 4th H3 (index 3)
@@ -92,13 +104,16 @@ tests/fixtures/cc-docs-index-llms-20261019.txt must gain a URL that appears unde
 parser has a page whose placements sit under DIFFERENT H2s, plus keep the existing
 multi-placement-under-one-H2 case.
 STATE (2026-10-20): the cross-H2 case is ALREADY IN THE FIXTURE. Do NOT add another cross-H2 URL;
-extend what is there only if a test needs another shape, and re-check the tables below if you do.
+extend what is there only if a test needs another shape; any extension obliges the RE-DERIVATION
+and update set out under COUNTERS below.
 PLACEMENT TABLE for `cli-reference.md` (the cross-H2 case). The H3 index is the position of the H3
 among the H3s of its OWN H2; the correct primary is the one with the GREATEST index, compared
 ACROSS H2s:
   Getting started/CLI reference   H3 index 1   (### CLI reference, the 2nd H3 of ## Getting started)
   Reference/Exhaustive             H3 index 2   (### Exhaustive, the 3rd H3 of ## Reference)   <- CORRECT
   Appendix/Index                   H3 index 2   (### Index, the 3rd H3 of ## Appendix)
+  H3 TEXT LENGTHS (CHARACTER counts of the H3 text — NOT path-segment counts, which the DEEPEST
+  rule below compares): "CLI reference" 13, "Exhaustive" 10, "Index" 5.
 The correct primary is `Reference/Exhaustive`: index 2 ties with `Appendix/Index`, and ties go to
 the EARLIEST in document order. No other rule may produce that placement. These must all land
 ELSEWHERE — the table above lets you check each by reading it:
@@ -106,27 +121,55 @@ ELSEWHERE — the table above lets you check each by reading it:
   - the document-order-FIRST placement                            -> Getting started/CLI reference
   - the LATEST placement in the file                              -> Appendix/Index
   - the DEEPEST path (greatest segment count; all three tie at 2) -> Getting started/CLI reference
-  - the placement under the H2 with the MOST H3s (all three have 3)  -> Getting started/CLI reference
+  - the placement under the H2 with the MOST H3s: UNDETERMINED on this fixture — all three H2s
+    have 3 H3s, so the rule selects no H2 at all. This table's own answer uses the FIXTURE-SCOPED
+    tie-break first-in-document-order (the first of the three placements in the table's document
+    order), which lands on Getting started/CLI reference. That is a tie-break this table adopts,
+    NOT a definition of the rule; the same-H2 case's count below assumes this tie-break.
   - the H3 with the LONGEST text ("CLI reference" is longest)       -> Getting started/CLI reference
   - the greatest-index placement, ties broken by the LATEST          -> Appendix/Index
 The same-H2 case is `common-workflows.md`, under `## Getting started` directly (H2-only, H3 index
--1) and under `### Example workflows` of that same H2 (H3 index 2). It separates the WITHIN-H2
-rules — the correct primary `Getting started/Example workflows` differs from the
-document-order-first fallback `Getting started` — and is not expected to separate the cross-H2
-rules above.
+-1) and under `### Example workflows` of that same H2 (H3 index 2). It separates exactly TWO of
+the seven wrong rules — the document-order-FIRST placement AND the H2-with-the-MOST-H3s placement
+(which, under the first-in-document-order tie-break named above, lands on `Getting started`); the
+other five agree with the correct primary `Getting started/Example workflows` on this case. It is
+not expected to separate the cross-H2 rules above.
+NOTE THE DEPENDENCY, so a later reader does not "correct" it back: the count of TWO holds ONLY
+under the first-in-document-order tie-break, which is the tie-break this table uses. A different
+tie-break for the MOST-H3s rule makes it ONE of seven. The count and the tie-break are one fact,
+not two.
 COUNTERS for this fixture as it stands today (measured against the shipped `validateCcDocsUrl`):
   totalEntries = 19   (every list entry, including the ones the parser excludes)
-  excluded     =  9   (the `## What's New` subtree's entry, plus every entry whose URL
-                        `validateCcDocsUrl` rejects: the ja overview, the api overview and the
-                        whats-new changelog — each of those appears more than once, and each
-                        occurrence is excluded)
+  excluded     =  9   counted BY EXCLUSION MECHANISM — a fact about the parser's RULES, not a
+                        dated fact about this file, so it survives the fixture being extended:
+                        base-path 4 (the ja overview, whose path is not under /docs/en/) +
+                        host 2 (the api overview, which is not on code.claude.com) +
+                        `whats-new/` path 2 (the changelog) +
+                        What's-New subtree 1 (the release notes).
+                        Do NOT conflate the mechanisms: only the release-notes entry is a SUBTREE
+                        exclusion, and it is excluded by the subtree rule even though its URL is
+                        otherwise valid; the changelog's two occurrences are VALIDATION failures
+                        and they sit under `## Appendix`, NOT under the What's-New subtree.
   placements   = 10   (every entry that PASSES `validateCcDocsUrl`, counted BEFORE any
                         distinct-page bookkeeping)
-  retainedPages=  6   (distinct canonical pages, after dedup — today 4 further entries are
-                        duplicates of already-retained URLs)
-  The invariant to assert is `totalEntries === placements + excluded` — 19 === 10 + 9. Assert
-  these NUMBERS, not just the identity: the shape of this fixture is what makes the cross-H2
-  comparison falsifiable, and a fixture that silently changes shape stops proving anything.
+  retainedPages=  6   (distinct CANONICAL pages, after dedup — 10 placements, of which 4 are
+                        repeat appearances of an already-seen canonical url, leaving 6 distinct
+                        pages. Deduplicate on the CANONICAL url, never the raw one: the fixture's
+                        `?ref=menu` quickstart differs from the plain quickstart by query string
+                        alone, and deduping on the raw url gives 7 pages instead of 6.)
+  The invariant to assert is `totalEntries === placements + excluded` — 19 === 10 + 9. Assert the
+  INVARIANT in the counter test; assert the exact values (19/9/10/6) only in the test that
+  asserts `cli-reference.md`'s primary is `Reference/Exhaustive`.
+  IF THE FIXTURE CHANGES, RE-DERIVE the placement table and the FIXTURE's counters FROM THE
+  FIXTURE and update the asserted numbers to match. Re-deriving means: walk the fixture's
+  headings, numbering each H3 within its own H2 (the first H3 of an H2 is 0, and an H2 resets
+  the count); then for each list entry apply the parser's branch ORDER — What's-New subtree
+  first, then `validateCcDocsUrl` — counting a PLACEMENT for every entry that passes validation,
+  tallying each exclusion by its MECHANISM, and deduping the placements on the CANONICAL url
+  (the value `validateCcDocsUrl` returns, query and fragment stripped) to count distinct pages.
+  NEVER adjust a number to make a test pass, and NEVER update one without re-deriving. (The
+  LIVE-index counters and the live-index invariant in THE COUNTERS above are a DIFFERENT corpus
+  and are NOT updated by a fixture change.)
 Also: the `## What's New` subtree is excluded by the parser, so do NOT put any cross-H2 URL
 there.
 
@@ -136,7 +179,10 @@ there.
   single-placement page has `topicPaths` === [topic]; the cross-H2 case selects the greater
   index; a same-H2 case selects the later H3; the guard throws PARSE_ERROR for the separator and
   for a control character; the NEW INVARIANT `totalEntries === placements + excluded` is asserted
-  against the fixture; `duplicatesDropped` is gone from the counts.
+  in the COUNTER test, and the EXACT values (totalEntries 19, excluded 9, placements 10,
+  retainedPages 6) are asserted in the test that asserts `cli-reference.md`'s primary is
+  `Reference/Exhaustive` — the two are separate assertions in separate tests, not one;
+  `duplicatesDropped` is gone from the counts.
 - tests/tools/cc-docs/jev-pass1.test.ts: the SINGLE assertion that the Jev row's key set is exactly ['summary','title','topics','url'] must still hold — the keys do not change, only the VALUE of `topics`. (Find it by what it asserts, not by line number: a line number in this file is a fact that decays on the next edit to that test file.) Add a test that a multi-placement page
   yields ONE row whose `topics` is the paths joined by `' | '` in primary-first order, and that
   the page is scored once.
@@ -148,7 +194,7 @@ there.
 2. `npx eslint . --quiet` — exit 0, NO errors.
 3. `npx jest tests/tools/cc-docs` — ALL cc-docs tests pass, 0 failed.
 4. `npx jest` — the FULL suite passes, 0 failed. Report the exact passed/failed counts.
-5. `git diff --stat` shows ONLY the six files in scope.
+5. `git diff --stat` shows ONLY the eight files listed in SCOPE.
 
 FAIL FAST: a non-zero exit or a failing test is a FAIL, NOT A NOTE — fix it; never report around a failure, and never suppress or skip a test to make a gate pass. The acceptance list is a GATE, not a checklist of things to try.
 
