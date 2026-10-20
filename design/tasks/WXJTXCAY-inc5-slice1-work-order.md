@@ -125,7 +125,7 @@ ELSEWHERE — the table above lets you check each by reading it:
   - the placement under the H2 with the MOST H3s: UNDETERMINED on this fixture (see NOTE ON THE MOST-H3s ROW)
   - the H3 with the LONGEST text ("CLI reference" is longest)       -> Getting started/CLI reference
   - the greatest-index placement, ties broken by the LATEST          -> Appendix/Index
-NOTE ON THE MOST-H3s ROW (the row above points here): the rule itself has NO answer on this
+NOTE ON THE MOST-H3s ROW: the rule itself has NO answer on this
 fixture — all three H2s have 3 H3s, so it selects no H2 at all. This table resolves it with a
 FIXTURE-SCOPED tie-break, first-in-document-order (the first of the three placements in the
 table's document order), and THAT tie-break — not the rule — lands on
