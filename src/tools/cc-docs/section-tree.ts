@@ -149,9 +149,11 @@ interface OpenChildUnit {
  * whitespace is empty. So a lead holding only a Markdown construct — a `---`
  * separator, an image, a link reference definition — COUNTS AS CONTENT and
  * the H2 keeps its unit, whose body is then that construct. That is a
- * RECORDED LIMITATION of this slice, not an oversight: deciding whether a
+ * RECORDED LIMITATION, not an oversight, and it is OPEN: deciding whether a
  * span holds PROSE rather than syntax needs a Markdown-aware notion of
- * content, which is a rule decision this slice has not made. The shape is
+ * content, which is a rule decision this slice has NOT made. A later step
+ * may raise the predicate to the prose level — and IF IT DOES, THE EMPTINESS
+ * RULE CHANGES, so this text must be changed with it. The shape is
  * common in the corpus's MDX pages (a `---` between a section heading and
  * its first subheading), so the limitation is real and is stated here
  * rather than left to a caller to discover.

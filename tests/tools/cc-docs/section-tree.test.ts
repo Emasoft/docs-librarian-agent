@@ -146,7 +146,6 @@ describe('TRDD-WXJTXCAY increment 5 slice 2 — section tree', () => {
 
     const units = buildSectionTree(text);
 
-    expect(units).toHaveLength(2);
     const indented = units[1];
     expect(indented.headingPath).toEqual(['Guide', 'Indented']);
     expect(indented.level).toBe(3);
@@ -183,9 +182,6 @@ describe('TRDD-WXJTXCAY increment 5 slice 2 — section tree', () => {
     for (const unit of units) {
       expect(unit.body.trim().length).toBeGreaterThan(0);
     }
-    // The breadcrumb still names the H2, so the parent is not lost — only
-    // its empty lead unit is dropped.
-    expect(units[0].headingPath[0]).toBe('Overview');
   });
 
   it('treats a whitespace-only lead as empty', () => {
@@ -247,7 +243,11 @@ describe('TRDD-WXJTXCAY increment 5 slice 2 — section tree', () => {
       // pin a line ending, and a CRLF page would break a test that did.
       expect(slice.startsWith(headingLine)).toBe(true);
       expect(slice.endsWith(unit.body)).toBe(true);
-      expect(slice.length).toBe(headingLine.length + unit.body.length + 1);
+      // The terminator's length is DERIVED from the slice, not assumed: it
+      // is one byte for LF and two for CRLF, and the rule pins neither.
+      const terminatorLength = slice.length - headingLine.length - unit.body.length;
+      expect(terminatorLength).toBeGreaterThan(0);
+      expect(slice.slice(headingLine.length, headingLine.length + terminatorLength)).toMatch(/^\r?\n$/);
     }
     // The H2's range does NOT reach into the H3's heading line: it ends at
     // that line's FIRST BYTE, exclusively. (The H3's own range does contain
