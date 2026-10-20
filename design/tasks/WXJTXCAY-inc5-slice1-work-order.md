@@ -105,7 +105,8 @@ parser has a page whose placements sit under DIFFERENT H2s, plus keep the existi
 multi-placement-under-one-H2 case.
 STATE (2026-10-20): the cross-H2 case is ALREADY IN THE FIXTURE. Do NOT add another cross-H2 URL;
 extend what is there only if a test needs another shape; any extension obliges the RE-DERIVATION
-and update set out under COUNTERS below.
+and update set out under the "COUNTERS for this fixture" block below (NOT the live-index
+`## THE COUNTERS` section, which is a different corpus).
 PLACEMENT TABLE for `cli-reference.md` (the cross-H2 case). The H3 index is the position of the H3
 among the H3s of its OWN H2; the correct primary is the one with the GREATEST index, compared
 ACROSS H2s:
@@ -121,11 +122,13 @@ ELSEWHERE — the table above lets you check each by reading it:
   - the document-order-FIRST placement                            -> Getting started/CLI reference
   - the LATEST placement in the file                              -> Appendix/Index
   - the DEEPEST path (greatest segment count; all three tie at 2) -> Getting started/CLI reference
-  - the placement under the H2 with the MOST H3s: UNDETERMINED on this fixture — all three H2s
-    have 3 H3s, so the rule selects no H2 at all. This table's own answer uses the FIXTURE-SCOPED
-    tie-break first-in-document-order (the first of the three placements in the table's document
-    order), which lands on Getting started/CLI reference. That is a tie-break this table adopts,
-    NOT a definition of the rule; the same-H2 case's count below assumes this tie-break.
+  - the placement under the H2 with the MOST H3s: the rule has NO answer on this fixture — all
+    three H2s have 3 H3s, so it selects no H2 at all. This table resolves it with a
+    FIXTURE-SCOPED tie-break, first-in-document-order (the first of the three placements in the
+    table's document order), and THAT tie-break — not the rule — lands on Getting
+    started/CLI reference. The tie-break exists so this table's rows are checkable; it is NOT a
+    rule to implement, and the parser implements only DECISION 2's single total order. The
+    same-H2 case's count below assumes this tie-break.
   - the H3 with the LONGEST text ("CLI reference" is longest)       -> Getting started/CLI reference
   - the greatest-index placement, ties broken by the LATEST          -> Appendix/Index
 The same-H2 case is `common-workflows.md`, under `## Getting started` directly (H2-only, H3 index
@@ -134,6 +137,15 @@ the seven wrong rules — the document-order-FIRST placement AND the H2-with-the
 (which, under the first-in-document-order tie-break named above, lands on `Getting started`); the
 other five agree with the correct primary `Getting started/Example workflows` on this case. It is
 not expected to separate the cross-H2 rules above.
+PER-RULE RESULTS for this case, so the count is checkable by reading rather than by re-deriving
+(correct primary = `Getting started/Example workflows`):
+  - the per-H2 answer (later-H3 preference per H2, first such placement in document order) -> Getting started/Example workflows   (agrees)
+  - the document-order-FIRST placement                            -> Getting started                     (DIFFERS)
+  - the LATEST placement in the file                              -> Getting started/Example workflows   (agrees)
+  - the DEEPEST path (greatest segment count)                     -> Getting started/Example workflows   (agrees)
+  - the placement under the H2 with the MOST H3s                  -> Getting started                     (DIFFERS)
+  - the H3 with the LONGEST text                                  -> Getting started/Example workflows   (agrees)
+  - the greatest-index placement, ties broken by the LATEST        -> Getting started/Example workflows   (agrees)
 NOTE THE DEPENDENCY, so a later reader does not "correct" it back: the count of TWO holds ONLY
 under the first-in-document-order tie-break, which is the tie-break this table uses. A different
 tie-break for the MOST-H3s rule makes it ONE of seven. The count and the tie-break are one fact,
@@ -165,8 +177,9 @@ COUNTERS for this fixture as it stands today (measured against the shipped `vali
   headings, numbering each H3 within its own H2 (the first H3 of an H2 is 0, and an H2 resets
   the count); then for each list entry apply the parser's branch ORDER — What's-New subtree
   first, then `validateCcDocsUrl` — counting a PLACEMENT for every entry that passes validation,
-  tallying each exclusion by its MECHANISM, and deduping the placements on the CANONICAL url
-  (the value `validateCcDocsUrl` returns, query and fragment stripped) to count distinct pages.
+  tallying each exclusion by its MECHANISM (the four rules named in the `excluded` block above:
+  base-path, host, `whats-new/` path, What's-New subtree), and deduping the placements on the
+  CANONICAL url (the value `validateCcDocsUrl` returns, query and fragment stripped) to count distinct pages.
   NEVER adjust a number to make a test pass, and NEVER update one without re-deriving. (The
   LIVE-index counters and the live-index invariant in THE COUNTERS above are a DIFFERENT corpus
   and are NOT updated by a fixture change.)
