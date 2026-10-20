@@ -23,11 +23,12 @@
  * caller can slice the very same string; documentation pages are ASCII, where
  * an index is also a byte offset.
  *
- * Slice scope: level-2 and level-3 headings. A level-2 heading ALWAYS
- * yields a unit, even one whose lead body is empty, and a level-3 heading
- * yields a unit only under an enclosing level-2 heading. The "promote the
- * children when the lead is empty" refinement and the sectionId derivation
- * are later increments (see TRDD-WXJTXCAY).
+ * Slice scope: level-2 and level-3 headings. A level-2 heading yields a
+ * unit only when its lead carries content — an H2 whose lead is empty
+ * contributes NO unit, and its H3 children stand alone (their heading path
+ * still names the H2). A level-3 heading yields a unit only under an
+ * enclosing level-2 heading. The sectionId derivation is a later increment
+ * (see TRDD-WXJTXCAY).
  */
 
 /** One section unit of a documentation page. */
@@ -36,7 +37,19 @@ export interface SectionUnit {
   headingPath: string[];
   /** The unit's body text: the content that FOLLOWS its heading, never including its own heading line. */
   body: string;
-  /** The unit's byte range in the page text: from the FIRST BYTE of its heading line (including any leading indentation) through the END of its body. */
+  /**
+   * The unit's byte range in the page text: from the FIRST BYTE of its heading
+   * line (including any leading indentation) through the END of its body.
+   *
+   * `start` is INCLUSIVE and `end` is EXCLUSIVE, so
+   * `text.slice(byteRange.start, byteRange.end)` is exactly the heading line
+   * plus the body. WHY the end is exclusive and not "the last byte of the
+   * body": a unit's body never includes the NEXT heading's heading line, and
+   * ending the range at the next heading's FIRST BYTE is what keeps the
+   * ranges of consecutive units adjacent (the previous unit's `end` equals the
+   * next unit's `start`) without overlapping. A consumer that slices with
+   * `end` INCLUSIVE would pick up the next heading's first byte.
+   */
   byteRange: { start: number; end: number };
   /** The heading level: 2 for a level-2 unit, 3 for a level-3 unit. */
   level: number;
@@ -114,6 +127,19 @@ interface OpenChildUnit {
   parentHeadingText: string;
 }
 
+/**
+ * True when the span [bodyStart, bodyEnd) carries CONTENT — that is, at
+ * least one non-whitespace character.
+ *
+ * WHY a whitespace-only span counts as empty: an H2 whose lead is a single
+ * blank line between its heading and its first H3 has no content to
+ * contribute, and emitting it as a unit would produce a unit with an empty
+ * body. Whitespace is not content.
+ */
+function hasContent(bodyStart: number, bodyEnd: number, text: string): boolean {
+  return text.slice(bodyStart, bodyEnd).trim().length > 0;
+}
+
 /** Close the open unit at the given body end offset. */
 function closeUnit(text: string, open: OpenUnit, bodyEnd: number): SectionUnit {
   return {
@@ -154,13 +180,26 @@ export function buildSectionTree(text: string): SectionUnit[] {
     const h3 = H3_PATTERN.exec(line.content);
     if (h3 !== null) {
       if (open === null) {
-        // No enclosing level-2 heading: an H3 alone carries no unit.
+        // No enclosing level-2 heading: an H3 alone carries no unit. Its
+        // CONTENT IS NOT SILENTLY DROPPED — it is not an isolated paragraph
+        // either (the rules forbid returning those), so it belongs to the
+        // page's leading material, which the intro-as-overview step collects.
+        // Until that step lands, this text is not returned by any unit; a
+        // later step must carry it, and this comment says where.
         continue;
       }
       if (openChild === null) {
         // The first level-3 child of this level-2 heading: the H2 contributes
         // ONLY its lead, which ends where this H3 heading line starts.
-        units.push(closeUnit(text, open, line.start));
+        //
+        // PROMOTE CHILDREN WHEN THE LEAD IS EMPTY: an H2 whose lead carries no
+        // content contributes NO unit at all — an empty-bodied parent is
+        // never emitted (it would be a unit with no text, and the rules forbid
+        // one). Its H3 children stand on their own, and their heading path
+        // still names the H2, so the breadcrumb is not lost.
+        if (hasContent(open.bodyStart, line.start, text)) {
+          units.push(closeUnit(text, open, line.start));
+        }
         open.hasH3Child = true;
       } else {
         units.push(closeChildUnit(text, openChild, line.start));

@@ -154,6 +154,137 @@ describe('TRDD-WXJTXCAY increment 5 slice 2 — section tree', () => {
     expect(text.slice(indented.byteRange.start)).toMatch(/^ {3}### Indented/);
   });
 
+  it('promotes the children when the lead is empty, and never emits an empty parent', () => {
+    const text = [
+      '## Overview',
+      '',
+      '### Install',
+      '',
+      'Body of install.',
+      '',
+      '### Configure',
+      '',
+      'Body of configure.',
+    ].join('\n');
+
+    const units = buildSectionTree(text);
+
+    // NO unit for the 'Overview' H2: its lead is empty, so it contributes
+    // nothing, and an empty-bodied unit is never emitted.
+    expect(units.map((unit) => unit.headingPath)).toEqual([
+      ['Overview', 'Install'],
+      ['Overview', 'Configure'],
+    ]);
+    expect(units).toHaveLength(2);
+    for (const unit of units) {
+      expect(unit.body.trim().length).toBeGreaterThan(0);
+    }
+    // The breadcrumb still names the H2, so the parent is not lost — only
+    // its empty lead unit is dropped.
+    expect(units[0].headingPath[0]).toBe('Overview');
+  });
+
+  it('treats a whitespace-only lead as empty', () => {
+    const text = [
+      '## Overview',
+      '   ',
+      '\t',
+      '### Install',
+      '',
+      'Body of install.',
+    ].join('\n');
+
+    const units = buildSectionTree(text);
+
+    expect(units.map((unit) => unit.headingPath)).toEqual([['Overview', 'Install']]);
+  });
+
+  it('keeps the H2 unit when its lead has content', () => {
+    const text = [
+      '## Overview',
+      '',
+      'A real lead.',
+      '',
+      '### Install',
+      '',
+      'Body of install.',
+    ].join('\n');
+
+    const units = buildSectionTree(text);
+
+    expect(units.map((unit) => unit.headingPath)).toEqual([
+      ['Overview'],
+      ['Overview', 'Install'],
+    ]);
+    expect(units[0].body).toContain('A real lead.');
+  });
+
+  it('pins the byte-range convention: start inclusive, end exclusive, slice equals heading plus body', () => {
+    const text = [
+      '## Guide',
+      '',
+      'Lead text of guide.',
+      '',
+      '### Only step',
+      '',
+      'Body of only step.',
+    ].join('\n');
+
+    const units = buildSectionTree(text);
+
+    for (const unit of units) {
+      const slice = text.slice(unit.byteRange.start, unit.byteRange.end);
+      // The slice is the unit's heading line, ITS TERMINATOR, and its body —
+      // nothing else. The terminator is part of the range because the body
+      // starts just past it.
+      const headingLine = text.slice(unit.byteRange.start).split('\n')[0];
+      expect(slice).toBe(`${headingLine}\n${unit.body}`);
+    }
+    // The H2's range does NOT reach into the H3's heading line: it ends at
+    // that line's FIRST BYTE, exclusively. (The H3's own range does contain
+    // its own heading line — that is what the range is for.)
+    expect(text.slice(units[0].byteRange.start, units[0].byteRange.end)).not.toContain('### Only step');
+    expect(text[units[0].byteRange.end]).toBe('#');
+    // Consecutive units are ADJACENT: the previous unit's end is the next
+    // unit's start, and the ranges do not overlap.
+    expect(units[0].byteRange.end).toBe(units[1].byteRange.start);
+    expect(text.slice(units[0].byteRange.start, units[0].byteRange.end)).not.toContain('### Only step');
+    expect(text.slice(units[1].byteRange.start, units[1].byteRange.end)).toContain('Body of only step.');
+  });
+
+  it('lists the units in document order with their full heading paths', () => {
+    const text = [
+      '## Guide',
+      '',
+      'Lead text of guide.',
+      '',
+      '### First step',
+      '',
+      'Body of first step.',
+      '',
+      '### Second step',
+      '',
+      'Body of second step.',
+      '',
+      '## Next',
+      '',
+      'Body of next.',
+    ].join('\n');
+
+    const units = buildSectionTree(text);
+
+    // The ORDERED list of heading paths is the shape the consumers rely on:
+    // the H2's lead comes first, then its children in document order, then
+    // the next H2. A count alone would not catch the children being swapped.
+    expect(units.map((unit) => unit.headingPath)).toEqual([
+      ['Guide'],
+      ['Guide', 'First step'],
+      ['Guide', 'Second step'],
+      ['Next'],
+    ]);
+    expect(units.map((unit) => unit.level)).toEqual([2, 3, 3, 2]);
+  });
+
   it('does not treat a level-3 heading as a level-2 heading', () => {
     const onlyH3 = [
       '### Lonely',
