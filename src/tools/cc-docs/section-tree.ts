@@ -35,6 +35,11 @@
  * The hierarchy is carried by `headingPath`, which still names the parent —
  * `level` is the heading's own depth, not the tree's shape.
  *
+ * HEADINGS ARE RECOGNISED OUTSIDE FENCES ONLY: a `#` line inside a
+ * backtick or tilde fence is CONTENT, not a heading. A closing fence may be
+ * LONGER than the one that opened the block, and a shorter run of the same
+ * character is content, not a closer.
+ *
  * The sectionId derivation is a later increment (see TRDD-WXJTXCAY).
  */
 
@@ -115,6 +120,77 @@ function scanLines(text: string): TextLine[] {
     start = nextStart;
   }
   return lines;
+}
+
+/**
+ * The fence state at a point in the document.
+ *
+ * `marker` is the fence's opening marker (``` or ~~~) and `length` is its
+ * length in characters, so a closing fence may be LONGER than its opener.
+ */
+interface FenceState {
+  /** The opening fence's marker text, e.g. "```". */
+  marker: string;
+  /** True when the fence was opened with a tilde. */
+  tilde: boolean;
+}
+
+/** A line that opens or closes a fenced code block. */
+const FENCE_PATTERN = /^ {0,3}(`{3,}|~{3,})(.*)$/;
+
+/**
+ * True when the line CLOSES the open fence: it is a fence of the same kind
+ * (backtick or tilde) that is at least as long as the opener's, and it
+ * carries nothing but whitespace after the marker.
+ *
+ * WHY the length rule: CommonMark lets a closing fence be LONGER than the
+ * one that opened the block, and a shorter run of the same character is
+ * CONTENT, not a closer. WHY the "nothing but whitespace" rule: a line
+ * like "```js" inside a fenced block is content (it does not close it),
+ * and treating it as a closer would end the block early and make the
+ * headings after it be mis-read as headings.
+ */
+function closesFence(line: string, fence: FenceState): boolean {
+  const match = FENCE_PATTERN.exec(line);
+  if (match === null) {
+    return false;
+  }
+  const marker = match[1];
+  const rest = match[2];
+  if (rest.trim().length > 0) {
+    return false;
+  }
+  // The closing run must be AT LEAST AS LONG as the opener's: a shorter run
+  // of the same character is CONTENT, not a closer.
+  if (marker.length < fence.marker.length) {
+    return false;
+  }
+  if (fence.tilde) {
+    return marker.startsWith('~~~');
+  }
+  return marker.startsWith('```');
+}
+
+/**
+ * The opening fence's marker text for a line that opens a fence, or null if
+ * the line does not open one.
+ *
+ * A BACKTICK fence's info string may not contain a backtick; a tilde
+ * fence's may. The backtick restriction matters because "``` `code` ```"
+ * style content must not be mistaken for a fence.
+ */
+function opensFence(line: string): FenceState | null {
+  const match = FENCE_PATTERN.exec(line);
+  if (match === null) {
+    return null;
+  }
+  const marker = match[1];
+  const info = match[2];
+  const tilde = marker.startsWith('~~~');
+  if (!tilde && info.includes('`')) {
+    return null;
+  }
+  return { marker, tilde };
 }
 
 /** The heading state of the unit currently open, if any. */
@@ -199,8 +275,25 @@ export function buildSectionTree(text: string): SectionUnit[] {
   const units: SectionUnit[] = [];
   let open: OpenUnit | null = null;
   let openChild: OpenChildUnit | null = null;
+  let fence: FenceState | null = null;
 
   for (const line of lines) {
+    // FENCE STATE COMES FIRST: a heading line inside a fenced code block is
+    // CONTENT, not a heading. Recognising it would open a unit and split the
+    // real unit above it — and the corpus's pages are MDX, which uses fenced
+    // code blocks liberally.
+    if (fence !== null) {
+      if (closesFence(line.content, fence)) {
+        fence = null;
+      }
+      continue;
+    }
+    const opened = opensFence(line.content);
+    if (opened !== null) {
+      fence = opened;
+      continue;
+    }
+
     // H3 is tested BEFORE H2: the H2 pattern would otherwise match the first
     // two hashes of a level-3 heading line.
     const h3 = H3_PATTERN.exec(line.content);

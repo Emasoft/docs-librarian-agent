@@ -153,6 +153,109 @@ describe('TRDD-WXJTXCAY increment 5 slice 2 — section tree', () => {
     expect(text.slice(indented.byteRange.start)).toMatch(/^ {3}### Indented/);
   });
 
+  it('does not recognise a heading inside a backtick fence', () => {
+    const text = [
+      '## Guide',
+      '',
+      'Lead text of guide.',
+      '',
+      '```bash',
+      '## not a heading',
+      '### also not a heading',
+      '```',
+      '',
+      '### Real step',
+      '',
+      'Body of real step.',
+    ].join('\n');
+
+    const units = buildSectionTree(text);
+
+    // The fenced lines are CONTENT: they belong to the 'Guide' lead, and they
+    // do not open units of their own.
+    expect(units.map((unit) => unit.headingPath)).toEqual([
+      ['Guide'],
+      ['Guide', 'Real step'],
+    ]);
+    expect(units[0].body).toContain('## not a heading');
+    expect(units[0].body).toContain('### also not a heading');
+    // The lead therefore has content, so the H2 is not promoted away.
+    expect(units[0].body).toContain('Lead text of guide.');
+  });
+
+  it('does not recognise a heading inside a tilde fence', () => {
+    const text = [
+      '## Guide',
+      '',
+      '~~~',
+      '## not a heading',
+      '~~~',
+      '',
+      '### Real step',
+      '',
+      'Body of real step.',
+    ].join('\n');
+
+    const units = buildSectionTree(text);
+
+    expect(units.map((unit) => unit.headingPath)).toEqual([
+      ['Guide'],
+      ['Guide', 'Real step'],
+    ]);
+    expect(units[0].body).toContain('## not a heading');
+  });
+
+  it('closes a fence that is longer than the one that opened it', () => {
+    const text = [
+      '## Guide',
+      '',
+      '````',
+      '```',
+      '## still content',
+      '````',
+      '',
+      '### Real step',
+      '',
+      'Body of real step.',
+    ].join('\n');
+
+    const units = buildSectionTree(text);
+
+    // The inner ``` does NOT close the ```` block — it is content — so the
+    // '## still content' line is content too, and the block ends at the
+    // ```` closer.
+    expect(units.map((unit) => unit.headingPath)).toEqual([
+      ['Guide'],
+      ['Guide', 'Real step'],
+    ]);
+    expect(units[0].body).toContain('## still content');
+  });
+
+  it('does not close a fence on a line carrying an info string', () => {
+    const text = [
+      '## Guide',
+      '',
+      '```',
+      '```js',
+      '## still content',
+      '```',
+      '',
+      '### Real step',
+      '',
+      'Body of real step.',
+    ].join('\n');
+
+    const units = buildSectionTree(text);
+
+    // '```js' carries text after the marker, so it is CONTENT, not a
+    // closer: the block continues and the heading inside it is content.
+    expect(units.map((unit) => unit.headingPath)).toEqual([
+      ['Guide'],
+      ['Guide', 'Real step'],
+    ]);
+    expect(units[0].body).toContain('## still content');
+  });
+
   it('promotes the children when the lead is empty, and never emits an empty parent', () => {
     const text = [
       '## Overview',
