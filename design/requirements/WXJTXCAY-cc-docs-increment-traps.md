@@ -182,7 +182,7 @@ files, and which changes no behaviour. It must be given a step of its own
 BEFORE the increments that consume the tree treat the tree's contract as
 settled.
 
-### OPEN-2 — the residual fence defect is DOCUMENTED, TESTED and UNSCHEDULED
+### OPEN-2 — the residual fence defect is DOCUMENTED, TESTED and SCHEDULED as (5c) (it was UNSCHEDULED until 8da95d8)
 
 **WHAT THE DEFECT IS.** A fence indented 4 or more whose CONTENT is at column
 0-3 is not recognised as a fence, so a column-0 heading inside it IS
