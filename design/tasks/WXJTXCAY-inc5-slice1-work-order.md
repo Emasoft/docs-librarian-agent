@@ -122,7 +122,7 @@ ELSEWHERE — the table above lets you check each by reading it:
   - the document-order-FIRST placement                            -> Getting started/CLI reference
   - the LATEST placement in the file                              -> Appendix/Index
   - the DEEPEST path (greatest segment count; all three tie at 2) -> Getting started/CLI reference
-  - the placement under the H2 with the MOST H3s: UNDETERMINED on this fixture (see the note immediately below this table)
+  - the placement under the H2 with the MOST H3s: UNDETERMINED on this fixture (see NOTE ON THE MOST-H3s ROW)
   - the H3 with the LONGEST text ("CLI reference" is longest)       -> Getting started/CLI reference
   - the greatest-index placement, ties broken by the LATEST          -> Appendix/Index
 NOTE ON THE MOST-H3s ROW (the row above points here): the rule itself has NO answer on this
@@ -135,7 +135,7 @@ and it appears NOWHERE in DECISION 2 — the parser implements only DECISION 2's
 The same-H2 case is `common-workflows.md`, under `## Getting started` directly (H2-only, H3 index
 -1) and under `### Example workflows` of that same H2 (H3 index 2). It separates exactly TWO of
 the seven wrong rules — the document-order-FIRST placement AND the H2-with-the-MOST-H3s placement
-(which, under the first-in-document-order tie-break defined in the NOTE above, lands on
+(which, under the first-in-document-order tie-break defined in NOTE ON THE MOST-H3s ROW, lands on
 `Getting started`); the other five agree with the correct primary `Getting started/Example
 workflows` on this case. It is not expected to separate the cross-H2 rules above.
 PER-RULE RESULTS for this case, so the count is checkable by reading rather than by re-deriving.
@@ -148,7 +148,8 @@ PER-RULE RESULTS for this case, so the count is checkable by reading rather than
   - the H3 with the LONGEST text                                  -> Getting started/Example workflows   (agrees)
   - the greatest-index placement, ties broken by the LATEST        -> Getting started/Example workflows   (agrees)
 NOTE THE DEPENDENCY, so a later reader does not "correct" it back: the count of TWO holds ONLY
-under the first-in-document-order tie-break defined in the NOTE above this table. A different
+under the first-in-document-order tie-break defined in NOTE ON THE MOST-H3s ROW — that tie-break
+means the FIRST of the three placements in the table's document order. A different
 tie-break for the MOST-H3s rule makes it ONE of seven. The count and the tie-break are one fact,
 not two.
 COUNTERS for this fixture as it stands today (measured against the shipped `validateCcDocsUrl`):
