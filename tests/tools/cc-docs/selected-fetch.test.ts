@@ -25,6 +25,7 @@ const makePages = (n: number): LiveIndexPage[] =>
     url: `https://code.claude.com/docs/en/page-${i}.md`,
     title: `Page ${i}`,
     topic: `Topics/Section ${i}`,
+    topicPaths: [`Topics/Section ${i}`],
     summary: `Summary ${i}`,
   }));
 

@@ -35384,7 +35384,7 @@ init_constants();
 init_cache();
 init_error();
 import { createHash } from "node:crypto";
-var matchStatement = (query, source = "docs") => source === "wwdc" ? `This WWDC session is what a developer looking for ${JSON.stringify(query)} should watch.` : source === "cc-docs" ? `This Claude Code documentation page is what a developer looking for ${JSON.stringify(query)} should read.` : `This is the result a developer searching Apple developer documentation for ${JSON.stringify(query)} wants.`;
+var matchStatement = (query, source = "docs") => source === "wwdc" ? `This WWDC session is what a developer looking for ${JSON.stringify(query)} should watch.` : source === "cc-docs" ? `This Claude Code documentation page is what a developer looking for ${JSON.stringify(query)} should read. Its "topics" value is a list of the topic paths the page is filed under, separated by " | " (the first one is the primary path).` : `This is the result a developer searching Apple developer documentation for ${JSON.stringify(query)} wants.`;
 var RETRYABLE = /* @__PURE__ */ new Set([408, 429, 500, 502, 503, 504, 529]);
 var NO_ESCAPE = "Retry with select: false to get the unfiltered results.";
 function isJevEnabled(env = process.env) {
@@ -38657,15 +38657,40 @@ function validateCcDocsUrl(rawUrl) {
 function normalizeHeading(text3) {
   return text3.replace(/[’']/g, "").replace(/\s+/g, "").trim().toLowerCase();
 }
+var TOPIC_PATH_SEPARATOR = " | ";
+function hasControlChar(text3) {
+  for (const char of text3) {
+    const code = char.codePointAt(0) ?? 0;
+    if (code < 32 || code === 127) {
+      return true;
+    }
+  }
+  return false;
+}
+function assertUsableTopicPath(path4) {
+  if (!path4.includes(TOPIC_PATH_SEPARATOR) && !hasControlChar(path4)) {
+    return;
+  }
+  throw new AppError({
+    type: "PARSE_ERROR" /* PARSE_ERROR */,
+    message: `Claude Code docs index contains a malformed topic path: ${JSON.stringify(path4)}`,
+    suggestions: [
+      `A topic path must not contain the ${JSON.stringify(TOPIC_PATH_SEPARATOR)} separator: it would merge two topics into one.`,
+      "A topic path must not contain control characters: they break the Jev prompt line structure.",
+      "Retry later; if the failure persists the live index format has changed and needs a source update."
+    ]
+  });
+}
 function parseLiveIndex(body) {
   const lines = body.split(/\r?\n/);
-  const retained = [];
+  const byUrl = /* @__PURE__ */ new Map();
   const seen = /* @__PURE__ */ new Set();
-  let duplicatesDropped = 0;
+  let placements = 0;
   let excluded = 0;
   let totalEntries = 0;
   let h2 = null;
   let h3 = null;
+  let h3Index = -1;
   let inWhatsNewSubtree = false;
   for (const line of lines) {
     const headingMatch = /^(#{2,5})\s+(.+)$/.exec(line);
@@ -38675,9 +38700,11 @@ function parseLiveIndex(body) {
       if (level === 2) {
         h2 = text3;
         h3 = null;
+        h3Index = -1;
         inWhatsNewSubtree = normalizeHeading(text3) === "whatsnew";
       } else if (level === 3) {
         h3 = text3;
+        h3Index++;
       }
       continue;
     }
@@ -38700,18 +38727,21 @@ function parseLiveIndex(body) {
       excluded++;
       continue;
     }
-    if (seen.has(canonical)) {
-      duplicatesDropped++;
+    placements++;
+    const topicParts = [h2, h3].filter((p) => p !== null);
+    const path4 = topicParts.join("/");
+    assertUsableTopicPath(path4);
+    const index2 = h3 === null ? -1 : h3Index;
+    const existing = byUrl.get(canonical);
+    if (existing) {
+      existing.placements.push({ h2, h3, path: path4, h3Index: index2 });
       continue;
     }
-    seen.add(canonical);
-    const topicParts = [h2, h3].filter((p) => p !== null);
-    retained.push({
-      url: canonical,
-      title,
-      topic: topicParts.join("/"),
-      summary
+    byUrl.set(canonical, {
+      page: { url: canonical, title, topic: "", summary },
+      placements: [{ h2, h3, path: path4, h3Index: index2 }]
     });
+    seen.add(canonical);
   }
   if (totalEntries === 0) {
     throw new AppError({
@@ -38720,12 +38750,29 @@ function parseLiveIndex(body) {
       suggestions: ["Retry later; if the failure persists the live index format has changed and needs a source update."]
     });
   }
+  const retained = [];
+  for (const record2 of byUrl.values()) {
+    const all = record2.placements;
+    let primary = all[0];
+    for (const candidate of all) {
+      if (candidate.h3Index > primary.h3Index) {
+        primary = candidate;
+      }
+    }
+    const topicPaths = [primary.path];
+    for (const placement of all) {
+      if (!topicPaths.includes(placement.path)) {
+        topicPaths.push(placement.path);
+      }
+    }
+    retained.push({ ...record2.page, topic: primary.path, topicPaths });
+  }
   return {
     pages: retained,
     counts: {
       totalEntries,
-      retainedPages: retained.length,
-      duplicatesDropped,
+      retainedPages: seen.size,
+      placements,
       excluded
     }
   };
@@ -38856,8 +38903,9 @@ function liveIndexPageToJevRow(page) {
   if (page.summary) {
     row.summary = page.summary;
   }
-  if (page.topic) {
-    row.topics = page.topic;
+  const topics = page.topicPaths.join(" | ");
+  if (topics) {
+    row.topics = topics;
   }
   return row;
 }
@@ -39085,7 +39133,7 @@ async function handleSearchClaudeCodeDocs(query, maxPages, maxResults) {
     lines.push(`## ${page.page.title} (score ${page.score.toFixed(2)})`, "", `Source: ${page.page.url}`, "", page.text, "");
   }
   lines.push(
-    `Diagnostics: totalEntries=${index2.counts.totalEntries}, retainedPages=${index2.counts.retainedPages}, duplicatesDropped=${index2.counts.duplicatesDropped}, excluded=${index2.counts.excluded}.`
+    `Diagnostics: totalEntries=${index2.counts.totalEntries}, retainedPages=${index2.counts.retainedPages}, placements=${index2.counts.placements}, excluded=${index2.counts.excluded}.`
   );
   return lines.join("\n");
 }

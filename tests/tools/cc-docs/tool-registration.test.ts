@@ -147,12 +147,12 @@ describe('cc-docs handler registration and dispatch (TRDD-WXJTXCAY increment 2)'
 
   it('dispatches search_claude_code_docs through handleToolCall: index, Jev pass 1, selected-page fetching (increment 4)', async () => {
     const pages = [
-      { url: 'https://code.claude.com/docs/en/getting-started.md', title: 'Getting started', topic: 'Getting started' },
-      { url: 'https://code.claude.com/docs/en/cli-reference.md', title: 'CLI reference', topic: 'Getting started/CLI reference' },
+      { url: 'https://code.claude.com/docs/en/getting-started.md', title: 'Getting started', topic: 'Getting started', topicPaths: ['Getting started'] },
+      { url: 'https://code.claude.com/docs/en/cli-reference.md', title: 'CLI reference', topic: 'Getting started/CLI reference', topicPaths: ['Getting started/CLI reference'] },
     ];
     mockedFetchLiveIndex.mockResolvedValue({
       pages,
-      counts: { totalEntries: 2, retainedPages: 2, duplicatesDropped: 0, excluded: 0 },
+      counts: { totalEntries: 2, retainedPages: 2, placements: 2, excluded: 0 },
     });
     mockedScoreIndexPagesWithJev.mockResolvedValue({
       selected: [{ index: 1, score: 0.9, page: pages[1] }],

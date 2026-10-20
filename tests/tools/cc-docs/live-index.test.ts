@@ -20,6 +20,7 @@ import { AppError, ErrorType } from '../../../src/types/error.js';
 import {
   fetchLiveIndex,
   fetchClaudeCodeDocPage,
+  parseLiveIndex,
   INDEX_URL,
   CC_DOCS_HOST,
 } from '../../../src/tools/cc-docs/live-index.js';
@@ -59,6 +60,20 @@ function makeResponse(init: {
     redirected,
     text: () => Promise.resolve(body),
   } as unknown as Response;
+}
+
+
+/** Run fn and return the AppError it threw, or undefined when it did not throw. */
+function catchAppError(fn: () => unknown): AppError | undefined {
+  try {
+    fn();
+    return undefined;
+  } catch (error) {
+    if (error instanceof AppError) {
+      return error;
+    }
+    throw error;
+  }
 }
 
 describe('TRDD-WXJTXCAY increment 1 — live-index fetch safety', () => {
@@ -298,12 +313,133 @@ describe('TRDD-WXJTXCAY increment 1 — live-index fetch safety', () => {
       expect(urls).not.toContain('https://code.claude.com/docs/en/whats-new/changelog.md');
     });
 
-    it('carries the deepest primary topic for each page', async () => {
+    it('carries the primary topic path of the greatest-H3-index placement for each page', async () => {
       fetchMock.mockResolvedValueOnce(makeResponse({}));
       const index = await fetchLiveIndex({ fetchImpl: fetchMock as unknown as typeof fetch });
       const cli = index.pages.find(p => p.url.endsWith('cli-reference.md'));
-      expect(cli?.topic).toBe('Getting started/CLI reference');
+      expect(cli?.topic).toBe('Reference/Exhaustive');
     });
+    it('keeps every distinct placement path of a multi-placement page, primary first', async () => {
+      fetchMock.mockResolvedValueOnce(makeResponse({}));
+      const index = await fetchLiveIndex({ fetchImpl: fetchMock as unknown as typeof fetch });
+      const cli = index.pages.find(p => p.url.endsWith('cli-reference.md'));
+      // cli-reference.md is placed under Getting started/CLI reference,
+      // Reference/Exhaustive and Appendix/Index. The primary is
+      // Reference/Exhaustive (H3 index 2, earliest of the two tied at 2).
+      expect(cli?.topicPaths).toEqual([
+        'Reference/Exhaustive',
+        'Getting started/CLI reference',
+        'Appendix/Index',
+      ]);
+      expect(cli?.topic).toBe(cli?.topicPaths[0]);
+    });
+
+    it('gives a single-placement page exactly one topic path', async () => {
+      fetchMock.mockResolvedValueOnce(makeResponse({}));
+      const index = await fetchLiveIndex({ fetchImpl: fetchMock as unknown as typeof fetch });
+      // resources.md is listed once, directly under the Resources H2.
+      const resources = index.pages.find(p => p.url.endsWith('resources.md'));
+      expect(resources?.topic).toBe('Resources');
+      expect(resources?.topicPaths).toEqual(['Resources']);
+      expect(resources?.topicPaths).toHaveLength(1);
+    });
+
+    it('keeps the empty path as a path for an entry that appears before any H2', () => {
+      const index = parseLiveIndex(
+        '- [Overview](https://code.claude.com/docs/en/overview.md): Build with Claude Code\n',
+      );
+      expect(index.pages[0]?.topicPaths).toEqual(['']);
+      expect(index.pages[0]?.topic).toBe('');
+    });
+
+
+    it('keeps every distinct path once, even when two placements share a path string', () => {
+      // The same page under two H2s whose names make the joined paths equal:
+      // "A/B" (H2 "A", H3 "B") and an H2 literally named "A/B".
+      const index = parseLiveIndex(
+        '## A\n\n### B\n\n' +
+          '- [Page](https://code.claude.com/docs/en/p.md): P\n\n' +
+          '## A/B\n\n' +
+          '- [Page](https://code.claude.com/docs/en/p.md): P\n',
+      );
+      expect(index.pages[0]?.topicPaths).toEqual(['A/B']);
+      expect(index.counts.placements).toBe(2);
+    });
+
+    it('selects the greater H3 index across H2s, breaking a tie by document order', async () => {
+      fetchMock.mockResolvedValueOnce(makeResponse({}));
+      const index = await fetchLiveIndex({ fetchImpl: fetchMock as unknown as typeof fetch });
+      const cli = index.pages.find(p => p.url.endsWith('cli-reference.md'));
+      // Getting started/CLI reference is H3 index 1, Reference/Exhaustive is
+      // H3 index 2 and Appendix/Index is H3 index 2. The greater index wins;
+      // the tie between the two index-2 placements goes to the earliest in
+      // document order (Reference/Exhaustive).
+      expect(cli?.topic).toBe('Reference/Exhaustive');
+    });
+
+    it('selects the later H3 within the same H2 over an H2-only placement', async () => {
+      fetchMock.mockResolvedValueOnce(makeResponse({}));
+      const index = await fetchLiveIndex({ fetchImpl: fetchMock as unknown as typeof fetch });
+      const workflows = index.pages.find(p => p.url.endsWith('common-workflows.md'));
+      // common-workflows.md is placed under Getting started (H2 only, index
+      // -1) and Getting started/Example workflows (H3 index 2).
+      expect(workflows?.topic).toBe('Getting started/Example workflows');
+      expect(workflows?.topicPaths).toEqual([
+        'Getting started/Example workflows',
+        'Getting started',
+      ]);
+    });
+
+    it('reports the exact fixture counts', async () => {
+      fetchMock.mockResolvedValueOnce(makeResponse({}));
+      const index = await fetchLiveIndex({ fetchImpl: fetchMock as unknown as typeof fetch });
+      expect(index.counts).toEqual({
+        totalEntries: 19,
+        retainedPages: 6,
+        placements: 10,
+        excluded: 9,
+      });
+    });
+
+    it('partitions every entry into a placement or an exclusion', async () => {
+      fetchMock.mockResolvedValueOnce(makeResponse({}));
+      const index = await fetchLiveIndex({ fetchImpl: fetchMock as unknown as typeof fetch });
+      expect(index.counts.totalEntries).toBe(index.counts.placements + index.counts.excluded);
+    });
+
+    it('has no duplicatesDropped counter any more', async () => {
+      fetchMock.mockResolvedValueOnce(makeResponse({}));
+      const index = await fetchLiveIndex({ fetchImpl: fetchMock as unknown as typeof fetch });
+      expect('duplicatesDropped' in index.counts).toBe(false);
+    });
+
+    it('rejects a topic path containing the list separator instead of merging two topics', () => {
+      const err = catchAppError(() =>
+        parseLiveIndex(
+          '## Getting started | Reference\n\n' +
+            '- [Overview](https://code.claude.com/docs/en/overview.md): Build with Claude Code\n',
+        ),
+      );
+      expect(err).toBeInstanceOf(AppError);
+      expect(err?.type).toBe(ErrorType.PARSE_ERROR);
+      expect(err?.message).toContain('Getting started | Reference');
+      expect(err?.suggestions?.length).toBeGreaterThan(0);
+    });
+
+    it('rejects a topic path containing a control character instead of breaking the prompt lines', () => {
+      // A BEL inside the heading text reaches the topic path verbatim.
+      const err = catchAppError(() =>
+        parseLiveIndex(
+          '## Get\u0007ting started\n\n' +
+            '- [Overview](https://code.claude.com/docs/en/overview.md): Build with Claude Code\n',
+        ),
+      );
+      expect(err).toBeInstanceOf(AppError);
+      expect(err?.type).toBe(ErrorType.PARSE_ERROR);
+      expect(err?.message).toContain('malformed topic path');
+      expect(err?.suggestions?.length).toBeGreaterThan(0);
+    });
+
   });
 
   describe('fetch-safety error typing', () => {

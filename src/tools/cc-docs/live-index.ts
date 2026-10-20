@@ -36,8 +36,18 @@ export interface LiveIndexPage {
   url: string;
   /** Link title from the index entry. */
   title: string;
-  /** Deepest primary topic path collected from H2+ headings (e.g. "Getting started/CLI reference"). */
+  /**
+   * Primary topic path — retained for compatibility; the PRIMARY is
+   * topicPaths[0]. Read topicPaths[0], not topic, to get the primary.
+   */
   topic: string;
+  /**
+   * EVERY distinct placement path for this page, primary first, then the rest
+   * in document order. A page listed under several sections keeps all of them.
+   * The empty path IS a path: a page whose only placement is an entry
+   * appearing before any H2 has topicPaths === [''].
+   */
+  topicPaths: string[];
   /** Entry description from the index line (": text" suffix); undefined when the entry has none. */
   summary?: string;
 }
@@ -45,8 +55,17 @@ export interface LiveIndexPage {
 /** Parsed live index. */
 export interface LiveIndex {
   pages: LiveIndexPage[];
-  /** Diagnostics only (mutable upstream counts are never validated). */
-  counts: { totalEntries: number; retainedPages: number; duplicatesDropped: number; excluded: number };
+  /**
+   * Diagnostics only (mutable upstream counts are never validated).
+   *
+   * The partition: every list entry is either a PLACEMENT (an entry that
+   * canonicalises to a corpus URL) or EXCLUDED (a rejected URL or an entry in
+   * the What' s New subtree), so totalEntries === placements + excluded.
+   * retainedPages is the count of DISTINCT canonical pages: it OVERLAPS
+   * placements (a page listed twice contributes 2 placements and 1 page) and
+   * is a diagnostic, not a third bucket.
+   */
+  counts: { totalEntries: number; retainedPages: number; placements: number; excluded: number };
 }
 
 function isTextMime(contentType: string | null): boolean {
@@ -118,6 +137,68 @@ function normalizeHeading(text: string): string {
   return text.replace(/[’']/g, '').replace(/\s+/g, '').trim().toLowerCase();
 }
 
+
+/** Literal separator used to join the topic paths of a page in the Jev row. */
+const TOPIC_PATH_SEPARATOR = ' | ';
+
+/**
+ * True when the text carries a C0 control character or DEL.
+ *
+ * Scanned by codepoint rather than by regex: a control-character regex trips
+ * the no-control-regex lint rule, and the scan is the clearer expression of
+ * "any control character" anyway.
+ */
+function hasControlChar(text: string): boolean {
+  for (const char of text) {
+    const code = char.codePointAt(0) ?? 0;
+    if (code < 0x20 || code === 0x7f) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Reject a topic path the Jev prompt could not carry faithfully.
+ *
+ * The " | " separator would merge two topics into one (silent data loss) and a
+ * control character (notably a newline) would break the prompt's line
+ * structure. The two risks are distinct: " | " carries no control character,
+ * so neither check subsumes the other. A malformed path is never sanitized,
+ * truncated or dropped — the parse fails loudly.
+ */
+function assertUsableTopicPath(path: string): void {
+  if (!path.includes(TOPIC_PATH_SEPARATOR) && !hasControlChar(path)) {
+    return;
+  }
+  throw new AppError({
+    type: ErrorType.PARSE_ERROR,
+    message: `Claude Code docs index contains a malformed topic path: ${JSON.stringify(path)}`,
+    suggestions: [
+      `A topic path must not contain the ${JSON.stringify(TOPIC_PATH_SEPARATOR)} separator: it would merge two topics into one.`,
+      'A topic path must not contain control characters: they break the Jev prompt line structure.',
+      'Retry later; if the failure persists the live index format has changed and needs a source update.',
+    ],
+  });
+}
+
+/**
+ * One placement of a page in the index: the headings the entry sat under.
+ *
+ * The H2 and the H3 are kept SEPARATE (not just the joined path string) so
+ * two H2/H3 pairs that stringify identically cannot collide.
+ */
+interface Placement {
+  /** The active H2 text, or null when the entry sits before any H2. */
+  h2: string | null;
+  /** The active H3 text, or null when the entry sits directly under an H2. */
+  h3: string | null;
+  /** The joined topic path ("H2/H3", or "" when there is no heading at all). */
+  path: string;
+  /** The H3 index WITHIN ITS OWN H2; -1 when the placement has no H3. */
+  h3Index: number;
+}
+
 /**
  * Parse llms.txt content into index entries.
  * Fails loudly (PARSE_ERROR) when the body has no entries at all: a
@@ -125,9 +206,12 @@ function normalizeHeading(text: string): string {
  */
 export function parseLiveIndex(body: string): LiveIndex {
   const lines = body.split(/\r?\n/);
-  const retained: LiveIndexPage[] = [];
+  // One record per DISTINCT canonical page, in first-appearance order. The
+  // seen set is retained ONLY to count retainedPages: nothing is dropped any
+  // more, every placement of a page is kept.
+  const byUrl = new Map<string, { page: Omit<LiveIndexPage, 'topicPaths'>; placements: Placement[] }>();
   const seen = new Set<string>();
-  let duplicatesDropped = 0;
+  let placements = 0;
   let excluded = 0;
   let totalEntries = 0;
 
@@ -135,6 +219,11 @@ export function parseLiveIndex(body: string): LiveIndex {
   // What's New H2 subtree are excluded, and parsing resumes at the next H2.
   let h2: string | null = null;
   let h3: string | null = null;
+  // The H3 index WITHIN ITS OWN H2, 0-based: the first H3 of an H2 is 0. It
+  // increments at EVERY H3 heading — NOT only at H3s that yield a retained
+  // entry — and resets to 0 at each H2. Counting placement-bearing H3s
+  // instead would give the wrong primary.
+  let h3Index = -1;
   let inWhatsNewSubtree = false;
 
   for (const line of lines) {
@@ -145,9 +234,11 @@ export function parseLiveIndex(body: string): LiveIndex {
       if (level === 2) {
         h2 = text;
         h3 = null;
+        h3Index = -1;
         inWhatsNewSubtree = normalizeHeading(text) === 'whatsnew';
       } else if (level === 3) {
         h3 = text;
+        h3Index++;
       }
       continue;
     }
@@ -173,19 +264,32 @@ export function parseLiveIndex(body: string): LiveIndex {
       excluded++;
       continue;
     }
-    if (seen.has(canonical)) {
-      duplicatesDropped++;
-      continue;
-    }
-    seen.add(canonical);
+    // Every entry that passes validation is a PLACEMENT, counted before any
+    // distinct-page bookkeeping: a page listed twice is two placements.
+    placements++;
 
     const topicParts = [h2, h3].filter((p): p is string => p !== null);
-    retained.push({
-      url: canonical,
-      title,
-      topic: topicParts.join('/'),
-      summary,
+    const path = topicParts.join('/');
+    assertUsableTopicPath(path);
+
+    // A placement with no H3 — an H2-only path OR the empty path — carries
+    // index -1, so it loses to any H3 placement.
+    const index = h3 === null ? -1 : h3Index;
+
+    const existing = byUrl.get(canonical);
+    if (existing) {
+      // ONE placement per ENTRY: every entry that canonicalises to this page
+      // is recorded, so the placements array measures the same thing as
+      // counts.placements and no placement is dropped. The DISTINCT-PATH
+      // deduplication happens in topicPaths below, not here.
+      existing.placements.push({ h2, h3, path, h3Index: index });
+      continue;
+    }
+    byUrl.set(canonical, {
+      page: { url: canonical, title, topic: '', summary },
+      placements: [{ h2, h3, path, h3Index: index }],
     });
+    seen.add(canonical);
   }
 
   if (totalEntries === 0) {
@@ -196,12 +300,39 @@ export function parseLiveIndex(body: string): LiveIndex {
     });
   }
 
+  // The primary is chosen only AFTER all placements for that page have been
+  // collected. The order is: the greatest H3 index WITHIN ITS OWN H2 wins; a
+  // tie goes to the EARLIEST placement in document order; a placement with no
+  // H3 (an H2-only path or the empty path) carries index -1 and loses to any
+  // H3 placement. The strict `>` over the document order is load-bearing: a
+  // `>=` comparison would let the LAST tied placement win.
+  const retained: LiveIndexPage[] = [];
+  for (const record of byUrl.values()) {
+    const all = record.placements;
+    let primary = all[0];
+    for (const candidate of all) {
+      if (candidate.h3Index > primary.h3Index) {
+        primary = candidate;
+      }
+    }
+    // The primary first, then the rest in document order. The path STRINGS
+    // are deduplicated: two distinct placements can stringify to the same
+    // path, and topicPaths carries every DISTINCT path, not every placement.
+    const topicPaths = [primary.path];
+    for (const placement of all) {
+      if (!topicPaths.includes(placement.path)) {
+        topicPaths.push(placement.path);
+      }
+    }
+    retained.push({ ...record.page, topic: primary.path, topicPaths });
+  }
+
   return {
     pages: retained,
     counts: {
       totalEntries,
-      retainedPages: retained.length,
-      duplicatesDropped,
+      retainedPages: seen.size,
+      placements,
       excluded,
     },
   };

@@ -60,6 +60,7 @@ const makePages = (n: number): LiveIndexPage[] =>
     url: `https://code.claude.com/docs/en/page-${i}.md`,
     title: `Page ${i}`,
     topic: `Topics/Section ${i}`,
+    topicPaths: [`Topics/Section ${i}`],
     summary: `Summary ${i}`,
   }));
 
@@ -76,6 +77,7 @@ describe('liveIndexPageToJevRow conversion (TRDD-WXJTXCAY increment 3)', () => {
       url: 'https://code.claude.com/docs/en/cli-reference.md',
       title: 'CLI reference',
       topic: 'Getting started/CLI reference',
+      topicPaths: ['Getting started/CLI reference'],
       summary: 'Complete reference for Claude Code commands',
     });
     expect(row).toEqual({
@@ -88,9 +90,9 @@ describe('liveIndexPageToJevRow conversion (TRDD-WXJTXCAY increment 3)', () => {
 
   it('omits a missing or empty summary and an empty topic path instead of sending empty fields', () => {
     const base = { url: 'https://code.claude.com/docs/en/x.md', title: 'T' };
-    expect(liveIndexPageToJevRow({ ...base, topic: 'T/Sub', summary: undefined }).summary).toBeUndefined();
-    expect(liveIndexPageToJevRow({ ...base, topic: 'T/Sub', summary: '' }).summary).toBeUndefined();
-    expect(liveIndexPageToJevRow({ ...base, topic: '', summary: 's' }).topics).toBeUndefined();
+    expect(liveIndexPageToJevRow({ ...base, topic: 'T/Sub', topicPaths: ['T/Sub'], summary: undefined }).summary).toBeUndefined();
+    expect(liveIndexPageToJevRow({ ...base, topic: 'T/Sub', topicPaths: ['T/Sub'], summary: '' }).summary).toBeUndefined();
+    expect(liveIndexPageToJevRow({ ...base, topic: '', topicPaths: [''], summary: 's' }).topics).toBeUndefined();
   });
 
   it('sends explicit fields only, so a page field can never leak over the Jev row shape', () => {
@@ -98,10 +100,48 @@ describe('liveIndexPageToJevRow conversion (TRDD-WXJTXCAY increment 3)', () => {
       url: 'https://code.claude.com/docs/en/x.md',
       title: 'T',
       topic: 'T',
+      topicPaths: ['T'],
       summary: 's',
     });
     expect(Object.keys(row).sort()).toEqual(['summary', 'title', 'topics', 'url']);
   });
+
+  it('sends a multi-placement page as ONE row whose topics join every path with " | "', () => {
+    const row = liveIndexPageToJevRow({
+      url: 'https://code.claude.com/docs/en/cli-reference.md',
+      title: 'CLI reference',
+      topic: 'Reference/Exhaustive',
+      topicPaths: ['Reference/Exhaustive', 'Getting started/CLI reference', 'Appendix/Index'],
+      summary: 'Complete reference for Claude Code commands',
+    });
+    expect(row.topics).toBe(
+      'Reference/Exhaustive | Getting started/CLI reference | Appendix/Index',
+    );
+    expect(Object.keys(row).sort()).toEqual(['summary', 'title', 'topics', 'url']);
+  });
+
+
+  it('scores a multi-placement page once, with every topic path in the row', async () => {
+    const fetchImpl = fakeFetch(answerWith(() => 0.8));
+    const pages: LiveIndexPage[] = [
+      {
+        url: 'https://code.claude.com/docs/en/cli-reference.md',
+        title: 'CLI reference',
+        topic: 'Reference/Exhaustive',
+        topicPaths: ['Reference/Exhaustive', 'Getting started/CLI reference', 'Appendix/Index'],
+        summary: 'Complete reference for Claude Code commands',
+      },
+    ];
+    const { selected } = await scoreIndexPagesWithJev('cli', pages, { env: ENV, fetchImpl });
+    expect(selected).toHaveLength(1);
+    expect(selected[0]?.page).toBe(pages[0]);
+    const sent = JSON.parse(fetchImpl.mock.calls[0][1].body as string) as Sent;
+    expect(sent.state.rows).toHaveLength(1);
+    expect(sent.state.rows[0]?.topics).toBe(
+      'Reference/Exhaustive | Getting started/CLI reference | Appendix/Index',
+    );
+  });
+
 });
 
 describe('index entry summaries feed pass 1 (parser)', () => {

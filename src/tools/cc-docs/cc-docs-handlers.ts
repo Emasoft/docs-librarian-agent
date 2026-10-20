@@ -51,7 +51,7 @@ export async function handleSearchClaudeCodeDocs(
     lines.push(`## ${page.page.title} (score ${page.score.toFixed(2)})`, '', `Source: ${page.page.url}`, '', page.text, '');
   }
   lines.push(
-    `Diagnostics: totalEntries=${index.counts.totalEntries}, retainedPages=${index.counts.retainedPages}, duplicatesDropped=${index.counts.duplicatesDropped}, excluded=${index.counts.excluded}.`,
+    `Diagnostics: totalEntries=${index.counts.totalEntries}, retainedPages=${index.counts.retainedPages}, placements=${index.counts.placements}, excluded=${index.counts.excluded}.`,
   );
   return lines.join('\n');
 }

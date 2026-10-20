@@ -43,16 +43,20 @@ export interface Pass1Result {
 
 /**
  * Explicit JevRow conversion from a live-index page: title, summary, canonical
- * URL and the full topic path. Empty/missing optional fields are omitted, not
- * sent as empty strings. Explicit fields only: never spread the domain object.
+ * URL and EVERY topic path of the page, joined by " | " (the primary path
+ * first). Empty/missing optional fields are omitted, not sent as empty
+ * strings. Explicit fields only: never spread the domain object.
  */
 export function liveIndexPageToJevRow(page: LiveIndexPage): JevRow {
   const row: JevRow = { title: page.title, url: page.url };
   if (page.summary) {
     row.summary = page.summary;
   }
-  if (page.topic) {
-    row.topics = page.topic;
+  // Every distinct placement path, primary first. The joined value is a LIST
+  // of topic paths, not a single path: the separator is the literal " | ".
+  const topics = page.topicPaths.join(' | ');
+  if (topics) {
+    row.topics = topics;
   }
   return row;
 }

@@ -69,7 +69,7 @@ export const matchStatement = (query: string, source: JevSource = 'docs'): strin
   source === 'wwdc'
     ? `This WWDC session is what a developer looking for ${JSON.stringify(query)} should watch.`
     : source === 'cc-docs'
-      ? `This Claude Code documentation page is what a developer looking for ${JSON.stringify(query)} should read.`
+      ? `This Claude Code documentation page is what a developer looking for ${JSON.stringify(query)} should read. Its "topics" value is a list of the topic paths the page is filed under, separated by " | " (the first one is the primary path).`
       : `This is the result a developer searching Apple developer documentation for ${JSON.stringify(query)} wants.`;
 
 const RETRYABLE = new Set([408, 429, 500, 502, 503, 504, 529]);
