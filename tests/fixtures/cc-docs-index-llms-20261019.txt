@@ -14,6 +14,10 @@
 
 - [Common workflows](https://code.claude.com/docs/en/common-workflows.md): Explore example workflows
 
+### Overview
+
+- [Japanese overview](https://code.claude.com/docs/ja/overview.md): Japanese localization (not English)
+
 ### CLI reference
 
 - [CLI reference](https://code.claude.com/docs/en/cli-reference.md): Complete reference for Claude Code commands
@@ -26,11 +30,11 @@
 
 ### All commands
 
-- [CLI reference](https://code.claude.com/docs/en/cli-reference.md): Complete reference for Claude Code commands
+- [Japanese overview](https://code.claude.com/docs/ja/overview.md): Japanese localization (not English)
 
 ### Advanced
 
-- [CLI reference](https://code.claude.com/docs/en/cli-reference.md): Complete reference for Claude Code commands
+- [Platform API overview](https://docs.anthropic.com/en/api/overview.md): Not part of the Claude Code docs corpus
 
 ### Exhaustive
 
@@ -39,6 +43,14 @@
 ## Appendix
 
 ### Notes
+
+- [Changelog page](https://code.claude.com/docs/en/whats-new/changelog.md): Excluded changelog content
+
+### Details
+
+- [Japanese overview](https://code.claude.com/docs/ja/overview.md): Japanese localization (not English)
+
+### Index
 
 - [CLI reference](https://code.claude.com/docs/en/cli-reference.md): Complete reference for Claude Code commands
 

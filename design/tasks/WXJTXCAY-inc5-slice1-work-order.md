@@ -92,21 +92,24 @@ tests/fixtures/cc-docs-index-llms-20261019.txt must gain a URL that appears unde
 parser has a page whose placements sit under DIFFERENT H2s, plus keep the existing
 multi-placement-under-one-H2 case.
 STATE (2026-10-20): the cross-H2 case is ALREADY IN THE FIXTURE — `cli-reference.md` appears
-under three different H2s. Do NOT add another cross-H2 URL; extend what is there only if a test
-needs another shape. The same-H2 case is `common-workflows.md`, under `## Getting started`
-directly and under `### Example workflows` of that same H2.
-PROPERTY the fixture must keep (stated as a property, not as a list of the fixture's current
-headings, because you are allowed to change those): for `cli-reference.md`, the CORRECT primary
-must differ from ALL FOUR of these wrong answers —
-  1. the per-H2 answer (evaluate the later-H3 preference per H2, take the first such placement in document order);
-  2. the document-order-FIRST placement;
-  3. the LATEST placement in the file (an implementer who read "the later H3" as "the last H3 seen");
-  4. the DEEPEST path (greatest segment count) — the spec rejects this one by measurement.
-The correct primary is the placement whose H3 index within its own H2 is greatest, compared ACROSS
-H2s. To check your fixture still discriminates, replay the parser's heading tracking over it and
-compare the correct answer against those four; if any two agree, the shape has been lost and the
-fixture must be reshaped. A placement that is neither first nor last in document order, and not
-the deepest, is what makes the comparison falsifiable.
+under three different H2s, and the fixture is SHAPED so the correct answer is the only one
+reachable. Do NOT add another cross-H2 URL; extend what is there only if a test needs another
+shape, and re-check the property below if you do.
+THE PROPERTY, stated so you can check it by READING the fixture rather than by writing a
+replay: for `cli-reference.md` the correct primary is the placement under `## Reference`'s THIRD
+H3 (`### Exhaustive`) — it has the greatest H3 index of any of that page's placements, and that
+index is counted WITHIN its own H2 but COMPARED ACROSS H2s.
+No other rule may produce that same placement. Specifically, these must all land ELSEWHERE:
+  - the per-H2 answer (evaluate the later-H3 preference per H2, take the first such placement in document order) — the earlier H2's later-H3 placement;
+  - the document-order-FIRST placement;
+  - the LATEST placement in the file (an implementer who read "the later H3" as "the last H3 seen");
+  - the DEEPEST path (greatest segment count) — the spec rejects this one by measurement;
+  - the placement under the H2 that has the MOST H3s;
+  - the H3 with the LONGEST text;
+  - the greatest-H3-index placement, ties broken by the LATEST in document order.
+The same-H2 case is `common-workflows.md`, under `## Getting started` directly and under
+`### Example workflows` of that same H2 — that one exercises the within-H2 comparison, and is
+not expected to separate the cross-H2 rules.
 Also: the `## What's New` subtree is excluded by the parser, so do NOT put any cross-H2 URL
 there.
 
