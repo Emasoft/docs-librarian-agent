@@ -10,14 +10,15 @@ PRECEDENCE: where this work order and the spec differ, THE SPEC GOVERNS. This fi
 - Locate by meaning: `jgrep "<what it does>" <abs dir>`
 - Bulk verdicts: `node ~/.claude/skills/quicksilver/scripts/qs.mjs filter|classify|rank|find|ask ...`
 - Write: `fastedit edit|multi-edit|create` (NEVER Edit/Write/sed -i/heredoc). Run `fastedit diff <file>` after every write to confirm the change landed.
-- IF A SYMBOL IS NOT FOUND, fastedit PRINTS THE AVAILABLE SLUGS — use one of those. This is the reliable path: it works for TypeScript symbols (`it:`, `describe:`) AND for markdown headings in a `.txt` fixture (a heading's slug is its text, e.g. `Reference`). Do NOT try to derive a slug by hand.
-- REPLACING A NAMED SYMBOL: `fastedit edit <abs> --replace "<symbol-slug>" --snippet @/tmp/x.ts` — the flag is `--snippet`, NOT `--content`. A slug is the symbol's kind prefix (`it`, `describe`) plus the symbol's TITLE lowercased, with every run of non-alphanumeric characters replaced by a single hyphen — the title being the quoted text of the `it`/`describe` call, NOT the whole source line. Observed examples: `it('rejects a non-HTTPS URL', …)` is `it:rejects-a-non-https-url`; `describe('index parsing skeleton', …)` is `describe:index-parsing-skeleton`; `it("handles an apostrophe: What's New", …)` is `it:handles-an-apostrophe-what-s-new`; `it('handles parens (nested) and colons: a: b', …)` is `it:handles-parens-nested-and-colons-a-b`. All observed 2026-10-20 on fastedit 0.5.0.
+- IF A SYMBOL IS NOT FOUND, fastedit PRINTS THE AVAILABLE SLUGS — use one of those. This is the reliable path, and it works for TypeScript symbols AND for markdown headings in a `.txt` fixture. Do NOT try to derive a slug by hand.
+- REPLACING A NAMED SYMBOL: `fastedit edit <abs> --replace "<symbol-slug>" --snippet @/tmp/x.ts` — the flag is `--snippet`, NOT `--content`. A TypeScript slug is the symbol's kind prefix (`it`, `describe`) plus the symbol's TITLE lowercased, with every run of non-alphanumeric characters replaced by a single hyphen — the title being the quoted text of the `it`/`describe` call, NOT the whole source line. Observed examples: `it('rejects a non-HTTPS URL', …)` is `it:rejects-a-non-https-url`; `describe('index parsing skeleton', …)` is `describe:index-parsing-skeleton`; `it("handles an apostrophe: What's New", …)` is `it:handles-an-apostrophe-what-s-new`; `it('handles parens (nested) and colons: a: b', …)` is `it:handles-parens-nested-and-colons-a-b`. All observed 2026-10-20 on fastedit 0.5.0.
+- A `.txt` FIXTURE'S SLUG IS A DIFFERENT RULE: a markdown heading's slug is its text VERBATIM — case and punctuation preserved, NOT lowercased and NOT hyphenated. Observed for this fixture: 'Claude Code documentation', 'Getting started', 'CLI reference', 'Example workflows', 'Reference', 'All commands', 'Advanced', 'Exhaustive', 'What’s New', 'Resources'. So the heading `What’s New` is the slug `What’s New`, NOT `whats-new`. Always take the slug from the error's list rather than deriving it.
 - ADDING A TEST BLOCK: `fastedit edit <abs> --insert-after "<exact literal source line>" --snippet @/tmp/x.ts` — hermetic, 0 tokens, instant. Three rules for the anchor, all observed 2026-10-20:
   - the anchor is the LITERAL source line, NOT a slug; find it with `grep -n "<the target's own text>" <file>` — in a TypeScript file that text is the `describe(`/`it(` line, e.g. `  describe('index parsing skeleton', () => {` (single quotes, two-space indent);
-  - the anchor must match EXACTLY ONE line, or the edit is refused with "literal matches N lines" — add more surrounding context, or use `--insert-before` instead;
+  - the anchor must match EXACTLY ONE line, or the edit is refused with "literal matches N lines" — anchor on a line that occurs once (a heading, or a line with distinguishing text); `--insert-before` only helps if you anchor on a DIFFERENT, unique line;
   - `--insert-after` puts the content INSIDE the anchor line's section, so never anchor on a HEADING you want the content to precede — use `--insert-before` for that. Anchoring on `## What's New` would drop the new entry into the parser's excluded subtree, where it is skipped silently.
 - `it:` and `describe:` slugs resolve and replace even in 1300-line test files (observed 2026-10-20 on fastedit 0.5.0: an `it:` in the 1327-line `tests/tools/design-docs.test.ts` replaced in 0.2 s), so anchoring an addition on the enclosing `describe` is a convenience, NOT a requirement.
-- DISCOVERY CAVEAT (observed 2026-10-20): `fastedit read <file>` prints the FULL CONTENT instead of a symbol list for files of 100 lines or fewer, so a small file appears to have no symbols — it does NOT mean the file has none; the slugs still resolve and the edit still lands. Every TypeScript file in this increment's scope is over 100 lines today (the smallest is src/tools/cc-docs/cc-docs-search.ts at 108); the one non-TypeScript file (the `.txt` fixture) has no symbols to begin with and is edited with `--insert-after` on a literal line.
+- DISCOVERY CAVEAT (observed 2026-10-20): `fastedit read <file>` prints the FULL CONTENT instead of a symbol list for files of 100 lines or fewer, so a small file appears to have no symbols — it does NOT mean the file has none; the slugs still resolve and the edit still lands. Every TypeScript file in this increment's scope is over 100 lines today (the smallest is src/tools/cc-docs/cc-docs-search.ts at 108); the one non-TypeScript file (the `.txt` fixture) has no TypeScript symbols to begin with and is edited with `--insert-after` on a literal line.
 - TOOL FACTS ARE A DATED OBSERVATION: everything above was measured on fastedit 0.5.0 on 2026-10-20. If `fastedit --version` differs, or a command fails, re-verify before assuming the tool is at fault.
 - NARROW REMAINING LIMIT (TRDD-A3YGP6I1): whole-file merge refuses files over 150 lines, and `jest.mock` factory blocks are not independently addressable as symbols. If `fastedit` refuses after its own retries, report the exact snippet and the refusal verbatim — do NOT fall back to another write tool.
 - Absolute paths only. Never name a zsh variable `path`.
@@ -91,11 +92,18 @@ Reject any topic path containing the literal separator `' | '` OR any control ch
 tests/fixtures/cc-docs-index-llms-20261019.txt must gain a URL that appears under TWO H2s, so the
 parser has a page whose placements sit under DIFFERENT H2s, plus keep the existing
 multi-placement-under-one-H2 case.
-NOTE: the fixture currently has `common-workflows.md` under `## Getting started` (H2, no H3) and
-under `### Example workflows` (H3 of that same H2) — the same-H2 case. The NEW entry must place a
-URL under two DIFFERENT H2s. Adding a new H2 section and re-listing an existing URL under it is
-the way; do not delete the existing lines.
-Also: the `## What's New` subtree is excluded by the parser, so do NOT put the new cross-H2 URL
+STATE (2026-10-20): the cross-H2 case is ALREADY IN THE FIXTURE — `cli-reference.md` appears
+under `## Getting started` (as the H3 `### CLI reference`) and under `## Reference` (as the H3s
+`### All commands`, `### Advanced`, `### Exhaustive`). Do NOT add a second cross-H2 URL; extend
+what is there only if a test needs another shape. The same-H2 case is `common-workflows.md`,
+under `## Getting started` directly and under `### Example workflows` of that same H2.
+The `cli-reference.md` case is deliberately shaped so the cross-H2 comparison is FALSIFIABLE:
+its placements carry H3 indices 0 (Getting started/CLI reference), 0, 1 and 2 (the three
+`## Reference` H3s), so the correct primary `Reference/Exhaustive` (index 2) DIFFERS from what a
+per-H2 implementation would pick (`Reference/Advanced`, the first later-H3 placement in document
+order) and from the document-order fallback (`Getting started/CLI reference`). If you add a
+placement, keep that disagreement intact.
+Also: the `## What's New` subtree is excluded by the parser, so do NOT put any cross-H2 URL
 there.
 
 ## TESTS

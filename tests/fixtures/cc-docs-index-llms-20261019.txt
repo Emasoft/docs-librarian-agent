@@ -32,6 +32,10 @@
 
 - [CLI reference](https://code.claude.com/docs/en/cli-reference.md): Complete reference for Claude Code commands
 
+### Exhaustive
+
+- [CLI reference](https://code.claude.com/docs/en/cli-reference.md): Complete reference for Claude Code commands
+
 ## What’s New
 
 - [Release notes](https://code.claude.com/docs/en/release-notes.md): Latest features and fixes
