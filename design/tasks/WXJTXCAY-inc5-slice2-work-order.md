@@ -1,4 +1,16 @@
-# INC 5 — SLICE 2: the section tree and stable sectionIds (TRDD-WXJTXCAY)
+# INC 5 — SLICE 2: the section tree, and the stable sectionIds (TRDD-WXJTXCAY)
+
+> **THE TITLE NAMES TWO DELIVERABLES AND ONLY ONE IS IN HERE — CORRECTED
+> 2026-10-20 after an adversarial review of the commit that landed the
+> section tree.** The `sectionIds` half is NOT in this file's SCOPE, and the
+> `SectionUnit` interface carries no `sectionId` field: the DERIVATION is
+> increment (5a), a SEPARATE STEP of the slice, not part of this work order's
+> deliverable. WHAT THIS WORK ORDER DELIVERS IS THE SECTION TREE. The format
+> is DECIDED and FIXED (see "THE sectionId — THE FORMAT IS DECIDED" below),
+> so the next step is the implementation, not the decision. A reader who
+> takes the title at face value would believe the 'IDs and citations'
+> requirement is satisfied; it is NOT — only its derivation HALF is targeted
+> here, and that half is (5a), still to come.
 
 > **SUPERSEDED IN PART — 2026-10-20.** This work order was written before
 > slice 2 was implemented. The parts below that were DONE are the record of how

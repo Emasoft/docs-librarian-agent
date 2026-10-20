@@ -361,6 +361,17 @@ describe('TRDD-WXJTXCAY increment 5 slice 2 — section tree', () => {
     // exist, and the real unit above it is split. The module's scope
     // comment names this residual case.
     //
+    // IF THE EXPECTATION BELOW EVER FAILS FOR A REASON UNRELATED TO THE
+    // FENCE DEFECT, DO NOT "FIX" IT BY CHANGING THIS EXPECTATION. The
+    // '[]' is a property of THIS SHAPE — a page whose only content is a
+    // fence that is not recognised — and later increments change the unit
+    // shape on purpose: inc 7 re-derives bodies at safe block boundaries
+    // and inc 8 assembles them, so the set of units this page yields may
+    // legitimately change. IF THE UNIT SHAPE CHANGES, RE-DERIVE this
+    // expectation and say in the commit WHY it moved. A failing expectation
+    // that is not about the fence is a SIGNAL about the shape, not a bug in
+    // the fence handling.
+    //
     // WHY IT IS ACCEPTED FOR NOW: the shape needs an authoring
     // inconsistency — a fence indented DEEPER than its own content — and a
     // scan of the live corpus on 2026-10-20 found NO OCCURRENCE of it (a
