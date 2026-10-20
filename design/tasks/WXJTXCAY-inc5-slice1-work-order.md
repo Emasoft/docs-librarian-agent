@@ -91,25 +91,42 @@ Reject any topic path containing the literal separator `' | '` OR any control ch
 tests/fixtures/cc-docs-index-llms-20261019.txt must gain a URL that appears under TWO H2s, so the
 parser has a page whose placements sit under DIFFERENT H2s, plus keep the existing
 multi-placement-under-one-H2 case.
-STATE (2026-10-20): the cross-H2 case is ALREADY IN THE FIXTURE — `cli-reference.md` appears
-under three different H2s, and the fixture is SHAPED so the correct answer is the only one
-reachable. Do NOT add another cross-H2 URL; extend what is there only if a test needs another
-shape, and re-check the property below if you do.
-THE PROPERTY, stated so you can check it by READING the fixture rather than by writing a
-replay: for `cli-reference.md` the correct primary is the placement under `## Reference`'s THIRD
-H3 (`### Exhaustive`) — it has the greatest H3 index of any of that page's placements, and that
-index is counted WITHIN its own H2 but COMPARED ACROSS H2s.
-No other rule may produce that same placement. Specifically, these must all land ELSEWHERE:
-  - the per-H2 answer (evaluate the later-H3 preference per H2, take the first such placement in document order) — the earlier H2's later-H3 placement;
-  - the document-order-FIRST placement;
-  - the LATEST placement in the file (an implementer who read "the later H3" as "the last H3 seen");
-  - the DEEPEST path (greatest segment count) — the spec rejects this one by measurement;
-  - the placement under the H2 that has the MOST H3s;
-  - the H3 with the LONGEST text;
-  - the greatest-H3-index placement, ties broken by the LATEST in document order.
-The same-H2 case is `common-workflows.md`, under `## Getting started` directly and under
-`### Example workflows` of that same H2 — that one exercises the within-H2 comparison, and is
-not expected to separate the cross-H2 rules.
+STATE (2026-10-20): the cross-H2 case is ALREADY IN THE FIXTURE. Do NOT add another cross-H2 URL;
+extend what is there only if a test needs another shape, and re-check the tables below if you do.
+PLACEMENT TABLE for `cli-reference.md` (the cross-H2 case). The H3 index is the position of the H3
+among the H3s of its OWN H2; the correct primary is the one with the GREATEST index, compared
+ACROSS H2s:
+  Getting started/CLI reference   H3 index 1   (### CLI reference, the 2nd H3 of ## Getting started)
+  Reference/Exhaustive             H3 index 2   (### Exhaustive, the 3rd H3 of ## Reference)   <- CORRECT
+  Appendix/Index                   H3 index 2   (### Index, the 3rd H3 of ## Appendix)
+The correct primary is `Reference/Exhaustive`: index 2 ties with `Appendix/Index`, and ties go to
+the EARLIEST in document order. No other rule may produce that placement. These must all land
+ELSEWHERE — the table above lets you check each by reading it:
+  - the per-H2 answer (later-H3 preference per H2, first such placement in document order) -> Getting started/CLI reference
+  - the document-order-FIRST placement                            -> Getting started/CLI reference
+  - the LATEST placement in the file                              -> Appendix/Index
+  - the DEEPEST path (greatest segment count; all three tie at 2) -> Getting started/CLI reference
+  - the placement under the H2 with the MOST H3s (all three have 3)  -> Getting started/CLI reference
+  - the H3 with the LONGEST text ("CLI reference" is longest)       -> Getting started/CLI reference
+  - the greatest-index placement, ties broken by the LATEST          -> Appendix/Index
+The same-H2 case is `common-workflows.md`, under `## Getting started` directly (H2-only, H3 index
+-1) and under `### Example workflows` of that same H2 (H3 index 2). It separates the WITHIN-H2
+rules — the correct primary `Getting started/Example workflows` differs from the
+document-order-first fallback `Getting started` — and is not expected to separate the cross-H2
+rules above.
+COUNTERS for this fixture as it stands today (measured against the shipped `validateCcDocsUrl`):
+  totalEntries = 19   (every list entry, including the ones the parser excludes)
+  excluded     =  9   (the `## What's New` subtree's entry, plus every entry whose URL
+                        `validateCcDocsUrl` rejects: the ja overview, the api overview and the
+                        whats-new changelog — each of those appears more than once, and each
+                        occurrence is excluded)
+  placements   = 10   (every entry that PASSES `validateCcDocsUrl`, counted BEFORE any
+                        distinct-page bookkeeping)
+  retainedPages=  6   (distinct canonical pages, after dedup — today 4 further entries are
+                        duplicates of already-retained URLs)
+  The invariant to assert is `totalEntries === placements + excluded` — 19 === 10 + 9. Assert
+  these NUMBERS, not just the identity: the shape of this fixture is what makes the cross-H2
+  comparison falsifiable, and a fixture that silently changes shape stops proving anything.
 Also: the `## What's New` subtree is excluded by the parser, so do NOT put any cross-H2 URL
 there.
 
