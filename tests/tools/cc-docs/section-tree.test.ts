@@ -255,7 +255,6 @@ describe('TRDD-WXJTXCAY increment 5 slice 2 — section tree', () => {
       ['Guide', 'Real step'],
     ]);
     expect(units[0].body).toContain('## still content');
-    expect(units[1].headingPath).toEqual(['Guide', 'Real step']);
   });
 
   it('does not close a fence on a line carrying an info string', () => {
@@ -300,6 +299,10 @@ describe('TRDD-WXJTXCAY increment 5 slice 2 — section tree', () => {
 
     // The fenced lines are in the unit's BODY...
     expect(units[0].body).toContain('echo hello');
+    // The fence's OPENING MARKER LINE is in the body too: the module keeps
+    // the fence verbatim, so an implementation that STRIPPED the fence
+    // markers from a body would fail here.
+    expect(units[0].body).toContain('```bash');
     // ...AND in its byte range: the range covers the heading line and the
     // body, so the fenced text is inside the slice as well.
     const slice = text.slice(units[0].byteRange.start, units[0].byteRange.end);
@@ -325,12 +328,54 @@ describe('TRDD-WXJTXCAY increment 5 slice 2 — section tree', () => {
 
     // The fence opens and closes around the '## not a heading' line. That
     // line must be CONTENT — it must not open a unit, and it must not split
-    // the unit above it — while the units on either side are still formed.
+    // the unit above it — while the unit that FOLLOWS the fence is still
+    // formed. NOTE: there is NO unit strictly BEFORE the fence: it sits
+    // inside the 'Guide' unit's lead, so 'Guide' CONTAINS the fence rather
+    // than preceding it.
     expect(units.map((unit) => unit.headingPath)).toEqual([
       ['Guide'],
       ['Guide', 'Real step'],
     ]);
     expect(units[0].body).toContain('## not a heading');
+  });
+
+  it.skip('KNOWN DEFECT: a column-0 heading inside a fence indented 4+ is misrecognised as a heading', () => {
+    // THIS IS A KNOWN DEFECT, NOT THE CORRECT BEHAVIOUR, AND IT IS SKIPPED
+    // ON PURPOSE: the assertions below state what SHOULD happen, and they
+    // FAIL against the current implementation. Whoever fixes the fence
+    // handling must DELETE the `.skip` and watch this test go green.
+    //
+    // THE SHAPE: a list item, then a fence indented 4 (so FENCE_PATTERN's
+    // `^ {0,3}` does not match it and NO fence state opens), then a `## `
+    // heading at column 0, then the closing fence indented 4. CommonMark
+    // reads the `## ` line as CODE — content inside a fence is code whatever
+    // its indentation — but the module matches H2_PATTERN on it, so it OPENS
+    // A UNIT.
+    //
+    // WHAT SHOULD HAPPEN (the assertion below): the line is code inside a
+    // fence, so it opens no unit and the page yields NO units at all.
+    //
+    // THE CURRENT BEHAVIOUR (measured 2026-10-20): the units are
+    // [["not a heading"]] — the misrecognition this test documents. It is a
+    // RECOGNITION DEFECT: a unit is opened for a heading that does not
+    // exist, and the real unit above it is split. The module's scope
+    // comment names this residual case.
+    //
+    // WHY IT IS ACCEPTED FOR NOW: the shape needs an authoring
+    // inconsistency — a fence indented DEEPER than its own content — and a
+    // scan of the live corpus on 2026-10-20 found NO OCCURRENCE of it (a
+    // dated observation of a corpus that changes; the measured figures live
+    // in the TRDD card's STATE block).
+    const text = [
+      '- item',
+      '    ```bash',
+      '## not a heading',
+      '    ```',
+    ].join('\n');
+
+    const units = buildSectionTree(text);
+
+    expect(units.map((unit) => unit.headingPath)).toEqual([]);
   });
 
   it('promotes the children when the lead is empty, and never emits an empty parent', () => {

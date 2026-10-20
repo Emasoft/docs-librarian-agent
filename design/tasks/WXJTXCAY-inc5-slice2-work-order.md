@@ -1,5 +1,50 @@
 # INC 5 — SLICE 2: the section tree and stable sectionIds (TRDD-WXJTXCAY)
 
+> **SUPERSEDED IN PART — 2026-10-20.** This work order was written before
+> slice 2 was implemented. The parts below that were DONE are the record of how
+> it was done. **The parts below that are NOT DONE are not outstanding work —
+> they are either later increments, or they are carried by the step-3 work
+> order.** Read this before acting on anything here.
+>
+> - **THE ONE follow-up test (the "TESTS" section's second bullet) IS STILL
+>   OUTSTANDING and is now DISPATCHED** under
+>   `design/tasks/WXJTXCAY-inc5-slice2-step3-work-order.md` (also at
+>   `docs_dev/20261020_183500+0200-inc5-slice2-step3-work-order.md`). A session
+>   reading this file alone would otherwise dispatch it a second time.
+> - **THE sectionId derivation is NOT done** and is NOT in step 3 either — it
+>   is a later step of the slice. The format is DECIDED and recorded in this
+>   file's "THE sectionId — THE FORMAT IS DECIDED" section; the implementing
+>   module's comment is a copy of that rule, and the copy rule in that section
+>   applies to it.
+> - **THE ATX HALF OF THE "Retrieval units" RULES IS LANDED** in
+>   `src/tools/cc-docs/section-tree.ts` — the unit rules, the byte-range
+>   convention, the promotion rule and fence awareness are all in, with their
+>   tests. "ATX HALF" is load-bearing: the requirement itself is only
+>   PARTIALLY landed (see the next bullet). The step-3 work order amends the
+>   module's SCOPE COMMENT and adds two tests; it changes no behaviour.
+> - **THE raw h2/h3 (MDX element) recognition and the explicit-anchor capture
+>   ARE NOT DONE** and are not in step 3. They remain part of the slice's
+>   "Retrieval units" requirement, which is therefore PARTIALLY landed, not
+>   landed. **VERIFIED ABSENT 2026-10-20** (no match for `raw`, `anchor` or
+>   `<a id` in either `src/tools/cc-docs/section-tree.ts` or
+>   `tests/tools/cc-docs/section-tree.test.ts`; the module's header comment
+>   lists ATX H2/H3 only) — but the slice's own work order requires BOTH, in
+>   "THE SECTION TREE" and again in "TESTS", and the "IDs and citations"
+>   requirement needs the anchor because inc 6 and inc 9 will use it. **IT IS
+>   RECORDED IN BOTH PLACES, and the file that carries the DETAIL is
+>   `design/requirements/WXJTXCAY-cc-docs-increment-traps.md`, whose section
+>   "OPEN ITEMS IN 'Retrieval units'" records this as OPEN-1, with OPEN-2
+>   (the unscheduled residual fence defect) beside it. That file is the
+>   MANDATORY reading for every increment, and its coverage-map entry for
+>   'Retrieval units' now carries the qualifier inline, so a session that
+>   reads the entry and stops there still gets the right answer. This
+>   bullet does NOT override the card's STATE block, which remains
+>   authoritative for status; it says the card's summary alone is not the
+>   whole record, and names where the rest is.
+>
+> The card's STATE block is authoritative for what is done, what is next, and
+> what is NO-GO.
+
 Repo: THIS repository, wherever it is checked out — ALL PATHS BELOW ARE RELATIVE TO THE REPO ROOT. Never hardcode a machine-specific absolute path into any file, and never `cd` to reach a path: name the path relative to the repo root, or compute the absolute path at run time from it.
 Card: design/tasks/TRDD-20261018_233704+0200-WXJTXCAY-add-cc-docs-search-from-the-live-claude-code-documentation-i.md
 Spec (MANDATORY reading): design/requirements/WXJTXCAY-cc-docs-increment-traps.md — the "Requirement coverage map" (which requirements land in this slice). The two Requirements this slice implements are the card's "Retrieval units" and the DERIVATION HALF of "IDs and citations". (No numbered trap applies to this slice: T1 is about `maxResults` capping selected units, which is inc 8.)

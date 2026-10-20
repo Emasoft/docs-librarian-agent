@@ -4,7 +4,7 @@ AUTHORITATIVE SUPPLEMENT to `design/tasks/TRDD-20261018_233704+0200-WXJTXCAY-add
 
 WHY THIS FILE EXISTS: the card's STATE block grew past the point where a single field could serve as a resume point — the traps alone reached ~20 KB in one line, which is exactly the material a resuming session most needs and least wants to scroll past. HONEST FRAMING, since the first version of this header overstated it: THE CARD IS NOW A POINTER DOCUMENT AND THIS FILE IS THE WORK PLAN. The card answers 'what now' in one line (its STATE field names the next increment), but the TRAPS, the requirement coverage map and the decisions — the material a session needs before it can plan — live here. A session that reads only the card knows WHAT to do next; a session that acts must read this file first, and the card says so in both its STATE and NEXT ACTION fields.
 
-SCOPE: the traps (18 entries: T1-T13, T14a, T14b, T15-T17), the maxResults decision and its correction, the pass-1 selection bound, the interim position, and the requirement coverage map. The card remains authoritative for STATE, NEXT ACTION, NO-GO and the review chain; this file is authoritative for the trap list and the decisions.
+SCOPE: the traps (18 entries: T1-T13, T14a, T14b, T15-T17), the maxResults decision and its correction, the pass-1 selection bound, the interim position, the requirement coverage map, AND THE OPEN ITEMS ('OPEN ITEMS IN Retrieval units' — the parts of a landed requirement that are still open), AND THE SAME-H3 TIE / MUTATION RESULTS (the observability finding and the three mutation results for inc 5 slice 2 step 3). The card remains authoritative for STATE, NEXT ACTION, NO-GO and the review chain; this file is authoritative for the trap list and the decisions.
 
 Every trap cites the code or the measurement it was derived from. Where a trap records a QUESTION about the card's own Requirements rather than a code fact, it says so and names the decision as OPEN — T14a/T14b are the two such entries, and both were re-measured after their first wording turned out to be wrong. Two traps in this file have been CORRECTED DOWNWARD after a review found them overstated (the '14 of 36' depth figure, and the 'the requirement is SETTLED' claim). The pattern is worth knowing: a measurement can establish that a requirement is in TENSION, but not what it means.
 
@@ -139,4 +139,162 @@ The guard added in inc 5 slice 1 rejects a topic path that CONTAINS the literal 
 
 ## Requirement coverage map (which Requirement lands in which increment)
 
-'Retrieval units' -> inc 5. 'IDs and citations' (derivation half) -> inc 5. THE sectionId FORMAT IS DECIDED AND FIXED (2026-10-20) — ITS AUTHORING HOME IS design/tasks/WXJTXCAY-inc5-slice2-work-order.md, and this entry, the card's requirement line and the card's STATE block are COPIES of it; a change to the definition must reach EVERY COPY IN THE SAME EDIT, and the POINTERS THEMSELVES ARE COPIES TOO, kept in step AS TO THE OBLIGATIONS THEY STATE, with each other and with the home or a change of authoring home can be made half-way — this obligation is stated by the home (design/tasks/WXJTXCAY-inc5-slice2-work-order.md) and applies to this pointer too; before editing it FIND every copy — SEARCH FOR THE RULE'S WORDING, not for the file list, because the copies are a growing SET, not a fixed count, and a source comment in the implementing module may also carry one; WHAT COUNTS AS A COPY IS DECIDED BY THE HOME, AND THE FULL CRITERION IS NOT RESTATED HERE: read design/tasks/WXJTXCAY-inc5-slice2-work-order.md's copy criterion BEFORE treating a search hit as a copy. THE TWO-HALF FILTER, WHICH IS ALL A SEARCH NEEDS, AND BOTH HALVES MATTER: a document that merely QUOTES the rule to DESCRIBE it, for another subject, is NOT a copy — a commit message, a review, a report, a skill page; BUT a copy that ALSO carries prose about the rule IS A COPY, so a document that describes the format inside a larger subject is NOT thereby a quotation. AN UNCLASSIFIED HIT IS NOT TO BE EDITED until the home's criterion has been read (a copy that ALSO carries prose about the rule is still a copy, so this entry and the implementing module's comment both qualify — and this entry's own status is settled by the home's ENUMERATION, not by any judgement made here): `<pageSlug>--<pathSegment>...`, or `<pageSlug>` alone for a unit with an EMPTY heading path (the page intro) — a consumer PARSING an id must treat an id with NO `--` as "this unit has no heading path", NOT as a malformed id — pageSlug is the page's FULL CORPUS-RELATIVE PATH minus the .md extension: the canonical URL's path after the corpus root (`/docs/en/`, stripped when present and the WHOLE path used otherwise, so the rule is total), each segment slugified and the segments joined with `/` (the full relative path, NOT the last segment: two pages can share a last segment, and an id built from it would collide across pages); the slug rule is pinned exactly — A-Z mapped to a-z, every character outside [a-z0-9] becomes `-`, runs collapse to one, leading/trailing `-` trimmed, ASCII ONLY; `_` and `~` are RESERVED MARKERS the slug rule can never produce — a STANDING CONSTRAINT on the slug function, not a property of the current rule: if a future change to the slug rule emitted either, every id on the corpus would silently change meaning, so changing that reservation is a BREAKING CHANGE to the id format, exactly like changing the format itself; a heading that slugifies to nothing yields the segment `_` (which does not alias an ordinary heading, since `Section` slugifies to `section`); one pathSegment per level of the unit's heading path, slugified the same way; `~2`, `~3` appended to the last segment of the SLUGGED HEADING PATH — where "the slugged heading path" means the FULL `--`-joined chain of slugged heading segments, NOT the last segment alone and NOT the raw heading text — so two different headings that slugify alike (`## C++` and `## C#`) still get distinct ids; THE SCOPE, WITH ITS OWN EXAMPLE, because it is the rule most likely to be misread: a page whose corpus-relative path is `p.md` (so its page part is `p`), with `## Setup` twice under `## A` and once under `## B`, yields `p--a--setup`, `p--a--setup~2` and `p--b--setup` — the third unit gets NO ordinal, because its full chain differs, even though it shares the last segment `setup`; an ordinal is per full chain, never per last segment; and because `~` is unproducible by the slug rule, an ordinal suffix can never be confused with a naturally-numbered heading (`## Example workflows 2` slugifies to `example-workflows-2`, not `example-workflows~2`). Derived from page identity, heading path and occurrence ordinal, and deliberately carrying NO positional document index: a within-page index would change every later id when an unrelated section is added earlier, which the STABILITY requirement forbids (a stable id and a string-sortable id are mutually incompatible in general; stability is the requirement, document order is a property of the TREE). URL- and JSON-safe (separators `/`, `--`, `~` and the reserved `_`); INJECTIVE as a string — two different units never share an id, within a page because (slugged path, occurrence ordinal) is unique by construction and across pages because the page part is the full corpus-relative path — though the id does not DECODE the heading text, which the slug necessarily loses; locale-independent; and NOT an inferred browser slug — the fragment is SYNTHETIC and always resolvable by the tool. DOCUMENT ORDER IS A RECORDED DEVIATION from the card's literal requirement text: the id uses the first three inputs, and document order is satisfied by the TREE's order, not by an id component, because a within-page positional index would change every later id when an unrelated section is added earlier — stability is the stated requirement. THE CORPUS ROOT IS PART OF THE PAGE PART, AND THAT IS A CONSCIOUS TRADE: a change to the corpus root changes every id at once, which is inherent to any path-derived page identity (a path that does not name its root cannot distinguish two pages differing only in the root) and is a corpus-WIDE event in which every page's URL changes at the same moment. CHANGING THE FORMAT LATER IS A BREAKING CHANGE to the public get_claude_code_doc_content parameter: change the spec, the card and the work order in the same edit, never silently in code; (direct-read half) -> inc 6. 'Scoring windows' -> inc 7. 'Jev pass 2 and assembly' -> inc 8. 'Response/direct read' -> the direct-read half in inc 6, the RESPONSE half (whole-unit returns, response-byte-budget overflow that LISTS omitted units with heading/URL/sectionId/direct-read instructions, selected-vs-visible counts, separate per-pass summaries and usage incl. weak/no-strong-match for BOTH passes) -> inc 8, wired in inc 9. 'Wiring/docs' -> inc 9 (registration/citations, and the tool descriptions made explicit about maxResults=UNITS, the page budget, and that the tool REQUIRES Jev with no unranked fallback — trap T17) and inc 10 (skill/README/translations, with the MEASURED cc-docs cost replacing the Apple figure). THE SKILL MUST STATE THE FRESHNESS RULE EXPLICITLY, AS A USER-FACING INSTRUCTION (owner directive, 2026-10-20): for the cc-docs-search skill, ALWAYS start from a fresh https://code.claude.com/docs/llms.txt — the skill's documented flow must tell the user to re-read the live index rather than work from a remembered or previously-seen index, because the index is the corpus's current state and the tool itself re-fetches it on every call (Cache-Control: no-cache plus a per-call cache-buster, no cross-call index cache). The skill must not describe the index as a static, cached, or once-obtained document. This lands with the skill text in inc 10. 'Index parsing' -> LANDED (inc 5 SLICE 1 of 2 — the section tree that 'Retrieval units' and the 'IDs and citations' derivation half need is inc 5 slice 2, so inc 5 is NOT finished). inc 1 delivered the structure, exclusion and counts-as-diagnostics; inc 5 slice 1 (commit 6e31549) closed the ONE requirement that was still open — the parser no longer keeps only the FIRST placement of a canonical URL and no longer stores ONE topic path. It now RETAINS EVERY placement: `LiveIndexPage` gains a required `topicPaths: string[]` (every DISTINCT placement path, primary first) and the Jev row carries them joined by ' | ', so a page is scored ONCE with all of its paths. The primary is chosen by the RECORDED total order in T14b-DECISION (the placement whose H3 index within its own H2 is greatest, ties to the earliest in document order, no-H3 = -1 for both the H2-only and the empty path) — the two decisions this entry previously listed as OPEN are now MADE and RECORDED there. `duplicatesDropped` is REMOVED (not renamed) and the counters partition as totalEntries === placements + excluded, with retainedPages overlapping placements as a diagnostic. The MEASURED loss this entry used to describe (36 of the 203 live pages losing their secondary topics) is FIXED. The dated figures in T14a/T14b (239 canonicalisable entries, 203 distinct URLs, 36 multi-placement pages) remain the corpus measurement of 2026-10-20 and are UNCHANGED by the fix — the corpus did not change, only what the parser does with it. Trap T18 records the one known limitation of the new guard. THE FIXTURE, for any later increment that extends it: tests/fixtures/cc-docs-index-llms-20261019.txt ALREADY carries the cross-H2 case (cli-reference.md under three H2s) and the same-H2 case (common-workflows.md) — it was extended during the work-order phase, NOT by 6e31549, and it holds 7 unique URLs with 3 multi-placement pages, so any earlier text describing it as '11 unique URLs, ZERO multi-placement pages' is stale. ITS COUNTS ARE NOW ASSERTED BY A TEST (totalEntries 19, retainedPages 6, placements 10, excluded 9, and the invariant 19 === 10 + 9, in its own test), so extending the fixture would BREAK that test: any extension OBLIGES RE-DERIVING those numbers FROM THE FIXTURE — never adjusting a number to make a test pass. 'Jev pass 1' -> LANDED in inc 3; 'Selected-page fetching' -> LANDED in inc 4. Freshness/safety -> LANDED inc 1, re-verified at the completion review. 'Public surface' -> LANDED inc 2 (both tools defined, schemas, handlers, dispatch) and completed in inc 9 (the tools' OUTPUT becomes section-level). 'Architecture' -> LANDED inc 1-4 (source modules for orchestration, live-index parsing, bounded page fetching, explicit JevRow conversion, Zod schemas) with the section modules added in inc 5-8; the requirement 'mirror apple-docs-search' is satisfied ADDITIVELY (see RE-BASELINE-FINDING), not by a shared Apple module. Completion review MUST still add an adversarial read of fetchSelectedPages + normalization (semaphore, cancellation, one-deadline, all-or-nothing, both strips) and a bundle-freshness check on commit 69651da; findings are adjudicated by the orchestrator against its own evidence, not the worker's severity labels. Reports (verbatim): docs_dev/trdd-wxjtxcay-increment1-20261019-180638.md, docs_dev/trdd-wxjtxcay-increment2-20261019-190200.md, docs_dev/trdd-wxjtxcay-increment3-20261019_193955+0200-jev-pass1.md, docs_dev/trdd-wxjtxcay-increment4-20261019_200947+0200-selected-page-fetching.md
+'Retrieval units' -> inc 5. THE REQUIREMENT IS PARTIALLY LANDED — the ATX level-2/level-3 rules, the byte-range convention, the promotion rule and fence awareness are in, but the "raw h2/h3" (MDX element) recognition and the explicit-anchor capture are NOT: READ 'OPEN ITEMS IN Retrieval units' BELOW (the section immediately after this entry's line) BEFORE PLANNING ANY INCREMENT THAT CONSUMES THE TREE, because both open items change what the tree recognises and one of them has no slot in the increment list yet. 'IDs and citations' (derivation half) -> inc 5. the ATX level-2/level-3 rules, the byte-range convention, the promotion rule and fence awareness are in, but the "raw h2/h3" (MDX element) recognition and the explicit-anchor capture are NOT — READ 'OPEN ITEMS IN Retrieval units' BELOW BEFORE PLANNING ANY INCREMENT THAT CONSUMES THE TREE, because both open items change what the tree recognises and one of them has no slot in the increment list yet. 'IDs and citations' (derivation half) -> inc 5. THE sectionId FORMAT IS DECIDED AND FIXED (2026-10-20) — ITS AUTHORING HOME IS design/tasks/WXJTXCAY-inc5-slice2-work-order.md, and this entry, the card's requirement line and the card's STATE block are COPIES of it; a change to the definition must reach EVERY COPY IN THE SAME EDIT, and the POINTERS THEMSELVES ARE COPIES TOO, kept in step AS TO THE OBLIGATIONS THEY STATE, with each other and with the home or a change of authoring home can be made half-way — this obligation is stated by the home (design/tasks/WXJTXCAY-inc5-slice2-work-order.md) and applies to this pointer too; before editing it FIND every copy — SEARCH FOR THE RULE'S WORDING, not for the file list, because the copies are a growing SET, not a fixed count, and a source comment in the implementing module may also carry one; WHAT COUNTS AS A COPY IS DECIDED BY THE HOME, AND THE FULL CRITERION IS NOT RESTATED HERE: read design/tasks/WXJTXCAY-inc5-slice2-work-order.md's copy criterion BEFORE treating a search hit as a copy. THE TWO-HALF FILTER, WHICH IS ALL A SEARCH NEEDS, AND BOTH HALVES MATTER: a document that merely QUOTES the rule to DESCRIBE it, for another subject, is NOT a copy — a commit message, a review, a report, a skill page; BUT a copy that ALSO carries prose about the rule IS A COPY, so a document that describes the format inside a larger subject is NOT thereby a quotation. AN UNCLASSIFIED HIT IS NOT TO BE EDITED until the home's criterion has been read (a copy that ALSO carries prose about the rule is still a copy, so this entry and the implementing module's comment both qualify — and this entry's own status is settled by the home's ENUMERATION, not by any judgement made here): `<pageSlug>--<pathSegment>...`, or `<pageSlug>` alone for a unit with an EMPTY heading path (the page intro) — a consumer PARSING an id must treat an id with NO `--` as "this unit has no heading path", NOT as a malformed id — pageSlug is the page's FULL CORPUS-RELATIVE PATH minus the .md extension: the canonical URL's path after the corpus root (`/docs/en/`, stripped when present and the WHOLE path used otherwise, so the rule is total), each segment slugified and the segments joined with `/` (the full relative path, NOT the last segment: two pages can share a last segment, and an id built from it would collide across pages); the slug rule is pinned exactly — A-Z mapped to a-z, every character outside [a-z0-9] becomes `-`, runs collapse to one, leading/trailing `-` trimmed, ASCII ONLY; `_` and `~` are RESERVED MARKERS the slug rule can never produce — a STANDING CONSTRAINT on the slug function, not a property of the current rule: if a future change to the slug rule emitted either, every id on the corpus would silently change meaning, so changing that reservation is a BREAKING CHANGE to the id format, exactly like changing the format itself; a heading that slugifies to nothing yields the segment `_` (which does not alias an ordinary heading, since `Section` slugifies to `section`); one pathSegment per level of the unit's heading path, slugified the same way; `~2`, `~3` appended to the last segment of the SLUGGED HEADING PATH — where "the slugged heading path" means the FULL `--`-joined chain of slugged heading segments, NOT the last segment alone and NOT the raw heading text — so two different headings that slugify alike (`## C++` and `## C#`) still get distinct ids; THE SCOPE, WITH ITS OWN EXAMPLE, because it is the rule most likely to be misread: a page whose corpus-relative path is `p.md` (so its page part is `p`), with `## Setup` twice under `## A` and once under `## B`, yields `p--a--setup`, `p--a--setup~2` and `p--b--setup` — the third unit gets NO ordinal, because its full chain differs, even though it shares the last segment `setup`; an ordinal is per full chain, never per last segment; and because `~` is unproducible by the slug rule, an ordinal suffix can never be confused with a naturally-numbered heading (`## Example workflows 2` slugifies to `example-workflows-2`, not `example-workflows~2`). Derived from page identity, heading path and occurrence ordinal, and deliberately carrying NO positional document index: a within-page index would change every later id when an unrelated section is added earlier, which the STABILITY requirement forbids (a stable id and a string-sortable id are mutually incompatible in general; stability is the requirement, document order is a property of the TREE). URL- and JSON-safe (separators `/`, `--`, `~` and the reserved `_`); INJECTIVE as a string — two different units never share an id, within a page because (slugged path, occurrence ordinal) is unique by construction and across pages because the page part is the full corpus-relative path — though the id does not DECODE the heading text, which the slug necessarily loses; locale-independent; and NOT an inferred browser slug — the fragment is SYNTHETIC and always resolvable by the tool. DOCUMENT ORDER IS A RECORDED DEVIATION from the card's literal requirement text: the id uses the first three inputs, and document order is satisfied by the TREE's order, not by an id component, because a within-page positional index would change every later id when an unrelated section is added earlier — stability is the stated requirement. THE CORPUS ROOT IS PART OF THE PAGE PART, AND THAT IS A CONSCIOUS TRADE: a change to the corpus root changes every id at once, which is inherent to any path-derived page identity (a path that does not name its root cannot distinguish two pages differing only in the root) and is a corpus-WIDE event in which every page's URL changes at the same moment. CHANGING THE FORMAT LATER IS A BREAKING CHANGE to the public get_claude_code_doc_content parameter: change the spec, the card and the work order in the same edit, never silently in code; (direct-read half) -> inc 6. 'Scoring windows' -> inc 7. 'Jev pass 2 and assembly' -> inc 8. 'Response/direct read' -> the direct-read half in inc 6, the RESPONSE half (whole-unit returns, response-byte-budget overflow that LISTS omitted units with heading/URL/sectionId/direct-read instructions, selected-vs-visible counts, separate per-pass summaries and usage incl. weak/no-strong-match for BOTH passes) -> inc 8, wired in inc 9. 'Wiring/docs' -> inc 9 (registration/citations, and the tool descriptions made explicit about maxResults=UNITS, the page budget, and that the tool REQUIRES Jev with no unranked fallback — trap T17) and inc 10 (skill/README/translations, with the MEASURED cc-docs cost replacing the Apple figure). THE SKILL MUST STATE THE FRESHNESS RULE EXPLICITLY, AS A USER-FACING INSTRUCTION (owner directive, 2026-10-20): for the cc-docs-search skill, ALWAYS start from a fresh https://code.claude.com/docs/llms.txt — the skill's documented flow must tell the user to re-read the live index rather than work from a remembered or previously-seen index, because the index is the corpus's current state and the tool itself re-fetches it on every call (Cache-Control: no-cache plus a per-call cache-buster, no cross-call index cache). The skill must not describe the index as a static, cached, or once-obtained document. This lands with the skill text in inc 10. 'Index parsing' -> LANDED (inc 5 SLICE 1 of 2 — the section tree that 'Retrieval units' and the 'IDs and citations' derivation half need is inc 5 slice 2, so inc 5 is NOT finished). inc 1 delivered the structure, exclusion and counts-as-diagnostics; inc 5 slice 1 (commit 6e31549) closed the ONE requirement that was still open — the parser no longer keeps only the FIRST placement of a canonical URL and no longer stores ONE topic path. It now RETAINS EVERY placement: `LiveIndexPage` gains a required `topicPaths: string[]` (every DISTINCT placement path, primary first) and the Jev row carries them joined by ' | ', so a page is scored ONCE with all of its paths. The primary is chosen by the RECORDED total order in T14b-DECISION (the placement whose H3 index within its own H2 is greatest, ties to the earliest in document order, no-H3 = -1 for both the H2-only and the empty path) — the two decisions this entry previously listed as OPEN are now MADE and RECORDED there. `duplicatesDropped` is REMOVED (not renamed) and the counters partition as totalEntries === placements + excluded, with retainedPages overlapping placements as a diagnostic. The MEASURED loss this entry used to describe (36 of the 203 live pages losing their secondary topics) is FIXED. The dated figures in T14a/T14b (239 canonicalisable entries, 203 distinct URLs, 36 multi-placement pages) remain the corpus measurement of 2026-10-20 and are UNCHANGED by the fix — the corpus did not change, only what the parser does with it. Trap T18 records the one known limitation of the new guard. THE FIXTURE, for any later increment that extends it: tests/fixtures/cc-docs-index-llms-20261019.txt ALREADY carries the cross-H2 case (cli-reference.md under three H2s) and the same-H2 case (common-workflows.md) — it was extended during the work-order phase, NOT by 6e31549, and it holds 7 unique URLs with 3 multi-placement pages, so any earlier text describing it as '11 unique URLs, ZERO multi-placement pages' is stale. ITS COUNTS ARE NOW ASSERTED BY A TEST (totalEntries 19, retainedPages 6, placements 10, excluded 9, and the invariant 19 === 10 + 9, in its own test), so extending the fixture would BREAK that test: any extension OBLIGES RE-DERIVING those numbers FROM THE FIXTURE — never adjusting a number to make a test pass. 'Jev pass 1' -> LANDED in inc 3; 'Selected-page fetching' -> LANDED in inc 4. Freshness/safety -> LANDED inc 1, re-verified at the completion review. 'Public surface' -> LANDED inc 2 (both tools defined, schemas, handlers, dispatch) and completed in inc 9 (the tools' OUTPUT becomes section-level). 'Architecture' -> LANDED inc 1-4 (source modules for orchestration, live-index parsing, bounded page fetching, explicit JevRow conversion, Zod schemas) with the section modules added in inc 5-8; the requirement 'mirror apple-docs-search' is satisfied ADDITIVELY (see RE-BASELINE-FINDING), not by a shared Apple module. Completion review MUST still add an adversarial read of fetchSelectedPages + normalization (semaphore, cancellation, one-deadline, all-or-nothing, both strips) and a bundle-freshness check on commit 69651da; findings are adjudicated by the orchestrator against its own evidence, not the worker's severity labels. Reports (verbatim): docs_dev/trdd-wxjtxcay-increment1-20261019-180638.md, docs_dev/trdd-wxjtxcay-increment2-20261019-190200.md, docs_dev/trdd-wxjtxcay-increment3-20261019_193955+0200-jev-pass1.md, docs_dev/trdd-wxjtxcay-increment4-20261019_200947+0200-selected-page-fetching.md
+
+## OPEN ITEMS IN 'Retrieval units' — the requirement is PARTIALLY landed (2026-10-20)
+
+'Retrieval units' -> inc 5, and the coverage map above says inc 5. That entry
+now needs a qualifier, because the requirement is NOT fully landed, and a
+session working a LATER increment reads THIS MAP, not the card's STATE block.
+Two items are OPEN. Both are recorded here because the obligation must live
+where the plan is read, not only in a card field a session reads once.
+
+### OPEN-1 — the raw h2/h3 (MDX element) recognition and the explicit-anchor capture are NOT implemented
+
+**WHAT IS MISSING.** `src/tools/cc-docs/section-tree.ts` recognises ATX
+level-2 and level-3 headings ONLY. It does NOT recognise the card's "raw
+h2/h3" — the MDX-style heading written as an ELEMENT rather than a `#` line,
+whose text may span MULTIPLE lines — and it does NOT capture the "immediately
+preceding explicit anchors" (an `<a id="...">` / `<a name="...">` anchor
+immediately before a heading).
+
+**VERIFIED ABSENT 2026-10-20** by the orchestrator: `grep -nE "raw|anchor|<a
+id|Anchor" src/tools/cc-docs/section-tree.ts` and the equivalent grep over
+`tests/tools/cc-docs/section-tree.test.ts` both return NOTHING, and the
+module's own header comment lists ATX H2/H3 only. So this is a VERIFIED
+absence, not an inference.
+
+**WHY IT IS STILL REQUIRED.** The slice's own work order
+(design/tasks/WXJTXCAY-inc5-slice2-work-order.md) names it twice: in the
+"THE SECTION TREE" section — "RECOGNISE BOTH FORMS: ATX headings ... and
+'raw h2/h3' ... Recognise them, and recognise the 'immediately preceding
+explicit anchors' ... so the anchor can be captured" — and in its TESTS
+section, which requires a test for "the recognition of a MULTILINE raw h2/h3"
+and for "the capture of an immediately preceding explicit anchor". The
+'IDs and citations' Requirement says the anchor is needed downstream: "Capture
+explicit anchors because inc 6 and inc 9 will need them."
+
+**WHERE IT LANDS.** It belongs to inc 5, as the remaining part of the slice —
+the same slice that has already landed the ATX rules, the byte-range
+convention, the promotion rule and fence awareness. It is NOT in inc 5 slice 2
+step 3 (the fence-review fixes), whose scope is a scope comment and three test
+files, and which changes no behaviour. It must be given a step of its own
+BEFORE the increments that consume the tree treat the tree's contract as
+settled.
+
+### OPEN-2 — the residual fence defect is DOCUMENTED, TESTED and UNSCHEDULED
+
+**WHAT THE DEFECT IS.** A fence indented 4 or more whose CONTENT is at column
+0-3 is not recognised as a fence, so a column-0 heading inside it IS
+recognised as a heading and opens a unit — while CommonMark reads that line
+as CODE. It needs an authoring inconsistency to occur (a fence indented DEEPER
+than its own content). MEASURED on the live corpus 2026-10-20: 228 pages
+fetched, 554 lines open a fence indented 4+, and ZERO of them contain a
+column-0 heading — so the shape is NOT PRESENT in the corpus as of that date.
+
+**WHY IT MATTERS TO THE PLAN.** The defect is now named in the module's scope
+comment and pinned by a SKIPPED test in
+`tests/tools/cc-docs/section-tree.test.ts` — a skipped test whose body asserts
+the CORRECT behaviour, so it goes GREEN the moment the fence handling is
+fixed. A defect that is documented, tested and unscheduled is worse than one
+merely undocumented: it is now a committed part of the stated contract, and
+the increments that follow will build on the tree's contract. The fix —
+container awareness, i.e. blockquote-marker stripping and list-indentation
+tracking — is a different module design and needs ITS OWN increment. THE
+INCREMENT LIST HAS NO SLOT FOR IT YET, and this entry is where that gap is
+recorded.
+
+**THE OBLIGATION.** Before any later increment treats the tree's stated
+contract as settled, the fence fix must have a slot in the increment list, and
+the raw h2/h3 and anchor work (OPEN-1) must be done — both land in the same
+place, because both change what the tree recognises.
+
+## THE SAME-H3 TIE IS NOT OBSERVABLE, AND THE MUTATION RESULTS (2026-10-20)
+
+WHY THIS SECTION IS HERE AND NOT IN THE CARD: the card's STATE field grew past
+the point where it could serve as a resume point — the traps alone reached
+~20 KB in one line — and this file was split out of it for exactly that
+reason. Two findings that belong HERE rather than in the card's STATE are
+recorded here; the card carries a one-line pointer to them.
+
+### THE SAME-H3 TIE: REACHABLE, BUT ITS PRIMARY IS NOT OBSERVABLE
+
+THE FINDING. The follow-up test the post-commit review of 6e31549 required — a
+page listed TWICE UNDER THE SAME H3 — was specified in a way that CANNOT catch
+the regression it exists to catch, and the spec's premise case is REAL. This
+was found by the orchestrator's own mutation run, not by a review.
+
+THE REACHABILITY CLAIM STANDS, and it is the reason the test is required at
+all: the same-H3 duplicate IS reachable, and it is what makes the spec's
+premise ("the page has one placement") false. What the mutation run measured
+is a DIFFERENT property — OBSERVABILITY, not reachability — and the work
+order's error was to conflate the two.
+
+THE MECHANISM, IN THE SCOPE THE EVIDENCE SUPPORTS. The topic path is built
+from the HEADING NAMES — `[h2, h3].join('/')` in
+`src/tools/cc-docs/live-index.ts` — and the ENTRY'S OWN TITLE TEXT is not
+among its inputs, so two entries under one H3 ALWAYS share a path: the title
+is not part of the path. (THE HEADING NAMES THEMSELVES ARE PARSED FROM THE
+INDEX BODY, so the path is not independent of the index content — it is
+independent of the ENTRY, and it depends on the heading STRUCTURE. A reader
+who takes "built only from the heading names" as "independent of the index
+text" will reason wrongly about two pages whose heading texts coincide under
+different H2s.) Combined with the equal `h3Index` (both are
+the same H3, so the same ordinal position), the two placements are
+INDISTINGUISHABLE in the output, and the primary cannot be observed.
+
+MEASURED, BOTH WAYS. With the tie-break as `>` and as `>=`, the same-H3
+duplicate yields `topic` 'Guide/Step' and `topicPaths` ['Guide/Step'] —
+identical. And MEASURED FOR THE FALSIFYING CASE TOO: two entries under the
+same H3 carrying DIFFERENT title text still yield one path and placements 2,
+because the title never reaches the path. The conclusion is therefore not an
+artefact of the test's input.
+
+THE TIE THAT IS OBSERVABLE IS THE CROSS-H2 ONE: two placements with the SAME
+`h3Index` but DIFFERENT paths. MEASURED: '## A' / '### X' and '## B' /
+'### Y' both carry index 0 (each is the first H3 of its own H2 — the index is
+per-H2, so equal indices across different H2s are the NORMAL case, not an
+exotic one), and `>` yields topic 'A/X' with topicPaths ['A/X','B/Y'] while
+`>=` yields 'B/Y' with ['B/Y','A/X'].
+
+WHAT THE FIXTURE ALREADY COVERED. `cli-reference.md` is placed under three
+H2s, and the existing test 'selects the greater H3 index across H2s, breaking
+a tie by document order' is one of the tests that fail when `>` becomes `>=`.
+So the spec's tie-break was never actually unpinned — what was missing was
+the same-H3 duplicate case, which is observable in the COUNTERS (placements 2,
+retainedPages 1, a single topicPaths entry) and not in the primary.
+
+WHAT THE TESTS NOW SAY. The follow-up test's input is ONE H3 block listing
+the page twice (the earlier form used two separate '### Step' headings, which
+gives the two placements DIFFERENT indices and therefore no tie at all), and
+it pins the counters. A NEW inline test, 'breaks a same-index tie across H2s
+to the EARLIEST placement in document order', carries the primary assertion
+that is observable.
+
+### THE MUTATION RESULTS
+
+The step-3 worker was stopped mid-flight and the orchestrator ran all three
+mutations itself. THE ACCURATE ACCOUNT OF THE STOP: the worker was NOT
+stalled — its own last message announced its next step ("section-tree.ts is
+byte-identical to the delivered state. Now mutation (c)..."). The true facts
+are narrower: it had produced no report after ~40 minutes, and the
+orchestrator needed the results to proceed and to commit. A five-minute gap
+is not evidence of a stall for a worker whose current step is a test-file edit
+and a test run, and the absence of a report is not evidence either, because
+the report is written at the end.
+
+(a) THE TIE-BREAK: `>` -> `>=` in `live-index.ts` -> 4 TESTS FAIL, including
+the new cross-H2 test. (b) THE OPENING-MARKER ASSERTION: the body expression
+in `closeUnit` AND `closeChildUnit` changed to drop the opening fence marker
+line -> EXACTLY 1 TEST FAILS, 'keeps a fenced block inside its unit body and
+byte range', the one carrying the new assertion. (c) THE RESIDUAL DEFECT:
+the skipped test un-skipped once -> 1 test fails with EXACTLY the expected
+diff, 'Array []' expected against the received '[["not a heading"]]'; then
+re-skipped.
+
+THE TREE WAS RESTORED AFTER EVERY MUTATION AND VERIFIED BY `shasum -c`:
+both source files checksum-OK, `live-index.ts` has NO diff against HEAD, and
+`section-tree.ts` has ZERO non-comment changed lines. The baseline was
+captured BEFORE the first mutation and while the tree was already clean,
+which is what makes the checksum a PROOF of restoration rather than a record
+of a mutated state.

@@ -352,7 +352,91 @@ describe('TRDD-WXJTXCAY increment 1 — live-index fetch safety', () => {
       expect(index.pages[0]?.topic).toBe('');
     });
 
+    it('selects the FIRST placement when the same page is listed twice under the same H3', () => {
+      // THE CASE THE SPEC'S PREMISE NEEDS: a page listed TWICE UNDER THE
+      // SAME H3 — one H3 block whose list names the same page twice. The
+      // spec's tie-break fallback deliberately does NOT say 'the page has one
+      // placement', because that premise is FALSE for exactly this shape.
+      //
+      // The fixture's own duplicate (quickstart.md) is NOT this case: both
+      // of its placements are EMPTY (no H2, no H3), so it exercises the
+      // no-H3 -> -1 branch, not the same-H3 duplicate. This inline string is
+      // therefore needed: the SAME H3 with a NON-EMPTY path, listed TWICE
+      // UNDER THAT ONE H3.
+      //
+      // WHAT IT PINS: the same-H3 duplicate makes the spec's premise
+      // ('the page has one placement') FALSE — the page has TWO placements
+      // under the SAME H3 — so the COUNTERS must show it: two placements, one
+      // retained page, and a SINGLE topicPaths entry (the two placements
+      // share one path string).
+      //
+      // THE TWO ENTRIES CARRY DIFFERENT TITLE TEXTS on purpose: that is the
+      // case that would falsify the mechanism, and the test carries it so
+      // the mechanism is EXERCISED rather than merely asserted. It does not
+      // change the result, because the entry title is not part of the path.
+      //
+      // WHAT IT DOES NOT PIN, AND WHY: the PRIMARY of a same-H3 duplicate is
+      // NOT OBSERVABLE. The path is built ONLY from the heading names
+      // (`[h2, h3].join('/')` in the parser), never from the entry's own
+      // title text, so TWO ENTRIES UNDER ONE H3 ALWAYS SHARE A PATH — the
+      // entry title is not part of the path. Together with the equal
+      // h3Index, the two placements are INDISTINGUISHABLE in the output, so
+      // '>' and '>=' both yield the identical 'Guide/Step' and flipping the
+      // tie-break comparison changes nothing observable here. MEASURED both
+      // ways, AND for the falsifying case too: two entries under the same
+      // H3 with DIFFERENT title text still yield one path ('Guide/Step') and
+      // placements 2, because the title never reaches the path. The tie that
+      // IS observable is the CROSS-H2 tie (two placements with the same
+      // h3Index but DIFFERENT paths), and the fixture already covers it:
+      // cli-reference.md is placed under three H2s, and the test 'selects the
+      // greater H3 index across H2s, breaking a tie by document order' is the
+      // one that fails when '>' becomes '>='.
+      const index = parseLiveIndex(
+        '## Guide\n\n' +
+          '### Step\n\n' +
+          '- [Page](https://code.claude.com/docs/en/p.md): First title\n' +
+          '- [Page](https://code.claude.com/docs/en/p.md): Second title\n',
+      );
 
+      expect(index.pages).toHaveLength(1);
+      expect(index.pages[0]?.topic).toBe('Guide/Step');
+      expect(index.pages[0]?.topicPaths).toEqual(['Guide/Step']);
+      expect(index.pages[0]?.topicPaths).toHaveLength(1);
+      // Two entries, one distinct page: the duplicate is counted as a
+      // placement, not dropped.
+      expect(index.counts.placements).toBe(2);
+      expect(index.counts.retainedPages).toBe(1);
+    });
+
+    it('breaks a same-index tie across H2s to the EARLIEST placement in document order', () => {
+      // THE TIE THAT IS OBSERVABLE. The H3 index is computed PER H2 — it is
+      // the H3's ordinal position among its OWN H2's H3s — so equal indices
+      // across DIFFERENT H2s are the NORMAL case, not a rare one: here each
+      // placement is the first H3 of its own H2, so both carry index 0. The
+      // two paths DIFFER, so which one is the primary is visible in the
+      // output, and the comparison itself is what is under test.
+      //
+      // THE SAME-H3 CASE IS THE DEGENERATE ONE: equal index AND equal path,
+      // which is exactly why its primary is unobservable (see the test above
+      // and the traps file).
+      //
+      // THE COMPARISON IS LOAD-BEARING: the strict '>' keeps the EARLIER
+      // placement ('A/X'); a '>=' would let the LAST tied placement win
+      // ('B/Y'), because the loop replaces the primary on every
+      // non-decreasing index.
+      const index = parseLiveIndex(
+        '## A\n\n' +
+          '### X\n\n' +
+          '- [Page](https://code.claude.com/docs/en/p.md): P\n\n' +
+          '## B\n\n' +
+          '### Y\n\n' +
+          '- [Page](https://code.claude.com/docs/en/p.md): P\n',
+      );
+
+      expect(index.pages[0]?.topic).toBe('A/X');
+      expect(index.pages[0]?.topicPaths).toEqual(['A/X', 'B/Y']);
+      expect(index.counts.placements).toBe(2);
+    });
     it('keeps every distinct path once, even when two placements share a path string', () => {
       // The same page under two H2s whose names make the joined paths equal:
       // "A/B" (H2 "A", H3 "B") and an H2 literally named "A/B".

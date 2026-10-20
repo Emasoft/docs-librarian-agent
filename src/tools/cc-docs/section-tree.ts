@@ -40,19 +40,42 @@
  * LONGER than the one that opened the block (the threshold is AT LEAST AS
  * LONG), and a shorter run of the same character is content, not a closer.
  *
- * THE FENCES THIS MODULE RECOGNISES, AND WHY THAT IS ENOUGH FOR THE
- * HEADINGS IT RECOGNISES: a fence is recognised at column 0-3, and a heading
- * is recognised at column 0-3 — THE SAME LIMIT. So a heading inside a fence
- * the module does not recognise (a fence indented 4+ inside a list item, or
- * one behind a blockquote marker) is ALSO not heading-shaped, and is
- * therefore not recognised as a heading either. MEASURED, not assumed: a
- * blockquote fence, a 4-space-indented fence, a fence indented 2 with an
- * unindented heading inside it, and a fence at column 0 with a 4-space
- * heading inside it all yield the same correct units.
+ * THE FENCES THIS MODULE RECOGNISES, AND THE LIMIT OF THAT: a fence is
+ * recognised at column 0-3, and a heading is recognised at column 0-3. So a
+ * heading inside a fence the module does not recognise is ALSO not
+ * heading-shaped — and is therefore not recognised as a heading either — but
+ * ONLY WHEN THE HEADING IS INDENTED AT LEAST AS MUCH AS ITS FENCE. The
+ * shapes that satisfy that condition are MEASURED, not assumed: a fence
+ * behind a blockquote marker yields no units, a fence indented 2 with a
+ * heading indented 2 yields no units, and a fence at column 0 with a heading
+ * indented 4 yields no units.
+ *
+ * THE RESIDUAL CASE, NAMED: a fence indented 4+ whose CONTENT is at column
+ * 0-3 is NOT recognised as a fence, so a column-0 heading inside it IS
+ * recognised as a heading and OPENS A UNIT. CommonMark reads that line as
+ * CODE — content inside a fence is code whatever its indentation — so the
+ * module recognises a heading that does not exist. The consequence is a
+ * RECOGNITION DEFECT, not a crash and not a corruption: the misread heading
+ * opens a unit and splits the unit above it. It needs an authoring
+ * inconsistency to occur — a fence indented DEEPER than its own content — and
+ * a scan of the live corpus on 2026-10-20 found NO OCCURRENCE of that shape
+ * (a dated observation of a corpus that changes; the measured figures live in
+ * the TRDD card's STATE block). The behaviour is NOT fixed here:
+ * container awareness — blockquote-marker stripping, list-indentation
+ * tracking — is a different module design and a different increment.
+ *
+ * THE TWO LIMITS COINCIDE TODAY, AND NOTHING IN THE CODE RELATES THEM:
+ * the fence pattern's `^ {0,3}` and the heading patterns' `^ {0,3}` are
+ * independent constants that happen to share a limit. A change to EITHER
+ * pattern MUST re-check the other. THE CONCRETE FUTURE RISK: a later step
+ * that widens the heading patterns (the card asks for "indented ATX H2/H3"
+ * recognition) would silently break the coupling the paragraphs above rely
+ * on, and NO TEST WOULD FAIL.
  *
  * AN UNCLOSED FENCE SWALLOWS THE REST OF THE DOCUMENT, which is CommonMark's
  * rule, and it is worth stating because it is silent: a single unrecognised
- * closer costs the page its whole lower half as units.
+ * closer costs the page its whole lower half as units — the TEXT is not lost,
+ * it is preserved in the last unit's body; only the UNITS are lost.
  *
  * The sectionId derivation is a later increment (see TRDD-WXJTXCAY).
  */
