@@ -60,7 +60,30 @@ The direct-read half ("direct reads resolve it exactly") belongs to inc 6 — th
 - WHERE A UNIT'S BODY ENDS: an H3's body runs to the next H3, the next H2, or the end of the document, whichever comes first. Content after the LAST H3 of an H2 (before the next H2) belongs to that last H3, NEVER to the H2 — an H2 with H3 children contributes ONLY ITS LEAD and nothing else. An H2 without H3 children is one whole leaf whose body runs to the next H2 or EOF. A unit's body NEVER includes its OWN heading line and never includes the heading line of the NEXT heading: a unit's body is the content that FOLLOWS its heading.
 - A unit's BYTE RANGE covers its heading line AND its body together. inc 7 splits units at safe block boundaries and inc 8 requires window coverage to reach a unit's TAIL, so both depend on this convention being fixed here.
 
-### THE sectionId
+### THE sectionId — THE FORMAT IS DECIDED (2026-10-20, slice 2 step 1 review) and FIXED
+
+THE FORMAT IS DECIDED AND FIXED FROM THIS COMMIT ON. It was chosen in slice 2 and recorded here so that inc 6 finds it without opening the source. CHANGING IT LATER IS A BREAKING CHANGE to the public `get_claude_code_doc_content { url, sectionId? }` parameter.
+
+**FORMAT:** `<pageSlug>--<pathSegment>--<pathSegment>…`
+- `pageSlug` — the canonical page URL's LAST PATH SEGMENT with the `.md` extension removed, lowercased, every run of non-alphanumeric characters collapsed to a single `-`, then trimmed of leading/trailing `-`. (PAGE IDENTITY. The URL is also a separate tool argument, so this is redundant in use but makes an id self-describing.)
+- one `pathSegment` per level of the unit's HEADING PATH, outermost first, each being that heading's text slugified the same way, and the segments joined by `--`. (HEADING PATH.)
+- if the SAME heading path occurs more than once on a page, the 2nd, 3rd, … occurrence appends `-2`, `-3`, … to that path's LAST segment. (OCCURRENCE ORDINAL. It counts occurrences of the PATH, not of the text alone, so two same-titled units under different parents stay distinct.)
+- Example: page `cli-reference.md`, unit under `## Getting started` → `## Example workflows` ⇒ `cli-reference--getting-started--example-workflows`; the same path a second time on that page ⇒ `cli-reference--getting-started--example-workflows-2`.
+
+WHY, AGAINST EACH CONSTRAINT:
+- PAGE IDENTITY — the slug carries which page the unit came from, so an id is meaningful on its own.
+- HEADING PATH — encoded in the segments, so two same-titled units under different parents cannot collide.
+- OCCURRENCE ORDINAL — the `-2`, `-3` suffix distinguishes repeats of one path.
+- DOCUMENT ORDER — the TREE is in document order, and the path segments are in document order. The id deliberately does NOT carry a renumbering document index: a within-page index would change every later id when an unrelated section is added earlier, which the STABILITY requirement forbids. String-sorting ids into document order is therefore NOT a property of this format, and is not claimed — a stable id and a string-sortable id are mutually incompatible in general, and stability is the stated requirement while document order is a property of the TREE.
+- STABLE — adding an unrelated section elsewhere on the page does not change an existing unit's id: the id depends on the page, the heading path and the occurrence count of that path, never on a positional index. A change that DOES alter an id is a change to that path's own text or to its occurrence count — the two things the id is made of.
+- URL- and JSON-SAFE — lowercase ASCII, `-` and `--` separators only; no spaces, no `#`, no character that needs escaping.
+- NOT AN INFERRED BROWSER SLUG — derived from the page's own canonical URL and the heading path, never from an anchor algorithm. The fragment is SYNTHETIC and always resolvable by the tool; it is not a claim about what a browser would generate.
+- INJECTIVE — two different units never share an id: within a page, (heading path, occurrence ordinal) is unique by construction, and the page slug separates pages.
+- LOCALE-INDEPENDENT — the slugification lowercases with the locale-INDEPENDENT ASCII rule (map A-Z to a-z; every other non-alphanumeric character becomes `-`), never `toLocaleLowerCase` and never `localeCompare`.
+
+THE ORIGINAL WORK ORDER TEXT (superseded by the decision above, kept for the trail) read: "The format is yours to pick, but it must satisfy every constraint above and be reproducible from the four inputs." The format is now CHOSEN. If a later step finds a defect in it, the format is changed HERE, in the spec, and in the card — never silently in code.
+
+### THE sectionId — the requirements it must satisfy
 Derive it from FOUR things, per the card: PAGE IDENTITY, HEADING PATH, OCCURRENCE ORDINAL, and DOCUMENT ORDER.
 - PAGE IDENTITY: the canonical page URL. The same page must always produce the same ids.
 - HEADING PATH: the breadcrumb, so two sections with the same title under different parents do not collide.
