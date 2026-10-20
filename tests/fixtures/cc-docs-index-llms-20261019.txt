@@ -24,6 +24,12 @@
 
 ## Reference
 
+### All commands
+
+- [CLI reference](https://code.claude.com/docs/en/cli-reference.md): Complete reference for Claude Code commands
+
+### Advanced
+
 - [CLI reference](https://code.claude.com/docs/en/cli-reference.md): Complete reference for Claude Code commands
 
 ## What’s New
