@@ -10,8 +10,12 @@ PRECEDENCE: where this work order and the spec differ, THE SPEC GOVERNS. This fi
 - Locate by meaning: `jgrep "<what it does>" <abs dir>`
 - Bulk verdicts: `node ~/.claude/skills/quicksilver/scripts/qs.mjs filter|classify|rank|find|ask ...`
 - Write: `fastedit edit|multi-edit|create` (NEVER Edit/Write/sed -i/heredoc). Run `fastedit diff <file>` after every write to confirm the change landed.
-- VERIFIED INVOCATION SHAPES (fastedit 0.5.0, verified 2026-10-20): `fastedit edit <abs> --replace "<symbol>" --snippet @/tmp/x.ts` — the flag is `--snippet`, NOT `--content`. `fastedit edit <abs> --insert-after "<exact literal source line>" --snippet @/tmp/x.ts` — hermetic, 0 tokens, instant; the right tool for ADDING a test block. The anchor is the LITERAL source line (e.g. `  describe('index parsing skeleton', () => {` — single quotes, two-space indent), NOT the symbol name; get it with `grep -n "describe(" <file>`. The default backend resolves with `FASTEDIT_MODEL_PATH` unset; no model hunt is needed.
-- fastedit 0.5.0 DOES resolve and replace `it:<slug>` and `describe:<slug>` symbols even in 1300-line test files (verified: an `it:` in the 1327-line `tests/tools/design-docs.test.ts` replaced in 0.2 s), so anchoring on the enclosing `describe` is a convenience, NOT a requirement.
+- IF A SYMBOL IS NOT FOUND, fastedit PRINTS THE AVAILABLE SLUGS — use one of those. This is the reliable path and it works in every case, including small files and non-TypeScript files. Do NOT try to derive a slug by hand.
+- REPLACING A NAMED SYMBOL: `fastedit edit <abs> --replace "<symbol-slug>" --snippet @/tmp/x.ts` — the flag is `--snippet`, NOT `--content`. A slug is the symbol's kind prefix (`it`, `describe`) plus the symbol's TITLE lowercased, with every run of non-alphanumeric characters replaced by a single hyphen — the title being the quoted text of the `it`/`describe` call, NOT the whole source line. Observed examples: `it('rejects a non-HTTPS URL', …)` is `it:rejects-a-non-https-url`; `describe('index parsing skeleton', …)` is `describe:index-parsing-skeleton`; `it("handles an apostrophe: What's New", …)` is `it:handles-an-apostrophe-what-s-new`; `it('handles parens (nested) and colons: a: b', …)` is `it:handles-parens-nested-and-colons-a-b`. All observed 2026-10-20 on fastedit 0.5.0.
+- ADDING A TEST BLOCK: `fastedit edit <abs> --insert-after "<exact literal source line>" --snippet @/tmp/x.ts` — hermetic, 0 tokens, instant. The anchor is the LITERAL source line (e.g. `  describe('index parsing skeleton', () => {` — single quotes, two-space indent), NOT the slug; get it with `grep -n "describe(" <file>`. Use this also for a `.txt` fixture, which has no symbols at all: anchor on its exact literal line.
+- `it:` and `describe:` slugs resolve and replace even in 1300-line test files (observed 2026-10-20 on fastedit 0.5.0: an `it:` in the 1327-line `tests/tools/design-docs.test.ts` replaced in 0.2 s), so anchoring an addition on the enclosing `describe` is a convenience, NOT a requirement.
+- DISCOVERY CAVEAT (observed 2026-10-20): `fastedit read <file>` prints the FULL CONTENT instead of a symbol list for files of 100 lines or fewer, so a small file appears to have no symbols — it does NOT mean the file has none; the slugs still resolve and the edit still lands. Every TypeScript file in this increment's scope is over 100 lines; the one non-TypeScript file (the `.txt` fixture) has no symbols to begin with and is edited with `--insert-after` on a literal line.
+- TOOL FACTS ARE A DATED OBSERVATION: everything above was measured on fastedit 0.5.0 on 2026-10-20. If `fastedit --version` differs, or a command fails, re-verify before assuming the tool is at fault.
 - NARROW REMAINING LIMIT (TRDD-A3YGP6I1): whole-file merge refuses files over 150 lines, and `jest.mock` factory blocks are not independently addressable as symbols. If `fastedit` refuses after its own retries, report the exact snippet and the refusal verbatim — do NOT fall back to another write tool.
 - Absolute paths only. Never name a zsh variable `path`.
 
@@ -22,9 +26,11 @@ PRECEDENCE: where this work order and the spec differ, THE SPEC GOVERNS. This fi
 4. tests/fixtures/cc-docs-index-llms-20261019.txt  (EXTEND, never replace)
 5. tests/tools/cc-docs/live-index.test.ts
 6. tests/tools/cc-docs/jev-pass1.test.ts
+7. src/tools/cc-docs/cc-docs-handlers.ts — the `Diagnostics:` template line ONLY: replace the `duplicatesDropped=${index.counts.duplicatesDropped}` field with `placements=${index.counts.placements}`. Change NOTHING else in that file. This is a CONSEQUENCE of the counter removal below (placements replaces duplicatesDropped), not new work.
+8. tests/tools/cc-docs/tool-registration.test.ts — the one counts object literal ONLY: replace the `duplicatesDropped: 0` entry with `placements: 0`. Also a CONSEQUENCE of the counter removal, not new work.
 
 DO NOT touch src/tools/cc-docs/page-text.ts, src/index.ts, search-relevance.ts, wwdc-handlers.ts,
-src/utils/http-client.ts, or anything under src/ outside the three files named above.
+src/utils/http-client.ts, or anything under src/ outside the four files named above.
 DO NOT create src/tools/cc-docs/section-tree.ts — that is slice 2, a different increment.
 
 ## THE TWO DECISIONS (already made and recorded — IMPLEMENT them, do not re-decide)
