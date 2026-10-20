@@ -205,7 +205,7 @@ describe('TRDD-WXJTXCAY increment 5 slice 2 — section tree', () => {
     expect(units[0].body).toContain('## not a heading');
   });
 
-  it('closes a fence that is longer than the one that opened it', () => {
+  it('does not close a fence on a run shorter than the opener', () => {
     const text = [
       '## Guide',
       '',
@@ -221,14 +221,41 @@ describe('TRDD-WXJTXCAY increment 5 slice 2 — section tree', () => {
 
     const units = buildSectionTree(text);
 
-    // The inner ``` does NOT close the ```` block — it is content — so the
-    // '## still content' line is content too, and the block ends at the
-    // ```` closer.
+    // The inner ``` does NOT close the ```` block — it is SHORTER, so it is
+    // content — so the '## still content' line is content too, and the block
+    // ends at the ```` closer.
     expect(units.map((unit) => unit.headingPath)).toEqual([
       ['Guide'],
       ['Guide', 'Real step'],
     ]);
     expect(units[0].body).toContain('## still content');
+  });
+
+  it('closes a fence on a run longer than the opener', () => {
+    const text = [
+      '## Guide',
+      '',
+      '```',
+      '## still content',
+      '````',
+      '',
+      '### Real step',
+      '',
+      'Body of real step.',
+    ].join('\n');
+
+    const units = buildSectionTree(text);
+
+    // The closing run is LONGER than the opener's, and that IS allowed: the
+    // block closes at the ```` and the '### Real step' heading after it is a
+    // heading. (This is the other half of the rule the previous test did not
+    // pin.)
+    expect(units.map((unit) => unit.headingPath)).toEqual([
+      ['Guide'],
+      ['Guide', 'Real step'],
+    ]);
+    expect(units[0].body).toContain('## still content');
+    expect(units[1].headingPath).toEqual(['Guide', 'Real step']);
   });
 
   it('does not close a fence on a line carrying an info string', () => {
@@ -254,6 +281,56 @@ describe('TRDD-WXJTXCAY increment 5 slice 2 — section tree', () => {
       ['Guide', 'Real step'],
     ]);
     expect(units[0].body).toContain('## still content');
+  });
+
+  it('keeps a fenced block inside its unit body and byte range', () => {
+    const text = [
+      '## Guide',
+      '',
+      '```bash',
+      'echo hello',
+      '```',
+      '',
+      '### Real step',
+      '',
+      'Body of real step.',
+    ].join('\n');
+
+    const units = buildSectionTree(text);
+
+    // The fenced lines are in the unit's BODY...
+    expect(units[0].body).toContain('echo hello');
+    // ...AND in its byte range: the range covers the heading line and the
+    // body, so the fenced text is inside the slice as well.
+    const slice = text.slice(units[0].byteRange.start, units[0].byteRange.end);
+    expect(slice).toContain('echo hello');
+    // And the range still ends at the NEXT heading's first byte, exclusive.
+    expect(text[units[0].byteRange.end]).toBe('#');
+  });
+
+  it('treats a heading inside a fence that straddles it as content', () => {
+    const text = [
+      '## Guide',
+      '',
+      '```markdown',
+      '## not a heading',
+      '```',
+      '',
+      '### Real step',
+      '',
+      'Body of real step.',
+    ].join('\n');
+
+    const units = buildSectionTree(text);
+
+    // The fence opens and closes around the '## not a heading' line. That
+    // line must be CONTENT — it must not open a unit, and it must not split
+    // the unit above it — while the units on either side are still formed.
+    expect(units.map((unit) => unit.headingPath)).toEqual([
+      ['Guide'],
+      ['Guide', 'Real step'],
+    ]);
+    expect(units[0].body).toContain('## not a heading');
   });
 
   it('promotes the children when the lead is empty, and never emits an empty parent', () => {

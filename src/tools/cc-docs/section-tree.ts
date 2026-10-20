@@ -37,8 +37,22 @@
  *
  * HEADINGS ARE RECOGNISED OUTSIDE FENCES ONLY: a `#` line inside a
  * backtick or tilde fence is CONTENT, not a heading. A closing fence may be
- * LONGER than the one that opened the block, and a shorter run of the same
- * character is content, not a closer.
+ * LONGER than the one that opened the block (the threshold is AT LEAST AS
+ * LONG), and a shorter run of the same character is content, not a closer.
+ *
+ * THE FENCES THIS MODULE RECOGNISES, AND WHY THAT IS ENOUGH FOR THE
+ * HEADINGS IT RECOGNISES: a fence is recognised at column 0-3, and a heading
+ * is recognised at column 0-3 — THE SAME LIMIT. So a heading inside a fence
+ * the module does not recognise (a fence indented 4+ inside a list item, or
+ * one behind a blockquote marker) is ALSO not heading-shaped, and is
+ * therefore not recognised as a heading either. MEASURED, not assumed: a
+ * blockquote fence, a 4-space-indented fence, a fence indented 2 with an
+ * unindented heading inside it, and a fence at column 0 with a 4-space
+ * heading inside it all yield the same correct units.
+ *
+ * AN UNCLOSED FENCE SWALLOWS THE REST OF THE DOCUMENT, which is CommonMark's
+ * rule, and it is worth stating because it is silent: a single unrecognised
+ * closer costs the page its whole lower half as units.
  *
  * The sectionId derivation is a later increment (see TRDD-WXJTXCAY).
  */
@@ -125,8 +139,9 @@ function scanLines(text: string): TextLine[] {
 /**
  * The fence state at a point in the document.
  *
- * `marker` is the fence's opening marker (``` or ~~~) and `length` is its
- * length in characters, so a closing fence may be LONGER than its opener.
+ * `marker` is the fence's opening marker (``` or ~~~), and its LENGTH IS THE
+ * length in characters, so a closing fence may be LONGER than the opener.
+ * MARKER'S LENGTH, so a closing fence may be LONGER than the opener.
  */
 interface FenceState {
   /** The opening fence's marker text, e.g. "```". */
@@ -140,8 +155,9 @@ const FENCE_PATTERN = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 
 /**
  * True when the line CLOSES the open fence: it is a fence of the same kind
- * (backtick or tilde) that is at least as long as the opener's, and it
- * carries nothing but whitespace after the marker.
+ * (backtick or tilde) whose run is AT LEAST AS LONG as the opener's (a
+ * longer closing run is allowed, a shorter one is content), and it carries
+ * nothing but whitespace after the marker.
  *
  * WHY the length rule: CommonMark lets a closing fence be LONGER than the
  * one that opened the block, and a shorter run of the same character is
