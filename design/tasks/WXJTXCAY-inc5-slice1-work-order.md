@@ -122,23 +122,17 @@ ELSEWHERE — the table above lets you check each by reading it:
   - the document-order-FIRST placement                            -> Getting started/CLI reference
   - the LATEST placement in the file                              -> Appendix/Index
   - the DEEPEST path (greatest segment count; all three tie at 2) -> Getting started/CLI reference
-  - the placement under the H2 with the MOST H3s: the rule has NO answer on this fixture — all
-    three H2s have 3 H3s, so it selects no H2 at all. This table resolves it with a
-    FIXTURE-SCOPED tie-break, first-in-document-order (the first of the three placements in the
-    table's document order), and THAT tie-break — not the rule — lands on Getting
-    started/CLI reference. The tie-break exists so this table's rows are checkable; it is NOT a
-    rule to implement, and the parser implements only DECISION 2's single total order. The
-    same-H2 case's count below assumes this tie-break.
+  - the placement under the H2 with the MOST H3s: UNDETERMINED on this fixture (see the note below the table)
   - the H3 with the LONGEST text ("CLI reference" is longest)       -> Getting started/CLI reference
   - the greatest-index placement, ties broken by the LATEST          -> Appendix/Index
 The same-H2 case is `common-workflows.md`, under `## Getting started` directly (H2-only, H3 index
 -1) and under `### Example workflows` of that same H2 (H3 index 2). It separates exactly TWO of
 the seven wrong rules — the document-order-FIRST placement AND the H2-with-the-MOST-H3s placement
-(which, under the first-in-document-order tie-break named above, lands on `Getting started`); the
-other five agree with the correct primary `Getting started/Example workflows` on this case. It is
-not expected to separate the cross-H2 rules above.
-PER-RULE RESULTS for this case, so the count is checkable by reading rather than by re-deriving
-(correct primary = `Getting started/Example workflows`):
+(which, under the first-in-document-order tie-break named in the note below, lands on
+`Getting started`); the other five agree with the correct primary `Getting started/Example
+workflows` on this case. It is not expected to separate the cross-H2 rules above.
+PER-RULE RESULTS for this case, so the count is checkable by reading rather than by re-deriving.
+"agrees"/"DIFFERS" is against the correct primary `Getting started/Example workflows`:
   - the per-H2 answer (later-H3 preference per H2, first such placement in document order) -> Getting started/Example workflows   (agrees)
   - the document-order-FIRST placement                            -> Getting started                     (DIFFERS)
   - the LATEST placement in the file                              -> Getting started/Example workflows   (agrees)
@@ -150,6 +144,13 @@ NOTE THE DEPENDENCY, so a later reader does not "correct" it back: the count of 
 under the first-in-document-order tie-break, which is the tie-break this table uses. A different
 tie-break for the MOST-H3s rule makes it ONE of seven. The count and the tie-break are one fact,
 not two.
+NOTE ON THE MOST-H3s ROW: the rule itself has NO answer on this fixture — all three H2s have
+3 H3s, so it selects no H2 at all. This table resolves it with a FIXTURE-SCOPED tie-break,
+first-in-document-order (the first of the three placements in the table's document order), and
+THAT tie-break — not the rule — lands on `Getting started/CLI reference` for the cross-H2 case
+and on `Getting started` for the same-H2 case. The tie-break exists ONLY so this table's rows are
+checkable; it is NOT a rule to implement and it appears NOWHERE in DECISION 2 — the parser
+implements only DECISION 2's single total order.
 COUNTERS for this fixture as it stands today (measured against the shipped `validateCcDocsUrl`):
   totalEntries = 19   (every list entry, including the ones the parser excludes)
   excluded     =  9   counted BY EXCLUSION MECHANISM — a fact about the parser's RULES, not a
