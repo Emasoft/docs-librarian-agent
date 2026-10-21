@@ -12,6 +12,13 @@
  * Every fixture lives in a fresh os.tmpdir() directory created by the test:
  * the test never depends on a repo file being in a broken state, and it never
  * leaves the repo tree modified.
+ *
+ * SLOW BY DESIGN: this suite spawns the real `tsc` several times, and the
+ * overflow test writes ~2,000+ source lines into a 14-level-deep temp tree
+ * (the deep paths lengthen every diagnostic so the report exceeds 1 MB). It
+ * measured 51s and 58s on two runs; the overflow test is marked with the
+ * project's slow-test marker (🐌). Do not "optimise" the fixtures into a
+ * smaller, faster report — the size IS the property under test.
  */
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -159,7 +166,7 @@ describe('typecheck gate (scripts/typecheck.mjs)', () => {
     }
   }, 120_000);
 
-  it('reports a >1 MB output in full, through a pipe, without truncating it', () => {
+  it('🐌 reports a >1 MB output in full, through a pipe, without truncating it', () => {
     // Node's default spawnSync buffer is 1 MB, and `process.exit()` discards
     // unflushed stdout on a pipe. Both would silently eat the tail of a large
     // report. The fixture nests the project under long directories so tsc

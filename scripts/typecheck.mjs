@@ -23,6 +23,11 @@
  * `process.exitCode` and letting Node exit naturally drains stdout first, so
  * the full report survives the pipe. Do not "fix" this back to `process.exit`.
  *
+ * The trade of that natural exit: it waits for the event loop to drain, so this
+ * script must not leave a handle open (an open server, a watcher, a
+ * referenced timer would hang the job instead of exiting fast). It leaks
+ * none today — spawnSync is synchronous — so keep it that way.
+ *
  * The spawnSync call also sets an explicit maxBuffer, because Node's 1 MB
  * default silently truncates a catastrophically broken tree's diagnostics —
  * the exact scenario the gate was written for.
@@ -66,6 +71,12 @@ function parseOverrides(argv) {
     if (value === undefined) {
       throw new Error(`${name} requires a path`);
     }
+    if (value.startsWith('--')) {
+      // A flag was passed where the path belongs (`--tsconfig --tsconfig-test x`).
+      // Accepting it would set the override to the literal flag name, so the
+      // gate would typecheck a config that does not exist.
+      throw new Error(`${name} requires a path, not the flag ${value}`);
+    }
     if (inline === undefined) {
       i += 1;
     }
@@ -85,15 +96,18 @@ const overrides = parseOverrides(process.argv.slice(2));
 // directory), the second uses the repo's tsconfig.test.json. An override
 // replaces one of them with an explicit `-p <path>`, which works for any
 // absolute path (the fixture case) just as well as for a repo-relative one.
+// A relative override path is resolved against repoRoot, NOT the process cwd:
+// the tsc child runs with `cwd: repoRoot`, so a path relative to the caller's
+// cwd would point somewhere the child never looks.
 const TARGETS = [
   {
     label: overrides.src ?? 'tsconfig.json',
-    args: overrides.src ? ['-p', path.resolve(overrides.src), '--noEmit'] : ['--noEmit'],
+    args: overrides.src ? ['-p', path.resolve(repoRoot, overrides.src), '--noEmit'] : ['--noEmit'],
   },
   {
     label: overrides.test ?? 'tsconfig.test.json',
     args: overrides.test
-      ? ['-p', path.resolve(overrides.test), '--noEmit']
+      ? ['-p', path.resolve(repoRoot, overrides.test), '--noEmit']
       : ['-p', 'tsconfig.test.json', '--noEmit'],
   },
 ];
@@ -125,18 +139,20 @@ for (const target of TARGETS) {
     console.error(
       `Failed to run tsc for ${target.label}: ${result.error.message}` +
       (overflow
-        ? ' — the tsc output exceeded the buffer limit, so the report below is TRUNCATED ' +
-          'and the type errors it would have shown are missing.'
+        ? ' — the tsc output exceeded the buffer limit, so the report that follows is INCOMPLETE '
+          + 'and some type errors may be missing.'
         : ' — the typecheck did not run, so its result is UNKNOWN (this is not a clean typecheck).'),
     );
     failed = true;
-    continue;
-  }
-  if (result.stdout) process.stdout.write(result.stdout);
-  if (result.stderr) process.stderr.write(result.stderr);
-  if (result.status !== 0) {
+  } else if (result.status !== 0) {
     failed = true;
   }
+  // Write whatever the child produced, ON THE ERROR PATH TOO: on an overflow
+  // Node still captured the first ~maxBuffer bytes of diagnostics, and those
+  // are exactly the errors a developer can act on. Discarding them would leave
+  // the message above promising a report that never arrives.
+  if (result.stdout) process.stdout.write(result.stdout);
+  if (result.stderr) process.stderr.write(result.stderr);
 }
 
 // Set the exit code and let Node exit naturally: `process.exit()` would drop
