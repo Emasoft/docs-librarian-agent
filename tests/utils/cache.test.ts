@@ -1,4 +1,4 @@
-import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
+import { describe, it, expect, beforeEach, afterEach } from '@jest/globals';
 import { MemoryCache, getCacheInstance, withCache } from '../../src/utils/cache.js';
 
 describe('Cache System', () => {
@@ -140,11 +140,11 @@ describe('Cache System', () => {
   });
 
   describe('withCache decorator', () => {
-    let mockFunction: jest.Mock;
+    let mockFunction: jest.Mock<Promise<string>, [arg1: string, arg2: number]>;
     let decoratedFunction: any;
 
     beforeEach(() => {
-      mockFunction = jest.fn();
+      mockFunction = jest.fn<Promise<string>, [arg1: string, arg2: number]>();
       const cache = new MemoryCache(10, 1000);
 
       // Create a simple class to test the decorator
@@ -198,7 +198,7 @@ describe('Cache System', () => {
 
     it('should work with synchronous functions', () => {
       const cache = new MemoryCache(10, 1000);
-      const syncMock = jest.fn().mockReturnValue('sync result');
+      const syncMock = jest.fn<string, [arg: string]>().mockReturnValue('sync result');
 
       class TestClass {
         @withCache(cache, (arg: string) => arg)
@@ -216,7 +216,7 @@ describe('Cache System', () => {
 
     it('should use default key generator when not provided', () => {
       const cache = new MemoryCache(10, 1000);
-      const mock = jest.fn().mockResolvedValue('result');
+      const mock = jest.fn<Promise<string>, [arg1: any, arg2: any]>().mockResolvedValue('result');
 
       class TestClass {
         @withCache(cache)

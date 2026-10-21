@@ -17,19 +17,19 @@
  * mocked.
  */
 
-import { describe, it, expect, jest, beforeEach } from '@jest/globals';
+import { describe, it, expect, beforeEach } from '@jest/globals';
 
 // Keep the shared handler module import cheap: mock the heavy WWDC handler
 // module (same pattern as tests/tools/handlers.test.ts) and stub the
 // search-framework-symbols tool object that definitions.ts embeds.
 jest.mock('../../../src/tools/wwdc/wwdc-handlers.js', () => ({
-  handleListWWDCVideos: jest.fn().mockResolvedValue('WWDC Videos'),
-  handleSearchWWDCContent: jest.fn().mockResolvedValue('WWDC Search Results'),
-  handleGetWWDCVideo: jest.fn().mockResolvedValue('WWDC Video Details'),
-  handleGetWWDCCodeExamples: jest.fn().mockResolvedValue('WWDC Code Examples'),
-  handleBrowseWWDCTopics: jest.fn().mockResolvedValue('WWDC Topics'),
-  handleFindRelatedWWDCVideos: jest.fn().mockResolvedValue('Related WWDC Videos'),
-  handleListWWDCYears: jest.fn().mockResolvedValue('WWDC Years'),
+  handleListWWDCVideos: jest.fn<Promise<string>, any[]>().mockResolvedValue('WWDC Videos'),
+  handleSearchWWDCContent: jest.fn<Promise<string>, any[]>().mockResolvedValue('WWDC Search Results'),
+  handleGetWWDCVideo: jest.fn<Promise<string>, any[]>().mockResolvedValue('WWDC Video Details'),
+  handleGetWWDCCodeExamples: jest.fn<Promise<string>, any[]>().mockResolvedValue('WWDC Code Examples'),
+  handleBrowseWWDCTopics: jest.fn<Promise<string>, any[]>().mockResolvedValue('WWDC Topics'),
+  handleFindRelatedWWDCVideos: jest.fn<Promise<string>, any[]>().mockResolvedValue('Related WWDC Videos'),
+  handleListWWDCYears: jest.fn<Promise<string>, any[]>().mockResolvedValue('WWDC Years'),
 }));
 
 jest.mock('../../../src/tools/search-framework-symbols.js', () => ({

@@ -6,7 +6,7 @@
  * because a per-request timeout also throws an abort-shaped error and that IS a real
  * failure that must still be logged (see src/utils/http-client.ts createFetchSignal).
  */
-import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
+import { describe, it, expect, beforeEach, afterEach } from '@jest/globals';
 import { logger } from '../src/utils/logger.js';
 
 jest.mock('../src/tools/list-technologies.js', () => ({

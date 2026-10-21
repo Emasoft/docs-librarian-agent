@@ -1,4 +1,3 @@
-import { jest } from '@jest/globals';
 import { fetchAppleDocJson } from '../../src/tools/doc-fetcher.js';
 import { mockData, mockedObject } from '../helpers/test-helpers.js';
 
@@ -29,19 +28,21 @@ import { apiCache } from '../../src/utils/cache.js';
 import { httpClient } from '../../src/utils/http-client.js';
 import { convertToJsonApiUrl } from '../../src/utils/url-converter.js';
 
+const mockConvertToJsonApiUrl = convertToJsonApiUrl as jest.MockedFunction<typeof convertToJsonApiUrl>;
+
 describe('fetchAppleDocJson', () => {
   const mockDocUrl = 'https://developer.apple.com/documentation/uikit/uiview';
   const mockJsonUrl = 'https://developer.apple.com/tutorials/data/documentation/uikit/uiview.json';
 
   beforeEach(() => {
     jest.clearAllMocks();
-    (convertToJsonApiUrl as jest.Mock).mockReturnValue(mockJsonUrl);
+    mockConvertToJsonApiUrl.mockReturnValue(mockJsonUrl);
   });
 
   describe('successful fetching', () => {
     it('should fetch and format documentation', async () => {
-      (apiCache.get as jest.Mock).mockReturnValue(null);
-      (httpClient.getJson as jest.Mock).mockResolvedValue(mockData.docJsonData);
+      mockedObject(apiCache).get.mockReturnValue(null);
+      mockedObject(httpClient).getJson.mockResolvedValue(mockData.docJsonData);
 
       const result = await fetchAppleDocJson(mockDocUrl);
 
@@ -57,7 +58,7 @@ describe('fetchAppleDocJson', () => {
       const cachedContent = {
         content: [{ type: 'text', text: '# Cached Documentation' }],
       };
-      (apiCache.get as jest.Mock).mockReturnValue(cachedContent);
+      mockedObject(apiCache).get.mockReturnValue(cachedContent);
 
       const result = await fetchAppleDocJson(mockDocUrl);
 
@@ -66,8 +67,8 @@ describe('fetchAppleDocJson', () => {
     });
 
     it('should include related APIs when requested', async () => {
-      (apiCache.get as jest.Mock).mockReturnValue(null);
-      (httpClient.getJson as jest.Mock).mockResolvedValue({
+      mockedObject(apiCache).get.mockReturnValue(null);
+      mockedObject(httpClient).getJson.mockResolvedValue({
         ...mockData.docJsonData,
         relationshipsSections: [
           {
@@ -138,8 +139,8 @@ describe('fetchAppleDocJson', () => {
         ],
       };
 
-      (apiCache.get as jest.Mock).mockReturnValue(null);
-      (httpClient.getJson as jest.Mock).mockResolvedValue(complexDoc);
+      mockedObject(apiCache).get.mockReturnValue(null);
+      mockedObject(httpClient).getJson.mockResolvedValue(complexDoc);
 
       const result = await fetchAppleDocJson(mockDocUrl);
       const text = result.content[0].text;
@@ -155,8 +156,8 @@ describe('fetchAppleDocJson', () => {
 
   describe('error handling', () => {
     it('should handle network errors', async () => {
-      (apiCache.get as jest.Mock).mockReturnValue(null);
-      (httpClient.getJson as jest.Mock).mockRejectedValue(new Error('Network error'));
+      mockedObject(apiCache).get.mockReturnValue(null);
+      mockedObject(httpClient).getJson.mockRejectedValue(new Error('Network error'));
 
       const result = await fetchAppleDocJson(mockDocUrl);
 
@@ -165,8 +166,8 @@ describe('fetchAppleDocJson', () => {
     });
 
     it('should handle 404 errors', async () => {
-      (apiCache.get as jest.Mock).mockReturnValue(null);
-      (httpClient.getJson as jest.Mock).mockRejectedValue(new Error('404 Not Found'));
+      mockedObject(apiCache).get.mockReturnValue(null);
+      mockedObject(httpClient).getJson.mockRejectedValue(new Error('404 Not Found'));
 
       const result = await fetchAppleDocJson(mockDocUrl);
 
@@ -175,8 +176,8 @@ describe('fetchAppleDocJson', () => {
     });
 
     it('should handle malformed JSON', async () => {
-      (apiCache.get as jest.Mock).mockReturnValue(null);
-      (httpClient.getJson as jest.Mock).mockResolvedValue({});
+      mockedObject(apiCache).get.mockReturnValue(null);
+      mockedObject(httpClient).getJson.mockResolvedValue({});
 
       const result = await fetchAppleDocJson(mockDocUrl);
 
@@ -186,8 +187,8 @@ describe('fetchAppleDocJson', () => {
     });
 
     it('should handle missing metadata', async () => {
-      (apiCache.get as jest.Mock).mockReturnValue(null);
-      (httpClient.getJson as jest.Mock).mockResolvedValue({
+      mockedObject(apiCache).get.mockReturnValue(null);
+      mockedObject(httpClient).getJson.mockResolvedValue({
         primaryContentSections: [
           {
             kind: 'content',
@@ -223,8 +224,8 @@ describe('fetchAppleDocJson', () => {
         },
       };
 
-      (apiCache.get as jest.Mock).mockReturnValue(null);
-      (httpClient.getJson as jest.Mock).mockResolvedValue(betaDoc);
+      mockedObject(apiCache).get.mockReturnValue(null);
+      mockedObject(httpClient).getJson.mockResolvedValue(betaDoc);
 
       const result = await fetchAppleDocJson(mockDocUrl);
       const text = result.content[0].text;
@@ -249,8 +250,8 @@ describe('fetchAppleDocJson', () => {
         },
       };
 
-      (apiCache.get as jest.Mock).mockReturnValue(null);
-      (httpClient.getJson as jest.Mock).mockResolvedValue(availabilityDoc);
+      mockedObject(apiCache).get.mockReturnValue(null);
+      mockedObject(httpClient).getJson.mockResolvedValue(availabilityDoc);
 
       const result = await fetchAppleDocJson(mockDocUrl);
       const text = result.content[0].text;
@@ -288,8 +289,8 @@ describe('fetchAppleDocJson', () => {
         ],
       };
 
-      (apiCache.get as jest.Mock).mockReturnValue(null);
-      (httpClient.getJson as jest.Mock).mockResolvedValue(codeSampleDoc);
+      mockedObject(apiCache).get.mockReturnValue(null);
+      mockedObject(httpClient).getJson.mockResolvedValue(codeSampleDoc);
 
       const result = await fetchAppleDocJson(mockDocUrl);
       const text = result.content[0].text;

@@ -11,7 +11,6 @@
  * 3. handleAsyncOperation wrapped the already-correct MCP response, causing nesting
  */
 
-import { jest } from '@jest/globals';
 
 // Create a mock function first
 const mockFetchAppleDocJson = jest.fn();

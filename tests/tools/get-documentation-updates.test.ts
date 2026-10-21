@@ -1,4 +1,4 @@
-import { describe, it, expect, jest, beforeEach } from '@jest/globals';
+import { describe, it, expect, beforeEach } from '@jest/globals';
 import { handleGetDocumentationUpdates } from '../../src/tools/get-documentation-updates.js';
 import { httpClient } from '../../src/utils/http-client.js';
 import { updatesCache } from '../../src/utils/cache.js';
@@ -265,7 +265,7 @@ describe('get-documentation-updates', () => {
   });
 
   it('should handle errors gracefully', async () => {
-    (httpClient.getJson as jest.Mock).mockRejectedValue(new Error('Network error'));
+    mockedObject(httpClient).getJson.mockRejectedValue(new Error('Network error'));
 
     const result = await handleGetDocumentationUpdates();
 

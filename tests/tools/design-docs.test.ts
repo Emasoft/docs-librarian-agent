@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 import { createHash } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -333,7 +333,7 @@ describe('Apple Design document formatting', () => {
       </main>
     `;
     const cancelBody = jest.fn(async () => undefined);
-    (httpClient.get as jest.Mock)
+    mockedObject(httpClient).get
       .mockResolvedValueOnce(createCancelableRedirectResponse(
         'https://developer.apple.com/design/resources/',
         cancelBody,
@@ -368,7 +368,7 @@ describe('Apple Design document formatting', () => {
   });
 
   it('should reject Apple Design content redirects outside the content allowlist', async () => {
-    (httpClient.get as jest.Mock).mockResolvedValue(
+    mockedObject(httpClient).get.mockResolvedValue(
       createRedirectResponse('https://example.com/design/'),
     );
 
@@ -392,7 +392,7 @@ describe('Apple Design document formatting', () => {
       },
       arrayBuffer,
     } as unknown as Response;
-    (httpClient.get as jest.Mock).mockResolvedValue(oversizedResponse);
+    mockedObject(httpClient).get.mockResolvedValue(oversizedResponse);
 
     await expect(handleGetAppleDesignContent({
       url: 'https://developer.apple.com/design/',
@@ -445,7 +445,7 @@ describe('Apple Design document formatting', () => {
       body: null,
       arrayBuffer,
     } as unknown as Response;
-    (httpClient.get as jest.Mock).mockResolvedValue(oversizedResponse);
+    mockedObject(httpClient).get.mockResolvedValue(oversizedResponse);
 
     await expect(handleGetAppleDesignContent({
       url: 'https://developer.apple.com/design/human-interface-guidelines/layout',
@@ -495,7 +495,7 @@ describe('Apple Design document formatting', () => {
 
 describe('Apple Design search', () => {
   it('should apply platform filters to HIG search results', async () => {
-    (httpClient.get as jest.Mock).mockResolvedValue(createJsonResponse(SAMPLE_HIG_DOCUMENT));
+    mockedObject(httpClient).get.mockResolvedValue(createJsonResponse(SAMPLE_HIG_DOCUMENT));
 
     const result = await handleSearchAppleDesignDocs({
       query: 'Layout',
@@ -643,7 +643,7 @@ describe('Apple Design Resources parser', () => {
 describe('Apple Design downloads and resources', () => {
   it('should download direct images, return image content, and expose BlobResourceContents', async () => {
     const imageBytes = Buffer.from('image-bytes');
-    (httpClient.get as jest.Mock).mockResolvedValue(
+    mockedObject(httpClient).get.mockResolvedValue(
       createResponse(imageBytes, 'image/png'),
     );
 
@@ -681,7 +681,7 @@ describe('Apple Design downloads and resources', () => {
 
   it('should read persisted resource URIs after process-local cache state is cleared', async () => {
     const imageBytes = Buffer.from('persisted-image-bytes');
-    (httpClient.get as jest.Mock).mockResolvedValue(
+    mockedObject(httpClient).get.mockResolvedValue(
       createResponse(imageBytes, 'image/png'),
     );
 
@@ -712,7 +712,7 @@ describe('Apple Design downloads and resources', () => {
 
   it('should avoid inlining large downloaded images', async () => {
     const imageBytes = Buffer.alloc((10 * 1024 * 1024) + 1, 1);
-    (httpClient.get as jest.Mock).mockResolvedValue(
+    mockedObject(httpClient).get.mockResolvedValue(
       createResponse(imageBytes, 'image/png'),
     );
 
@@ -737,7 +737,7 @@ describe('Apple Design downloads and resources', () => {
 
   it('should return resource links for non-image downloads with MIME fallback', async () => {
     const archiveBytes = Buffer.from('zip-bytes');
-    (httpClient.get as jest.Mock).mockResolvedValue(
+    mockedObject(httpClient).get.mockResolvedValue(
       createResponse(archiveBytes, undefined),
     );
 
@@ -767,7 +767,7 @@ describe('Apple Design downloads and resources', () => {
   it('should follow allowed Apple download redirects manually', async () => {
     const archiveBytes = Buffer.from('zip-bytes');
     const cancelBody = jest.fn(async () => undefined);
-    (httpClient.get as jest.Mock)
+    mockedObject(httpClient).get
       .mockResolvedValueOnce(createCancelableRedirectResponse(
         'https://devimages-cdn.apple.com/design/templates.zip',
         cancelBody,
@@ -809,7 +809,7 @@ describe('Apple Design downloads and resources', () => {
   });
 
   it('should reject download redirects outside the Apple allowlist before fetching them', async () => {
-    (httpClient.get as jest.Mock).mockResolvedValue(
+    mockedObject(httpClient).get.mockResolvedValue(
       createRedirectResponse('https://example.com/templates.zip'),
     );
 
@@ -821,7 +821,7 @@ describe('Apple Design downloads and resources', () => {
 
   it('should reject download responses whose final URL is outside the Apple allowlist', async () => {
     const archiveBytes = Buffer.from('zip-bytes');
-    (httpClient.get as jest.Mock).mockResolvedValue(
+    mockedObject(httpClient).get.mockResolvedValue(
       createResponseWithUrl(archiveBytes, 'application/zip', 'https://example.com/templates.zip'),
     );
 
@@ -839,7 +839,7 @@ describe('Apple Design downloads and resources', () => {
 
   it('should reject oversized downloads before reading the body', async () => {
     const archiveBytes = Buffer.from('zip-bytes');
-    (httpClient.get as jest.Mock).mockResolvedValue(
+    mockedObject(httpClient).get.mockResolvedValue(
       createResponse(archiveBytes, 'application/zip', 11),
     );
 
@@ -851,7 +851,7 @@ describe('Apple Design downloads and resources', () => {
 
   it('should reuse duplicate cache hits for the same URL', async () => {
     const archiveBytes = Buffer.from('zip-bytes');
-    (httpClient.get as jest.Mock).mockResolvedValue(
+    mockedObject(httpClient).get.mockResolvedValue(
       createResponse(archiveBytes, 'application/zip'),
     );
 
@@ -875,7 +875,7 @@ describe('Apple Design downloads and resources', () => {
     const responsePromise = new Promise<Response>((resolve) => {
       resolveResponse = resolve;
     });
-    (httpClient.get as jest.Mock).mockReturnValue(responsePromise);
+    mockedObject(httpClient).get.mockReturnValue(responsePromise);
 
     const firstPromise = handleDownloadAppleDesignResource({
       url: 'https://developer.apple.com/design/downloads/templates.zip',
@@ -895,7 +895,7 @@ describe('Apple Design downloads and resources', () => {
 
   it('should enforce smaller maxBytes limits on duplicate cache hits', async () => {
     const archiveBytes = Buffer.from('zip-bytes');
-    (httpClient.get as jest.Mock).mockResolvedValue(
+    mockedObject(httpClient).get.mockResolvedValue(
       createResponse(archiveBytes, 'application/zip'),
     );
 
@@ -914,7 +914,7 @@ describe('Apple Design downloads and resources', () => {
     process.env.APPLE_DOCS_MCP_CACHE_MAX_BYTES = '10';
     const firstArchiveBytes = Buffer.from('123456');
     const secondArchiveBytes = Buffer.from('abcdef');
-    (httpClient.get as jest.Mock)
+    mockedObject(httpClient).get
       .mockResolvedValueOnce(createResponse(firstArchiveBytes, 'application/zip'))
       .mockResolvedValueOnce(createResponse(secondArchiveBytes, 'application/zip'));
 
@@ -930,7 +930,7 @@ describe('Apple Design downloads and resources', () => {
   it('should count existing cache-directory files toward the aggregate cache limit', async () => {
     process.env.APPLE_DOCS_MCP_CACHE_MAX_BYTES = '10';
     await writeFile(path.join(temporaryCacheDirectory ?? '', 'old-download.zip'), '12345678');
-    (httpClient.get as jest.Mock).mockResolvedValue(
+    mockedObject(httpClient).get.mockResolvedValue(
       createResponse(Buffer.from('abc'), 'application/zip'),
     );
 
@@ -941,7 +941,7 @@ describe('Apple Design downloads and resources', () => {
 
   it('should enforce the aggregate cache limit across concurrent downloads', async () => {
     process.env.APPLE_DOCS_MCP_CACHE_MAX_BYTES = '10';
-    (httpClient.get as jest.Mock)
+    mockedObject(httpClient).get
       .mockResolvedValueOnce(createResponse(Buffer.from('123456'), 'application/zip'))
       .mockResolvedValueOnce(createResponse(Buffer.from('abcdef'), 'application/zip'));
 
@@ -979,7 +979,7 @@ describe('Apple Design examples', () => {
   });
 
   it('should reject unknown resource IDs for examples', async () => {
-    (httpClient.get as jest.Mock).mockResolvedValue(
+    mockedObject(httpClient).get.mockResolvedValue(
       createResponse(Buffer.from('<html><body></body></html>'), 'text/html'),
     );
 
@@ -992,7 +992,7 @@ describe('Apple Design examples', () => {
 
   it('should return HIG image references as MCP image content blocks', async () => {
     const imageBytes = Buffer.from('hig-image');
-    (httpClient.get as jest.Mock)
+    mockedObject(httpClient).get
       .mockResolvedValueOnce(createJsonResponse(SAMPLE_HIG_DOCUMENT))
       .mockResolvedValueOnce(createResponse(imageBytes, 'image/png'));
 
@@ -1016,7 +1016,7 @@ describe('Apple Design examples', () => {
 
   it('should return direct Apple CDN images without path extensions', async () => {
     const imageBytes = Buffer.from('cdn-preview-image');
-    (httpClient.get as jest.Mock).mockResolvedValue(
+    mockedObject(httpClient).get.mockResolvedValue(
       createResponse(imageBytes, 'image/png'),
     );
 
@@ -1039,7 +1039,7 @@ describe('Apple Design examples', () => {
   });
 
   it('should reject Apple Design example page redirects outside the content allowlist', async () => {
-    (httpClient.get as jest.Mock).mockResolvedValue(
+    mockedObject(httpClient).get.mockResolvedValue(
       createRedirectResponse('https://example.com/design/example-page'),
     );
 
@@ -1057,7 +1057,7 @@ describe('Apple Design examples', () => {
       </main>
     `;
     const imageBytes = Buffer.from('valid-preview');
-    (httpClient.get as jest.Mock)
+    mockedObject(httpClient).get
       .mockResolvedValueOnce(createResponse(Buffer.from(html), 'text/html'))
       .mockResolvedValueOnce(createResponse(Buffer.from('not-image'), 'text/plain'))
       .mockResolvedValueOnce(createResponse(imageBytes, 'image/png'));
@@ -1101,7 +1101,7 @@ describe('Apple Design examples', () => {
       </main>
     `;
     const imageBytes = Buffer.from('template-one');
-    (httpClient.get as jest.Mock)
+    mockedObject(httpClient).get
       .mockResolvedValueOnce(createResponse(Buffer.from(html), 'text/html'))
       .mockResolvedValueOnce(createResponse(imageBytes, 'image/png'));
 
@@ -1132,7 +1132,7 @@ describe('Apple Design examples', () => {
       </main>
     `;
     const imageBytes = Buffer.from('fresh-preview');
-    (httpClient.get as jest.Mock)
+    mockedObject(httpClient).get
       .mockResolvedValueOnce(createResponse(Buffer.from(html), 'text/html'))
       .mockRejectedValueOnce(new Error('HTTP 404: Not Found'))
       .mockResolvedValueOnce(createResponse(imageBytes, 'image/png'));
@@ -1184,7 +1184,7 @@ describe('Apple Design examples', () => {
         },
       ],
     };
-    (httpClient.get as jest.Mock)
+    mockedObject(httpClient).get
       .mockResolvedValueOnce(createJsonResponse(documentWithTabs))
       .mockResolvedValueOnce(createResponse(imageBytes, 'image/png'));
 
@@ -1208,7 +1208,7 @@ describe('Apple Design examples', () => {
 
   it('should return direct Apple image URLs as MCP image content blocks', async () => {
     const imageBytes = Buffer.from('preview-image');
-    (httpClient.get as jest.Mock).mockResolvedValue(
+    mockedObject(httpClient).get.mockResolvedValue(
       createResponse(imageBytes, 'image/png'),
     );
 
@@ -1236,7 +1236,7 @@ describe('Apple Design examples', () => {
 
   it('should follow allowed Apple image redirects manually', async () => {
     const imageBytes = Buffer.from('preview-image');
-    (httpClient.get as jest.Mock)
+    mockedObject(httpClient).get
       .mockResolvedValueOnce(createRedirectResponse('https://docs-assets.developer.apple.com/design/example.png'))
       .mockResolvedValueOnce(createResponse(imageBytes, 'image/png'));
 
@@ -1275,7 +1275,7 @@ describe('Apple Design examples', () => {
   });
 
   it('should reject direct image examples redirected outside the Apple allowlist before fetching them', async () => {
-    (httpClient.get as jest.Mock).mockResolvedValue(
+    mockedObject(httpClient).get.mockResolvedValue(
       createRedirectResponse('https://example.com/example.png'),
     );
 
@@ -1288,7 +1288,7 @@ describe('Apple Design examples', () => {
 
   it('should reject direct image example responses whose final URL is outside the Apple allowlist', async () => {
     const imageBytes = Buffer.from('preview-image');
-    (httpClient.get as jest.Mock).mockResolvedValue(
+    mockedObject(httpClient).get.mockResolvedValue(
       createResponseWithUrl(imageBytes, 'image/png', 'https://example.com/example.png'),
     );
 
@@ -1315,7 +1315,7 @@ describe('Apple Design examples', () => {
       body: null,
       arrayBuffer,
     } as unknown as Response;
-    (httpClient.get as jest.Mock).mockResolvedValue(oversizedResponse);
+    mockedObject(httpClient).get.mockResolvedValue(oversizedResponse);
 
     await expect(handleGetAppleDesignExamples({
       url: 'https://developer.apple.com/design/images/huge.png',

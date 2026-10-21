@@ -1,6 +1,7 @@
-import { describe, it, expect, jest, beforeEach } from '@jest/globals';
+import { describe, it, expect, beforeEach } from '@jest/globals';
 import { handleToolCall, toolHandlers } from '../../src/tools/handlers.js';
 import * as schemas from '../../src/schemas/index.js';
+import { contentText } from '../helpers/test-helpers.js';
 
 // Mock all tool implementations
 jest.mock('../../src/tools/search-parser.js');
@@ -107,7 +108,7 @@ describe('Tool Handlers', () => {
     it('should throw error for unknown tool', async () => {
       const result = await handleToolCall('unknown_tool', {}, mockServer);
       expect(result.isError).toBe(true);
-      expect(result.content[0].text).toContain('Unknown tool: unknown_tool');
+      expect(contentText(result.content[0])).toContain('Unknown tool: unknown_tool');
     });
 
     it('should handle search_apple_docs tool', async () => {
@@ -272,7 +273,7 @@ describe('Tool Handlers', () => {
 
       const result = await handleToolCall('search_apple_docs', {}, mockServer);
       expect(result.isError).toBe(true);
-      expect(result.content[0].text).toContain('Validation failed: query is required');
+      expect(contentText(result.content[0])).toContain('Validation failed: query is required');
     });
   });
 

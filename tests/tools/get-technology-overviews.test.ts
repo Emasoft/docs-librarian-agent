@@ -1,4 +1,4 @@
-import { describe, it, expect, jest, beforeEach } from '@jest/globals';
+import { describe, it, expect, beforeEach } from '@jest/globals';
 import { handleGetTechnologyOverviews } from '../../src/tools/get-technology-overviews.js';
 import { httpClient } from '../../src/utils/http-client.js';
 import { technologyOverviewsCache } from '../../src/utils/cache.js';
@@ -172,6 +172,7 @@ describe('get-technology-overviews', () => {
     mockWithPlatform.interfaceLanguages.swift[0].children.push({
       path: '/documentation/technologyoverviews/ios-fundamentals',
       title: 'iOS Fundamentals',
+      children: [],
       type: 'article',
     });
 
@@ -255,7 +256,7 @@ describe('get-technology-overviews', () => {
   });
 
   it('should handle errors gracefully', async () => {
-    (httpClient.getJson as jest.Mock).mockRejectedValue(new Error('Network error'));
+    mockedObject(httpClient).getJson.mockRejectedValue(new Error('Network error'));
 
     const result = await handleGetTechnologyOverviews();
 

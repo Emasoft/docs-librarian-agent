@@ -15,9 +15,9 @@
  * System One endpoint (no public-network calls); page fetching is injected.
  */
 
-import { describe, it, expect, jest, beforeEach } from '@jest/globals';
+import { describe, it, expect, beforeEach } from '@jest/globals';
 import { AppError, ErrorType } from '../../../src/types/error.js';
-import type { LiveIndexPage } from '../../../src/tools/cc-docs/live-index.js';
+import type { LiveIndexPage, FetchedDocPage } from '../../../src/tools/cc-docs/live-index.js';
 import { fetchSelectedPages, CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES } from '../../../src/tools/cc-docs/cc-docs-fetch.js';
 
 const makePages = (n: number): LiveIndexPage[] =>
@@ -32,10 +32,10 @@ const makePages = (n: number): LiveIndexPage[] =>
 const PAGE_TEXT = (title: string): string => `# ${title}\n\nBody of ${title}.\n`;
 
 describe('fetchSelectedPages (TRDD-WXJTXCAY increment 4)', () => {
-  let fetchPageMock: jest.Mock;
+  let fetchPageMock: jest.Mock<Promise<FetchedDocPage>, [url: string, options?: { signal?: AbortSignal }]>;
 
   beforeEach(() => {
-    fetchPageMock = jest.fn();
+    fetchPageMock = jest.fn<Promise<FetchedDocPage>, [url: string, options?: { signal?: AbortSignal }]>();
   });
 
   it('fetches ONLY the selected pages: unselected pages are never fetched', async () => {

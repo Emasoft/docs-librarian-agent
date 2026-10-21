@@ -1,4 +1,4 @@
-import { describe, it, expect, jest, beforeEach } from '@jest/globals';
+import { describe, it, expect, beforeEach } from '@jest/globals';
 import { handleListTechnologies } from '../../src/tools/list-technologies.js';
 import { httpClient } from '../../src/utils/http-client.js';
 import { mockedObject } from '../helpers/test-helpers.js';

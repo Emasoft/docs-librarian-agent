@@ -1,4 +1,3 @@
-import { jest } from '@jest/globals';
 
 // Mock the http-client module
 jest.mock('../../src/utils/http-client.js', () => ({

@@ -5,7 +5,6 @@
  * and prevent nested response structure issues.
  */
 
-import { jest } from '@jest/globals';
 
 // Mock wwdc-data-source before importing anything that uses it
 jest.mock('../src/utils/wwdc-data-source.js', () => ({
@@ -20,6 +19,7 @@ jest.mock('../src/utils/wwdc-data-source.js', () => ({
 
 import AppleDeveloperDocsMCPServer from '../src/index.js';
 import { handleDownloadAppleDesignResource } from '../src/tools/design-docs.js';
+import { contentText, toolIsError } from './helpers/test-helpers.js';
 
 // Mock external dependencies
 // The search backend is Apple's internal JSON API (src/tools/apple-search-api.ts),
@@ -223,7 +223,7 @@ describe('Response Format Validation', () => {
       const response = await server.searchAppleDocs('', 'all');
 
       validateResponseFormat(response);
-      expect(response.isError).toBe(true);
+      expect(toolIsError(response)).toBe(true);
       expect(response.content[0].text).toContain('Error:');
     });
   });
@@ -317,7 +317,7 @@ describe('Response Format Validation', () => {
       const response = await server.getAppleDocContent('invalid-url');
 
       validateResponseFormat(response);
-      expect(response.isError).toBe(true);
+      expect(toolIsError(response)).toBe(true);
       expect(response.content[0].text).toContain('Error:');
     });
 
@@ -329,7 +329,7 @@ describe('Response Format Validation', () => {
       const response = await server.searchAppleDocs('SwiftUI', 'all');
 
       validateResponseFormat(response);
-      expect(response.isError).toBe(true);
+      expect(toolIsError(response)).toBe(true);
     });
 
     it('should format Apple Design handler errors without nesting', async () => {
@@ -340,8 +340,8 @@ describe('Response Format Validation', () => {
       const response = await server.downloadAppleDesignResource();
 
       validateResponseFormat(response);
-      expect(response.isError).toBe(true);
-      expect(response.content[0].text).toContain('A resourceId or direct URL is required.');
+      expect(toolIsError(response)).toBe(true);
+      expect(contentText(response.content[0])).toContain('A resourceId or direct URL is required.');
     });
   });
 

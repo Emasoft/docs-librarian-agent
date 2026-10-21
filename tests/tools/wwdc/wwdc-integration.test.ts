@@ -7,6 +7,7 @@ jest.mock('../../../src/utils/http-client');
 jest.mock('../../../src/utils/wwdc-data-source');
 
 import { handleToolCall } from '../../../src/tools/handlers';
+import { contentText } from '../../helpers/test-helpers.js';
 
 
 // Import mocked functions
@@ -16,13 +17,13 @@ import {
   loadYearIndex,
   loadVideoData,
   loadAllVideos,
-} from '../../../src/utils/wwdc-data-source';
+} from '../../../src/utils/wwdc-data-source.js';
 
-const mockLoadGlobalMetadata = loadGlobalMetadata;
-const mockLoadTopicIndex = loadTopicIndex;
-const mockLoadYearIndex = loadYearIndex;
-const mockLoadVideoData = loadVideoData;
-const mockLoadAllVideos = loadAllVideos;
+const mockLoadGlobalMetadata = loadGlobalMetadata as jest.MockedFunction<typeof loadGlobalMetadata>;
+const mockLoadTopicIndex = loadTopicIndex as jest.MockedFunction<typeof loadTopicIndex>;
+const mockLoadYearIndex = loadYearIndex as jest.MockedFunction<typeof loadYearIndex>;
+const mockLoadVideoData = loadVideoData as jest.MockedFunction<typeof loadVideoData>;
+const mockLoadAllVideos = loadAllVideos as jest.MockedFunction<typeof loadAllVideos>;
 
 // Mock server instance
 const mockServer = {
@@ -59,7 +60,7 @@ describe('WWDC Tools Integration', () => {
         videosWithTranscript: 90,
         videosWithResources: 70,
       },
-    } as any);
+    });
 
     mockLoadYearIndex.mockResolvedValue({
       year: '2025',
@@ -78,7 +79,7 @@ describe('WWDC Tools Integration', () => {
           url: 'https://example.com/10001',
         },
       ],
-    } as any);
+    });
 
     mockLoadVideoData.mockResolvedValue({
       id: '10001',
@@ -95,26 +96,36 @@ describe('WWDC Tools Integration', () => {
       codeExamples: [
         {
           language: 'swift',
-          platform: 'iOS',
+          context: 'iOS',
           title: 'Example',
           code: 'print("Hello")',
         },
       ],
       resources: {
-        download: 'https://example.com/download',
+        sampleProject: 'https://example.com/download',
       },
       relatedVideos: [],
       url: 'https://example.com/10001',
-      description: 'Test video description',
       speakers: [],
-    } as any);
+    });
 
     mockLoadTopicIndex.mockResolvedValue({
-      topicId: 'swiftui-ui-frameworks',
-      topicName: 'SwiftUI & UI Frameworks',
-      videoCount: 10,
-      videos: ['videos/2025-10001.json'],
-    } as any);
+      id: 'swiftui-ui-frameworks',
+      name: 'SwiftUI & UI Frameworks',
+      videoCount: 1,
+      years: ['2025'],
+      videos: [{
+        id: '10001',
+        year: '2025',
+        title: 'Test Video',
+        topics: ['SwiftUI'],
+        duration: '20 min',
+        hasCode: true,
+        hasTranscript: true,
+        url: 'https://example.com/10001',
+        dataFile: 'videos/2025-10001.json',
+      }],
+    });
 
     mockLoadAllVideos.mockResolvedValue([
       {
@@ -131,7 +142,7 @@ describe('WWDC Tools Integration', () => {
       const result = await handleToolCall('list_wwdc_videos', {}, mockServer);
 
       expect(result).toHaveProperty('content');
-      expect(result.content[0].text).toContain('WWDC Video List');
+      expect(contentText(result.content[0])).toContain('WWDC Video List');
       expect(mockLoadGlobalMetadata).toHaveBeenCalled();
     });
 
@@ -142,7 +153,7 @@ describe('WWDC Tools Integration', () => {
         mockServer,
       );
 
-      expect(result.content[0].text).toContain('2025');
+      expect(contentText(result.content[0])).toContain('2025');
       expect(mockLoadYearIndex).toHaveBeenCalledWith('2025');
     });
 
@@ -193,7 +204,7 @@ describe('WWDC Tools Integration', () => {
         mockServer,
       );
 
-      expect(result.content[0].text).toContain('Test Video');
+      expect(contentText(result.content[0])).toContain('Test Video');
       expect(mockLoadVideoData).toHaveBeenCalledWith('2025', '10001');
     });
 
@@ -208,7 +219,7 @@ describe('WWDC Tools Integration', () => {
         mockServer,
       );
 
-      expect(result.content[0].text).toContain('transcript');
+      expect(contentText(result.content[0])).toContain('transcript');
     });
   });
 
@@ -243,7 +254,7 @@ describe('WWDC Tools Integration', () => {
         mockServer,
       );
 
-      expect(result.content[0].text).toContain('WWDC Topics');
+      expect(contentText(result.content[0])).toContain('WWDC Topics');
       expect(mockLoadGlobalMetadata).toHaveBeenCalled();
     });
 
@@ -279,8 +290,8 @@ describe('WWDC Tools Integration', () => {
         mockServer,
       );
 
-      expect(result.content[0].text).toContain('2025');
-      expect(result.content[0].text).toContain('2024');
+      expect(contentText(result.content[0])).toContain('2025');
+      expect(contentText(result.content[0])).toContain('2024');
       expect(mockLoadGlobalMetadata).toHaveBeenCalled();
     });
   });
@@ -295,7 +306,7 @@ describe('WWDC Tools Integration', () => {
         mockServer,
       );
 
-      expect(result.content[0].text).toContain('Error');
+      expect(contentText(result.content[0])).toContain('Error');
     });
 
     it('should handle invalid video ID', async () => {
@@ -307,7 +318,7 @@ describe('WWDC Tools Integration', () => {
         mockServer,
       );
 
-      expect(result.content[0].text).toContain('Error');
+      expect(contentText(result.content[0])).toContain('Error');
     });
   });
 });

@@ -27,7 +27,7 @@ import {
   loadTopicIndex,
   loadYearIndex,
   loadVideoData,
-} from '../../../src/utils/wwdc-data-source';
+} from '../../../src/utils/wwdc-data-source.js';
 
 const mockLoadGlobalMetadata = loadGlobalMetadata as jest.MockedFunction<typeof loadGlobalMetadata>;
 const mockLoadTopicIndex = loadTopicIndex as jest.MockedFunction<typeof loadTopicIndex>;
@@ -86,6 +86,7 @@ describe('WWDC Handlers', () => {
       const mockYearIndex = {
         year: '2025',
         videoCount: 1,
+        topics: ['Machine Learning & AI'],
         videos: [{ id: '10188', year: '2025', title: 'Meet the Translation API', topics: ['Machine Learning & AI'], duration: '15 min', hasCode: true, hasTranscript: true, dataFile: 'videos/2025-10188.json', url: 'https://developer.apple.com/videos/play/wwdc2025/10188/' }],
       };
 
@@ -113,6 +114,7 @@ describe('WWDC Handlers', () => {
           hasCode: true,
           hasTranscript: true,
           dataFile: 'videos/2025-10188.json',
+          url: 'https://developer.apple.com/videos/play/wwdc2025/10188/',
         }],
       };
 
@@ -128,10 +130,11 @@ describe('WWDC Handlers', () => {
 
     test('should filter videos by topic', async () => {
       const mockTopicIndex = {
-        topicId: 'machine-learning-ai',
+        id: 'machine-learning-ai',
         name: 'Machine Learning & AI',
         videoCount: 1,
-        videos: [{ id: '10188', year: '2025', dataFile: 'videos/10188.json' }],
+        years: ['2025'],
+        videos: [{ id: '10188', year: '2025', title: 'Meet the Translation API', topics: ['Machine Learning & AI'], duration: '15 min', hasCode: true, hasTranscript: true, url: 'https://developer.apple.com/videos/play/wwdc2025/10188/', dataFile: 'videos/10188.json' }],
       };
 
       mockLoadTopicIndex.mockResolvedValue(mockTopicIndex);
@@ -147,6 +150,7 @@ describe('WWDC Handlers', () => {
       const mockYearIndex = {
         year: '2025',
         videoCount: 2,
+        topics: ['Machine Learning & AI'],
         videos: [
           { id: '10188', year: '2025', title: 'Meet the Translation API', topics: ['Machine Learning & AI'], duration: '15 min', hasCode: true, hasTranscript: true, dataFile: 'videos/2025-10188.json', url: 'https://developer.apple.com/videos/play/wwdc2025/10188/' },
           { id: '10189', year: '2025', title: 'No Code Video', topics: ['Machine Learning & AI'], duration: '20 min', hasCode: false, hasTranscript: true, dataFile: 'videos/2025-10189.json', url: 'https://developer.apple.com/videos/play/wwdc2025/10189/' },
@@ -157,7 +161,7 @@ describe('WWDC Handlers', () => {
       const mockVideoWithoutCode = { ...mockVideo, id: '10189', title: 'No Code Video', hasCode: false };
 
       mockLoadYearIndex.mockResolvedValue(mockYearIndex);
-      mockLoadVideoData.mockImplementation((year: string, videoId: string) => {
+      mockLoadVideoData.mockImplementation((_year: string, videoId: string) => {
         if (videoId === '10188') {
           return Promise.resolve(mockVideoWithCode);
         }
@@ -246,11 +250,12 @@ describe('WWDC Handlers', () => {
           hasCode: true,
           hasTranscript: true,
           dataFile: 'videos/2025-10188.json',
+          url: 'https://developer.apple.com/videos/play/wwdc2025/10188/',
         }],
       });
 
       mockLoadVideoData.mockResolvedValue(mockSearchVideo);
-      mockLoadVideoData.mockImplementation((year: string, videoId: string) => {
+      mockLoadVideoData.mockImplementation((_year: string, videoId: string) => {
         if (videoId === '10188') {
           return Promise.resolve(mockSearchVideo);
         }
@@ -461,7 +466,7 @@ describe('WWDC Handlers', () => {
         ],
       });
 
-      mockLoadVideoData.mockImplementation((year: string, videoId: string) => {
+      mockLoadVideoData.mockImplementation((_year: string, videoId: string) => {
         const video = mockVideosWithCode.find(v => v.id === videoId);
         if (video) {
           return Promise.resolve(video as any);
@@ -498,7 +503,7 @@ describe('WWDC Handlers', () => {
         codeExamples: [],
       }));
 
-      mockLoadVideoData.mockImplementation((year: string, videoId: string) => {
+      mockLoadVideoData.mockImplementation((_year: string, videoId: string) => {
         const video = videosWithoutCode.find(v => v.id === videoId);
         if (video) {
           return Promise.resolve(video as any);
@@ -580,7 +585,7 @@ describe('WWDC Handlers', () => {
         resources: {},
       };
 
-      mockLoadVideoData.mockImplementation((year: string, videoId: string) => {
+      mockLoadVideoData.mockImplementation((_year: string, videoId: string) => {
         if (videoId === '10188') {
           return Promise.resolve(mockTranscriptVideo);
         }
@@ -666,7 +671,7 @@ describe('WWDC Handlers', () => {
     ];
 
     beforeEach(() => {
-      mockLoadVideoData.mockImplementation((year: string, videoId: string) => {
+      mockLoadVideoData.mockImplementation((_year: string, videoId: string) => {
         if (videoId === '10188') {
           return Promise.resolve(mockSourceVideo as any);
         }

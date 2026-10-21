@@ -1,4 +1,3 @@
-import { jest } from '@jest/globals';
 
 /**
  * Mock data for tests
@@ -139,8 +138,34 @@ export const mockData = {
  */
 export function mockedObject<T extends object>(
   target: T,
-): { [K in keyof T]: T[K] extends (...args: infer A) => infer R ? jest.Mock<(...args: A) => R> : T[K] } {
+): { [K in keyof T]: T[K] extends (...args: infer A) => infer R ? jest.MockInstance<R, A> : T[K] } {
   return target as never;
+}
+
+/**
+ * The text of an MCP content block, asserting the block really is a text block.
+ * MCP content is a discriminated union (text | image | audio | resource_link |
+ * resource), so a test that reads the text must first establish that the block
+ * is text. This helper fails loudly when it is not, instead of letting the test
+ * assert against undefined.
+ */
+export function contentText(block: { type: string; text?: string }): string {
+  if (block.type !== 'text' || typeof block.text !== 'string') {
+    throw new Error('expected a text content block, got type: ' + block.type);
+  }
+  return block.text;
+}
+
+/**
+ * Whether an MCP tool result is an error result.
+ *
+ * A tool result is a union: the error arm carries `isError: boolean`, the
+ * success arm carries only `content`. Reading `.isError` off the union
+ * directly is a type error, so narrow on the property's presence — the same
+ * way the SDK's own `CallToolResult` models it (isError is optional there).
+ */
+export function toolIsError(result: { isError?: boolean } | { content: unknown }): boolean {
+  return 'isError' in result && result.isError === true;
 }
 
 /**

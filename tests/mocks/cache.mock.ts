@@ -1,4 +1,3 @@
-import { jest } from '@jest/globals';
 
 // Mock the entire cache module
 jest.mock('../../src/utils/cache.js', () => ({

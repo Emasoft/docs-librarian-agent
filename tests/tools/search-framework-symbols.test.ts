@@ -1,4 +1,3 @@
-import { jest } from '@jest/globals';
 import { searchFrameworkSymbols } from '../../src/tools/search-framework-symbols.js';
 import { mockData, createTestFrameworkIndex, mockedObject } from '../helpers/test-helpers.js';
 
@@ -17,10 +16,10 @@ describe('searchFrameworkSymbols', () => {
   describe('successful searches', () => {
     it('should search for classes in UIKit framework', async () => {
       // Mock cache miss
-      (indexCache.get as jest.Mock).mockReturnValue(null);
+      mockedObject(indexCache).get.mockReturnValue(null);
 
       // Mock HTTP response
-      (httpClient.getJson as jest.Mock).mockResolvedValue(mockData.frameworkIndex);
+      mockedObject(httpClient).getJson.mockResolvedValue(mockData.frameworkIndex);
 
       const result = await searchFrameworkSymbols('uikit', 'class', undefined, 'swift', 10);
 
@@ -34,8 +33,8 @@ describe('searchFrameworkSymbols', () => {
     });
 
     it('should search with wildcard pattern', async () => {
-      (indexCache.get as jest.Mock).mockReturnValue(null);
-      (httpClient.getJson as jest.Mock).mockResolvedValue(mockData.frameworkIndex);
+      mockedObject(indexCache).get.mockReturnValue(null);
+      mockedObject(httpClient).getJson.mockResolvedValue(mockData.frameworkIndex);
 
       const result = await searchFrameworkSymbols('uikit', 'class', '*View', 'swift', 10);
 
@@ -47,8 +46,8 @@ describe('searchFrameworkSymbols', () => {
     });
 
     it('should search all symbol types', async () => {
-      (indexCache.get as jest.Mock).mockReturnValue(null);
-      (httpClient.getJson as jest.Mock).mockResolvedValue(mockData.frameworkIndex);
+      mockedObject(indexCache).get.mockReturnValue(null);
+      mockedObject(httpClient).getJson.mockResolvedValue(mockData.frameworkIndex);
 
       const result = await searchFrameworkSymbols('uikit', 'all', undefined, 'swift', 10);
 
@@ -60,7 +59,7 @@ describe('searchFrameworkSymbols', () => {
 
     it('should use cache when available', async () => {
       const cachedResult = '# Cached Result';
-      (indexCache.get as jest.Mock).mockReturnValue(cachedResult);
+      mockedObject(indexCache).get.mockReturnValue(cachedResult);
 
       const result = await searchFrameworkSymbols('uikit', 'class', undefined, 'swift', 10);
 
@@ -78,8 +77,8 @@ describe('searchFrameworkSymbols', () => {
         children: [],
       }));
 
-      (indexCache.get as jest.Mock).mockReturnValue(null);
-      (httpClient.getJson as jest.Mock).mockResolvedValue(
+      mockedObject(indexCache).get.mockReturnValue(null);
+      mockedObject(httpClient).getJson.mockResolvedValue(
         createTestFrameworkIndex(manyItems),
       );
 
@@ -91,8 +90,8 @@ describe('searchFrameworkSymbols', () => {
     });
 
     it('should support Objective-C language', async () => {
-      (indexCache.get as jest.Mock).mockReturnValue(null);
-      (httpClient.getJson as jest.Mock).mockResolvedValue(mockData.frameworkIndex);
+      mockedObject(indexCache).get.mockReturnValue(null);
+      mockedObject(httpClient).getJson.mockResolvedValue(mockData.frameworkIndex);
 
       const result = await searchFrameworkSymbols('uikit', 'class', undefined, 'occ', 10);
 
@@ -103,8 +102,8 @@ describe('searchFrameworkSymbols', () => {
 
   describe('error cases', () => {
     it('should handle invalid framework gracefully', async () => {
-      (indexCache.get as jest.Mock).mockReturnValue(null);
-      (httpClient.getJson as jest.Mock).mockRejectedValue(new Error('404 Not Found'));
+      mockedObject(indexCache).get.mockReturnValue(null);
+      mockedObject(httpClient).getJson.mockRejectedValue(new Error('404 Not Found'));
 
       const result = await searchFrameworkSymbols('invalidframework', 'class', undefined, 'swift', 10);
 
@@ -112,8 +111,8 @@ describe('searchFrameworkSymbols', () => {
     });
 
     it('should handle empty framework name', async () => {
-      (indexCache.get as jest.Mock).mockReturnValue(null);
-      (httpClient.getJson as jest.Mock).mockRejectedValue(new Error('Invalid URL'));
+      mockedObject(indexCache).get.mockReturnValue(null);
+      mockedObject(httpClient).getJson.mockRejectedValue(new Error('Invalid URL'));
 
       const result = await searchFrameworkSymbols('', 'class', undefined, 'swift', 10);
 
@@ -121,8 +120,8 @@ describe('searchFrameworkSymbols', () => {
     });
 
     it('should handle unsupported language', async () => {
-      (indexCache.get as jest.Mock).mockReturnValue(null);
-      (httpClient.getJson as jest.Mock).mockResolvedValue({
+      mockedObject(indexCache).get.mockReturnValue(null);
+      mockedObject(httpClient).getJson.mockResolvedValue({
         interfaceLanguages: {
           swift: mockData.frameworkIndex.interfaceLanguages.swift,
         },
@@ -135,8 +134,8 @@ describe('searchFrameworkSymbols', () => {
     });
 
     it('should handle no results gracefully', async () => {
-      (indexCache.get as jest.Mock).mockReturnValue(null);
-      (httpClient.getJson as jest.Mock).mockResolvedValue({
+      mockedObject(indexCache).get.mockReturnValue(null);
+      mockedObject(httpClient).getJson.mockResolvedValue({
         interfaceLanguages: {
           swift: [
             {
@@ -157,8 +156,8 @@ describe('searchFrameworkSymbols', () => {
     });
 
     it('should handle network errors', async () => {
-      (indexCache.get as jest.Mock).mockReturnValue(null);
-      (httpClient.getJson as jest.Mock).mockRejectedValue(new Error('Network error'));
+      mockedObject(indexCache).get.mockReturnValue(null);
+      mockedObject(httpClient).getJson.mockRejectedValue(new Error('Network error'));
 
       const result = await searchFrameworkSymbols('uikit', 'class', undefined, 'swift', 10);
 
@@ -168,8 +167,8 @@ describe('searchFrameworkSymbols', () => {
 
   describe('edge cases', () => {
     it('should handle special characters in pattern', async () => {
-      (indexCache.get as jest.Mock).mockReturnValue(null);
-      (httpClient.getJson as jest.Mock).mockResolvedValue(mockData.frameworkIndex);
+      mockedObject(indexCache).get.mockReturnValue(null);
+      mockedObject(httpClient).getJson.mockResolvedValue(mockData.frameworkIndex);
 
       const result = await searchFrameworkSymbols('uikit', 'class', 'UI[View]*', 'swift', 10);
 
@@ -201,8 +200,8 @@ describe('searchFrameworkSymbols', () => {
         },
       ]);
 
-      (indexCache.get as jest.Mock).mockReturnValue(null);
-      (httpClient.getJson as jest.Mock).mockResolvedValue(nestedIndex);
+      mockedObject(indexCache).get.mockReturnValue(null);
+      mockedObject(httpClient).getJson.mockResolvedValue(nestedIndex);
 
       const result = await searchFrameworkSymbols('uikit', 'class', undefined, 'swift', 10);
 
@@ -211,8 +210,8 @@ describe('searchFrameworkSymbols', () => {
     });
 
     it('should handle framework name case variations', async () => {
-      (indexCache.get as jest.Mock).mockReturnValue(null);
-      (httpClient.getJson as jest.Mock).mockResolvedValue(mockData.frameworkIndex);
+      mockedObject(indexCache).get.mockReturnValue(null);
+      mockedObject(httpClient).getJson.mockResolvedValue(mockData.frameworkIndex);
 
       // Test different case variations
       await searchFrameworkSymbols('UIKit', 'class', undefined, 'swift', 1);
@@ -246,8 +245,8 @@ describe('searchFrameworkSymbols', () => {
         },
       ]);
 
-      (indexCache.get as jest.Mock).mockReturnValue(null);
-      (httpClient.getJson as jest.Mock).mockResolvedValue(flaggedIndex);
+      mockedObject(indexCache).get.mockReturnValue(null);
+      mockedObject(httpClient).getJson.mockResolvedValue(flaggedIndex);
 
       const result = await searchFrameworkSymbols('uikit', 'class', undefined, 'swift', 10);
 
