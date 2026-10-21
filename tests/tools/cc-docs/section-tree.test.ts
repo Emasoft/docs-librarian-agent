@@ -12,7 +12,15 @@
  *   (leading indentation included) and ends at the END of the body.
  */
 
-import { buildSectionTree } from '../../../src/tools/cc-docs/section-tree.js';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+
+import { deriveSectionIds } from '../../../src/tools/cc-docs/section-id.js';
+import {
+  buildSectionTree,
+  type SectionTreeDiagnostics,
+  type SectionUnit,
+} from '../../../src/tools/cc-docs/section-tree.js';
 
 describe('TRDD-WXJTXCAY increment 5 slice 2 — section tree', () => {
   it('treats an H2 with no H3 children as one whole leaf unit', () => {
@@ -554,5 +562,403 @@ describe('TRDD-WXJTXCAY increment 5 slice 2 — section tree', () => {
     expect(units).toHaveLength(1);
     expect(units[0].headingPath).toEqual(['Guide']);
     expect(units[0].body).toContain('Body of h4.');
+  });
+});
+
+
+/** Fresh diagnostics object pre-filled with the sentinel -1: a stub that writes nothing fails every `toBe(0)` honestly. */
+function freshDiagnostics(): SectionTreeDiagnostics {
+  return {
+    rawHeadings: -1,
+    anchors: -1,
+    unclosedHtmlBlocks: -1,
+    unclosedRawHeadings: -1,
+    headingLinesInsideBlocks: -1,
+  };
+}
+
+const paths = (units: SectionUnit[]): string[][] => units.map((unit) => unit.headingPath);
+const rangeText = (text: string, unit: SectionUnit): string =>
+  text.slice(unit.byteRange.start, unit.byteRange.end);
+
+describe('TRDD-WXJTXCAY increment 5b — block atomicity, raw headings, anchors', () => {
+  // ---- Block atomicity ----------------------------------------------------
+  it.each([
+    ['script', '<script>', '</script>'],
+    ['pre', '<pre>', '</pre>'],
+    ['style', '<style>', '</style>'],
+  ])('[NEW] test 1: a type-1 <%s> element is atomic', (_name, open, close) => {
+    const text = ['## Intro', '', 'Intro text.', '', open, '## Fake', '### Fake', 'var a;', close, '', '## Next', '', 'Next text.'].join('\n');
+    const diag = freshDiagnostics();
+    const units = buildSectionTree(text, diag);
+    expect(units).toHaveLength(2);
+    expect(paths(units)).toEqual([['Intro'], ['Next']]);
+    expect(rangeText(text, units[0])).toContain(close);
+    expect(rangeText(text, units[0])).toContain('## Fake');
+    expect(diag.headingLinesInsideBlocks).toBe(2);
+    expect(diag.unclosedHtmlBlocks).toBe(0);
+  });
+
+  it('[NEW] test 2: a multi-line HTML comment is atomic', () => {
+    const text = ['## Intro', '', '<!--', '## Fake', '-->', '', '## Next', '', 'x'].join('\n');
+    const diag = freshDiagnostics();
+    const units = buildSectionTree(text, diag);
+    expect(paths(units)).toEqual([['Intro'], ['Next']]);
+    expect(rangeText(text, units[0])).toContain('-->');
+    expect(diag.headingLinesInsideBlocks).toBe(1);
+  });
+
+  it.each([
+    ['processing instruction', '<?php', '?>'],
+    ['CDATA', '<![CDATA[', ']]>'],
+  ])('[NEW] test 3: a %s block is atomic', (_name, open, close) => {
+    const text = ['## Intro', '', open, '## Fake', close, '', '## Next', '', 'x'].join('\n');
+    const diag = freshDiagnostics();
+    const units = buildSectionTree(text, diag);
+    expect(paths(units)).toEqual([['Intro'], ['Next']]);
+    expect(rangeText(text, units[0])).toContain(close);
+    expect(diag.headingLinesInsideBlocks).toBe(1);
+  });
+
+  it('[NEW] test 3b: a <!DOCTYPE html> one-liner moves no unclosed counter and a following heading splits (NEW, not GUARD, because the -1 sentinel makes the counter assertion red before)', () => {
+    const text = ['## Intro', '', '<!DOCTYPE html>', '', '## H', '', 'x'].join('\n');
+    const diag = freshDiagnostics();
+    const units = buildSectionTree(text, diag);
+    expect(paths(units)).toEqual([['Intro'], ['H']]);
+    expect(diag.unclosedHtmlBlocks).toBe(0);
+  });
+
+  it('[NEW] test 4: a balanced <details> with blank lines, headings and a nested <details> is atomic', () => {
+    const text = [
+      '## Intro', '', 'Lead.', '', '<details>', '<summary>x</summary>', '', '## Fake', '',
+      '<details>', 'inner', '</details>', '', '### Fake3', '', 'after inner', '</details>', '', '## Next', '', 'n',
+    ].join('\n');
+    const diag = freshDiagnostics();
+    const units = buildSectionTree(text, diag);
+    expect(paths(units)).toEqual([['Intro'], ['Next']]);
+    expect(rangeText(text, units[0])).toContain('after inner');
+    expect(diag.headingLinesInsideBlocks).toBe(2);
+    expect(diag.unclosedHtmlBlocks).toBe(0);
+  });
+
+  it('[NEW] test 5: an MDX component is atomic', () => {
+    const text = ['## Intro', '', '<Note>', '## Fake', '</Note>', '', '## Next', '', 'n'].join('\n');
+    const units = buildSectionTree(text);
+    expect(paths(units)).toEqual([['Intro'], ['Next']]);
+    expect(rangeText(text, units[0])).toContain('</Note>');
+  });
+
+  it('[NEW] test 6: a one-line block and a void element do not set the unclosed counter', () => {
+    const text = ['## A', '', '<div>x</div>', '', '<br>', '<img src="a.png">', '', '## B', '', 'b'].join('\n');
+    const diag = freshDiagnostics();
+    const units = buildSectionTree(text, diag);
+    expect(paths(units)).toEqual([['A'], ['B']]);
+    expect(diag.unclosedHtmlBlocks).toBe(0);
+  });
+
+  it('[NEW] test 7: an unclosed <details> is only its opener line and a following heading still splits', () => {
+    const text = ['## Intro', '', '<details>', 'text', '', '## Next', '', 'n'].join('\n');
+    const diag = freshDiagnostics();
+    const units = buildSectionTree(text, diag);
+    expect(paths(units)).toEqual([['Intro'], ['Next']]);
+    expect(diag.unclosedHtmlBlocks).toBe(1);
+  });
+
+  it('[NEW] test 8: a heading-shaped line inside a block does not give its H2 an H3 child, and is counted', () => {
+    const text = ['## Intro', '', 'Lead.', '', '<div>', '### Fake', '</div>', '', 'tail'].join('\n');
+    const diag = freshDiagnostics();
+    const units = buildSectionTree(text, diag);
+    expect(units).toHaveLength(1);
+    expect(units[0].headingPath).toEqual(['Intro']);
+    expect(units[0].body).toContain('tail');
+    expect(diag.headingLinesInsideBlocks).toBe(1);
+  });
+
+  it('[NEW] test 8b: a heading-shaped line inside a FENCE that is itself inside a block is never counted', () => {
+    const text = ['## Intro', '', '<div>', '## Inside', '', '```sh', '## x', '```', '</div>', '', '## Next', '', 'n'].join('\n');
+    const diag = freshDiagnostics();
+    const units = buildSectionTree(text, diag);
+    expect(paths(units)).toEqual([['Intro'], ['Next']]);
+    expect(diag.headingLinesInsideBlocks).toBe(1);
+  });
+
+  it('[GUARD] test 9: a mermaid fence containing heading-shaped lines does not split', () => {
+    const text = ['## Intro', '', '```mermaid', '## x', '### y', '```', '', '## Next', '', 'n'].join('\n');
+    expect(paths(buildSectionTree(text))).toEqual([['Intro'], ['Next']]);
+  });
+
+  it('[GUARD] test 10 (M15): a block opened at indent 4+ is not a block', () => {
+    const text = ['## Intro', '', '    <details>', '', '## Real', '', '    </details>', '', 'tail'].join('\n');
+    expect(paths(buildSectionTree(text))).toEqual([['Intro'], ['Real']]);
+  });
+
+  // ---- Raw headings -------------------------------------------------------
+  it('[NEW] test 11: single-line <h2> and <h3> are headings', () => {
+    const text = ['<h2>Title</h2>', '', 'lead', '', '<h3>Sub</h3>', '', 'sub body'].join('\n');
+    const diag = freshDiagnostics();
+    const units = buildSectionTree(text, diag);
+    expect(paths(units)).toEqual([['Title'], ['Title', 'Sub']]);
+    expect(units.map((unit) => unit.level)).toEqual([2, 3]);
+    expect(rangeText(text, units[0]).startsWith('<h2>')).toBe(true);
+    expect(units[1].body).toContain('sub body');
+    expect(diag.rawHeadings).toBe(2);
+  });
+
+  it('[NEW] test 12: a multi-line <h2> has its text normalised', () => {
+    const text = ['<h2>', '  Hello <code>x</code>', '  world', '</h2> trailing', 'Body here'].join('\n');
+    const units = buildSectionTree(text);
+    expect(units).toHaveLength(1);
+    expect(units[0].headingPath).toEqual(['Hello x world']);
+    expect(units[0].body.trim()).toBe('Body here');
+    expect(units[0].body).not.toContain('trailing');
+  });
+
+  it('[NEW] test 13: a multi-line <h2> and the equivalent single-line one give the same sectionId', () => {
+    const multi = buildSectionTree(['<h2>', '  Hello <code>x</code>', '  world', '</h2>', 'b'].join('\n'));
+    const single = buildSectionTree('<h2>Hello <code>x</code> world</h2>\nb');
+    expect(multi).toHaveLength(1);
+    expect(single).toHaveLength(1);
+    expect(deriveSectionIds('p.md', multi)).toEqual(deriveSectionIds('p.md', single));
+    expect(multi[0].headingPath).toEqual(single[0].headingPath);
+  });
+
+  it('[NEW] test 14: an unclosed <h2> is not a heading and is not a block', () => {
+    const text = ['## Intro', '', '<h2>Open', '', 'still content'].join('\n');
+    const diag = freshDiagnostics();
+    const units = buildSectionTree(text, diag);
+    expect(units).toHaveLength(1);
+    expect(units[0].body).toContain('<h2>Open');
+    expect(diag.unclosedRawHeadings).toBe(1);
+    expect(diag.unclosedHtmlBlocks).toBe(0);
+  });
+
+  it('[GUARD] test 15 (M16): <h4> stays inside its H3 and <h1> is not a boundary', () => {
+    const text = ['## A', '', '### B', '', '<h4>x</h4>', '', '<h4>', 'multi', '</h4>', '', '<h1>t</h1>', '', 'tail'].join('\n');
+    const units = buildSectionTree(text);
+    expect(paths(units)).toEqual([['A', 'B']]);
+    expect(units[0].body).toContain('tail');
+  });
+
+  it('[NEW] test 16: raw and ATX headings nest across kinds; raw headings in a fence or block are not headings', () => {
+    const rawUnder = buildSectionTree(['## A', '', 'lead', '', '<h3>Sub</h3>', '', 'b'].join('\n'));
+    expect(paths(rawUnder)).toEqual([['A'], ['A', 'Sub']]);
+    const atxUnder = buildSectionTree(['<h2>A</h2>', '', 'lead', '', '### Sub', '', 'b'].join('\n'));
+    expect(paths(atxUnder)).toEqual([['A'], ['A', 'Sub']]);
+    const diag = freshDiagnostics();
+    const text = ['## A', '', '```', '<h2>X</h2>', '```', '', '<div>', '<h2>Y</h2>', '</div>', '', 'tail'].join('\n');
+    const units = buildSectionTree(text, diag);
+    expect(paths(units)).toEqual([['A']]);
+    expect(diag.rawHeadings).toBe(0);
+    expect(diag.headingLinesInsideBlocks).toBe(1);
+  });
+
+  it('[GUARD] test 17 (M17): <h20> and <h2x> are not headings', () => {
+    // <h2x>t</h2> is the shape that discriminates M17: a lax follow-character check would accept <h2x> and pair it with </h2>.
+    const text = ['## A', '', '<h2x>t</h2>', '', '<h20>u</h20>', '', 'tail'].join('\n');
+    expect(paths(buildSectionTree(text))).toEqual([['A']]);
+  });
+
+  it('[NEW] test 17b: <H2> is a heading (case-insensitive)', () => {
+    const units = buildSectionTree(['<H2>Title</H2>', 'b'].join('\n'));
+    expect(paths(units)).toEqual([['Title']]);
+  });
+
+  // ---- Anchors ------------------------------------------------------------
+  it('[NEW] test 18: an anchor directly above an ATX heading travels with it', () => {
+    const text = ['## A', '', 'body a', '', '<a id="x">', '## B', '', 'body b'].join('\n');
+    const diag = freshDiagnostics();
+    const units = buildSectionTree(text, diag);
+    expect(paths(units)).toEqual([['A'], ['B']]);
+    expect(units[1].anchor).toBe('x');
+    expect(text.slice(units[1].byteRange.start).startsWith('<a id="x">')).toBe(true);
+    expect(units[0].byteRange.end).toBe(units[1].byteRange.start);
+    expect(units[0].body).not.toContain('id="x"');
+    expect(diag.anchors).toBe(1);
+  });
+
+  it('[NEW] test 19: an anchor separated from the heading by blank lines is captured', () => {
+    const text = ['## A', '', 'body a', '', '<a id="x">', '', '', '## B', '', 'body b'].join('\n');
+    const units = buildSectionTree(text);
+    expect(units[1].anchor).toBe('x');
+    expect(text.slice(units[1].byteRange.start).startsWith('<a id="x">')).toBe(true);
+    expect(units[0].byteRange.end).toBe(units[1].byteRange.start);
+  });
+
+  it.each([
+    ['name attribute', '<a name="x">'],
+    ['single quotes', "<a id='x'>"],
+    ['one-line with closer', '<a id="x"></a>'],
+    ['other attributes', '<a class="c" id="x" href="#">'],
+  ])('[NEW] test 20: the anchor form %s is captured', (_name, anchor) => {
+    const text = ['## A', '', 'body a', '', anchor, '## B', '', 'body b'].join('\n');
+    expect(buildSectionTree(text)[1].anchor).toBe('x');
+  });
+
+  it('[NEW] test 20b: a </a> alone on the next line keeps the pending anchor', () => {
+    const text = ['## A', '', 'body a', '', '<a id="x">', '</a>', '## B', '', 'body b'].join('\n');
+    const units = buildSectionTree(text);
+    expect(units[1].anchor).toBe('x');
+    expect(text.slice(units[1].byteRange.start).startsWith('<a id="x">')).toBe(true);
+  });
+
+  it('[NEW] test 21: an anchor above a raw heading is captured', () => {
+    const text = ['## A', '', 'body a', '', '<a id="x">', '<h2>B</h2>', 'body b'].join('\n');
+    const units = buildSectionTree(text);
+    expect(paths(units)).toEqual([['A'], ['B']]);
+    expect(units[1].anchor).toBe('x');
+    expect(units[0].byteRange.end).toBe(units[1].byteRange.start);
+  });
+
+  it('[NEW] test 22: an anchor followed by a text line before the heading is not captured', () => {
+    const text = ['## A', '', '<a id="x">', 'a text line', '', '## B', '', 'body b'].join('\n');
+    const diag = freshDiagnostics();
+    const units = buildSectionTree(text, diag);
+    expect(units[1].anchor).toBeUndefined();
+    expect(diag.anchors).toBe(0);
+    expect(units[0].body).toContain('<a id="x">');
+  });
+
+  it('[NEW] test 22b: an anchor at EOF with no heading after it stays content', () => {
+    const text = ['## A', '', 'body', '', '<a id="x">', ''].join('\n');
+    const diag = freshDiagnostics();
+    const units = buildSectionTree(text, diag);
+    expect(units).toHaveLength(1);
+    expect(units[0].anchor).toBeUndefined();
+    expect(diag.anchors).toBe(0);
+    expect(units[0].body).toContain('<a id="x">');
+  });
+
+  it('[GUARD] test 23 (M18): an anchored unit has the same sectionId as the same unit without the anchor', () => {
+    const plain = buildSectionTree(['## A', '', 'a', '', '## B', 'b'].join('\n'));
+    const anchored = buildSectionTree(['## A', '', 'a', '', '<a id="zzz">', '## B', 'b'].join('\n'));
+    expect(deriveSectionIds('p.md', anchored)).toEqual(deriveSectionIds('p.md', plain));
+  });
+
+  it('[NEW] test 24: an anchor before a heading keeps range adjacency when the lead is empty', () => {
+    const promoted = ['## A', '', '<a id="x">', '### B', '', 'body'].join('\n');
+    const units = buildSectionTree(promoted);
+    expect(paths(units)).toEqual([['A', 'B']]);
+    expect(units[0].anchor).toBe('x');
+    expect(units[0].byteRange.start).toBe(promoted.indexOf('<a id'));
+    const adjacent = ['## A', '', '<a id="y">', '## B', 'body'].join('\n');
+    const two = buildSectionTree(adjacent);
+    expect(two[0].byteRange.start).toBe(0);
+    expect(two[0].byteRange.end).toBe(two[1].byteRange.start);
+    expect(two[0].byteRange.end).toBeGreaterThan(two[0].byteRange.start);
+  });
+
+  // ---- Diagnostics --------------------------------------------------------
+  it('[NEW] test 25: the diagnostics object is reset on every call', () => {
+    const diag = freshDiagnostics();
+    buildSectionTree(['<h2>A</h2>', '<a id="x">', '## B', '<details>', 'x'].join('\n'), diag);
+    expect(diag.rawHeadings).toBe(1);
+    buildSectionTree('## plain\nbody', diag);
+    expect(diag).toEqual({ rawHeadings: 0, anchors: 0, unclosedHtmlBlocks: 0, unclosedRawHeadings: 0, headingLinesInsideBlocks: 0 });
+  });
+
+  it('[NEW] test 27: an anchor before an H3 with no enclosing H2 is discarded', () => {
+    const text = ['<a id="z">', '### Lonely', '', 'body', '', '## Real', '', 'r'].join('\n');
+    const diag = freshDiagnostics();
+    const units = buildSectionTree(text, diag);
+    expect(paths(units)).toEqual([['Real']]);
+    expect(units[0].anchor).toBeUndefined();
+    expect(diag.anchors).toBe(0);
+    expect(units[0].byteRange.start).toBe(text.indexOf('## Real'));
+  });
+
+  // ---- Block-closer and tag-extent rules ----------------------------------
+  it('[NEW] test 28: an unclosed <details> does not take a closer from a later fence', () => {
+    const text = ['## Intro', '', '<details>', '', '## Real', '', 'text', '', '```html', '</details>', '```'].join('\n');
+    const diag = freshDiagnostics();
+    const units = buildSectionTree(text, diag);
+    expect(paths(units)).toEqual([['Intro'], ['Real']]);
+    expect(diag.unclosedHtmlBlocks).toBe(1);
+  });
+
+  it.each([['<https://x>'], ['<user@x.com>'], ['<- back'], ['< 5']])('[NEW] test 29: the line %s opens no block', (line) => {
+    const text = ['## A', '', line, '', '## H', '', 'h'].join('\n');
+    const diag = freshDiagnostics();
+    const units = buildSectionTree(text, diag);
+    expect(paths(units)).toEqual([['A'], ['H']]);
+    expect(diag.unclosedHtmlBlocks).toBe(0);
+  });
+
+  it('[NEW] test 30: a multi-line self-closing JSX tag is one block with no unclosed counter', () => {
+    const text = ['## A', '', '<Image', '  src="a"', '/>', '', '## B', '', 'b'].join('\n');
+    const diag = freshDiagnostics();
+    const units = buildSectionTree(text, diag);
+    expect(paths(units)).toEqual([['A'], ['B']]);
+    expect(rangeText(text, units[0])).toContain('/>');
+    expect(diag.unclosedHtmlBlocks).toBe(0);
+  });
+
+  it('[NEW] test 31: a single-line <video ... /> moves no counter', () => {
+    const text = ['## A', '', '<video src="x" controls />', '', '## B', '', 'b'].join('\n');
+    const diag = freshDiagnostics();
+    const units = buildSectionTree(text, diag);
+    expect(paths(units)).toEqual([['A'], ['B']]);
+    expect(diag.unclosedHtmlBlocks).toBe(0);
+  });
+
+  it('[NEW] test 32: a ">" inside a brace attribute does not end the opening tag early', () => {
+    const text = ['## A', '', '<Foo cond={a > b}>', '## Fake', '</Foo>', '', '## B', '', 'b'].join('\n');
+    const diag = freshDiagnostics();
+    const units = buildSectionTree(text, diag);
+    expect(paths(units)).toEqual([['A'], ['B']]);
+    expect(rangeText(text, units[0])).toContain('## Fake');
+    expect(diag.headingLinesInsideBlocks).toBe(1);
+  });
+
+  it('[NEW] test 33: the real-corpus fixture splits where it should and cuts no block', () => {
+    const text = fs.readFileSync(path.join(__dirname, '../../fixtures/cc-docs-5b-blocks.md'), 'utf8');
+    const diag = freshDiagnostics();
+    const units = buildSectionTree(text, diag);
+    expect(paths(units)).toEqual([['Streaming sessions'], ['Streaming sessions', 'Basic session'], ['Availability']]);
+    // (a) the <details> stays in ONE unit, and the synthetic heading inside it does not split
+    const first = rangeText(text, units[0]);
+    expect(first).toContain('<summary>');
+    expect(first).toContain('## Synthetic heading inside details');
+    expect(first).toContain('</details>');
+    // (b) ### Basic session splits as its own heading
+    expect(text.slice(units[1].byteRange.start)).toMatch(/^### Basic session/);
+    // (c) the whole table lies within one unit
+    const last = rangeText(text, units[2]);
+    expect(last).toContain('<table>');
+    expect(last).toContain('</table>');
+    // (d) the <video ... /> line and (e) the harmless one-line <sup> paragraph move no counter
+    expect(last).toContain('<video ');
+    expect(last).toContain('<sup>1</sup>');
+    expect(diag.unclosedHtmlBlocks).toBe(0);
+    expect(diag.unclosedRawHeadings).toBe(0);
+    expect(diag.headingLinesInsideBlocks).toBe(1);
+  });
+
+  it('[NEW] test 34: an unterminated quote in an opening tag does not cross a blank line and swallow a heading', () => {
+    // The trailing </Foo> is what makes M14 discriminating: without the bound the
+    // extent would end at "don't > go" and the closer would swallow ## Real.
+    const text = ['## A', '', "<Foo bar='x", 'prose line', '', '## Real', '', "don't > go", '</Foo>'].join('\n');
+    const diag = freshDiagnostics();
+    const units = buildSectionTree(text, diag);
+    expect(paths(units)).toEqual([['A'], ['Real']]);
+    expect(diag.unclosedHtmlBlocks).toBe(1);
+  });
+
+  it.each([
+    ['prose line', 'prose'],
+    ['blank line', ''],
+  ])('[NEW] test 35: an unclosed <h2> does not pair with a far </h2> (%s first)', (_name, first) => {
+    const text = ['## A', '', '<h2>Broken', first, '## Real', 'prose', '</h2>'].join('\n');
+    const diag = freshDiagnostics();
+    const units = buildSectionTree(text, diag);
+    expect(paths(units)).toEqual([['A'], ['Real']]);
+    expect(diag.unclosedRawHeadings).toBe(1);
+  });
+
+  it('[NEW] test 34b: the same with NO blank line: the extent scan also stops at a heading-shaped line', () => {
+    const text = ['## A', '', "<Foo bar='x", 'prose line', '## Real', "don't > go", '</Foo>'].join('\n');
+    const diag = freshDiagnostics();
+    const units = buildSectionTree(text, diag);
+    expect(paths(units)).toEqual([['A'], ['Real']]);
+    expect(diag.unclosedHtmlBlocks).toBe(1);
   });
 });
