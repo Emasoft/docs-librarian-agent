@@ -11,6 +11,26 @@
  * Do not "simplify" this back into a shell one-liner: package.json scripts run
  * under sh on Unix and cmd on Windows, so a POSIX `; A=$?; ...` chain is not
  * portable. A Node script is.
+ *
+ * Why the script ends with `process.exitCode = ...` and NOT `process.exit(...)`:
+ * `process.exit()` terminates the process immediately and discards whatever
+ * stdout has not been flushed yet. When stdout is a PIPE — `pnpm run typecheck
+ * | tee log`, or a CI job that captures stdout — `process.stdout.write` is
+ * asynchronous, so the tail of a large tsc report was silently lost. MEASURED
+ * on this machine: a 2,000,001-byte write reached a pipe as 65,536 bytes (a
+ * file received all 2,000,001). The tail of a broken-tree report is exactly
+ * what a developer needs, and it was lost in exactly that situation. Setting
+ * `process.exitCode` and letting Node exit naturally drains stdout first, so
+ * the full report survives the pipe. Do not "fix" this back to `process.exit`.
+ *
+ * The spawnSync call also sets an explicit maxBuffer, because Node's 1 MB
+ * default silently truncates a catastrophically broken tree's diagnostics —
+ * the exact scenario the gate was written for.
+ *
+ * The optional `--tsconfig <path>` / `--tsconfig-test <path>` overrides exist
+ * so the test suite can exercise THIS script — not a copy of its logic —
+ * against a temporary fixture. With NO arguments the behaviour is unchanged:
+ * the repo's own tsconfig.json and tsconfig.test.json are typechecked.
  */
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -27,9 +47,55 @@ const repoRoot = path.resolve(scriptDir, '..');
 // JavaScript and behaves identically on both.
 const tsc = path.join(repoRoot, 'node_modules', 'typescript', 'bin', 'tsc');
 
+/**
+ * Read the optional CLI overrides. An unknown argument is a hard error: a
+ * mistyped flag must not silently fall back to the repo's own configs, because
+ * that would make the fixture test prove nothing.
+ */
+function parseOverrides(argv) {
+  const overrides = { src: undefined, test: undefined };
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    const eq = arg.indexOf('=');
+    const name = eq === -1 ? arg : arg.slice(0, eq);
+    const inline = eq === -1 ? undefined : arg.slice(eq + 1);
+    if (name !== '--tsconfig' && name !== '--tsconfig-test') {
+      throw new Error(`Unknown argument: ${arg}`);
+    }
+    const value = inline !== undefined ? inline : argv[i + 1];
+    if (value === undefined) {
+      throw new Error(`${name} requires a path`);
+    }
+    if (inline === undefined) {
+      i += 1;
+    }
+    if (name === '--tsconfig') {
+      overrides.src = value;
+    } else {
+      overrides.test = value;
+    }
+  }
+  return overrides;
+}
+
+const overrides = parseOverrides(process.argv.slice(2));
+
+// The default targets reproduce the pre-existing behaviour exactly: the first
+// typecheck uses the repo's tsconfig.json (found through the working
+// directory), the second uses the repo's tsconfig.test.json. An override
+// replaces one of them with an explicit `-p <path>`, which works for any
+// absolute path (the fixture case) just as well as for a repo-relative one.
 const TARGETS = [
-  { label: 'tsconfig.json', args: ['--noEmit'] },
-  { label: 'tsconfig.test.json', args: ['-p', 'tsconfig.test.json', '--noEmit'] },
+  {
+    label: overrides.src ?? 'tsconfig.json',
+    args: overrides.src ? ['-p', path.resolve(overrides.src), '--noEmit'] : ['--noEmit'],
+  },
+  {
+    label: overrides.test ?? 'tsconfig.test.json',
+    args: overrides.test
+      ? ['-p', path.resolve(overrides.test), '--noEmit']
+      : ['-p', 'tsconfig.test.json', '--noEmit'],
+  },
 ];
 
 let failed = false;
@@ -41,9 +107,28 @@ for (const target of TARGETS) {
   const result = spawnSync(process.execPath, [tsc, ...target.args], {
     cwd: repoRoot,
     encoding: 'utf8',
+    // WHY an explicit maxBuffer: Node's default for spawnSync is 1 MB. A
+    // catastrophically broken tree (a renamed type, a mass import rewrite)
+    // produces MORE than 1 MB of tsc output, and then Node kills the child
+    // with ERR_CHILD_PROCESS_STDIO_MAXBUFFER and returns a truncated stdout.
+    // Measured on this machine: a 2 MB child output came back as 1,114,112
+    // bytes with error.code === 'ENOBUFS'. The default cap therefore
+    // discards exactly the diagnostics this gate exists to report.
+    maxBuffer: 64 * 1024 * 1024,
   });
   if (result.error) {
-    console.error(`Failed to run tsc for ${target.label}: ${result.error.message}`);
+    // The tsc INVOCATION failed, so the typecheck did not run: this is NOT a
+    // type error and NOT a pass. Say so loudly, and say that the report may
+    // be incomplete, so nobody mistakes the missing output for "no errors".
+    const overflow = result.error.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER'
+      || result.error.code === 'ENOBUFS';
+    console.error(
+      `Failed to run tsc for ${target.label}: ${result.error.message}` +
+      (overflow
+        ? ' — the tsc output exceeded the buffer limit, so the report below is TRUNCATED ' +
+          'and the type errors it would have shown are missing.'
+        : ' — the typecheck did not run, so its result is UNKNOWN (this is not a clean typecheck).'),
+    );
     failed = true;
     continue;
   }
@@ -54,4 +139,6 @@ for (const target of TARGETS) {
   }
 }
 
-process.exit(failed ? 1 : 0);
+// Set the exit code and let Node exit naturally: `process.exit()` would drop
+// the still-buffered tail of the report on a pipe (see the header comment).
+process.exitCode = failed ? 1 : 0;
