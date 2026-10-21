@@ -29,7 +29,7 @@ mega-linter.log
 reports/
 reports_dev/
 .janitor/
-.trashcan/
+/.trashcan/*
 # dev folders, never published (docs_dev, scripts_dev, tests_dev, samples_dev, ...)
 *_dev/
 # npm/bun lockfiles: a lockfile at the plugin root makes Claude Code run npm ci (all devDependencies) on users' machines; this repo uses pnpm
@@ -39,3 +39,5 @@ bun.lock
 bun.lockb
 # build-bundle.mjs writes <outfile>.tmp then renames it; a crashed build can leave the .tmp behind
 servers/**/*.tmp
+!/.trashcan/.gitkeep
+!/.trashcan/README.txt
