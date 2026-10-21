@@ -99,6 +99,10 @@
  *   region are ignored, so an unclosed `<details>` cannot take the `</details>`
  *   of a later fenced example and swallow the headings between. This replaces
  *   the former known limit (a fence inside a block containing the tag name);
+ * - inline code spans are masked (per line, length-preserving) before
+ *   balanced-tag counting, so prose that names `<name>` or `</name>` in
+ *   backticks neither opens nor closes the block; multi-line code spans are
+ *   not masked;
  * - FAIL-SAFE: a block with no terminator before EOF is ONLY its opener line
  *   (`unclosedHtmlBlocks` counts it) and scanning resumes on the next line;
  *   it never swallows the page;
@@ -118,8 +122,8 @@
  * Text after the closing tag on the same line belongs to the body.
  * ATX heading text is NOT tag-stripped while raw heading text is, so
  * `## A <code>x</code>` and `<h2>A <code>x</code></h2>` yield different
- * sectionIds; aligning them would change existing ATX ids and is deliberately
- * out of scope.
+ * sectionIds; aligning them is out of scope for 5b; no consumer stores or cites
+ * sectionIds yet, so it must be revisited in inc 9, before ids are cited.
  * `<h1>` and `<h4>`-`<h6>` are ordinary blocks, never boundaries.
  *
  * ANCHORS: an `<a id="X">` / `<a name="X">` alone on a line (single-line

@@ -709,8 +709,7 @@ describe('TRDD-WXJTXCAY increment 5b — block atomicity, raw headings, anchors'
     const units = buildSectionTree(text);
     expect(units).toHaveLength(1);
     expect(units[0].headingPath).toEqual(['Hello x world']);
-    expect(units[0].body).toContain('Body here');
-    expect(units[0].body).toContain('trailing');
+    expect(units[0].body).toBe(' trailing\nBody here');
   });
 
   it('[NEW] test 13: a multi-line <h2> and the equivalent single-line one give the same sectionId', () => {
@@ -996,9 +995,11 @@ describe('TRDD-WXJTXCAY increment 5b — block atomicity, raw headings, anchors'
     const text = [
       '## Intro', '', '<details>', 'use `</details>` to close', '', '## Fake', '</details>', '', '## Next', '', 'n',
     ].join('\n');
-    const units = buildSectionTree(text);
+    const diag = freshDiagnostics();
+    const units = buildSectionTree(text, diag);
     expect(paths(units)).toEqual([['Intro'], ['Next']]);
     expect(rangeText(text, units[0])).toContain('## Fake');
+    expect(diag.headingLinesInsideBlocks).toBe(1);
   });
 
   it('[NEW] test 37b: an opening tag named inside an inline code span is not counted as an open', () => {
