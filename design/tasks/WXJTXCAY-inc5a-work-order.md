@@ -33,11 +33,11 @@ It returns exactly THREE files, and the census in reports/workers/20261021_03300
 | # | Path | Line | What it is |
 |---|---|---|---|
 | HOME | design/tasks/WXJTXCAY-inc5-slice2-work-order.md | 120–155 | the AUTHORING HOME — the definition itself; NOT a copy to edit |
-| C1 | design/requirements/WWJTXCAY-cc-docs-increment-traps.md | 142 | the coverage-map entry (spec copy) |
+| C1 | design/requirements/WXJTXCAY-cc-docs-increment-traps.md | 142 | the coverage-map entry (spec copy) |
 | C5 | design/requirements/WXJTXCAY-cc-docs-increment-traps.md | 40 | trap T3 — an OPEN-SET copy, found by the search and NOT in the home's enumeration |
 | C2 | design/tasks/TRDD-20261018_233704+0200-WXJTXCAY-…md | 25 | the card's `STATE=` block |
 | C3 | design/tasks/TRDD-20261018_233704+0200-WXJTXCAY-…md | 76 | the card's `IDs and citations:` requirement line (line 76 in the working tree; the census records 69, which is a STALE line number — the passage was renumbered by later card edits) |
-| C4 | src/tools/cc-docs/section-id.ts | the module header comment | THE COPY (5a) WRITES — it does not exist yet |
+| C4 | src/tools/cc-docs/section-id.ts | the module header comment | THE COPY (5a) WRITES — it exists (committed in 41cbe48) |
 
 THE CENSUS'S ONE MIS-CLASSIFICATION TO CORRECT: the census records C3 at line 69. The requirement line is at line 76 in the working tree as of 2026-10-21. The census's line numbers for the OTHER passages are correct (C1 at 142, C5 at 40, C2 at 25). This is a LINE-NUMBER staleness, not a mis-classification of a passage: the census's judgement about WHICH passage is a copy is right.
 
