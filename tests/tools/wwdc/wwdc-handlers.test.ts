@@ -29,10 +29,10 @@ import {
   loadVideoData,
 } from '../../../src/utils/wwdc-data-source';
 
-const mockLoadGlobalMetadata = loadGlobalMetadata;
-const mockLoadTopicIndex = loadTopicIndex;
-const mockLoadYearIndex = loadYearIndex;
-const mockLoadVideoData = loadVideoData;
+const mockLoadGlobalMetadata = loadGlobalMetadata as jest.MockedFunction<typeof loadGlobalMetadata>;
+const mockLoadTopicIndex = loadTopicIndex as jest.MockedFunction<typeof loadTopicIndex>;
+const mockLoadYearIndex = loadYearIndex as jest.MockedFunction<typeof loadYearIndex>;
+const mockLoadVideoData = loadVideoData as jest.MockedFunction<typeof loadVideoData>;
 
 
 describe('WWDC Handlers', () => {
