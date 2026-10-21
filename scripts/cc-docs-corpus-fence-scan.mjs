@@ -18,7 +18,7 @@
 // exercise it.
 //
 // USAGE:
-//   node scripts/cc-docs-corpus-fence-scan.mjs <corpus-dir> [--concatenated <file>]
+//   node --experimental-strip-types scripts/cc-docs-corpus-fence-scan.mjs <corpus-dir> [--concatenated <file>]
 //
 //   <corpus-dir>   a directory of .md pages, walked recursively, in sorted path
 //                  order. This is the PER-PAGE rendering.
@@ -27,6 +27,16 @@
 //                  concatenated (the "llms-full" rendering). Optional.
 //
 // EXIT: 0 on success, non-zero on a usage error or an unreadable path.
+//
+// WHY THE --experimental-strip-types FLAG IS PART OF THE INVOCATION: this script
+// imports the shipped module `../src/tools/cc-docs/section-tree.ts` — a
+// TYPESCRIPT file — so Node must strip its types before it can be loaded. The
+// flag exists from Node 22.6 onwards (this project pins Node 22 via
+// .node-version, so it is available), and from Node 23.6 the stripping is on
+// by default and the flag is merely redundant, not wrong. Without it on an
+// older Node the run dies at import with ERR_UNKNOWN_FILE_EXTENSION, which is
+// a confusing way to learn that a flag was missing — hence the flag is named
+// here rather than left to be discovered.
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';

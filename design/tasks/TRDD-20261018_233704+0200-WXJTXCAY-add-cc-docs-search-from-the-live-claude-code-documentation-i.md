@@ -4,7 +4,7 @@ title: Add cc-docs-search from the live Claude Code documentation index
 column: dev
 status: tasked
 created: 2026-10-18T23:37:04+0200
-updated: 2026-10-20T20:36:33+0200
+updated: 2026-10-21T03:40:00+0200
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
