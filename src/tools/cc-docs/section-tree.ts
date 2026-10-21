@@ -15,7 +15,9 @@
  *   heading, the next level-2 heading, or the end of the text — whichever comes
  *   first, so the content after the LAST level-3 child belongs to that child;
  * - a unit body NEVER includes its own heading line, nor the heading line of
- *   the next heading;
+ *   the next heading; EXCEPT that for a RAW heading the body begins
+ *   immediately after the closing tag, which may be on the heading's last
+ *   line, so it can start with the rest of that line or with a newline;
  * - the byte range runs from the FIRST BYTE of the heading line (indentation
  *   included), or of its captured anchor line (see ANCHORS below), through
  *   the END of the body.
@@ -67,8 +69,8 @@
  *
  * THE LIMITS COINCIDE TODAY, AND NOTHING IN THE CODE RELATES THEM:
  * the fence pattern's `^ {0,3}`, the ATX heading patterns' `^ {0,3}` and the
- * HTML block / raw-heading / anchor patterns' `^ {0,3}` (the THIRD
- * independent constant, RAW_HEADING_PATTERN, TYPE1_PATTERN,
+ * HTML block / raw-heading / anchor patterns' `^ {0,3}` (a THIRD GROUP of
+ * independent `^ {0,3}` constants: RAW_HEADING_PATTERN, TYPE1_PATTERN,
  * GENERIC_OPENER_PATTERN, ANCHOR_PATTERN and ANCHOR_CLOSER_PATTERN) are
  * independent constants that happen to share a limit. A change to ANY of
  * them MUST re-check the others. THE CONCRETE FUTURE RISK: a later step
@@ -113,6 +115,11 @@
  * THE HEADING TEXT NORMALISATION IS AN INPUT TO THE SLUG (section-id.ts): all
  * tags removed, entities left as-is, every whitespace run collapsed to one
  * space, trimmed — so ids are stable under how the author wrapped the tag.
+ * Text after the closing tag on the same line belongs to the body.
+ * ATX heading text is NOT tag-stripped while raw heading text is, so
+ * `## A <code>x</code>` and `<h2>A <code>x</code></h2>` yield different
+ * sectionIds; aligning them would change existing ATX ids and is deliberately
+ * out of scope.
  * `<h1>` and `<h4>`-`<h6>` are ordinary blocks, never boundaries.
  *
  * ANCHORS: an `<a id="X">` / `<a name="X">` alone on a line (single-line
@@ -143,7 +150,12 @@
 export interface SectionUnit {
   /** The heading path (breadcrumb) of this unit, outermost first. */
   headingPath: string[];
-  /** The unit's body text: the content that FOLLOWS its heading, never including its own heading line. */
+  /**
+   * The unit's body text: the content that FOLLOWS its heading, never including its own heading line.
+   * For a RAW heading the body begins immediately after the closing tag, which
+   * may be on the heading's last line, so it can start with the rest of that
+   * line or with a newline.
+   */
   body: string;
   /**
    * The unit's byte range in the page text: from the FIRST BYTE of its
@@ -181,7 +193,6 @@ export interface SectionUnit {
   anchor?: string;
 }
 
-
 /** Diagnostic counters filled by buildSectionTree when the caller passes an object. */
 export interface SectionTreeDiagnostics {
   rawHeadings: number;
@@ -189,6 +200,8 @@ export interface SectionTreeDiagnostics {
   unclosedHtmlBlocks: number;
   unclosedRawHeadings: number;
   headingLinesInsideBlocks: number;
+  /** Nested `<name` occurrences skipped (no bounded tag extent) inside blocks whose end was used: a possible mid-element mispairing. */
+  skippedNestedOpeners: number;
 }
 
 /** One line of the page text, with the offsets the unit ranges are built from. */
@@ -387,10 +400,9 @@ function closeChildUnit(text: string, open: OpenChildUnit, bodyEnd: number): Sec
   };
 }
 
-
 /**
- * A raw `<h2` / `<h3` element opener at indent 0-3 (THE THIRD INDEPENDENT
- * `^ {0,3}` constant, with the fence and ATX patterns and the block patterns
+ * A raw `<h2` / `<h3` element opener at indent 0-3 (one of the third GROUP of independent
+ * `^ {0,3}` constants, with the fence and ATX patterns and the block patterns
  * below — see the coupling paragraph in the header comment). The follow
  * character rule keeps `<h20>` and `<h2x>` out.
  */
@@ -478,7 +490,15 @@ function detectRawHeading(
       .replace(/\s+/g, ' ')
       .trim();
     return {
-      heading: { level, text: headingText, lineStart: lines[i].start, bodyStart: lines[k].nextStart },
+      // WHY not lines[k].nextStart: text after the closing tag on the same
+      // line (`<h2>T</h2> trailing`) is inside the byte range and must belong
+      // to the body, not vanish from body-based scoring.
+      heading: {
+        level,
+        text: headingText,
+        lineStart: lines[i].start,
+        bodyStart: lines[k].start + from + found.index + found[0].length,
+      },
       end: k,
     };
   }
@@ -540,6 +560,29 @@ function findTagExtent(
 }
 
 /**
+ * Replace every inline code span of one line with spaces (same length, so
+ * columns stay valid). A span is a backtick run of length N closed by the
+ * next backtick run of exactly length N on the SAME line; an unmatched run is
+ * not a span. Multi-line code spans are not masked.
+ */
+function maskInlineCode(content: string): string {
+  const runs = [...content.matchAll(/`+/g)];
+  let masked = content;
+  for (let a = 0; a < runs.length; a++) {
+    const open = runs[a];
+    const close = runs.slice(a + 1).find((run) => run[0].length === open[0].length);
+    if (close === undefined) {
+      continue;
+    }
+    const from = open.index;
+    const to = close.index + close[0].length;
+    masked = masked.slice(0, from) + ' '.repeat(to - from) + masked.slice(to);
+    a = runs.indexOf(close);
+  }
+  return masked;
+}
+
+/**
  * First line index at or after `i` whose text (the opener line is cut at
  * `from`) satisfies `isTerminated`, skipping every fenced region after the
  * opener line. WHY fence-aware: an unclosed block followed, sections later,
@@ -582,7 +625,13 @@ function findTerminator(
  * fenced regions after the opener are skipped; blank lines do NOT end the
  * block (MDX semantics: `<details>` spans blank lines routinely).
  */
-function findBalancedEnd(lines: TextLine[], i: number, name: string): number | null {
+function findBalancedEnd(
+  lines: TextLine[],
+  i: number,
+  name: string,
+  skips: { count: number },
+): number | null {
+  let skipped = 0;
   const tagPattern = new RegExp(`<(/?)${name}(?=[\\s>/]|$)`, 'gi');
   let depth = 0;
   let started = false;
@@ -590,22 +639,28 @@ function findBalancedEnd(lines: TextLine[], i: number, name: string): number | n
   let j = i;
   let col = 0;
   while (j < lines.length) {
-    const content = lines[j].content;
+    const rawContent = lines[j].content;
     if (col === 0 && j > i) {
       if (fence !== null) {
-        if (closesFence(content, fence)) {
+        if (closesFence(rawContent, fence)) {
           fence = null;
         }
         j++;
         continue;
       }
-      const opened = opensFence(content);
+      const opened = opensFence(rawContent);
       if (opened !== null) {
         fence = opened;
         j++;
         continue;
       }
     }
+    // WHY masked: prose such as "use `</details>` to close" mentions the tag
+    // inside an inline code span; counting it would end the block early (a
+    // mid-element cut). Masking keeps the length, so columns stay valid.
+    // Per-line only: multi-line code spans are not masked. Fences above use
+    // the raw line.
+    const content = maskInlineCode(rawContent);
     tagPattern.lastIndex = col;
     const match = tagPattern.exec(content);
     if (match === null) {
@@ -618,6 +673,7 @@ function findBalancedEnd(lines: TextLine[], i: number, name: string): number | n
       if (/^\s*>/.test(content.slice(nameEnd))) {
         depth--;
         if (depth <= 0) {
+          skips.count = skipped;
           return j;
         }
       }
@@ -626,12 +682,23 @@ function findBalancedEnd(lines: TextLine[], i: number, name: string): number | n
     }
     const extent = findTagExtent(lines, j, match.index);
     if (extent === null) {
+      if (started) {
+        // WHY skip: a NESTED `<name` with no bounded extent (prose like
+        // "see <details") must not void a properly closed outer block, or its
+        // inner headings would split. Only the block's OWN opener may fail it.
+        // Counted (not silent): the skip can hide a mispairing; the count is
+        // reported only if this block's end is actually used.
+        skipped++;
+        col = nameEnd;
+        continue;
+      }
       return null;
     }
     if (!extent.selfClosing) {
       depth++;
     } else if (!started) {
       // A self-closing OPENER is a complete block ending at its extent end.
+      skips.count = skipped;
       return extent.line;
     }
     started = true;
@@ -644,9 +711,10 @@ function findBalancedEnd(lines: TextLine[], i: number, name: string): number | n
 /**
  * The end line of the HTML block that opens at line `i`, 'unclosed' when it
  * opens but has no terminator (FAIL-SAFE: the caller treats only the opener
- * line as the block), or null when line `i` opens no block.
+ * line as the block), or null when line `i` opens no block. `skips.count`
+ * receives the nested openers skipped by a balanced block whose end is used.
  */
-function findBlockEnd(lines: TextLine[], i: number): number | 'unclosed' | null {
+function findBlockEnd(lines: TextLine[], i: number, skips: { count: number }): number | 'unclosed' | null {
   const content = lines[i].content;
   const orUnclosed = (end: number | null): number | 'unclosed' => (end === null ? 'unclosed' : end);
   const type1 = TYPE1_PATTERN.exec(content);
@@ -679,7 +747,7 @@ function findBlockEnd(lines: TextLine[], i: number): number | 'unclosed' | null 
   if (VOID_ELEMENTS.has(generic[1].toLowerCase())) {
     return i;
   }
-  return orUnclosed(findBalancedEnd(lines, i, generic[1]));
+  return orUnclosed(findBalancedEnd(lines, i, generic[1], skips));
 }
 
 /**
@@ -736,6 +804,7 @@ export function buildSectionTree(text: string, diagnostics?: SectionTreeDiagnost
     unclosedHtmlBlocks: 0,
     unclosedRawHeadings: 0,
     headingLinesInsideBlocks: 0,
+    skippedNestedOpeners: 0,
   };
 
   for (let i = 0; i < lines.length; i++) {
@@ -789,7 +858,8 @@ export function buildSectionTree(text: string, diagnostics?: SectionTreeDiagnost
       heading = raw.heading;
       i = raw.end;
     } else {
-      const blockEnd = findBlockEnd(lines, i);
+      const skips = { count: 0 };
+      const blockEnd = findBlockEnd(lines, i, skips);
       if (blockEnd !== null) {
         pendingAnchor = null;
         if (blockEnd === 'unclosed') {
@@ -798,6 +868,7 @@ export function buildSectionTree(text: string, diagnostics?: SectionTreeDiagnost
           counters.unclosedHtmlBlocks++;
         } else {
           counters.headingLinesInsideBlocks += countHeadingLinesInside(lines, i, blockEnd);
+          counters.skippedNestedOpeners += skips.count;
           i = blockEnd;
         }
         continue;
@@ -899,5 +970,3 @@ export function buildSectionTree(text: string, diagnostics?: SectionTreeDiagnost
   }
   return units;
 }
-
-

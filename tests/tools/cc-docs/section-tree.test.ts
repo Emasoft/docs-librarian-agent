@@ -565,7 +565,6 @@ describe('TRDD-WXJTXCAY increment 5 slice 2 — section tree', () => {
   });
 });
 
-
 /** Fresh diagnostics object pre-filled with the sentinel -1: a stub that writes nothing fails every `toBe(0)` honestly. */
 function freshDiagnostics(): SectionTreeDiagnostics {
   return {
@@ -574,6 +573,7 @@ function freshDiagnostics(): SectionTreeDiagnostics {
     unclosedHtmlBlocks: -1,
     unclosedRawHeadings: -1,
     headingLinesInsideBlocks: -1,
+    skippedNestedOpeners: -1,
   };
 }
 
@@ -709,8 +709,8 @@ describe('TRDD-WXJTXCAY increment 5b — block atomicity, raw headings, anchors'
     const units = buildSectionTree(text);
     expect(units).toHaveLength(1);
     expect(units[0].headingPath).toEqual(['Hello x world']);
-    expect(units[0].body.trim()).toBe('Body here');
-    expect(units[0].body).not.toContain('trailing');
+    expect(units[0].body).toContain('Body here');
+    expect(units[0].body).toContain('trailing');
   });
 
   it('[NEW] test 13: a multi-line <h2> and the equivalent single-line one give the same sectionId', () => {
@@ -853,7 +853,14 @@ describe('TRDD-WXJTXCAY increment 5b — block atomicity, raw headings, anchors'
     buildSectionTree(['<h2>A</h2>', '<a id="x">', '## B', '<details>', 'x'].join('\n'), diag);
     expect(diag.rawHeadings).toBe(1);
     buildSectionTree('## plain\nbody', diag);
-    expect(diag).toEqual({ rawHeadings: 0, anchors: 0, unclosedHtmlBlocks: 0, unclosedRawHeadings: 0, headingLinesInsideBlocks: 0 });
+    expect(diag).toEqual({
+      rawHeadings: 0,
+      anchors: 0,
+      unclosedHtmlBlocks: 0,
+      unclosedRawHeadings: 0,
+      headingLinesInsideBlocks: 0,
+      skippedNestedOpeners: 0,
+    });
   });
 
   it('[NEW] test 27: an anchor before an H3 with no enclosing H2 is discarded', () => {
@@ -960,5 +967,47 @@ describe('TRDD-WXJTXCAY increment 5b — block atomicity, raw headings, anchors'
     const units = buildSectionTree(text, diag);
     expect(paths(units)).toEqual([['A'], ['Real']]);
     expect(diag.unclosedHtmlBlocks).toBe(1);
+  });
+
+  it('[NEW] test 36: a nested "<details" with no bounded extent does not void a closed outer block', () => {
+    const text = ['## Intro', '', '<details>', 'see <details', '', '## Fake', '</details>', '', '## Next', '', 'n'].join('\n');
+    const diag = freshDiagnostics();
+    const units = buildSectionTree(text, diag);
+    expect(paths(units)).toEqual([['Intro'], ['Next']]);
+    expect(diag.unclosedHtmlBlocks).toBe(0);
+    expect(diag.headingLinesInsideBlocks).toBe(1);
+    expect(diag.skippedNestedOpeners).toBe(1);
+  });
+
+  it('[NEW] test 36b: a skipped nested opener that is really a multi-line tag is counted, exposing the mispair', () => {
+    // KNOWN MISPAIR the counter exists to expose: the bounded extent scan stops
+    // at the blank line inside the nested multi-line `<details`, so that
+    // opener is skipped and the first `</details>` closes the outer block early.
+    const text = [
+      '## A', '', '<details>', '<details', '', 'x="y">', 'inner', '</details>', '## Fake', '</details>', '', '## B', 'b',
+    ].join('\n');
+    const diag = freshDiagnostics();
+    const units = buildSectionTree(text, diag);
+    expect(paths(units)).toEqual([['A'], ['Fake'], ['B']]);
+    expect(diag.skippedNestedOpeners).toBe(1);
+  });
+
+  it('[NEW] test 37: a closing tag named inside an inline code span does not end the block', () => {
+    const text = [
+      '## Intro', '', '<details>', 'use `</details>` to close', '', '## Fake', '</details>', '', '## Next', '', 'n',
+    ].join('\n');
+    const units = buildSectionTree(text);
+    expect(paths(units)).toEqual([['Intro'], ['Next']]);
+    expect(rangeText(text, units[0])).toContain('## Fake');
+  });
+
+  it('[NEW] test 37b: an opening tag named inside an inline code span is not counted as an open', () => {
+    const text = [
+      '## Intro', '', '<details>', 'mention `<details>` here', '', '## Fake', '</details>', '', '## Next', '', 'n',
+    ].join('\n');
+    const diag = freshDiagnostics();
+    const units = buildSectionTree(text, diag);
+    expect(paths(units)).toEqual([['Intro'], ['Next']]);
+    expect(diag.unclosedHtmlBlocks).toBe(0);
   });
 });
