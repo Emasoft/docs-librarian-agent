@@ -182,6 +182,9 @@ files, and which changes no behaviour. It must be given a step of its own
 BEFORE the increments that consume the tree treat the tree's contract as
 settled.
 
+
+**RE-SCOPED 2026-10-21 (USER DECISION 3 on the card).** The orchestrator measured all 228 live pages (report docs_dev/trdd-wxjtxcay-5b-corpus-measure-20261021_194349+0200.md; method: curl of llms.txt with Cache-Control no-cache, then every .md page, counted outside backtick/tilde fences): outside fences only column-0 ATX ## / ### headings occur (4608); zero raw h2/h3 elements, zero `<a id>` / `<a name>` anchors, zero `{#id}`, zero JSX title components; the only h-elements are 3 single-line ones inside a fenced block in skills.md. The user then decided, verbatim: "the anthropic docs are made in markdown, so they potentially can contain html elements inline, breaks, mermaid diagrams, and even scripts. the parser must simply split the text, preserving those elements as they are avoiding to cut them in the middle but splitting at the beginning or the end of them. in general, make the splitter resilient and able to split in the right places, usually at the headings." CONSEQUENCE: (5b) now means block atomicity in src/tools/cc-docs/section-tree.ts. A heading-looking line inside an HTML/MDX block element, a `<script>` / `<style>` / `<pre>` element, an HTML comment, or a fence (mermaid included) is NOT a split point, and no unit boundary may fall inside such a block. Raw-heading-element recognition and anchor capture are no longer required unless the corpus starts carrying them.
+
 ### OPEN-2 — the residual fence defect is DOCUMENTED, TESTED and SCHEDULED as (5c) (it was UNSCHEDULED until 8da95d8)
 
 **WHAT THE DEFECT IS.** A fence indented 4 or more whose CONTENT is at column
