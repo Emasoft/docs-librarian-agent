@@ -219,6 +219,8 @@ contract as settled, the fence fix must have a slot in the increment list, and
 the raw h2/h3 and anchor work (OPEN-1) must be done — both land in the same
 place, because both change what the tree recognises.
 
+(5c) note, 2026-10-21: the (5b) block closer search reuses the fence helpers, so the (5c) fix also changes where HTML blocks close; the (5c) work order must re-run the (5b) block tests and the corpus diff.
+
 ## THE SAME-H3 TIE IS NOT OBSERVABLE, AND THE MUTATION RESULTS (2026-10-20)
 
 WHY THIS SECTION IS HERE AND NOT IN THE CARD: the card's STATE field grew past
