@@ -77,7 +77,15 @@
  * closer costs the page its whole lower half as units — the TEXT is not lost,
  * it is preserved in the last unit's body; only the UNITS are lost.
  *
- * The sectionId derivation is a later increment (see TRDD-WXJTXCAY).
+ * THE sectionId DERIVATION IS NOT IN THIS MODULE: it lives in
+ * src/tools/cc-docs/section-id.ts, whose HEADER COMMENT carries the format's
+ * rule — the authoritative statement of the format is in
+ * design/tasks/WXJTXCAY-inc5-slice2-work-order.md, section "THE sectionId —
+ * THE FORMAT IS DECIDED". This module stays a pure function of the page
+ * TEXT: the derivation needs the page's corpus-relative path, which is not
+ * derivable from the text, and the per-page occurrence ordinal, which the
+ * derivation owns. So the tree does NOT attach a sectionId to a unit, and
+ * this module does not know the corpus root.
  */
 
 /** One section unit of a documentation page. */
