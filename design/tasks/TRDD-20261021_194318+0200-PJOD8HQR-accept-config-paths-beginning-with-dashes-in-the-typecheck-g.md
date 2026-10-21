@@ -1,0 +1,37 @@
+---
+trdd-id: PJOD8HQR
+title: Accept config paths beginning with dashes in the typecheck gate options
+column: todo
+status: tasked
+created: 2026-10-21T19:43:18+0200
+updated: 2026-10-21T19:43:18+0200
+current-owner: main-agent@apple-docs-mcp
+created-by: main-agent@apple-docs-mcp
+task-type: bugfix
+min-approval-requirement: none
+assignee: main-agent@apple-docs-mcp
+mandate: true
+mandated-by: none
+approved: true
+approval-judge: main-agent@apple-docs-mcp
+approval-datetime: 2026-10-21T19:43:18+0200
+---
+
+# Accept config paths beginning with dashes in the typecheck gate options
+
+## ⏵ STATE — READ THIS FIRST ON RESUME (authoritative; supersedes the body) — 2026-10-21
+STATE=Queued 2026-10-21 (user asked "fix" in the prior session; work paused when the user redirected to the cc-docs-search skill, TRDD-WXJTXCAY). NO code changed. The bug itself is UNVERIFIED on the current checkout: prior measurement attempts ran in isolated worktrees and covered only part of the case matrix.
+INTENT=The options --tsconfig and --tsconfig-test (bare `--opt value` and inline `--opt=value`) must let a legitimate config path that begins with `--` be supplied, without ever consuming a SUPPORTED option token as the preceding option's value.
+NEXT ACTION=(1) Measure on the canonical checkout (no worktree): the 10-case missing-value matrix (each option at end of args; each option followed by each supported option, bare and inline), standalone empty-inline (`--tsconfig=`), empty-inline in value position, ordinary inline (`--tsconfig=tsconfig.json`), `./`-escaped leading-dash paths, and an unsupported `--unknown` token in value position; record exit status and diagnostic per case. (2) Decide and write down the expected behaviour for UNSUPPORTED `--…` tokens BEFORE coding (an adversarial review warned that reinterpreting them as paths turns a clear typo error into a misleading config/TypeScript error). (3) Only then a narrow parser change plus discriminating regression tests; a custom-config test must assert a TypeScript diagnostic attributable to THAT config, since exit status alone cannot tell the requested config from the default.
+NO-GO=The spawnSync error-handling work (TRDD-A3YGP6I1) is out of scope.
+
+## Relevant files
+- scripts/typecheck.mjs (the argument parser)
+- tests/typecheck-gate.test.ts (the regression tests)
+
+## Related
+- TRDD-A3YGP6I1 is related, not a parent and not a blocker: the spawnSync error-handling work it tracks is out of scope for this card.
+
+## Approval log
+
+- 2026-10-21T19:43:18+0200 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
