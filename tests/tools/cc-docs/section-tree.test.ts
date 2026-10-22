@@ -347,44 +347,27 @@ describe('TRDD-WXJTXCAY increment 5 slice 2 — section tree', () => {
     expect(units[0].body).toContain('## not a heading');
   });
 
-  it.skip('KNOWN DEFECT: a column-0 heading inside a fence indented 4+ is misrecognised as a heading', () => {
-    // THIS IS A KNOWN DEFECT, NOT THE CORRECT BEHAVIOUR, AND IT IS SKIPPED
-    // ON PURPOSE: the assertions below state what SHOULD happen, and they
-    // FAIL against the current implementation. Whoever fixes the fence
-    // handling must DELETE the `.skip` and watch this test go green.
+  it('[FIXED 5c] a column-0 heading inside a fence indented 4+ is code, not a heading', () => {
+    // INCREMENT 5c FIXED THIS. It used to be a skipped KNOWN DEFECT: FENCE_PATTERN
+    // was `^ {0,3}`, so a fence indented 4+ never opened and the column-0
+    // heading inside it opened a unit. FENCE_PATTERN now recognises a fence at
+    // ANY indentation (the MDX rule, cited at FENCE_PATTERN), so the fence
+    // opens and the heading line is content.
     //
-    // THE SHAPE: a list item, then a fence indented 4 (so FENCE_PATTERN's
-    // `^ {0,3}` does not match it and NO fence state opens), then a `## `
-    // heading at column 0, then the closing fence indented 4. CommonMark
-    // reads the `## ` line as CODE — content inside a fence is code whatever
-    // its indentation — but the module matches H2_PATTERN on it, so it OPENS
-    // A UNIT.
+    // THE SHAPE: a list item, then a fence indented 4, then a `## ` heading at
+    // column 0, then the closing fence indented 4.
     //
-    // WHAT SHOULD HAPPEN (the assertion below): the line is code inside a
-    // fence, so it opens no unit and the page yields NO units at all.
+    // WHAT HAPPENS (the assertion below): the line is code inside a fence, so
+    // it opens no unit and the page yields NO units at all.
     //
-    // THE CURRENT BEHAVIOUR (measured 2026-10-20): the units are
-    // [["not a heading"]] — the misrecognition this test documents. It is a
-    // RECOGNITION DEFECT: a unit is opened for a heading that does not
-    // exist, and the real unit above it is split. The module's scope
-    // comment names this residual case.
-    //
-    // IF THE EXPECTATION BELOW EVER FAILS FOR A REASON UNRELATED TO THE
-    // FENCE DEFECT, DO NOT "FIX" IT BY CHANGING THIS EXPECTATION. The
-    // '[]' is a property of THIS SHAPE — a page whose only content is a
-    // fence that is not recognised — and later increments change the unit
-    // shape on purpose: inc 7 re-derives bodies at safe block boundaries
-    // and inc 8 assembles them, so the set of units this page yields may
-    // legitimately change. IF THE UNIT SHAPE CHANGES, RE-DERIVE this
-    // expectation and say in the commit WHY it moved. A failing expectation
-    // that is not about the fence is a SIGNAL about the shape, not a bug in
-    // the fence handling.
-    //
-    // WHY IT IS ACCEPTED FOR NOW: the shape needs an authoring
-    // inconsistency — a fence indented DEEPER than its own content — and a
-    // scan of the live corpus on 2026-10-20 found NO OCCURRENCE of it (a
-    // dated observation of a corpus that changes; the measured figures live
-    // in the TRDD card's STATE block).
+    // DO NOT fix this expectation if it fails for a reason unrelated to the
+    // fence handling. The '[]' is a property of THIS SHAPE — a page whose only
+    // content is a fence — and later increments change the unit shape on
+    // purpose: inc 7 re-derives bodies at safe block boundaries and inc 8
+    // assembles them, so the set of units this page yields may legitimately
+    // change. IF THE UNIT SHAPE CHANGES, RE-DERIVE this expectation and say in
+    // the commit WHY it moved. A failing expectation that is not about the
+    // fence is a SIGNAL about the shape, not a bug in the fence handling.
     const text = [
       '- item',
       '    ```bash',
@@ -392,9 +375,11 @@ describe('TRDD-WXJTXCAY increment 5 slice 2 — section tree', () => {
       '    ```',
     ].join('\n');
 
-    const units = buildSectionTree(text);
+    const diag = freshDiagnostics();
+    const units = buildSectionTree(text, diag);
 
     expect(units.map((unit) => unit.headingPath)).toEqual([]);
+    expect(diag.fencesOpenedAtIndent4Plus).toBe(1);
   });
 
   it('promotes the children when the lead is empty, and never emits an empty parent', () => {
@@ -574,6 +559,8 @@ function freshDiagnostics(): SectionTreeDiagnostics {
     unclosedRawHeadings: -1,
     headingLinesInsideBlocks: -1,
     skippedNestedOpeners: -1,
+    fencesOpenedAtIndent4Plus: -1,
+    unclosedFences: -1,
   };
 }
 
@@ -859,6 +846,8 @@ describe('TRDD-WXJTXCAY increment 5b — block atomicity, raw headings, anchors'
       unclosedRawHeadings: 0,
       headingLinesInsideBlocks: 0,
       skippedNestedOpeners: 0,
+      fencesOpenedAtIndent4Plus: 0,
+      unclosedFences: 0,
     });
   });
 
@@ -1010,5 +999,71 @@ describe('TRDD-WXJTXCAY increment 5b — block atomicity, raw headings, anchors'
     const units = buildSectionTree(text, diag);
     expect(paths(units)).toEqual([['Intro'], ['Next']]);
     expect(diag.unclosedHtmlBlocks).toBe(0);
+  });
+});
+
+describe('TRDD-WXJTXCAY increment 5c — fences at any indentation (MDX semantics)', () => {
+  it('[NEW] test 5c-1: a heading inside a fence opened by an indented list-item fence is content', () => {
+    const text = [
+      '## Guide', '', '1. Step', '', '    ```bash', '## not a heading', '    ```', '', '## Next', '', 'n',
+    ].join('\n');
+    const diag = freshDiagnostics();
+    const units = buildSectionTree(text, diag);
+    expect(paths(units)).toEqual([['Guide'], ['Next']]);
+    expect(units[0].body).toContain('## not a heading');
+    expect(diag.fencesOpenedAtIndent4Plus).toBe(1);
+    expect(diag.unclosedFences).toBe(0);
+  });
+
+  it('[NEW] test 5c-2: PINS THE MDX CLOSER RULE (differs from CommonMark): an indented run closes a column-0 fence', () => {
+    // Under CommonMark the 4-space-indented run would be CONTENT of the
+    // column-0 fence (it is indented 4+, so it cannot close it), and
+    // `## Real` would be code. Under MDX (`codeIndented` disabled) the closer
+    // is recognised at any indentation, so the indented run CLOSES the fence
+    // and `## Real` IS a heading. This test pins the MDX rule, on purpose.
+    // There is deliberately NO second closing fence after `## Real`: under the
+    // MDX rule the indented run already closed the fence, so a later column-0
+    // run would OPEN a new one and swallow `## B`.
+    const text = [
+      '## A', '', '```', 'x', '    ```', '## Real', '', '## B', 'b',
+    ].join('\n');
+    const units = buildSectionTree(text);
+    expect(paths(units)).toEqual([['A'], ['Real'], ['B']]);
+  });
+
+  it('[GUARD] test 5c-3: a 4-backtick fence is not closed by an indented 3-backtick run (closer LENGTH rule; passes before and after 5c)', () => {
+    const text = [
+      '## A', '', '````', '    ```', '## x', '````', '', '## B', 'b',
+    ].join('\n');
+    const units = buildSectionTree(text);
+    expect(paths(units)).toEqual([['A'], ['B']]);
+    expect(units[0].body).toContain('## x');
+  });
+
+  it('[NEW] test 5c-4: an indented fence is recognised during the (5b) HTML block closer search', () => {
+    // The indented fence is now recognised during the (5b) block closer search,
+    // so the `</div>` inside the code does not close the block. Before 5c (HEAD)
+    // that `</div>` closed the block and `## inside` became a heading:
+    // measured on HEAD, paths [A, inside, B]; with 5c, [A, B].
+    const text = [
+      '## A', '', '<div>', '    ```html', '    </div>', '## inside', '    ```', '</div>', '', '## B', 'b',
+    ].join('\n');
+    const diag = freshDiagnostics();
+    const units = buildSectionTree(text, diag);
+    expect(paths(units)).toEqual([['A'], ['B']]);
+    expect(diag.unclosedHtmlBlocks).toBe(0);
+  });
+
+  it('[NEW][PINS KNOWN GAP] test 5c-5: an unclosed list-item fence swallows every later heading and is counted', () => {
+    // Do NOT "fix" this expectation: it turns red ON PURPOSE when container tracking lands.
+    // This pins the half-adoption. MDX would end the fence at the end of the
+    // list item, and this module swallows `## B`.
+    const text = [
+      '## A', '', '- item', '    ```bash', 'x', '', '## B', 'b',
+    ].join('\n');
+    const diag = freshDiagnostics();
+    const units = buildSectionTree(text, diag);
+    expect(paths(units)).toEqual([['A']]);
+    expect(diag.unclosedFences).toBe(1);
   });
 });

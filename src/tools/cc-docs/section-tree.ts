@@ -43,40 +43,45 @@
  * LONGER than the one that opened the block (the threshold is AT LEAST AS
  * LONG), and a shorter run of the same character is content, not a closer.
  *
- * THE FENCES THIS MODULE RECOGNISES, AND THE LIMIT OF THAT: a fence is
- * recognised at column 0-3, and a heading is recognised at column 0-3. So a
- * heading inside a fence the module does not recognise is ALSO not
- * heading-shaped — and is therefore not recognised as a heading either — but
- * ONLY WHEN THE HEADING IS INDENTED AT LEAST AS MUCH AS ITS FENCE. The
- * shapes that satisfy that condition are MEASURED, not assumed: a fence
- * behind a blockquote marker yields no units, a fence indented 2 with a
- * heading indented 2 yields no units, and a fence at column 0 with a heading
- * indented 4 yields no units.
+ * FENCES ARE RECOGNISED AT ANY INDENTATION (the MDX rule): the pages are
+ * MDX-derived, `micromark-extension-mdx-md@2.0.0` disables `codeIndented`, and
+ * micromark then recognises a fence opener, and its closer, after a line
+ * prefix of unlimited width (citations at FENCE_PATTERN). So fence recognition
+ * is a SUPERSET of every heading, block and anchor rule; therefore no heading-shaped
+ * line can sit inside an unrecognised fence EXCEPT in the list-marker shape
+ * named under STILL NOT RECOGNISED below. The former residual case (a
+ * fence indented 4+ in a list item, with its content at column 0-3) is fixed
+ * by increment 5c.
  *
- * THE RESIDUAL CASE, NAMED: a fence indented 4+ whose CONTENT is at column
- * 0-3 is NOT recognised as a fence, so a column-0 heading inside it IS
- * recognised as a heading and OPENS A UNIT. CommonMark reads that line as
- * CODE — content inside a fence is code whatever its indentation — so the
- * module recognises a heading that does not exist. The consequence is a
- * RECOGNITION DEFECT, not a crash and not a corruption: the misread heading
- * opens a unit and splits the unit above it. It needs an authoring
- * inconsistency to occur — a fence indented DEEPER than its own content — and
- * a scan of the live corpus on 2026-10-20 found NO OCCURRENCE of that shape
- * (a dated observation of a corpus that changes; the measured figures live in
- * the TRDD card's STATE block). The behaviour is NOT fixed here:
- * container awareness — blockquote-marker stripping, list-indentation
- * tracking — is a different module design and a different increment.
+ * THE HEADING, BLOCK AND ANCHOR PATTERNS KEEP `^ {0,3}`. That is a deliberate
+ * DIVERGENCE from MDX: micromark `heading-atx.js` has no indent limit, so
+ * `    ## x` is a heading in MDX. Indented headings are measured absent on the
+ * 2026-10-22 download and are not recognised here; revisit if they appear.
  *
- * THE LIMITS COINCIDE TODAY, AND NOTHING IN THE CODE RELATES THEM:
- * the fence pattern's `^ {0,3}`, the ATX heading patterns' `^ {0,3}` and the
- * HTML block / raw-heading / anchor patterns' `^ {0,3}` (a THIRD GROUP of
- * independent `^ {0,3}` constants: RAW_HEADING_PATTERN, TYPE1_PATTERN,
+ * THE WIDENED CLOSER ALSO DIFFERS FROM COMMONMARK: inside a column-0 fence, an
+ * indented run of the same kind and at least the same length now CLOSES it
+ * (the MDX rule). Measured 0 occurrences on the 2026-10-21 cache (not
+ * re-measured on the 2026-10-22 download).
+ *
+ * STILL NOT RECOGNISED: a fence behind a `>` blockquote marker (66 such lines
+ * on the 2026-10-22 download; those lines are matched neither as fences nor
+ * as headings), and a fence on the same line as a list marker (`1. ```bash`;
+ * 0 such lines on the 2026-10-22 download). A heading-shaped line inside that
+ * list-marker fence would be recognised as a heading: a recognition defect
+ * left for a later increment. A fence left open at the end of the text
+ * swallows every later heading, where MDX would close a list-item fence at
+ * the end of its container. This is counted by `unclosedFences`.
+ *
+ * THE HEADING / BLOCK / ANCHOR LIMITS COINCIDE TODAY, AND NOTHING IN THE CODE
+ * RELATES THEM: the ATX heading patterns' `^ {0,3}` and the HTML block /
+ * raw-heading / anchor patterns' `^ {0,3}` (a THIRD GROUP of independent
+ * `^ {0,3}` constants: RAW_HEADING_PATTERN, TYPE1_PATTERN,
  * GENERIC_OPENER_PATTERN, ANCHOR_PATTERN and ANCHOR_CLOSER_PATTERN) are
- * independent constants that happen to share a limit. A change to ANY of
- * them MUST re-check the others. THE CONCRETE FUTURE RISK: a later step
- * that widens the heading patterns (the card asks for "indented ATX H2/H3"
- * recognition) would silently break the coupling the paragraphs above rely
- * on, and NO TEST WOULD FAIL.
+ * independent constants that happen to share a limit; the fence pattern no
+ * longer shares it. A change to ANY of them MUST re-check the others. THE
+ * CONCRETE FUTURE RISK: a later step that widens the heading patterns (the
+ * card asks for "indented ATX H2/H3" recognition) would silently break the
+ * coupling this header relies on, and NO TEST WOULD FAIL.
  *
  * INC 5b — BLOCK ATOMICITY (USER DECISION 3: split at the beginning or the
  * end of HTML/MDX elements, never in the middle). A block is recognised on a
@@ -206,6 +211,10 @@ export interface SectionTreeDiagnostics {
   headingLinesInsideBlocks: number;
   /** Nested `<name` occurrences skipped (no bounded tag extent) inside blocks whose end was used: a possible mid-element mispairing. */
   skippedNestedOpeners: number;
+  /** Fences opened with 4 or more leading whitespace characters (a tab counts as one character, not as a tab stop; 0 tabs measured on the 2026-10-21 cache). Counted only by the fence-opening branch of buildSectionTree itself; fences consumed inside an HTML block are not counted. */
+  fencesOpenedAtIndent4Plus: number;
+  /** 1 when a fence opened by buildSectionTree's main loop is still open at the end of the text: it swallowed every later line. MDX would close a fence opened inside a list item at the end of that container; this module has no container tracking, so it adopts MDX's any-indent opener but not its container-end close. A fence left open inside an HTML-block or raw-heading closer scan is not counted here; it surfaces through the unclosed-block fail-safe (unclosedHtmlBlocks / unclosedRawHeadings). The value is a per-page 0/1 flag, so a corpus sum counts pages. */
+  unclosedFences: number;
 }
 
 /** One line of the page text, with the offsets the unit ranges are built from. */
@@ -270,8 +279,20 @@ interface FenceState {
   tilde: boolean;
 }
 
-/** A line that opens or closes a fenced code block. */
-const FENCE_PATTERN = /^ {0,3}(`{3,}|~{3,})(.*)$/;
+/**
+ * A line that opens or closes a fenced code block, at ANY indentation.
+ *
+ * WHY any indentation: the pages are MDX-derived (Mintlify `theme={null}` fence
+ * info strings, JSX attributes). `micromark-extension-mdx-md@2.0.0` disables
+ * `codeIndented`; `micromark@4.0.2` `lib/initialize/flow.js` then consumes the
+ * line prefix with no limit before trying the fenced-code construct, so an
+ * OPENER is recognised at any indentation (`micromark-factory-space@2.0.1`:
+ * with no max, the limit is `Number.POSITIVE_INFINITY`).
+ * `micromark-core-commonmark@2.0.3` `lib/code-fenced.js` passes an undefined
+ * (unlimited) prefix for the CLOSER when `codeIndented` is disabled. The parser
+ * pipeline Mintlify uses is ASSUMED, not proven.
+ */
+const FENCE_PATTERN = /^[ \t]*(`{3,}|~{3,})(.*)$/;
 
 /**
  * True when the line CLOSES the open fence: it is a fence of the same kind
@@ -406,7 +427,7 @@ function closeChildUnit(text: string, open: OpenChildUnit, bodyEnd: number): Sec
 
 /**
  * A raw `<h2` / `<h3` element opener at indent 0-3 (one of the third GROUP of independent
- * `^ {0,3}` constants, with the fence and ATX patterns and the block patterns
+ * `^ {0,3}` constants, with the ATX patterns and the block patterns
  * below — see the coupling paragraph in the header comment). The follow
  * character rule keeps `<h20>` and `<h2x>` out.
  */
@@ -809,6 +830,8 @@ export function buildSectionTree(text: string, diagnostics?: SectionTreeDiagnost
     unclosedRawHeadings: 0,
     headingLinesInsideBlocks: 0,
     skippedNestedOpeners: 0,
+    fencesOpenedAtIndent4Plus: 0,
+    unclosedFences: 0,
   };
 
   for (let i = 0; i < lines.length; i++) {
@@ -825,6 +848,9 @@ export function buildSectionTree(text: string, diagnostics?: SectionTreeDiagnost
     }
     const opened = opensFence(line.content);
     if (opened !== null) {
+      if (line.content.length - line.content.trimStart().length >= 4) {
+        counters.fencesOpenedAtIndent4Plus++;
+      }
       fence = opened;
       pendingAnchor = null;
       continue;
@@ -961,6 +987,11 @@ export function buildSectionTree(text: string, diagnostics?: SectionTreeDiagnost
       hasH3Child: false,
       anchor: captured?.value,
     };
+  }
+  if (fence !== null) {
+    // WHY: an unclosed fence swallowed every later line; MDX would have closed a
+    // list-item fence at the end of its container, which this module cannot see.
+    counters.unclosedFences = 1;
   }
   if (openChild !== null) {
     // The last level-3 child runs to the end of the text.
