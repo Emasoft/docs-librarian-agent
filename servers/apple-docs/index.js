@@ -38994,7 +38994,7 @@ function assertNonEmptyPageText(url2, text3) {
   }
 }
 
-// src/tools/cc-docs/section-tree.ts
+// src/tools/cc-docs/markdown-blocks.ts
 var H2_PATTERN = /^ {0,3}## (.*)$/;
 var H3_PATTERN = /^ {0,3}### (.*)$/;
 function scanLines(text3) {
@@ -39052,27 +39052,6 @@ function opensFence(line) {
   }
   return { marker, tilde };
 }
-function hasNonWhitespaceText(bodyStart, bodyEnd, text3) {
-  return text3.slice(bodyStart, bodyEnd).trim().length > 0;
-}
-function closeUnit(text3, open3, bodyEnd) {
-  return {
-    headingPath: [open3.headingText],
-    body: text3.slice(open3.bodyStart, bodyEnd),
-    byteRange: { start: open3.start, end: bodyEnd },
-    level: 2,
-    ...open3.anchor === void 0 ? {} : { anchor: open3.anchor }
-  };
-}
-function closeChildUnit(text3, open3, bodyEnd) {
-  return {
-    headingPath: [open3.parentHeadingText, open3.headingText],
-    body: text3.slice(open3.bodyStart, bodyEnd),
-    byteRange: { start: open3.start, end: bodyEnd },
-    level: 3,
-    ...open3.anchor === void 0 ? {} : { anchor: open3.anchor }
-  };
-}
 var RAW_HEADING_PATTERN = /^ {0,3}<h([23])(?=[\s>]|$)/i;
 var TYPE1_PATTERN = /^ {0,3}<(script|pre|style|textarea)(?=[\s>]|$)/i;
 var GENERIC_OPENER_PATTERN = /^ {0,3}<([A-Za-z][A-Za-z0-9-]*)(?=[\s>/]|$)/;
@@ -39091,48 +39070,8 @@ var VOID_ELEMENTS = /* @__PURE__ */ new Set([
   "track",
   "wbr"
 ]);
-var ANCHOR_PATTERN = /^ {0,3}<a\s(?:[^>]*\s)?(?:id|name)\s*=\s*(?:"([^"]*)"|'([^']*)')[^>]*>(?:\s*<\/a\s*>)?\s*$/i;
-var ANCHOR_CLOSER_PATTERN = /^ {0,3}<\/a\s*>\s*$/i;
 function isHeadingShaped(content) {
   return H2_PATTERN.test(content) || H3_PATTERN.test(content) || RAW_HEADING_PATTERN.test(content);
-}
-function detectRawHeading(text3, lines, i) {
-  const match = RAW_HEADING_PATTERN.exec(lines[i].content);
-  if (match === null) {
-    return null;
-  }
-  const level = match[1] === "2" ? 2 : 3;
-  const closer = new RegExp(`</h${level}\\s*>`, "i");
-  const tagStart = lines[i].start + match[0].length - 3;
-  for (let k = i; k < lines.length; k++) {
-    if (k > i && (lines[k].content.trim() === "" || isHeadingShaped(lines[k].content) || opensFence(lines[k].content) !== null)) {
-      return "unclosed";
-    }
-    const from = k === i ? match[0].length : 0;
-    const found = closer.exec(lines[k].content.slice(from));
-    if (found === null) {
-      continue;
-    }
-    const raw = text3.slice(tagStart, lines[k].start + from + found.index);
-    const openEnd = raw.indexOf(">");
-    if (openEnd === -1) {
-      return "unclosed";
-    }
-    const headingText = raw.slice(openEnd + 1).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
-    return {
-      // WHY not lines[k].nextStart: text after the closing tag on the same
-      // line (`<h2>T</h2> trailing`) is inside the byte range and must belong
-      // to the body, not vanish from body-based scoring.
-      heading: {
-        level,
-        text: headingText,
-        lineStart: lines[i].start,
-        bodyStart: lines[k].start + from + found.index + found[0].length
-      },
-      end: k
-    };
-  }
-  return "unclosed";
 }
 function findTagExtent(lines, startLine, startCol) {
   let quote = null;
@@ -39307,6 +39246,69 @@ function findBlockEnd(lines, i, skips) {
     return i;
   }
   return orUnclosed(findBalancedEnd(lines, i, generic[1], skips));
+}
+
+// src/tools/cc-docs/section-tree.ts
+function hasNonWhitespaceText(bodyStart, bodyEnd, text3) {
+  return text3.slice(bodyStart, bodyEnd).trim().length > 0;
+}
+function closeUnit(text3, open3, bodyEnd) {
+  return {
+    headingPath: [open3.headingText],
+    body: text3.slice(open3.bodyStart, bodyEnd),
+    byteRange: { start: open3.start, end: bodyEnd },
+    level: 2,
+    ...open3.anchor === void 0 ? {} : { anchor: open3.anchor }
+  };
+}
+function closeChildUnit(text3, open3, bodyEnd) {
+  return {
+    headingPath: [open3.parentHeadingText, open3.headingText],
+    body: text3.slice(open3.bodyStart, bodyEnd),
+    byteRange: { start: open3.start, end: bodyEnd },
+    level: 3,
+    ...open3.anchor === void 0 ? {} : { anchor: open3.anchor }
+  };
+}
+var ANCHOR_PATTERN = /^ {0,3}<a\s(?:[^>]*\s)?(?:id|name)\s*=\s*(?:"([^"]*)"|'([^']*)')[^>]*>(?:\s*<\/a\s*>)?\s*$/i;
+var ANCHOR_CLOSER_PATTERN = /^ {0,3}<\/a\s*>\s*$/i;
+function detectRawHeading(text3, lines, i) {
+  const match = RAW_HEADING_PATTERN.exec(lines[i].content);
+  if (match === null) {
+    return null;
+  }
+  const level = match[1] === "2" ? 2 : 3;
+  const closer = new RegExp(`</h${level}\\s*>`, "i");
+  const tagStart = lines[i].start + match[0].length - 3;
+  for (let k = i; k < lines.length; k++) {
+    if (k > i && (lines[k].content.trim() === "" || isHeadingShaped(lines[k].content) || opensFence(lines[k].content) !== null)) {
+      return "unclosed";
+    }
+    const from = k === i ? match[0].length : 0;
+    const found = closer.exec(lines[k].content.slice(from));
+    if (found === null) {
+      continue;
+    }
+    const raw = text3.slice(tagStart, lines[k].start + from + found.index);
+    const openEnd = raw.indexOf(">");
+    if (openEnd === -1) {
+      return "unclosed";
+    }
+    const headingText = raw.slice(openEnd + 1).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
+    return {
+      // WHY not lines[k].nextStart: text after the closing tag on the same
+      // line (`<h2>T</h2> trailing`) is inside the byte range and must belong
+      // to the body, not vanish from body-based scoring.
+      heading: {
+        level,
+        text: headingText,
+        lineStart: lines[i].start,
+        bodyStart: lines[k].start + from + found.index + found[0].length
+      },
+      end: k
+    };
+  }
+  return "unclosed";
 }
 function countHeadingLinesInside(lines, i, end2) {
   let count2 = 0;
