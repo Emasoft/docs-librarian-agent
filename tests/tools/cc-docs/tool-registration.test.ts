@@ -42,8 +42,9 @@ jest.mock('../../../src/tools/search-framework-symbols.js', () => ({
 }));
 
 jest.mock('../../../src/tools/cc-docs/live-index.js', () => ({
+  // Everything but the network seams stays real: direct read needs the real validateCcDocsUrl and CC_DOCS_BASE_PATH.
+  ...jest.requireActual('../../../src/tools/cc-docs/live-index.js'),
   fetchLiveIndex: jest.fn(),
-  parseLiveIndex: jest.fn(),
   fetchClaudeCodeDocPage: jest.fn(),
 }));
 
@@ -188,6 +189,10 @@ describe('cc-docs handler registration and dispatch (TRDD-WXJTXCAY increment 2)'
   });
 
   it('dispatches get_claude_code_doc_content through handleToolCall and returns the fetched page text', async () => {
+    mockedFetchLiveIndex.mockResolvedValue({
+      pages: [{ url: 'https://code.claude.com/docs/en/hooks.md', title: 'Hooks', topic: 'Hooks', topicPaths: ['Hooks'] }],
+      counts: { totalEntries: 1, retainedPages: 1, placements: 1, excluded: 0 },
+    });
     mockedFetchClaudeCodeDocPage.mockResolvedValue({
       url: 'https://code.claude.com/docs/en/hooks.md',
       text: '# Hooks\n\nPage body text.',
@@ -201,8 +206,9 @@ describe('cc-docs handler registration and dispatch (TRDD-WXJTXCAY increment 2)'
       text: '# Hooks\n\nPage body text.',
     });
     expect(mockedFetchClaudeCodeDocPage).toHaveBeenCalledTimes(1);
-    expect(mockedFetchClaudeCodeDocPage).toHaveBeenCalledWith('https://code.claude.com/docs/en/hooks.md');
-    expect(mockedFetchLiveIndex).not.toHaveBeenCalled();
+    expect(mockedFetchClaudeCodeDocPage).toHaveBeenCalledWith('https://code.claude.com/docs/en/hooks.md', expect.anything());
+    // Direct read re-fetches the live index and requires membership before the page fetch.
+    expect(mockedFetchLiveIndex).toHaveBeenCalledTimes(1);
   });
 
   it('fails the search dispatch when the live index cannot be fetched (no stale fallback)', async () => {

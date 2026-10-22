@@ -37001,7 +37001,7 @@ var toolDefinitions = [
   },
   {
     name: "get_claude_code_doc_content",
-    description: "Read a Claude Code documentation page from https://code.claude.com/docs/en/. Use after search_claude_code_docs with one of the returned page URLs. Returns the page Markdown text; the page is fetched live with no cached fallback.",
+    description: "Read a Claude Code documentation page from https://code.claude.com/docs/en/. Use after search_claude_code_docs with one of the returned page URLs. The page is checked against the live docs index, fetched live with no cached fallback, and its text is returned with the injected index blockquote and widget source removed.",
     inputSchema: {
       type: "object",
       properties: {
@@ -37011,7 +37011,7 @@ var toolDefinitions = [
         },
         sectionId: {
           type: "string",
-          description: "Optional section identifier to read within the page. Reserved for later increments; when omitted the whole page text is returned."
+          description: "Exact sectionId returned by search_claude_code_docs (format <page-slug>--<heading-slug>[--...][~N]); omit it to read the whole page."
         }
       },
       required: ["url"]
@@ -37301,7 +37301,7 @@ var searchClaudeCodeDocsSchema = external_exports.object({
 });
 var getClaudeCodeDocContentSchema = external_exports.object({
   url: external_exports.string().min(1).describe("Claude Code docs page URL (https://code.claude.com/docs/en/... .md) returned by search_claude_code_docs"),
-  sectionId: external_exports.string().optional().describe("Optional section identifier to read within the page (later increments)")
+  sectionId: external_exports.string().optional().describe("Exact sectionId returned by search_claude_code_docs (format <page-slug>--<heading-slug>[--...][~N]); omit it to read the whole page.")
 });
 
 // src/schemas/wwdc.schemas.ts
@@ -38828,7 +38828,7 @@ async function fetchLiveIndex(options = {}) {
   const url2 = `${INDEX_URL}?cb=${cacheBuster()}`;
   let result;
   try {
-    result = await fetchTextWithLimits(url2, { headers: noCacheHeaders(), redirect: "follow" }, options.maxBytes ?? MAX_INDEX_BYTES, fetchImpl);
+    result = await fetchTextWithLimits(url2, { headers: noCacheHeaders(), redirect: "follow", signal: options.signal }, options.maxBytes ?? MAX_INDEX_BYTES, fetchImpl);
   } catch (error62) {
     if (error62 instanceof AppError) {
       throw error62;
@@ -38895,48 +38895,7 @@ async function fetchClaudeCodeDocPage(rawUrl, options = {}) {
   }
 }
 
-// src/tools/cc-docs/cc-docs-search.ts
-init_error();
-init_constants();
-function liveIndexPageToJevRow(page) {
-  const row = { title: page.title, url: page.url };
-  if (page.summary) {
-    row.summary = page.summary;
-  }
-  const topics = page.topicPaths.join(" | ");
-  if (topics) {
-    row.topics = topics;
-  }
-  return row;
-}
-async function scoreIndexPagesWithJev(query, pages, opts = {}) {
-  if (pages.length > WIDE_RECALL_CONFIG.MAX_CANDIDATES) {
-    throw new AppError({
-      type: "INVALID_INPUT" /* INVALID_INPUT */,
-      message: `Claude Code docs index has ${pages.length} candidate pages, above the active Jev candidate cap (${WIDE_RECALL_CONFIG.MAX_CANDIDATES}). Scoring fewer than every candidate would silently drop pages Jev must see.`,
-      suggestions: ["Retry later; if the index keeps growing, the cap needs a documented bump in the source."]
-    });
-  }
-  const rows = pages.map(liveIndexPageToJevRow);
-  const jev = await selectWithJev(query, rows, {
-    maxResults: opts.maxResults,
-    source: "cc-docs",
-    env: opts.env,
-    fetchImpl: opts.fetchImpl,
-    signal: opts.signal,
-    sleep: opts.sleep
-  });
-  const selected = jev.selected.map((s) => ({ index: s.index, score: s.score, page: pages[s.index] }));
-  return {
-    selected,
-    noStrongMatch: jev.noStrongMatch,
-    weakMatch: jev.weakMatch,
-    jev,
-    usage: formatJevUsage(jev)
-  };
-}
-
-// src/tools/cc-docs/cc-docs-fetch.ts
+// src/tools/cc-docs/cc-docs-direct-read.ts
 init_error();
 init_constants();
 
@@ -39026,8 +38985,661 @@ function stripTopLevelWidgetSources(body) {
 function stripCcDocsPageText(body) {
   return stripTopLevelWidgetSources(stripDocumentationIndexBlockquote(body));
 }
+function assertNonEmptyPageText(url2, text3) {
+  if (text3.length === 0) {
+    throw new AppError({
+      type: "PARSE_ERROR" /* PARSE_ERROR */,
+      message: `Claude Code docs page returned an empty body for ${url2}`,
+      suggestions: ["Retry the request; no cached or stale fallback is used."]
+    });
+  }
+}
+
+// src/tools/cc-docs/section-tree.ts
+var H2_PATTERN = /^ {0,3}## (.*)$/;
+var H3_PATTERN = /^ {0,3}### (.*)$/;
+function scanLines(text3) {
+  const lines = [];
+  let start = 0;
+  while (start <= text3.length) {
+    let contentEnd = start;
+    while (contentEnd < text3.length && text3[contentEnd] !== "\n" && text3[contentEnd] !== "\r") {
+      contentEnd++;
+    }
+    let nextStart = contentEnd;
+    if (nextStart < text3.length && text3[nextStart] === "\r") {
+      nextStart++;
+    }
+    if (nextStart < text3.length && text3[nextStart] === "\n") {
+      nextStart++;
+    }
+    lines.push({ start, contentEnd, nextStart, content: text3.slice(start, contentEnd) });
+    if (nextStart === start) {
+      break;
+    }
+    start = nextStart;
+  }
+  return lines;
+}
+var FENCE_PATTERN = /^[ \t]*(`{3,}|~{3,})(.*)$/;
+function closesFence(line, fence) {
+  const match = FENCE_PATTERN.exec(line);
+  if (match === null) {
+    return false;
+  }
+  const marker = match[1];
+  const rest = match[2];
+  if (rest.trim().length > 0) {
+    return false;
+  }
+  if (marker.length < fence.marker.length) {
+    return false;
+  }
+  if (fence.tilde) {
+    return marker.startsWith("~~~");
+  }
+  return marker.startsWith("```");
+}
+function opensFence(line) {
+  const match = FENCE_PATTERN.exec(line);
+  if (match === null) {
+    return null;
+  }
+  const marker = match[1];
+  const info = match[2];
+  const tilde = marker.startsWith("~~~");
+  if (!tilde && info.includes("`")) {
+    return null;
+  }
+  return { marker, tilde };
+}
+function hasNonWhitespaceText(bodyStart, bodyEnd, text3) {
+  return text3.slice(bodyStart, bodyEnd).trim().length > 0;
+}
+function closeUnit(text3, open3, bodyEnd) {
+  return {
+    headingPath: [open3.headingText],
+    body: text3.slice(open3.bodyStart, bodyEnd),
+    byteRange: { start: open3.start, end: bodyEnd },
+    level: 2,
+    ...open3.anchor === void 0 ? {} : { anchor: open3.anchor }
+  };
+}
+function closeChildUnit(text3, open3, bodyEnd) {
+  return {
+    headingPath: [open3.parentHeadingText, open3.headingText],
+    body: text3.slice(open3.bodyStart, bodyEnd),
+    byteRange: { start: open3.start, end: bodyEnd },
+    level: 3,
+    ...open3.anchor === void 0 ? {} : { anchor: open3.anchor }
+  };
+}
+var RAW_HEADING_PATTERN = /^ {0,3}<h([23])(?=[\s>]|$)/i;
+var TYPE1_PATTERN = /^ {0,3}<(script|pre|style|textarea)(?=[\s>]|$)/i;
+var GENERIC_OPENER_PATTERN = /^ {0,3}<([A-Za-z][A-Za-z0-9-]*)(?=[\s>/]|$)/;
+var VOID_ELEMENTS = /* @__PURE__ */ new Set([
+  "area",
+  "base",
+  "br",
+  "col",
+  "embed",
+  "hr",
+  "img",
+  "input",
+  "link",
+  "meta",
+  "source",
+  "track",
+  "wbr"
+]);
+var ANCHOR_PATTERN = /^ {0,3}<a\s(?:[^>]*\s)?(?:id|name)\s*=\s*(?:"([^"]*)"|'([^']*)')[^>]*>(?:\s*<\/a\s*>)?\s*$/i;
+var ANCHOR_CLOSER_PATTERN = /^ {0,3}<\/a\s*>\s*$/i;
+function isHeadingShaped(content) {
+  return H2_PATTERN.test(content) || H3_PATTERN.test(content) || RAW_HEADING_PATTERN.test(content);
+}
+function detectRawHeading(text3, lines, i) {
+  const match = RAW_HEADING_PATTERN.exec(lines[i].content);
+  if (match === null) {
+    return null;
+  }
+  const level = match[1] === "2" ? 2 : 3;
+  const closer = new RegExp(`</h${level}\\s*>`, "i");
+  const tagStart = lines[i].start + match[0].length - 3;
+  for (let k = i; k < lines.length; k++) {
+    if (k > i && (lines[k].content.trim() === "" || isHeadingShaped(lines[k].content) || opensFence(lines[k].content) !== null)) {
+      return "unclosed";
+    }
+    const from = k === i ? match[0].length : 0;
+    const found = closer.exec(lines[k].content.slice(from));
+    if (found === null) {
+      continue;
+    }
+    const raw = text3.slice(tagStart, lines[k].start + from + found.index);
+    const openEnd = raw.indexOf(">");
+    if (openEnd === -1) {
+      return "unclosed";
+    }
+    const headingText = raw.slice(openEnd + 1).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
+    return {
+      // WHY not lines[k].nextStart: text after the closing tag on the same
+      // line (`<h2>T</h2> trailing`) is inside the byte range and must belong
+      // to the body, not vanish from body-based scoring.
+      heading: {
+        level,
+        text: headingText,
+        lineStart: lines[i].start,
+        bodyStart: lines[k].start + from + found.index + found[0].length
+      },
+      end: k
+    };
+  }
+  return "unclosed";
+}
+function findTagExtent(lines, startLine, startCol) {
+  let quote = null;
+  let braces = 0;
+  for (let j = startLine; j < lines.length; j++) {
+    const content = lines[j].content;
+    if (j > startLine && (content.trim() === "" || opensFence(content) !== null || isHeadingShaped(content))) {
+      return null;
+    }
+    for (let c = j === startLine ? startCol + 1 : 0; c < content.length; c++) {
+      const ch = content[c];
+      if (quote !== null) {
+        if (ch === quote) {
+          quote = null;
+        }
+        continue;
+      }
+      if (braces > 0) {
+        if (ch === "{") {
+          braces++;
+        } else if (ch === "}") {
+          braces--;
+        }
+        continue;
+      }
+      if (ch === '"' || ch === "'") {
+        quote = ch;
+      } else if (ch === "{") {
+        braces = 1;
+      } else if (ch === ">") {
+        return { line: j, col: c + 1, selfClosing: content[c - 1] === "/" };
+      }
+    }
+  }
+  return null;
+}
+function maskInlineCode(content) {
+  const runs = [...content.matchAll(/`+/g)];
+  let masked = content;
+  for (let a = 0; a < runs.length; a++) {
+    const open3 = runs[a];
+    const close = runs.slice(a + 1).find((run) => run[0].length === open3[0].length);
+    if (close === void 0) {
+      continue;
+    }
+    const from = open3.index;
+    const to = close.index + close[0].length;
+    masked = masked.slice(0, from) + " ".repeat(to - from) + masked.slice(to);
+    a = runs.indexOf(close);
+  }
+  return masked;
+}
+function findTerminator(lines, i, from, isTerminated) {
+  let fence = null;
+  for (let j = i; j < lines.length; j++) {
+    const content = lines[j].content;
+    if (j > i) {
+      if (fence !== null) {
+        if (closesFence(content, fence)) {
+          fence = null;
+        }
+        continue;
+      }
+      const opened = opensFence(content);
+      if (opened !== null) {
+        fence = opened;
+        continue;
+      }
+    }
+    if (isTerminated(j === i ? content.slice(from) : content)) {
+      return j;
+    }
+  }
+  return null;
+}
+function findBalancedEnd(lines, i, name, skips) {
+  let skipped = 0;
+  const tagPattern = new RegExp(`<(/?)${name}(?=[\\s>/]|$)`, "gi");
+  let depth = 0;
+  let started = false;
+  let fence = null;
+  let j = i;
+  let col = 0;
+  while (j < lines.length) {
+    const rawContent = lines[j].content;
+    if (col === 0 && j > i) {
+      if (fence !== null) {
+        if (closesFence(rawContent, fence)) {
+          fence = null;
+        }
+        j++;
+        continue;
+      }
+      const opened = opensFence(rawContent);
+      if (opened !== null) {
+        fence = opened;
+        j++;
+        continue;
+      }
+    }
+    const content = maskInlineCode(rawContent);
+    tagPattern.lastIndex = col;
+    const match = tagPattern.exec(content);
+    if (match === null) {
+      j++;
+      col = 0;
+      continue;
+    }
+    const nameEnd = match.index + match[0].length;
+    if (match[1] === "/") {
+      if (/^\s*>/.test(content.slice(nameEnd))) {
+        depth--;
+        if (depth <= 0) {
+          skips.count = skipped;
+          return j;
+        }
+      }
+      col = nameEnd;
+      continue;
+    }
+    const extent = findTagExtent(lines, j, match.index);
+    if (extent === null) {
+      if (started) {
+        skipped++;
+        col = nameEnd;
+        continue;
+      }
+      return null;
+    }
+    if (!extent.selfClosing) {
+      depth++;
+    } else if (!started) {
+      skips.count = skipped;
+      return extent.line;
+    }
+    started = true;
+    j = extent.line;
+    col = extent.col;
+  }
+  return null;
+}
+function findBlockEnd(lines, i, skips) {
+  const content = lines[i].content;
+  const orUnclosed = (end2) => end2 === null ? "unclosed" : end2;
+  const type1 = TYPE1_PATTERN.exec(content);
+  if (type1 !== null) {
+    const closer = new RegExp(`</${type1[1]}\\s*>`, "i");
+    return orUnclosed(findTerminator(lines, i, type1[0].length, (s) => closer.test(s)));
+  }
+  const lt = content.indexOf("<");
+  if (lt < 0 || lt > 3 || content.slice(0, lt).trim() !== "") {
+    return null;
+  }
+  const rest = content.slice(lt);
+  if (rest.startsWith("<!--")) {
+    return orUnclosed(findTerminator(lines, i, lt + 4, (s) => s.includes("-->")));
+  }
+  if (rest.startsWith("<![CDATA[")) {
+    return orUnclosed(findTerminator(lines, i, lt + 9, (s) => s.includes("]]>")));
+  }
+  if (rest.startsWith("<?")) {
+    return orUnclosed(findTerminator(lines, i, lt + 2, (s) => s.includes("?>")));
+  }
+  if (/^<![A-Za-z]/.test(rest)) {
+    return orUnclosed(findTerminator(lines, i, lt + 2, (s) => s.includes(">")));
+  }
+  const generic = GENERIC_OPENER_PATTERN.exec(content);
+  if (generic === null) {
+    return null;
+  }
+  if (VOID_ELEMENTS.has(generic[1].toLowerCase())) {
+    return i;
+  }
+  return orUnclosed(findBalancedEnd(lines, i, generic[1], skips));
+}
+function countHeadingLinesInside(lines, i, end2) {
+  let count2 = 0;
+  let fence = null;
+  for (let k = i + 1; k <= end2; k++) {
+    const content = lines[k].content;
+    if (fence !== null) {
+      if (closesFence(content, fence)) {
+        fence = null;
+      }
+      continue;
+    }
+    const opened = opensFence(content);
+    if (opened !== null) {
+      fence = opened;
+      continue;
+    }
+    if (isHeadingShaped(content)) {
+      count2++;
+    }
+  }
+  return count2;
+}
+function buildSectionTree(text3, diagnostics) {
+  const lines = scanLines(text3);
+  const units = [];
+  let open3 = null;
+  let openChild = null;
+  let fence = null;
+  let pendingAnchor = null;
+  const counters = {
+    rawHeadings: 0,
+    anchors: 0,
+    unclosedHtmlBlocks: 0,
+    unclosedRawHeadings: 0,
+    headingLinesInsideBlocks: 0,
+    skippedNestedOpeners: 0,
+    fencesOpenedAtIndent4Plus: 0,
+    unclosedFences: 0
+  };
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (fence !== null) {
+      if (closesFence(line.content, fence)) {
+        fence = null;
+      }
+      continue;
+    }
+    const opened = opensFence(line.content);
+    if (opened !== null) {
+      if (line.content.length - line.content.trimStart().length >= 4) {
+        counters.fencesOpenedAtIndent4Plus++;
+      }
+      fence = opened;
+      pendingAnchor = null;
+      continue;
+    }
+    if (line.content.trim() === "") {
+      continue;
+    }
+    const anchor2 = ANCHOR_PATTERN.exec(line.content);
+    if (anchor2 !== null) {
+      pendingAnchor = { value: anchor2[1] ?? anchor2[2], start: line.start };
+      continue;
+    }
+    if (pendingAnchor !== null && ANCHOR_CLOSER_PATTERN.test(line.content)) {
+      continue;
+    }
+    let heading;
+    const raw = detectRawHeading(text3, lines, i);
+    if (raw === "unclosed") {
+      counters.unclosedRawHeadings++;
+      pendingAnchor = null;
+      continue;
+    }
+    if (raw !== null) {
+      counters.rawHeadings++;
+      heading = raw.heading;
+      i = raw.end;
+    } else {
+      const skips = { count: 0 };
+      const blockEnd = findBlockEnd(lines, i, skips);
+      if (blockEnd !== null) {
+        pendingAnchor = null;
+        if (blockEnd === "unclosed") {
+          counters.unclosedHtmlBlocks++;
+        } else {
+          counters.headingLinesInsideBlocks += countHeadingLinesInside(lines, i, blockEnd);
+          counters.skippedNestedOpeners += skips.count;
+          i = blockEnd;
+        }
+        continue;
+      }
+      const h3 = H3_PATTERN.exec(line.content);
+      const h2 = h3 === null ? H2_PATTERN.exec(line.content) : null;
+      if (h3 !== null) {
+        heading = { level: 3, text: h3[1].trim(), lineStart: line.start, bodyStart: line.nextStart };
+      } else if (h2 !== null) {
+        heading = { level: 2, text: h2[1].trim(), lineStart: line.start, bodyStart: line.nextStart };
+      } else {
+        pendingAnchor = null;
+        continue;
+      }
+    }
+    const captured = pendingAnchor;
+    pendingAnchor = null;
+    if (heading.level === 3) {
+      if (open3 === null) {
+        continue;
+      }
+      const boundary2 = captured === null ? heading.lineStart : captured.start;
+      if (openChild === null) {
+        if (hasNonWhitespaceText(open3.bodyStart, boundary2, text3)) {
+          units.push(closeUnit(text3, open3, boundary2));
+        }
+        open3.hasH3Child = true;
+      } else {
+        units.push(closeChildUnit(text3, openChild, boundary2));
+      }
+      if (captured !== null) {
+        counters.anchors++;
+      }
+      openChild = {
+        start: boundary2,
+        headingText: heading.text,
+        bodyStart: heading.bodyStart,
+        parentHeadingText: open3.headingText,
+        anchor: captured?.value
+      };
+      continue;
+    }
+    const boundary = captured === null ? heading.lineStart : captured.start;
+    if (captured !== null) {
+      counters.anchors++;
+    }
+    if (openChild !== null) {
+      units.push(closeChildUnit(text3, openChild, boundary));
+      openChild = null;
+    }
+    if (open3 !== null && !open3.hasH3Child) {
+      units.push(closeUnit(text3, open3, boundary));
+    }
+    open3 = {
+      start: boundary,
+      headingText: heading.text,
+      bodyStart: heading.bodyStart,
+      hasH3Child: false,
+      anchor: captured?.value
+    };
+  }
+  if (fence !== null) {
+    counters.unclosedFences = 1;
+  }
+  if (openChild !== null) {
+    units.push(closeChildUnit(text3, openChild, text3.length));
+  }
+  if (open3 !== null && !open3.hasH3Child) {
+    units.push(closeUnit(text3, open3, text3.length));
+  }
+  if (diagnostics !== void 0) {
+    Object.assign(diagnostics, counters);
+  }
+  return units;
+}
+
+// src/tools/cc-docs/section-id.ts
+var EMPTY_SLUG_PLACEHOLDER = "_";
+var ORDINAL_MARKER = "~";
+var SEGMENT_SEPARATOR = "--";
+var PAGE_SEPARATOR = "/";
+var PAGE_EXTENSION = ".md";
+function slugSegment(text3) {
+  let out = "";
+  for (const char of text3) {
+    const code = char.codePointAt(0) ?? 0;
+    if (code >= 65 && code <= 90) {
+      out += String.fromCharCode(code + 32);
+    } else if (code >= 97 && code <= 122 || code >= 48 && code <= 57) {
+      out += char;
+    } else {
+      out += "-";
+    }
+  }
+  const trimmed = out.replace(/-+/g, "-").replace(/^-+/, "").replace(/-+$/, "");
+  return trimmed.length > 0 ? trimmed : EMPTY_SLUG_PLACEHOLDER;
+}
+function pagePart(corpusRelativePath) {
+  let relative = corpusRelativePath;
+  if (relative.startsWith(CC_DOCS_BASE_PATH)) {
+    relative = relative.slice(CC_DOCS_BASE_PATH.length);
+  }
+  if (relative.endsWith(PAGE_EXTENSION)) {
+    relative = relative.slice(0, -PAGE_EXTENSION.length);
+  }
+  const segments = relative.split(PAGE_SEPARATOR).filter((segment) => segment.length > 0).map((segment) => slugSegment(segment));
+  const slugged = segments.join(PAGE_SEPARATOR);
+  return slugged.length > 0 ? slugged : EMPTY_SLUG_PLACEHOLDER;
+}
+function sluggedHeadingPath(headingPath) {
+  return headingPath.map((heading) => slugSegment(heading));
+}
+function deriveSectionId(pagePath, headingPath, occurrence) {
+  const page = pagePart(pagePath);
+  const segments = sluggedHeadingPath(headingPath);
+  if (segments.length === 0) {
+    return page;
+  }
+  const last2 = segments.length - 1;
+  const ordinal = occurrence > 1 ? `${ORDINAL_MARKER}${occurrence}` : "";
+  const chain = segments.map((segment, index2) => index2 === last2 ? `${segment}${ordinal}` : segment).join(SEGMENT_SEPARATOR);
+  return `${page}${SEGMENT_SEPARATOR}${chain}`;
+}
+function deriveSectionIds(pagePath, units) {
+  const counts = /* @__PURE__ */ new Map();
+  return units.map((unit) => {
+    const segments = sluggedHeadingPath(unit.headingPath);
+    const chain = segments.join(SEGMENT_SEPARATOR);
+    const seen = (counts.get(chain) ?? 0) + 1;
+    counts.set(chain, seen);
+    return deriveSectionId(pagePath, unit.headingPath, seen);
+  });
+}
+
+// src/tools/cc-docs/page-sections.ts
+function resolvePageSections(canonicalUrl, rawText) {
+  const text3 = stripCcDocsPageText(rawText);
+  assertNonEmptyPageText(canonicalUrl, text3);
+  const units = buildSectionTree(text3);
+  const ids = deriveSectionIds(new URL(canonicalUrl).pathname, units);
+  return { text: text3, units, ids };
+}
+
+// src/tools/cc-docs/cc-docs-direct-read.ts
+async function readClaudeCodeDoc(url2, sectionId, options = {}) {
+  const canonical = validateCcDocsUrl(url2);
+  const deadlineMs = options.deadlineMs ?? WIDE_RECALL_CONFIG.DEADLINE_MS;
+  const controller = new AbortController();
+  const signal = options.signal ? AbortSignal.any([controller.signal, options.signal]) : controller.signal;
+  let timer;
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(
+        new AppError({
+          type: "TIMEOUT" /* TIMEOUT */,
+          message: `Claude Code docs direct read exceeded the whole-call deadline (${deadlineMs} ms) for ${canonical}`,
+          suggestions: ["Retry the call; the deadline bounds the whole read and no partial text is returned."]
+        })
+      );
+    }, deadlineMs);
+  });
+  const run = async () => {
+    const fetchOptions = { fetchImpl: options.fetchImpl, signal };
+    const index2 = await fetchLiveIndex(fetchOptions);
+    if (!index2.pages.some((page) => page.url === canonical)) {
+      throw new AppError({
+        type: "NOT_FOUND" /* NOT_FOUND */,
+        message: `Claude Code docs page is not in the current Claude Code docs index: ${canonical}`,
+        suggestions: ["Re-run search_claude_code_docs to get a page URL that is in the current index."]
+      });
+    }
+    const fetched = await fetchClaudeCodeDocPage(canonical, fetchOptions);
+    const resolved = resolvePageSections(canonical, fetched.text);
+    if (sectionId === void 0) {
+      return resolved.text;
+    }
+    const i = resolved.ids.findIndex((id) => id === sectionId);
+    if (i === -1) {
+      throw new AppError({
+        type: "NOT_FOUND" /* NOT_FOUND */,
+        message: `Claude Code docs section "${sectionId}" not found on ${canonical} (${resolved.units.length} sections on the page)`,
+        suggestions: [
+          "Omit sectionId to read the whole page.",
+          "Re-run search_claude_code_docs to get the current sectionIds.",
+          "A level-2 heading whose children are promoted has no own section; read its children's ids."
+        ]
+      });
+    }
+    const { start, end: end2 } = resolved.units[i].byteRange;
+    return resolved.text.slice(start, end2);
+  };
+  try {
+    return await Promise.race([run(), deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// src/tools/cc-docs/cc-docs-search.ts
+init_error();
+init_constants();
+function liveIndexPageToJevRow(page) {
+  const row = { title: page.title, url: page.url };
+  if (page.summary) {
+    row.summary = page.summary;
+  }
+  const topics = page.topicPaths.join(" | ");
+  if (topics) {
+    row.topics = topics;
+  }
+  return row;
+}
+async function scoreIndexPagesWithJev(query, pages, opts = {}) {
+  if (pages.length > WIDE_RECALL_CONFIG.MAX_CANDIDATES) {
+    throw new AppError({
+      type: "INVALID_INPUT" /* INVALID_INPUT */,
+      message: `Claude Code docs index has ${pages.length} candidate pages, above the active Jev candidate cap (${WIDE_RECALL_CONFIG.MAX_CANDIDATES}). Scoring fewer than every candidate would silently drop pages Jev must see.`,
+      suggestions: ["Retry later; if the index keeps growing, the cap needs a documented bump in the source."]
+    });
+  }
+  const rows = pages.map(liveIndexPageToJevRow);
+  const jev = await selectWithJev(query, rows, {
+    maxResults: opts.maxResults,
+    source: "cc-docs",
+    env: opts.env,
+    fetchImpl: opts.fetchImpl,
+    signal: opts.signal,
+    sleep: opts.sleep
+  });
+  const selected = jev.selected.map((s) => ({ index: s.index, score: s.score, page: pages[s.index] }));
+  return {
+    selected,
+    noStrongMatch: jev.noStrongMatch,
+    weakMatch: jev.weakMatch,
+    jev,
+    usage: formatJevUsage(jev)
+  };
+}
 
 // src/tools/cc-docs/cc-docs-fetch.ts
+init_error();
+init_constants();
 var CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES = 4;
 function failSelectedPage(page, cause) {
   const reason2 = cause instanceof Error ? cause.message : String(cause);
@@ -39137,9 +39749,8 @@ async function handleSearchClaudeCodeDocs(query, maxPages, maxResults) {
   );
   return lines.join("\n");
 }
-async function handleGetClaudeCodeDocContent(url2, _sectionId) {
-  const page = await fetchClaudeCodeDocPage(url2);
-  return page.text;
+async function handleGetClaudeCodeDocContent(url2, sectionId) {
+  return readClaudeCodeDoc(url2, sectionId);
 }
 
 // src/tools/handlers.ts
@@ -54427,7 +55038,7 @@ var escapeText2 = /* @__PURE__ */ getEscaper2(/[&<>\u00A0]/g, /* @__PURE__ */ ne
 ]));
 
 // node_modules/.pnpm/parse5@7.3.0/node_modules/parse5/dist/serializer/index.js
-var VOID_ELEMENTS = /* @__PURE__ */ new Set([
+var VOID_ELEMENTS2 = /* @__PURE__ */ new Set([
   TAG_NAMES.AREA,
   TAG_NAMES.BASE,
   TAG_NAMES.BASEFONT,
@@ -54448,7 +55059,7 @@ var VOID_ELEMENTS = /* @__PURE__ */ new Set([
   TAG_NAMES.WBR
 ]);
 function isVoidElement(node2, options) {
-  return options.treeAdapter.isElementNode(node2) && options.treeAdapter.getNamespaceURI(node2) === NS.HTML && VOID_ELEMENTS.has(options.treeAdapter.getTagName(node2));
+  return options.treeAdapter.isElementNode(node2) && options.treeAdapter.getNamespaceURI(node2) === NS.HTML && VOID_ELEMENTS2.has(options.treeAdapter.getTagName(node2));
 }
 var defaultOpts3 = { treeAdapter: defaultTreeAdapter, scriptingEnabled: true };
 function serializeOuter(node2, options) {

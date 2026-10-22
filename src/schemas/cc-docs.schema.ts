@@ -19,5 +19,5 @@ export const searchClaudeCodeDocsSchema = z.object({
 /** Schema for get_claude_code_doc_content */
 export const getClaudeCodeDocContentSchema = z.object({
   url: z.string().min(1).describe('Claude Code docs page URL (https://code.claude.com/docs/en/... .md) returned by search_claude_code_docs'),
-  sectionId: z.string().optional().describe('Optional section identifier to read within the page (later increments)'),
+  sectionId: z.string().optional().describe('Exact sectionId returned by search_claude_code_docs (format <page-slug>--<heading-slug>[--...][~N]); omit it to read the whole page.'),
 });

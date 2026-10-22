@@ -171,7 +171,7 @@ export function stripCcDocsPageText(body: string): string {
   return stripTopLevelWidgetSources(stripDocumentationIndexBlockquote(body));
 }
 
-/** Guard used by the fetch seam: a page body must be nonempty text. */
+/** Guard used by resolvePageSections (page-sections.ts): a stripped page body must be nonempty text. */
 export function assertNonEmptyPageText(url: string, text: string): void {
   if (text.length === 0) {
     throw new AppError({

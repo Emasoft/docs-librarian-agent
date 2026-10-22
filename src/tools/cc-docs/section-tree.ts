@@ -127,8 +127,9 @@
  * Text after the closing tag on the same line belongs to the body.
  * ATX heading text is NOT tag-stripped while raw heading text is, so
  * `## A <code>x</code>` and `<h2>A <code>x</code></h2>` yield different
- * sectionIds; aligning them is out of scope for 5b; no consumer stores or cites
- * sectionIds yet, so it must be revisited in inc 9, before ids are cited.
+ * sectionIds; aligning them is out of scope for 5b; direct read (inc 6) accepts
+ * the ids as given and search does not emit them until inc 8, so the ATX/raw
+ * alignment must be settled BEFORE inc 8 emits sectionIds (ids are public API once emitted).
  * `<h1>` and `<h4>`-`<h6>` are ordinary blocks, never boundaries.
  *
  * ANCHORS: an `<a id="X">` / `<a name="X">` alone on a line (single-line

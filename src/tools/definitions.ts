@@ -731,7 +731,7 @@ export const toolDefinitions: Tool[] = [
   },
   {
     name: 'get_claude_code_doc_content',
-    description: 'Read a Claude Code documentation page from https://code.claude.com/docs/en/. Use after search_claude_code_docs with one of the returned page URLs. Returns the page Markdown text; the page is fetched live with no cached fallback.',
+    description: 'Read a Claude Code documentation page from https://code.claude.com/docs/en/. Use after search_claude_code_docs with one of the returned page URLs. The page is checked against the live docs index, fetched live with no cached fallback, and its text is returned with the injected index blockquote and widget source removed.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -741,7 +741,7 @@ export const toolDefinitions: Tool[] = [
         },
         sectionId: {
           type: 'string',
-          description: 'Optional section identifier to read within the page. Reserved for later increments; when omitted the whole page text is returned.',
+          description: 'Exact sectionId returned by search_claude_code_docs (format <page-slug>--<heading-slug>[--...][~N]); omit it to read the whole page.',
         },
       },
       required: ['url'],

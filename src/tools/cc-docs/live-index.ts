@@ -8,12 +8,13 @@
  * - HTTPS, exact-host (code.claude.com) and allowed-path validation
  *   (/docs/en/ Markdown pages only);
  * - redirect handling with final-URL validation;
- * - no index/page cache across calls; duplicate canonical requests within
- *   one call are coalesced into a single in-flight fetch;
+ * - no index/page cache across calls; duplicate canonical page requests are
+ *   coalesced per process across concurrent callers (known defect tracked on
+ *   TRDD-WXJTXCAY: the first caller's signal/options govern the shared fetch);
  * - fetch/parse failure propagates (no stale fallback).
  *
- * Skeleton scope: parsing and fetch safety only. Tool registration, Jev
- * selection, and section trees are later increments (see TRDD-WXJTXCAY).
+ * Scope: parsing and fetch safety only. Section trees live in section-tree.ts
+ * and page-sections.ts; tool registration and Jev selection live elsewhere.
  */
 
 import { AppError, ErrorType } from '../../types/error.js';
@@ -338,10 +339,14 @@ export function parseLiveIndex(body: string): LiveIndex {
   };
 }
 
-interface FetchOptions {
+export interface FetchOptions {
   fetchImpl?: typeof fetch;
   maxBytes?: number;
-  /** Cancellation signal honoured by the page-fetch seam (increment 4). */
+  /**
+   * Cancellation signal honoured by both fetch seams: the page fetch
+   * (increment 4) and the index fetch (increment 6, so a whole-call deadline
+   * can abort it).
+   */
   signal?: AbortSignal;
 }
 
@@ -408,7 +413,7 @@ export async function fetchLiveIndex(options: FetchOptions = {}): Promise<LiveIn
   const url = `${INDEX_URL}?cb=${cacheBuster()}`;
   let result: { text: string; finalUrl: string; redirected: boolean };
   try {
-    result = await fetchTextWithLimits(url, { headers: noCacheHeaders(), redirect: 'follow' }, options.maxBytes ?? MAX_INDEX_BYTES, fetchImpl);
+    result = await fetchTextWithLimits(url, { headers: noCacheHeaders(), redirect: 'follow', signal: options.signal }, options.maxBytes ?? MAX_INDEX_BYTES, fetchImpl);
   } catch (error) {
     if (error instanceof AppError) {
       throw error;
@@ -430,15 +435,18 @@ export interface FetchedDocPage {
   text: string;
 }
 
-/** In-flight request registry for within-call coalescing (per process, no persisted cache). */
+/** In-flight page registry: module-level, so coalescing is per process across concurrent callers, not per call (known defect tracked on TRDD-WXJTXCAY: a later caller inherits the first caller's signal/options). No persisted cache. */
 const inflightPages = new Map<string, Promise<FetchedDocPage>>();
 
 /**
  * Fetch one Claude Code docs page with full allowlist/redirect/MIME/size
- * validation and per-call cache-busting. Duplicate canonical requests
- * within one call are coalesced onto a single in-flight fetch; nothing is
- * cached across calls (the map only holds promises, and resolved entries are
- * dropped immediately after settlement).
+ * validation and per-call cache-busting. Duplicate canonical requests are
+ * coalesced PER PROCESS across concurrent callers (module-level registry): a
+ * later caller receives the first caller's in-flight promise, which was started
+ * with the FIRST caller's options (signal, fetchImpl, maxBytes). KNOWN DEFECT,
+ * tracked on TRDD-WXJTXCAY: a concurrent caller can be failed by another
+ * caller's abort. Nothing is cached across calls (the map only holds promises,
+ * and resolved entries are dropped immediately after settlement).
  */
 export async function fetchClaudeCodeDocPage(
   rawUrl: string,

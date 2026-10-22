@@ -1,5 +1,5 @@
 /**
- * TRDD-WXJTXCAY increment 2+4 — orchestration handlers for the Claude Code
+ * TRDD-WXJTXCAY increment 2+4+6 — orchestration handlers for the Claude Code
  * docs tools.
  *
  * Increment 4 scope: the search handler now wires Jev pass 1 (page selection)
@@ -9,11 +9,15 @@
  * selected-page failure fails the whole search and identifies the page), and
  * normalize the fetched text (strip the injected Documentation Index
  * blockquote and fixture-proven balanced widget sources; source is inert).
- * NO section trees, NO scoring windows, NO Jev pass 2, NO response assembly —
- * later increments.
+ * The SEARCH handler builds NO section trees, NO scoring windows, NO Jev
+ * pass 2 and NO response assembly; those are later increments. Increment 6:
+ * the content handler delegates to the direct read (live index membership,
+ * stripped text, exact-sectionId unit slice), which does build the section
+ * tree (via page-sections.ts) to resolve the id.
  */
 
-import { fetchLiveIndex, fetchClaudeCodeDocPage } from './live-index.js';
+import { fetchLiveIndex } from './live-index.js';
+import { readClaudeCodeDoc } from './cc-docs-direct-read.js';
 import { scoreIndexPagesWithJev } from './cc-docs-search.js';
 import { fetchSelectedPages } from './cc-docs-fetch.js';
 
@@ -58,10 +62,10 @@ export async function handleSearchClaudeCodeDocs(
 
 /**
  * Handle get_claude_code_doc_content.
- * Direct read: fetch the allowlisted page and return its text as-is
- * (sectionId resolution is a later increment).
+ * Direct read (increment 6): re-fetch the live index, require current-index
+ * membership, fetch the page, and return the stripped whole page or the one
+ * unit named by the exact sectionId (see cc-docs-direct-read.ts).
  */
-export async function handleGetClaudeCodeDocContent(url: string, _sectionId?: string): Promise<string> {
-  const page = await fetchClaudeCodeDocPage(url);
-  return page.text;
+export async function handleGetClaudeCodeDocContent(url: string, sectionId?: string): Promise<string> {
+  return readClaudeCodeDoc(url, sectionId);
 }
