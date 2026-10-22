@@ -6,9 +6,11 @@
  * below was moved verbatim from section-tree.ts in increment 7a (the comments
  * carry the WHY of each rule), with no behaviour change; code added later says
  * so in its own comment. The coupling paragraph in the section-tree.ts header
- * (the independent `^ {0,3}` constants) covers the patterns in markdown-blocks.ts.
- * None of the module-level RegExp constants carries the g or y flag, so sharing
- * them across modules leaks no lastIndex; keep it that way.
+ * (the independent `^ {0,3}` constants) covers the patterns in
+ * markdown-blocks.ts. No module-level RegExp constant carries the g or y flag,
+ * so none keeps a lastIndex between calls; the exported ones are pinned by
+ * tests/tools/cc-docs/markdown-blocks.test.ts, the private ones are not shared
+ * across modules. Keep it that way.
  */
 
 /** One line of the page text, with the offsets the unit ranges are built from. */
@@ -62,9 +64,8 @@ export function scanLines(text: string): TextLine[] {
 /**
  * The fence state at a point in the document.
  *
- * `marker` is the fence's opening marker (``` or ~~~), and its LENGTH IS THE
- * length in characters, so a closing fence may be LONGER than the opener.
- * MARKER'S LENGTH, so a closing fence may be LONGER than the opener.
+ * `marker` is the fence's opening marker (``` or ~~~); a closing fence must be a run
+ * of the same character AT LEAST as long as the marker, so it may be LONGER than the opener.
  */
 export interface FenceState {
   /** The opening fence's marker text, e.g. "```". */
