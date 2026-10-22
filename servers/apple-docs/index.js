@@ -38841,10 +38841,9 @@ async function fetchLiveIndex(options = {}) {
   }
   return parseLiveIndex(result.text);
 }
-var inflightPages = /* @__PURE__ */ new Map();
 async function fetchClaudeCodeDocPage(rawUrl, options = {}) {
   const canonical = validateCcDocsUrl(rawUrl);
-  const existing = inflightPages.get(canonical);
+  const existing = options.inflight?.get(canonical);
   if (existing) {
     return existing;
   }
@@ -38887,11 +38886,11 @@ async function fetchClaudeCodeDocPage(rawUrl, options = {}) {
     }
     return { url: canonical, text: text3 ?? "" };
   })();
-  inflightPages.set(canonical, promise2);
+  options.inflight?.set(canonical, promise2);
   try {
     return await promise2;
   } finally {
-    inflightPages.delete(canonical);
+    options.inflight?.delete(canonical);
   }
 }
 
@@ -39660,7 +39659,8 @@ async function fetchSelectedPages(selected, options = {}) {
     });
   }
   options.signal?.throwIfAborted();
-  const fetchPageImpl = options.fetchPageImpl ?? ((url2, opts) => fetchClaudeCodeDocPage(url2, { signal: opts?.signal }));
+  const inflight = /* @__PURE__ */ new Map();
+  const fetchPageImpl = options.fetchPageImpl ?? ((url2, opts) => fetchClaudeCodeDocPage(url2, { signal: opts?.signal, inflight }));
   const deadlineMs = options.deadlineMs ?? WIDE_RECALL_CONFIG.DEADLINE_MS;
   const deadlineController = new AbortController();
   let timer;

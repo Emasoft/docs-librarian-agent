@@ -9,8 +9,8 @@
  *   (/docs/en/ Markdown pages only);
  * - redirect handling with final-URL validation;
  * - no index/page cache across calls; duplicate canonical page requests are
- *   coalesced per process across concurrent callers (known defect tracked on
- *   TRDD-WXJTXCAY: the first caller's signal/options govern the shared fetch);
+ *   coalesced only within one call, via a caller-owned in-flight registry
+ *   (never module-level: concurrent callers must not share a fetch);
  * - fetch/parse failure propagates (no stale fallback).
  *
  * Scope: parsing and fetch safety only. Section trees live in section-tree.ts
@@ -435,25 +435,22 @@ export interface FetchedDocPage {
   text: string;
 }
 
-/** In-flight page registry: module-level, so coalescing is per process across concurrent callers, not per call (known defect tracked on TRDD-WXJTXCAY: a later caller inherits the first caller's signal/options). No persisted cache. */
-const inflightPages = new Map<string, Promise<FetchedDocPage>>();
-
 /**
  * Fetch one Claude Code docs page with full allowlist/redirect/MIME/size
- * validation and per-call cache-busting. Duplicate canonical requests are
- * coalesced PER PROCESS across concurrent callers (module-level registry): a
- * later caller receives the first caller's in-flight promise, which was started
- * with the FIRST caller's options (signal, fetchImpl, maxBytes). KNOWN DEFECT,
- * tracked on TRDD-WXJTXCAY: a concurrent caller can be failed by another
- * caller's abort. Nothing is cached across calls (the map only holds promises,
- * and resolved entries are dropped immediately after settlement).
+ * validation and per-call cache-busting. Coalescing is scoped to the registry
+ * the caller owns (`options.inflight`, one per tool call): duplicate canonical
+ * requests sharing a registry share one fetch, so all requests sharing a
+ * registry must share the same options (signal, fetchImpl, maxBytes), and a
+ * registry must never outlive or span calls. Without a registry nothing is
+ * coalesced. Nothing is cached across calls (the map only holds promises and
+ * entries are dropped immediately after settlement).
  */
 export async function fetchClaudeCodeDocPage(
   rawUrl: string,
-  options: FetchOptions = {},
+  options: FetchOptions & { inflight?: Map<string, Promise<FetchedDocPage>> } = {},
 ): Promise<FetchedDocPage> {
   const canonical = validateCcDocsUrl(rawUrl);
-  const existing = inflightPages.get(canonical);
+  const existing = options.inflight?.get(canonical);
   if (existing) {
     return existing;
   }
@@ -501,11 +498,11 @@ export async function fetchClaudeCodeDocPage(
     }
     return { url: canonical, text: text ?? '' };
   })();
-  inflightPages.set(canonical, promise);
+  options.inflight?.set(canonical, promise);
   try {
     return await promise;
   } finally {
     // Drop after settlement: no cache across calls.
-    inflightPages.delete(canonical);
+    options.inflight?.delete(canonical);
   }
 }

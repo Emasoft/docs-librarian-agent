@@ -18,11 +18,9 @@
  * the index fetch and the page fetch together; past it the call fails with
  * TIMEOUT, never NOT_FOUND.
  *
- * Concurrent callers coalesce only on the page fetch (live-index.ts keeps one
- * in-flight promise per canonical page URL; the index fetch is never
- * coalesced). A second caller for the same page therefore shares the first
- * caller's in-flight request and its abort signal: if the first caller's
- * deadline or cancellation fires, the shared page fetch rejects for both.
+ * Direct read shares no page fetch with any other call: each call has its own
+ * index fetch and page request (no registry is passed to the page fetch), so
+ * another caller's deadline or cancellation can never fail this call.
  */
 
 import { AppError, ErrorType } from '../../types/error.js';

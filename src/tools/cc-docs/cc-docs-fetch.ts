@@ -84,10 +84,15 @@ export async function fetchSelectedPages(
   }
   options.signal?.throwIfAborted();
 
+  // One in-flight registry per invocation. The live index is deduplicated by
+  // canonical URL and Jev selects distinct indices, so duplicate pages do not
+  // arise today; the registry enforces the within-call coalescing contract if
+  // that ever changes. It must never outlive this call.
+  const inflight = new Map<string, Promise<FetchedDocPage>>();
   const fetchPageImpl =
     options.fetchPageImpl ??
     ((url: string, opts?: { signal?: AbortSignal }) =>
-      fetchClaudeCodeDocPage(url, { signal: opts?.signal }));
+      fetchClaudeCodeDocPage(url, { signal: opts?.signal, inflight }));
   const deadlineMs = options.deadlineMs ?? WIDE_RECALL_CONFIG.DEADLINE_MS;
 
   // One whole-tool deadline: a timer that aborts the shared deadline signal at

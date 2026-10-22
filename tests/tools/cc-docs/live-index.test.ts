@@ -8,8 +8,9 @@
  * - HTTPS, exact host (code.claude.com), allowed paths
  *   (/docs/en/ Markdown paths for pages), redirects and the final URL are validated;
  * - fetch/parse failure fails without stale fallback;
- * - no index/page cache across calls, but duplicate canonical requests
- *   within one call are coalesced into a single fetch.
+ * - no index/page cache across calls; duplicate canonical requests within one
+ *   call are coalesced into a single fetch via a registry the caller owns, and
+ *   never across calls.
  *
  * Automated tests make no public-network calls: fetch is injected.
  */
@@ -23,6 +24,7 @@ import {
   parseLiveIndex,
   INDEX_URL,
   CC_DOCS_HOST,
+  type FetchedDocPage,
 } from '../../../src/tools/cc-docs/live-index.js';
 
 const FIXTURE = readFileSync(
@@ -250,8 +252,10 @@ describe('TRDD-WXJTXCAY increment 1 — live-index fetch safety', () => {
         resolveFirst = resolve;
       }));
       fetchMock.mockResolvedValueOnce(makeResponse({}));
-      const first = fetchClaudeCodeDocPage('https://code.claude.com/docs/en/overview.md', { fetchImpl: fetchMock as unknown as typeof fetch });
-      const second = fetchClaudeCodeDocPage('https://code.claude.com/docs/en/overview.md', { fetchImpl: fetchMock as unknown as typeof fetch });
+      // One registry shared by both requests: the registry is the within-call scope.
+      const inflight = new Map<string, Promise<FetchedDocPage>>();
+      const first = fetchClaudeCodeDocPage('https://code.claude.com/docs/en/overview.md', { fetchImpl: fetchMock as unknown as typeof fetch, inflight });
+      const second = fetchClaudeCodeDocPage('https://code.claude.com/docs/en/overview.md', { fetchImpl: fetchMock as unknown as typeof fetch, inflight });
       // Release the first (pending) request; the second must reuse it, not fetch again.
       resolveFirst?.(makeResponse({
         url: 'https://code.claude.com/docs/en/overview.md',
@@ -260,6 +264,27 @@ describe('TRDD-WXJTXCAY increment 1 — live-index fetch safety', () => {
       const [a, b] = await Promise.all([first, second]);
       expect(a.text).toBe(b.text);
       expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not share a page fetch across calls, and one caller\'s abort does not fail another', async () => {
+      const pageUrl = 'https://code.claude.com/docs/en/overview.md';
+      // Call 1 hangs until its own signal aborts, then rejects; call 2 resolves.
+      fetchMock.mockImplementationOnce((_url: string, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new Error('aborted by caller 1')));
+      }));
+      fetchMock.mockResolvedValueOnce(makeResponse({
+        url: pageUrl,
+        body: '# Overview\n\nBody',
+      }));
+      const controller1 = new AbortController();
+      const controller2 = new AbortController();
+      // Both calls start synchronously, each with its own signal and no shared registry.
+      const call1 = fetchClaudeCodeDocPage(pageUrl, { fetchImpl: fetchMock as unknown as typeof fetch, signal: controller1.signal });
+      const call2 = fetchClaudeCodeDocPage(pageUrl, { fetchImpl: fetchMock as unknown as typeof fetch, signal: controller2.signal });
+      controller1.abort();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      await expect(call1).rejects.toBeInstanceOf(AppError);
+      await expect(call2).resolves.toMatchObject({ url: pageUrl, text: '# Overview\n\nBody' });
     });
 
     it('does not coalesce different canonical URLs', async () => {
