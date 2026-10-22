@@ -414,3 +414,317 @@ export function findBlockEnd(lines: TextLine[], i: number, skips: { count: numbe
   return orUnclosed(findBalancedEnd(lines, i, generic[1], skips));
 }
 
+/**
+ * A list-item marker line: its marker indentation and the column where the
+ * item's content starts. Added in increment 7b.
+ *
+ * A marker is `-`, `*` or `+`, or 1-9 digits followed by `.` or `)`, then
+ * whitespace or the end of the line (CommonMark list items). The content
+ * column is the marker end plus the spaces after it (1-4; 5 or more, or an
+ * empty item, count as 1, since the rest would be indented content). A tab
+ * counts as one character, as in the fence diagnostics. WHY: the scoring
+ * windows cut a long blank-line-free bullet run only at an item start, never
+ * at a continuation line, so a list item is never cut in its middle (user
+ * decision 3). `**bold**` and `1.5` are not markers (no whitespace after).
+ */
+export interface ListItemMarker {
+  /** Leading whitespace characters before the marker. */
+  indent: number;
+  /** Column where the item's content starts. */
+  contentIndent: number;
+}
+
+/** The list-item marker shape (added in increment 7b; see ListItemMarker). */
+const LIST_MARKER_PATTERN = /^([ \t]*)([-*+]|\d{1,9}[.)])(?:([ \t]+)(.*))?$/;
+
+/** The list-item marker of a line, or null (added in increment 7b; see ListItemMarker). */
+export function listItemMarker(content: string): ListItemMarker | null {
+  const match = LIST_MARKER_PATTERN.exec(content);
+  if (match === null) {
+    return null;
+  }
+  const indent = match[1].length;
+  const markerEnd = indent + match[2].length;
+  const spaces = match[3]?.length ?? 0;
+  const rest = match[4] ?? '';
+  const gap = spaces === 0 || spaces >= 5 || rest === '' ? 1 : spaces;
+  return { indent, contentIndent: markerEnd + gap };
+}
+
+/**
+ * A thematic break (`***`, `- - -`, `___`). Added in increment 7b. WHY here:
+ * it takes precedence over a list marker (CommonMark), it ends a table, and it
+ * interrupts a list item's lazy continuation, so the table detector and the
+ * scoring windows share this one pattern.
+ */
+const THEMATIC_BREAK_PATTERN = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
+
+/** True for a thematic break line (added in increment 7b; see THEMATIC_BREAK_PATTERN). */
+export function isThematicBreak(content: string): boolean {
+  return THEMATIC_BREAK_PATTERN.test(content);
+}
+
+/**
+ * The cells of a GFM table row, or null when the line holds no unescaped
+ * pipe. Added in increment 7b. One leading and one trailing pipe are
+ * optional edges, not separators; a backslash escapes the next character, so
+ * `\|` is cell content. WHY pipes inside code spans still separate: GFM says
+ * a pipe inside a code span must be escaped too.
+ */
+function splitTableCells(content: string): string[] | null {
+  let line = content.trim();
+  let sawPipe = false;
+  if (line.startsWith('|')) {
+    line = line.slice(1);
+    sawPipe = true;
+  }
+  const cells: string[] = [];
+  let cell = '';
+  // True when the last character consumed was a real (unescaped) pipe: then it is the optional
+  // trailing edge and opens no empty last cell. WHY pairwise: a backslash escapes the NEXT
+  // character, so `\\|` (an even run of backslashes) is an escaped backslash plus a real pipe,
+  // while `\|` (an odd run) is an escaped pipe that belongs to the cell.
+  let endsWithPipe = false;
+  for (let c = 0; c < line.length; c++) {
+    const ch = line[c];
+    endsWithPipe = false;
+    if (ch === '\\' && c + 1 < line.length) {
+      cell += ch + line[c + 1];
+      c++;
+    } else if (ch === '|') {
+      sawPipe = true;
+      endsWithPipe = true;
+      cells.push(cell);
+      cell = '';
+    } else {
+      cell += ch;
+    }
+  }
+  if (!endsWithPipe) {
+    cells.push(cell);
+  }
+  return sawPipe ? cells : null;
+}
+
+/** One delimiter-row cell: hyphens, with an optional colon at either end. Added in increment 7b. */
+const DELIMITER_CELL_PATTERN = /^\s*:?-+:?\s*$/;
+
+/**
+ * The cell count of a GFM delimiter row, or null when the line is not one.
+ * Added in increment 7b. A delimiter row must hold an unescaped pipe: WHY,
+ * "Text" followed by "---" is a setext heading or a thematic break, never a
+ * table.
+ */
+export function tableDelimiterCellCount(content: string): number | null {
+  const cells = splitTableCells(content);
+  if (cells === null || cells.length === 0 || !cells.every((cell) => DELIMITER_CELL_PATTERN.test(cell))) {
+    return null;
+  }
+  return cells.length;
+}
+
+/**
+ * The last line index of the GFM table whose header row is line `i`, or null
+ * when line `i` opens no table. Added in increment 7b.
+ *
+ * The header row needs an unescaped pipe, the next line must be a delimiter
+ * row (WHY: a pipe-led paragraph is not a table), and both must have the SAME
+ * cell count. A leading pipe is optional (valid GFM). Body rows run until a
+ * blank line or the start of another block: a fence opener, an HTML/MDX block
+ * opener as findBlockEnd recognises it (the same code section-tree uses), a
+ * heading-shaped line, a `>` blockquote line, a thematic break, a list-item
+ * marker line, or a line indented less than the header row itself. WHY the
+ * list-marker and thematic-break stops: GFM ends a table at the start of
+ * another block-level structure; without them a bullet directly after a table
+ * became a table row, and a sibling list item directly after a table nested in
+ * an item lost its item start. The indentation stop is a DELIBERATE DEVIATION,
+ * stricter than GFM: GFM ignores 0-3 spaces at the top level and, inside a
+ * list item, compares with the item's content column, which this function does
+ * not know; so a row indented less than the header ends the table (0 tables
+ * in the 2026-10-23 docs are affected). A row without a pipe is still a row
+ * (GFM). A header line that is itself a list marker or a thematic break is not
+ * excluded (GFM would likely parse a list there); that shape does not occur in
+ * the 2026-10-23 docs.
+ */
+export function findTableEnd(lines: TextLine[], i: number): number | null {
+  if (i + 1 >= lines.length) {
+    return null;
+  }
+  const header = lines[i].content;
+  if (header.trim() === '' || isHeadingShaped(header)) {
+    return null;
+  }
+  const headerCells = splitTableCells(header);
+  const delimiterCells = tableDelimiterCellCount(lines[i + 1].content);
+  if (headerCells === null || delimiterCells === null || headerCells.length !== delimiterCells) {
+    return null;
+  }
+  const headerIndent = header.length - header.trimStart().length;
+  let last = i + 1;
+  for (let j = i + 2; j < lines.length; j++) {
+    const content = lines[j].content;
+    if (
+      content.trim() === '' ||
+      content.length - content.trimStart().length < headerIndent ||
+      opensFence(content) !== null ||
+      isHeadingShaped(content) ||
+      isThematicBreak(content) ||
+      listItemMarker(content) !== null ||
+      /^ {0,3}>/.test(content) ||
+      findBlockEnd(lines, j, { count: 0 }) !== null
+    ) {
+      break;
+    }
+    last = j;
+  }
+  return last;
+}
+
+/** An inline construct of a paragraph (added in increment 7b; see findInlineSpans). */
+export interface InlineSpan {
+  kind: 'code span' | 'tag' | 'element' | 'comment' | 'expression';
+  /** Text index of the first character. */
+  start: number;
+  /** Text index just past the last character. */
+  end: number;
+}
+
+/** An inline opening or closing tag name at the start of a string. Added in increment 7b. */
+const INLINE_TAG_PATTERN = /^<(\/?)([A-Za-z][A-Za-z0-9.-]*)(?=[\s>/]|$)/;
+
+/** The position just past `needle`, searched from (line j, column c) through line `last`. Added in increment 7b. */
+function findAcrossLines(
+  lines: TextLine[],
+  j: number,
+  c: number,
+  last: number,
+  needle: string,
+): { line: number; col: number } | null {
+  for (let k = j; k <= last; k++) {
+    const at = lines[k].content.indexOf(needle, k === j ? c : 0);
+    if (at >= 0) {
+      return { line: k, col: at + needle.length };
+    }
+  }
+  return null;
+}
+
+/** The position just past the backtick run of EXACTLY `n` that closes a code span opened before (j, c). Added in increment 7b. */
+function findClosingBackticks(
+  lines: TextLine[],
+  j: number,
+  c: number,
+  last: number,
+  n: number,
+): { line: number; col: number } | null {
+  for (let k = j; k <= last; k++) {
+    const runs = /`+/g;
+    runs.lastIndex = k === j ? c : 0;
+    for (let run = runs.exec(lines[k].content); run !== null; run = runs.exec(lines[k].content)) {
+      if (run[0].length === n) {
+        return { line: k, col: run.index + n };
+      }
+    }
+  }
+  return null;
+}
+
+/** The position just past the `}` that balances the `{` at (j, c), or null. Added in increment 7b. */
+function findClosingBrace(lines: TextLine[], j: number, c: number, last: number): { line: number; col: number } | null {
+  let depth = 0;
+  for (let k = j; k <= last; k++) {
+    const content = lines[k].content;
+    for (let col = k === j ? c : 0; col < content.length; col++) {
+      if (content[col] === '{') {
+        depth++;
+      } else if (content[col] === '}') {
+        depth--;
+        if (depth === 0) {
+          return { line: k, col: col + 1 };
+        }
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * The inline constructs of the paragraph on lines `first`..`last`, as text
+ * index spans. Added in increment 7b. WHY: a soft line break inside a
+ * paragraph is a scoring-window split point only when no inline element
+ * spans it (user decision 3 names inline HTML and `<br>`); a cut is refused
+ * strictly inside any span returned here.
+ *
+ * Found left to right: a backslash escapes the next character; a code span is
+ * a backtick run closed by the next run of EXACTLY the same length, possibly
+ * on a later line (maskInlineCode handles one line only, so this is new
+ * code), an unmatched run is literal; `<!--` to `-->` is a comment; a tag is
+ * `<name` or `</name` with the follow character rule, ending at the first `>`
+ * outside quotes and braces (findTagExtent, possibly on a later line); an
+ * opening tag that is neither self-closing nor void is paired with the most
+ * recent unclosed opening tag of the same name by its closing tag, giving an
+ * `element` span (an opener never closed protects only its own tag); a `{`
+ * starts an MDX expression ending at its balancing `}` (unbalanced: literal).
+ */
+export function findInlineSpans(lines: TextLine[], first: number, last: number): InlineSpan[] {
+  const spans: InlineSpan[] = [];
+  const openElements: Array<{ name: string; start: number }> = [];
+  const at = (line: number, col: number): number => lines[line].start + col;
+  let j = first;
+  let c = 0;
+  while (j <= last) {
+    const content = lines[j].content;
+    if (c >= content.length) {
+      j++;
+      c = 0;
+      continue;
+    }
+    const ch = content[c];
+    let end: { line: number; col: number } | null = null;
+    let kind: InlineSpan['kind'] = 'code span';
+    if (ch === '\\') {
+      c += 2;
+      continue;
+    } else if (ch === '`') {
+      const n = /^`+/.exec(content.slice(c))?.[0].length ?? 1;
+      end = findClosingBackticks(lines, j, c + n, last, n);
+      if (end === null) {
+        c += n;
+        continue;
+      }
+    } else if (content.startsWith('<!--', c)) {
+      kind = 'comment';
+      end = findAcrossLines(lines, j, c + 4, last, '-->');
+    } else if (ch === '<') {
+      const tag = INLINE_TAG_PATTERN.exec(content.slice(c));
+      const extent = tag === null ? null : findTagExtent(lines, j, c);
+      if (tag !== null && extent !== null && extent.line <= last) {
+        kind = 'tag';
+        end = { line: extent.line, col: extent.col };
+        const start = at(j, c);
+        const name = tag[2];
+        if (tag[1] === '/') {
+          const index = openElements.map((open) => open.name).lastIndexOf(name);
+          if (index >= 0) {
+            spans.push({ kind: 'element', start: openElements[index].start, end: at(end.line, end.col) });
+            openElements.length = index;
+          }
+        } else if (!extent.selfClosing && !VOID_ELEMENTS.has(name.toLowerCase())) {
+          openElements.push({ name, start });
+        }
+      }
+    } else if (ch === '{') {
+      kind = 'expression';
+      end = findClosingBrace(lines, j, c, last);
+    }
+    if (end === null) {
+      c++;
+      continue;
+    }
+    spans.push({ kind, start: at(j, c), end: at(end.line, end.col) });
+    j = end.line;
+    c = end.col;
+  }
+  return spans;
+}
+
