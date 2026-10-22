@@ -1066,4 +1066,17 @@ describe('TRDD-WXJTXCAY increment 5c — fences at any indentation (MDX semantic
     expect(paths(units)).toEqual([['A']]);
     expect(diag.unclosedFences).toBe(1);
   });
+
+  it('[NEW] test 5c-6: an unclosed indented fence inside an HTML block trips both the block fail-safe and unclosedFences', () => {
+    // The block fail-safe returns the lines to the main loop, which opens the fence.
+    const text = [
+      '## A', '', '<div>', '    ```html', 'x', '', '## B', 'b',
+    ].join('\n');
+    const diag = freshDiagnostics();
+    const units = buildSectionTree(text, diag);
+    expect(paths(units)).toEqual([['A']]);
+    expect(diag.unclosedHtmlBlocks).toBe(1);
+    expect(diag.fencesOpenedAtIndent4Plus).toBe(1);
+    expect(diag.unclosedFences).toBe(1);
+  });
 });

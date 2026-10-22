@@ -213,7 +213,7 @@ export interface SectionTreeDiagnostics {
   skippedNestedOpeners: number;
   /** Fences opened with 4 or more leading whitespace characters (a tab counts as one character, not as a tab stop; 0 tabs measured on the 2026-10-21 cache). Counted only by the fence-opening branch of buildSectionTree itself; fences consumed inside an HTML block are not counted. */
   fencesOpenedAtIndent4Plus: number;
-  /** 1 when a fence opened by buildSectionTree's main loop is still open at the end of the text: it swallowed every later line. MDX would close a fence opened inside a list item at the end of that container; this module has no container tracking, so it adopts MDX's any-indent opener but not its container-end close. A fence left open inside an HTML-block or raw-heading closer scan is not counted here; it surfaces through the unclosed-block fail-safe (unclosedHtmlBlocks / unclosedRawHeadings). The value is a per-page 0/1 flag, so a corpus sum counts pages. */
+  /** 1 when a fence opened by buildSectionTree's main loop is still open at the end of the text: it swallowed every later line. MDX would close a fence opened inside a list item at the end of that container; this module has no container tracking, so it adopts MDX's any-indent opener but not its container-end close. A fence left open inside an HTML block makes that block unclosed (unclosedHtmlBlocks); the fail-safe then hands the lines back to the main loop, which opens the same fence, so it is counted here TOO (measured, pinned by test 5c-6). The value is a per-page 0/1 flag, so a corpus sum counts pages. */
   unclosedFences: number;
 }
 
