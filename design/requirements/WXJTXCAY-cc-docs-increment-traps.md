@@ -41,7 +41,7 @@ sectionId stability: derive from page identity + heading PATH + occurrence ordin
 
 ### T4
 
-window tail coverage: the union of a unit's window byte ranges must equal the unit's full range, and no window may split a fence, a table or balanced MDX.
+window tail coverage: the union of a unit's window byte ranges must equal the unit's full range, and no window may split a fence, a table or balanced MDX. [SUPERSEDED 2026-10-23 by design/tasks/WXJTXCAY-inc7-work-order.md: exact adjacency, not a union; a table that alone exceeds the budget is split between rows]
 
 ### T5
 
