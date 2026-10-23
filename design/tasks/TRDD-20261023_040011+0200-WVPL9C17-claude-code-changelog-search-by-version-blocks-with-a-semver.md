@@ -4,7 +4,7 @@ title: Claude Code changelog search by version blocks with a semver range and a 
 column: backburner
 status: tasked
 created: 2026-10-23T04:00:11+0200
-updated: 2026-10-23T04:00:11+0200
+updated: 2026-10-23T04:16:48+0200
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -21,7 +21,7 @@ approval-datetime: 2026-10-23T04:00:11+0200
 
 ## ⏵ STATE — READ THIS FIRST ON RESUME (authoritative; supersedes the body) — 2026-10-23
 
-NEXT ACTION: design (work order with measured facts) after TRDD-WXJTXCAY increment 8 lands; this card reuses its Jev pass-2 and scoring windows. Nothing built yet.
+NEXT ACTION: decisions D1-D4 are REPLACED by E1-E7 as amended by R1-R7 (below). Next: measure the items under 'Still to measure', then write a work order; E7 (GitHub source) awaits the user. Design after TRDD-WXJTXCAY increment 8, whose Jev pass 2 and scoring windows this card reuses.
 
 ## User directives (verbatim, 2026-10-23)
 
@@ -31,12 +31,12 @@ NEXT ACTION: design (work order with measured facts) after TRDD-WXJTXCAY increme
 
 ## Orchestrator decisions (the user may veto each)
 
-- D1 Tool surface: a separate tool `search_claude_code_changelog(query, fromVersion?, toVersion?)` (inclusive semver bounds, both optional). Reason: version blocks have their own id shape and filter; keeping them out of `search_claude_code_docs` keeps that tool's pool and payload small. The user did not pick between this and an option on docs search; revisit if they prefer the option.
-- D2 `search_claude_code_docs` stops offering /docs/en/changelog.md as a candidate (the 1,090,205 B page would otherwise be 109 scoring windows); direct read of the page and of its bare-slug intro still works. This supersedes the increment-8 part of TRDD-WXJTXCAY work order section 7 rule 6.
-- D3 Cache location: the OS user cache directory (macOS ~/Library/Caches/apple-docs-mcp/cc-changelog/, else $XDG_CACHE_HOME or ~/.cache), one file per version named ver_<major>_<minor>_<patch>.md (2.1.308 -> ver_2_1_308.md). This is a user-directed exception to TRDD-WXJTXCAY's Exclusion "local/disk corpora or stale caches/fallbacks", limited to changelog version blocks.
-- D4 Freshness: every search fetches the live changelog (cache-busted, as every page fetch). The fresh page's version list is authoritative: a version absent from it is never a candidate, even if a cached file exists. The newest 4 versions on the fresh page are always parsed from it and never written to the cache (directive 3). An older version is read from its cache file when present, else parsed from the fresh page and written. A failed fetch fails the search; cached files are never served as a fallback.
+- [REPLACED by E1-E7] D1 Tool surface: a separate tool `search_claude_code_changelog(query, fromVersion?, toVersion?)` (inclusive semver bounds, both optional). Reason: version blocks have their own id shape and filter; keeping them out of `search_claude_code_docs` keeps that tool's pool and payload small. The user did not pick between this and an option on docs search; revisit if they prefer the option.
+- [REPLACED by E1-E7] D2 `search_claude_code_docs` stops offering /docs/en/changelog.md as a candidate (the 1,090,205 B page would otherwise be 109 scoring windows); direct read of the page and of its bare-slug intro still works. This supersedes the increment-8 part of TRDD-WXJTXCAY work order section 7 rule 6.
+- [REPLACED by E1-E7] D3 Cache location: the OS user cache directory (macOS ~/Library/Caches/apple-docs-mcp/cc-changelog/, else $XDG_CACHE_HOME or ~/.cache), one file per version named ver_<major>_<minor>_<patch>.md (2.1.308 -> ver_2_1_308.md). This is a user-directed exception to TRDD-WXJTXCAY's Exclusion "local/disk corpora or stale caches/fallbacks", limited to changelog version blocks.
+- [REPLACED by E1-E7] D4 Freshness: every search fetches the live changelog (cache-busted, as every page fetch). The fresh page's version list is authoritative: a version absent from it is never a candidate, even if a cached file exists. The newest 4 versions on the fresh page are always parsed from it and never written to the cache (directive 3). An older version is read from its cache file when present, else parsed from the fresh page and written. A failed fetch fails the search; cached files are never served as a fallback.
 
-## Facts (cached copy, 2026-10-23)
+## Facts (cached copy, 2026-10-23; see also Measured facts below)
 
 - The page is generated from the GitHub CHANGELOG.md. 428 version blocks, newest 2.1.308, oldest 0.2.21. Each block starts with a line `**X.Y.Z**`, then a date line, then bullets, sometimes grouped under `**Added**` / `**Changed**` / `**Fixed**` lines. The page says long releases have collapsed lists, so MDX wrappers may occur: measure before designing the parser.
 
@@ -49,3 +49,38 @@ NEXT ACTION: design (work order with measured facts) after TRDD-WXJTXCAY increme
 ## Approval log
 
 - 2026-10-23T04:00:11+0200 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+
+## Directive 4 (USER, verbatim, 2026-10-23)
+
+"i told you how it works. find the best solution to offer the user and the agent a good range of options while optimizing to avoid jev having to check every changelog version block every time." Then: "ask the advisor". The orchestrator consulted the advisor; the decisions below replace D1-D4 and are orchestrator decisions under this directive (the user may veto any).
+
+## Measured facts (2026-10-23)
+
+- code.claude.com/docs/en/changelog.md ignores Range (200, full 1,102,138 B raw, before stripping; 1,090,205 B after stripping), answers If-Modified-Since with 200 (no 304), sends cache-control max-age=0 and last-modified; gzip transfer is 379,466 B. So the docs page is a full download on every call.
+- The page says it is generated from GitHub CHANGELOG.md. raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md returns 1,081,887 B with an ETag, answers If-None-Match with 304 and 0 bytes, uses `## X.Y.Z` headings (429 versions), and was one version AHEAD of the docs page (2.1.309 vs 2.1.308).
+- Docs page: 428 blocks `**X.Y.Z**`, every block has a date line, 333 category lines (Added/Changed/Fixed...), bullet tags `[VSCode]` 411, `[Claude Tag]` 200, `[Cloud sessions]` 56, `[Claude Code on the web]` 52, `[Code Review]` 50.
+- Splitting the page costs milliseconds; the costs are the download and Jev scoring.
+
+## Decisions (replace D1-D4)
+
+- E1 Scope, not ranking: the card's Exclusion "BM25 or unapproved pre-ranking" stays in force. Jev's load is cut only by deterministic, caller-visible filters, never by a hidden query-derived prefilter.
+- E2 Filters, all optional and combinable: fromVersion/toVersion (inclusive semver; a partial "2.1" means 2.1.0 to the last 2.1.x), version (exact), latest (the N highest versions), fromDate/toDate (release dates), tags (bullet tags such as VSCode, Claude Tag), categories (Added, Changed, Fixed, ...). Tag and category filters keep only matching bullets; a block left with none drops out before Jev.
+- E3 Bounded default: with no range filter, search the latest N versions, not all 428; the response states the range actually searched; allVersions: true is the explicit opt-out. N is set by measurement against the pass-2 payload budget (WXJTXCAY obligation k), not guessed. [AMENDED by R2: the widen hint is mandatory]
+- E4 Row = one version block; ids in their own namespace (ver_2_1_308), never in the docs id space where `changelog` is the page intro. A block over the 12 KiB row cap splits with the 7b scoring windows, prefix = version and date line.
+- E5 Tool: search_claude_code_changelog with the E2 filters. D2 is REVERSED: search_claude_code_docs keeps the changelog page as a pass-1 candidate (one index row), so "Keep it searchable" stays true there; if Jev selects it, docs search does not score its 109 windows but routes to the version-block path with the E3 default (exact routing decided in the work order). [OVERRIDDEN by R1: docs search returns a pointer, never routes]
+- E6 Cache (directive 3): OS user cache dir (macOS ~/Library/Caches/apple-docs-mcp/cc-changelog/, else $XDG_CACHE_HOME or ~/.cache), ver_X_Y_Z.md per version; it lives in the MCP server, not in the skill (the skill in increment 10 wraps the tools). Newest 4 = the 4 highest semver values on the fresh source, never written. The fresh source's version list is authoritative (a version absent from it is never a candidate). Every cached block is hashed against its fresh counterpart and rewritten on mismatch whenever a full body is in hand (every 200 response). [AMENDED by R3: on a GitHub 304 older blocks are read from cache unparsed] A failed fetch fails the search; cached files are never a fallback. This is a user-directed exception to WXJTXCAY's "local/disk corpora or stale caches/fallbacks" Exclusion, limited to changelog version blocks and to these rules.
+- E7 OPEN, user decision: source. Fetching GitHub raw CHANGELOG.md with If-None-Match makes the cache pay (304 = no download, no parse) and is fresher than the docs page, but changes the corpus source from code.claude.com. Until the user decides, the source is the docs page.
+
+## Still to measure before the work order
+
+Largest single block and the block size distribution; whether versions are in strictly descending semver order on both sources; pre-release or 4-part versions; collapsed-list MDX wrappers inside blocks; the same counts on the GitHub source.
+
+## Review amendments (2026-10-23; they override E2-E7 where they differ)
+
+- R1 (E5) Docs search never routes. When Jev selects the changelog page in search_claude_code_docs, the result is the page plus a pointer: "use search_claude_code_changelog with fromVersion/toVersion, fromDate/toDate or latest". Reason: routing would silently search only the default range, so a question about a 1.0.x feature would get no answer and no reason.
+- R2 (E3) Every changelog response states the range actually searched and how to widen it ("searched X to Y (latest N); pass allVersions: true or a range for older versions"); the tool description states the default. A test pins the sentence.
+- R3 (E6) Honest cache value. With the docs page as source, every call downloads and parses every block, so the files save nothing; they exist to conform to directive 3 and for the GitHub path. With the GitHub source (E7): on 304, older blocks are read from cache without re-parsing and only the newest 4 are taken fresh; on 200, every block is re-parsed (the body is in hand) and every cached file that differs is rewritten. One source per call, never mixed; GitHub can be ahead of the docs page (2.1.309 vs 2.1.308), so the newest 4 are computed on the source actually fetched.
+- R4 (E2) Tags: a tag is the leading bracketed token right after a bullet marker (the docs page escapes the opening bracket as `\[`), matched as a whole token, ignoring case (vscode matches [VSCode]; code does not match [Code Review]; a multi-word tag is given whole, as Claude Tag); unbracketed prefixes such as "Self-hosted runner:" are not tags; the measured tag list goes in the tool description. A bullet is kept whole with its nested lines (7b list rules). A block with no category lines drops out under any category filter.
+- R5 (E2) Dates: parsed in the format "Month D, YYYY" (as measured), compared as calendar dates with no timezone; an unparseable date line fails the search.
+- R6 (E4) Ids derive from the version string only, so they are the same on either source; pre-release and 4-part versions still need a naming rule (open).
+- R7 (E7) Choosing GitHub also relaxes TRDD-WXJTXCAY's per-call cache-busting rule for this one fetch (If-None-Match instead of a cache-busting query); the user's decision covers both.
