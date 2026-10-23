@@ -4,7 +4,7 @@ title: Claude Code changelog search by version blocks with a semver range and a 
 column: backburner
 status: tasked
 created: 2026-10-23T04:00:11+0200
-updated: 2026-10-23T04:16:48+0200
+updated: 2026-10-23T14:54:19+0200
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -84,3 +84,7 @@ Largest single block and the block size distribution; whether versions are in st
 - R5 (E2) Dates: parsed in the format "Month D, YYYY" (as measured), compared as calendar dates with no timezone; an unparseable date line fails the search.
 - R6 (E4) Ids derive from the version string only, so they are the same on either source; pre-release and 4-part versions still need a naming rule (open).
 - R7 (E7) Choosing GitHub also relaxes TRDD-WXJTXCAY's per-call cache-busting rule for this one fetch (If-None-Match instead of a cache-busting query); the user's decision covers both.
+
+## Obligations from other cards
+
+When search_claude_code_changelog is built, switch the search_claude_code_docs changelog pointer line (today it names get_claude_code_doc_content with the changelog URL, assembled in src/tools/cc-docs/cc-docs-assemble.ts) to the new tool. Source: TRDD-WXJTXCAY increment 8 work order D4, landed at a415721.

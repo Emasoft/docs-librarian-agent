@@ -1,0 +1,26 @@
+---
+trdd-id: 3MEZ7S9S
+title: Cancel in-flight Jev requests on caller abort or deadline
+column: backburner
+status: tasked
+created: 2026-10-23T14:54:08+0200
+updated: 2026-10-23T14:54:08+0200
+current-owner: main-agent@apple-docs-mcp
+created-by: main-agent@apple-docs-mcp
+task-type: bugfix
+min-approval-requirement: none
+assignee: main-agent@apple-docs-mcp
+mandate: true
+mandated-by: none
+approved: true
+approval-judge: main-agent@apple-docs-mcp
+approval-datetime: 2026-10-23T14:54:08+0200
+---
+
+# Cancel in-flight Jev requests on caller abort or deadline
+
+src/utils/jev-select.ts gives each attempt only AbortSignal.timeout (~line 222) and checks opts.signal only between batches (~line 327), so a Jev request already in flight keeps running and is billed after a caller abort or the search deadline. Its result is discarded and no later stage starts (proven by search-handler.test.ts handler-deadline-no-leak). Fix: combine opts.signal into each attempt signal with AbortSignal.any. Discovered during TRDD-WXJTXCAY increment 8c (a415721).
+
+## Approval log
+
+- 2026-10-23T14:54:08+0200 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
