@@ -96,10 +96,9 @@
  *
  * TWO LIMITS THE TREE IMPOSES TODAY, STATED SO A CONSUMER DOES NOT DISCOVER
  * THEM:
- * - the tree produces NO unit with an empty heading path yet (the page intro
- *   is not a unit), so the `<pageSlug>`-alone id shape is RESERVED and
- *   currently unreachable through the tree. The derivation implements it
- *   anyway, because the format mandates it;
+ * - the TREE produces no unit with an empty heading path; resolvePageSections
+ *   (page-sections.ts) prepends the page intro with headingPath [] (work order
+ *   section 7), so the `<pageSlug>`-alone id is the intro's id;
  * - the slug is applied to the heading's RAW text (after the hashes, trimmed).
  *   Markdown inline markup is NOT stripped, so a heading written as
  *   ``## `code` **bold** `` slugifies to `code-bold`. The format says nothing

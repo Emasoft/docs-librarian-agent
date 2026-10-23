@@ -36,6 +36,9 @@ export function resolvePageSections(canonicalUrl: string, rawText: string): Reso
   // Work order section 7, rules 2-4: the intro runs from 0 to the tree's first unit start (or the
   // end of the text), read from the tree and never from a fresh heading scan, so fences, HTML blocks,
   // level-3-first pages and anchor lines keep the tree's own rules. Whitespace-only range: no unit.
+  // trim() drops every ECMAScript whitespace character (NBSP and BOM included) but not zero-width
+  // characters (U+200B-U+200D, U+2060); an intro holding only those would still be emitted, accepted
+  // because the 2026-10-23 corpus has none.
   const introEnd = tree.length > 0 ? tree[0].byteRange.start : text.length;
   const intro = text.slice(0, introEnd);
   const units: SectionUnit[] =

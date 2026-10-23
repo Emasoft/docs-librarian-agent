@@ -103,6 +103,7 @@ describe('TRDD-WXJTXCAY increment 6 — resolvePageSections', () => {
     // Rule 3: a range with no non-whitespace character emits no intro.
     const { ids, units } = resolve('  \t\n\n## A\n\nbody\n');
     expect(ids).toEqual(['p--a']);
+    expect(units[0].byteRange.start).toBeGreaterThan(0);
     expect(units[0].level).toBe(2);
   });
 });
