@@ -443,6 +443,7 @@ describe('TRDD-WXJTXCAY increment 8b — assembleCcDocsSearch', () => {
     expect(error.type).toBe(ErrorType.INVALID_INPUT);
     expect(error.message).toContain('plus the listing');
     expect(error.message).toContain('40002 characters once JSON-encoded');
+    expect(error.suggestions).toEqual(['Lower maxResults.', 'Shorten the query.']);
   });
 
   it('length-assertion (c): the response never exceeds the limit over the big fixtures', () => {
@@ -529,12 +530,15 @@ describe('TRDD-WXJTXCAY increment 9b — query bound', () => {
     // MEASURED_WORST_NON_QUERY_CHARS is the worst non-query cost measured on the live corpus 2026-10-23 (see the
     // CC_DOCS_QUERY_RESERVE_CHARS note in src/utils/constants.ts). The fixture must cost at least that much, otherwise
     // it would not prove the reserve covers the measurement.
+    // That value was measured for 20 units; the headings are sized so each listing line is at least 700 characters
+    // (measured maximum 705). Raising JEV_CONFIG.MAX_RESULTS turns this test red; lowering it may not. Either way,
+    // re-measure (see the CC_DOCS_QUERY_RESERVE_CHARS note in src/utils/constants.ts), never just lower the reserve.
     const MEASURED_WORST_NON_QUERY_CHARS = 13_487;
     const heading = (n: number): string => `Sec ${String(n).padStart(2, '0')} ${'a'.repeat(147)}`;
     const UNITS = JEV_CONFIG.MAX_RESULTS;
     const names = Array.from({ length: UNITS }, (_, n) => heading(n));
-    // A 3,000-character body per unit: none fits the budget left at the maximum query, so all 20 are listed and the
-    // output length is the fixed chunks plus the 20 listing lines, i.e. the non-query cost.
+    // A 3,000-character body per unit: none fits the budget left at the maximum query, so all MAX_RESULTS units
+    // are listed and the output length is the fixed chunks plus the MAX_RESULTS listing lines, i.e. the non-query cost.
     const md = `# T\n\nintro\n\n${names.map((h) => `## ${h}\n\n${'x'.repeat(3000)}\n`).join('\n')}`;
     const p = page('troubleshooting', md, 'Troubleshooting');
     const resolved = resolvePageSections(urlOf('troubleshooting'), md);
