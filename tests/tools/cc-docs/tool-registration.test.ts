@@ -58,6 +58,14 @@ jest.mock('../../../src/tools/cc-docs/cc-docs-fetch.js', () => ({
   CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES: 4,
 }));
 
+jest.mock('../../../src/tools/cc-docs/cc-docs-pass2.js', () => ({
+  scorePass2Windows: jest.fn(),
+}));
+
+jest.mock('../../../src/tools/cc-docs/cc-docs-assemble.js', () => ({
+  assembleCcDocsSearch: jest.fn(),
+}));
+
 import { toolDefinitions } from '../../../src/tools/definitions.js';
 import { handleToolCall, toolHandlers } from '../../../src/tools/handlers.js';
 import {
@@ -66,11 +74,15 @@ import {
 } from '../../../src/tools/cc-docs/live-index.js';
 import { scoreIndexPagesWithJev } from '../../../src/tools/cc-docs/cc-docs-search.js';
 import { fetchSelectedPages } from '../../../src/tools/cc-docs/cc-docs-fetch.js';
+import { scorePass2Windows } from '../../../src/tools/cc-docs/cc-docs-pass2.js';
+import { assembleCcDocsSearch } from '../../../src/tools/cc-docs/cc-docs-assemble.js';
 
 const mockedFetchLiveIndex = jest.mocked(fetchLiveIndex);
 const mockedFetchClaudeCodeDocPage = jest.mocked(fetchClaudeCodeDocPage);
 const mockedScoreIndexPagesWithJev = jest.mocked(scoreIndexPagesWithJev);
 const mockedFetchSelectedPages = jest.mocked(fetchSelectedPages);
+const mockedScorePass2Windows = jest.mocked(scorePass2Windows);
+const mockedAssembleCcDocsSearch = jest.mocked(assembleCcDocsSearch);
 
 const SEARCH_TOOL = 'search_claude_code_docs';
 const CONTENT_TOOL = 'get_claude_code_doc_content';
@@ -146,7 +158,7 @@ describe('cc-docs handler registration and dispatch (TRDD-WXJTXCAY increment 2)'
     expect(typeof toolHandlers[CONTENT_TOOL]).toBe('function');
   });
 
-  it('dispatches search_claude_code_docs through handleToolCall: index, Jev pass 1, selected-page fetching (increment 4)', async () => {
+  it('dispatches search_claude_code_docs through handleToolCall: index, pass 1 (maxPages + 1), fetch, pass 2, assembly (increment 8c)', async () => {
     const pages = [
       { url: 'https://code.claude.com/docs/en/getting-started.md', title: 'Getting started', topic: 'Getting started', topicPaths: ['Getting started'] },
       { url: 'https://code.claude.com/docs/en/cli-reference.md', title: 'CLI reference', topic: 'Getting started/CLI reference', topicPaths: ['Getting started/CLI reference'] },
@@ -162,32 +174,28 @@ describe('cc-docs handler registration and dispatch (TRDD-WXJTXCAY increment 2)'
       jev: {} as never,
       usage: '1 request',
     });
-    mockedFetchSelectedPages.mockResolvedValue([
-      {
-        index: 1,
-        score: 0.9,
-        page: pages[1],
-        text: '# CLI reference\n\nFetched page body.',
-      },
-    ]);
+    const fetched = [{ index: 1, score: 0.9, page: pages[1], text: '# CLI reference\n\nFetched page body.' }];
+    mockedFetchSelectedPages.mockResolvedValue(fetched);
+    const pass2 = { windows: [], jev: {} as never, usage: 'pass 2 usage' };
+    mockedScorePass2Windows.mockResolvedValue(pass2);
+    mockedAssembleCcDocsSearch.mockReturnValue('ASSEMBLED RESPONSE');
 
     const result = await handleToolCall(SEARCH_TOOL, { query: 'hooks' }, mockServer);
     expect(result.isError).toBeUndefined();
     expect(result.content).toHaveLength(1);
     expect(result.content[0].type).toBe('text');
     const text = result.content[0].type === 'text' ? result.content[0].text : '';
-    expect(text).toContain('hooks');
-    expect(text).toContain('CLI reference');
-    expect(text).toContain('https://code.claude.com/docs/en/cli-reference.md');
-    expect(text).toContain('Fetched page body.');
-    // Increment-4 orchestration: pass 1 selected from the full index, then
-    // ONLY the selected pages were fetched.
+    expect(text).toBe('ASSEMBLED RESPONSE');
+    // Default maxPages 5: pass 1 is asked for one spare pick (the changelog needs no slot, D4/D10).
     expect(mockedFetchLiveIndex).toHaveBeenCalledTimes(1);
-    expect(mockedScoreIndexPagesWithJev).toHaveBeenCalledWith('hooks', pages, { maxResults: 5 });
+    expect(mockedScoreIndexPagesWithJev).toHaveBeenCalledWith('hooks', pages, expect.objectContaining({ maxSelectedPages: 6 }));
     expect(mockedFetchSelectedPages).toHaveBeenCalledTimes(1);
+    expect(mockedScorePass2Windows).toHaveBeenCalledWith('hooks', fetched, expect.any(Object));
+    expect(mockedAssembleCcDocsSearch).toHaveBeenCalledWith(
+      expect.objectContaining({ query: 'hooks', fetched, pass2, maxResults: 5 }),
+    );
     expect(mockedFetchClaudeCodeDocPage).not.toHaveBeenCalled();
   });
-
   it('dispatches get_claude_code_doc_content through handleToolCall and returns the fetched page text', async () => {
     mockedFetchLiveIndex.mockResolvedValue({
       pages: [{ url: 'https://code.claude.com/docs/en/hooks.md', title: 'Hooks', topic: 'Hooks', topicPaths: ['Hooks'] }],

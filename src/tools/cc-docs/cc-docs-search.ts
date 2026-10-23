@@ -70,7 +70,8 @@ export async function scoreIndexPagesWithJev(
   query: string,
   pages: LiveIndexPage[],
   opts: {
-    maxResults?: number;
+    /** Pass-1 page cap; the handler asks for maxPages + 1 so a picked changelog needs no slot (work order D4, D10). */
+    maxSelectedPages?: number;
     env?: NodeJS.ProcessEnv;
     fetchImpl?: typeof fetch;
     signal?: AbortSignal;
@@ -92,7 +93,7 @@ export async function scoreIndexPagesWithJev(
   const rows = pages.map(liveIndexPageToJevRow);
   // No pinDirectTop here: the pool has no direct #1 to pin (see module comment).
   const jev = await selectWithJev(query, rows, {
-    maxResults: opts.maxResults,
+    maxResults: opts.maxSelectedPages,
     source: 'cc-docs',
     env: opts.env,
     fetchImpl: opts.fetchImpl,

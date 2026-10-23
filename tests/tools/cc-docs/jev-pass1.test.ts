@@ -237,7 +237,7 @@ describe('candidate cap preflight', () => {
 describe('selection semantics: no direct-top pin, score-then-index ordering', () => {
   it('does not pin index 0 to the top when Jev scores it worst', async () => {
     const fetchImpl = fakeFetch(answerWith(r => (String(r.title) === 'Page 0' ? 0.1 : 0.9)));
-    const { selected } = await scoreIndexPagesWithJev('q', makePages(5), { env: ENV, fetchImpl, maxResults: 3 });
+    const { selected } = await scoreIndexPagesWithJev('q', makePages(5), { env: ENV, fetchImpl, maxSelectedPages: 3 });
     expect(selected[0]?.index).not.toBe(0);
     expect(selected[0]?.score).toBe(0.9);
     expect(selected.every(s => s.page.url !== 'https://code.claude.com/docs/en/page-0.md')).toBe(true);
@@ -246,7 +246,7 @@ describe('selection semantics: no direct-top pin, score-then-index ordering', ()
   it('sorts equal scores by index order and maps selections back to their pages', async () => {
     const fetchImpl = fakeFetch(answerWith(() => 0.6));
     const pages = makePages(8);
-    const { selected } = await scoreIndexPagesWithJev('q', pages, { env: ENV, fetchImpl, maxResults: 5 });
+    const { selected } = await scoreIndexPagesWithJev('q', pages, { env: ENV, fetchImpl, maxSelectedPages: 5 });
     expect(selected.map(s => s.index)).toEqual([0, 1, 2, 3, 4]);
     for (const s of selected) {
       expect(s.page).toBe(pages[s.index]);
@@ -255,14 +255,14 @@ describe('selection semantics: no direct-top pin, score-then-index ordering', ()
 
   it('sorts by score before index when scores differ', async () => {
     const fetchImpl = fakeFetch(answerWith(r => (String(r.title) === 'Page 2' ? 0.95 : 0.5)));
-    const { selected } = await scoreIndexPagesWithJev('q', makePages(4), { env: ENV, fetchImpl, maxResults: 3 });
+    const { selected } = await scoreIndexPagesWithJev('q', makePages(4), { env: ENV, fetchImpl, maxSelectedPages: 3 });
     expect(selected[0]?.index).toBe(2);
     expect(selected[0]?.score).toBe(0.95);
   });
 
-  it('respects maxResults', async () => {
+  it('respects maxSelectedPages', async () => {
     const fetchImpl = fakeFetch(byTitle);
-    const { selected } = await scoreIndexPagesWithJev('q', makePages(40), { env: ENV, fetchImpl, maxResults: 2 });
+    const { selected } = await scoreIndexPagesWithJev('q', makePages(40), { env: ENV, fetchImpl, maxSelectedPages: 2 });
     expect(selected).toHaveLength(2);
   });
 });

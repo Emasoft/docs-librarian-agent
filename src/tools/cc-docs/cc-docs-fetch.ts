@@ -9,26 +9,25 @@
  * - bounded concurrency: a fixed-size semaphore, never more than
  *   CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES pages in flight;
  * - cancellation: the caller's signal aborts before any fetch starts and is
- *   passed to each in-flight fetch;
- * - one whole-tool deadline: past it the search FAILS (fail fast, never a
- *   partial result) and the signal aborts the remaining fetches;
+ *   combined into the signal of every in-flight fetch;
+ * - NO deadline of its own: the search handler owns the single whole-tool
+ *   deadline and passes its signal here (increment 8c, work order D9);
  * - any selected-page failure fails the whole search and identifies the page;
- * - fetched text flows through as inert data (see page-text.ts).
+ * - the text is returned RAW (not stripped): resolvePageSections strips it
+ *   exactly once, on search and on direct read alike (work order D11).
  *
  * No section trees, no scoring windows, no Jev pass 2, no response assembly —
- * later increments (see TRDD-WXJTXCAY).
+ * those live in other modules (see TRDD-WXJTXCAY).
  */
 
 import { AppError, ErrorType } from '../../types/error.js';
-import { WIDE_RECALL_CONFIG } from '../../utils/constants.js';
 import { fetchClaudeCodeDocPage, type FetchedDocPage } from './live-index.js';
-import { stripCcDocsPageText } from './page-text.js';
 import type { SelectedPage } from './cc-docs-search.js';
 
 /** How many selected pages may be in flight at once. */
 export const CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES = 4;
 
-/** One selected page with its fetched (normalized, inert) text. */
+/** One selected page with its fetched RAW text. */
 export interface FetchedSelectedPage {
   /** Pass-1 index of the page in the candidate list. */
   index: number;
@@ -36,17 +35,17 @@ export interface FetchedSelectedPage {
   score: number;
   /** The selected page (canonical URL, title, topic, summary). */
   page: SelectedPage['page'];
-  /** The fetched page text, blockquote/widget-stripped, as inert data. */
+  /** The fetched page text, RAW (injected blockquote and widgets still present); resolvePageSections strips it, once. */
   text: string;
 }
 
 export interface FetchSelectedPagesOptions {
-  /** Injection seam for tests. */
+  /** Injection seam for tests (replaces the whole page fetch). */
   fetchPageImpl?: (url: string, options?: { signal?: AbortSignal }) => Promise<FetchedDocPage>;
-  /** Cancellation signal shared by every in-flight fetch. */
+  /** Test seam below the page fetch: the real redirect and host checks of fetchClaudeCodeDocPage still run. */
+  fetchImpl?: typeof fetch;
+  /** Cancellation signal (the handler's deadline-plus-caller signal) shared by every in-flight fetch. */
   signal?: AbortSignal;
-  /** One whole-tool deadline in ms (defaults to the shared wide-recall deadline). */
-  deadlineMs?: number;
 }
 
 /**
@@ -56,9 +55,6 @@ export interface FetchSelectedPagesOptions {
  */
 function failSelectedPage(page: SelectedPage, cause: unknown): AppError {
   const reason = cause instanceof Error ? cause.message : String(cause);
-  if (cause instanceof AppError && cause.type === ErrorType.TIMEOUT) {
-    throw cause; // the whole-tool deadline rethrows as itself
-  }
   return new AppError({
     type: ErrorType.NETWORK_ERROR,
     message: `Claude Code docs selected page failed: "${page.page.title}" (${page.page.url}): ${reason}`,
@@ -67,10 +63,10 @@ function failSelectedPage(page: SelectedPage, cause: unknown): AppError {
 }
 
 /**
- * Fetch every selected page under bounded concurrency, cancellation and one
- * whole-tool deadline; any failure fails the whole search and identifies the
- * page. Returns the fetched pages in the selection's own order (score, then
- * index order — the pass-1 sort).
+ * Fetch every selected page under bounded concurrency and cancellation; any
+ * failure fails the whole search and identifies the page. Returns the fetched
+ * pages in the selection's own order (score, then index order — the pass-1
+ * sort), with the RAW text.
  */
 export async function fetchSelectedPages(
   selected: SelectedPage[],
@@ -92,80 +88,60 @@ export async function fetchSelectedPages(
   const fetchPageImpl =
     options.fetchPageImpl ??
     ((url: string, opts?: { signal?: AbortSignal }) =>
-      fetchClaudeCodeDocPage(url, { signal: opts?.signal, inflight }));
-  const deadlineMs = options.deadlineMs ?? WIDE_RECALL_CONFIG.DEADLINE_MS;
+      fetchClaudeCodeDocPage(url, { signal: opts?.signal, inflight, fetchImpl: options.fetchImpl }));
 
-  // One whole-tool deadline: a timer that aborts the shared deadline signal at
-  // the deadline and releases the caller with a TIMEOUT (fail fast, never a
-  // partial list presented as complete). The caller's own signal is not ours
-  // to abort; cancellation from both sources is honoured inside the workers
-  // via throwIfAborted and by racing the deadline against the whole run.
-  const deadlineController = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const deadline = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => {
-      deadlineController.abort();
-      reject(
-        new AppError({
-          type: ErrorType.TIMEOUT,
-          message: `Claude Code docs selected-page fetching exceeded the whole-tool deadline (${deadlineMs} ms)`,
-          suggestions: ['Retry the search; the deadline bounds the whole tool call and no partial results are returned.'],
-        }),
-      );
-    }, deadlineMs);
-  });
+  // Gap (g): a local controller releases any in-flight fetch on early exit, and the caller's signal is combined into
+  // EVERY in-flight fetch (not only checked between fetches), so a caller abort or the handler's deadline cancels
+  // the requests that are already running.
+  const local = new AbortController();
+  const fetchSignal = options.signal ? AbortSignal.any([options.signal, local.signal]) : local.signal;
 
   try {
-    const run = (async (): Promise<FetchedSelectedPage[]> => {
-      const results = new Map<number, FetchedSelectedPage>();
-      let next = 0;
-      let firstError: unknown = undefined;
+    const results = new Map<number, FetchedSelectedPage>();
+    let next = 0;
+    let failure: { item: SelectedPage; error: unknown } | undefined;
 
-      // Semaphore worker: pull the next selected page until none is left, a
-      // fetch fails (all-or-nothing), or the caller/deadline signal aborts.
-      const worker = async (): Promise<void> => {
-        while (next < selected.length && firstError === undefined) {
-          options.signal?.throwIfAborted();
-          deadlineController.signal.throwIfAborted();
-          const item = selected[next++];
-          try {
-            const fetched = await fetchPageImpl(item.page.url, { signal: deadlineController.signal });
-            results.set(item.index, {
-              index: item.index,
-              score: item.score,
-              page: item.page,
-              text: stripCcDocsPageText(fetched.text),
-            });
-          } catch (error) {
-            if (firstError === undefined) {
-              firstError = error;
-            }
-            return;
+    // Semaphore worker: pull the next selected page until none is left, a
+    // fetch fails (all-or-nothing), or the caller's signal aborts.
+    const worker = async (): Promise<void> => {
+      while (next < selected.length && failure === undefined) {
+        options.signal?.throwIfAborted();
+        const item = selected[next++];
+        try {
+          const fetched = await fetchPageImpl(item.page.url, { signal: fetchSignal });
+          results.set(item.index, { index: item.index, score: item.score, page: item.page, text: fetched.text });
+        } catch (error) {
+          // WHY the signal is checked first: fetchClaudeCodeDocPage wraps an aborted in-flight fetch as
+          // NETWORK_ERROR, so a caller abort (or the handler's TIMEOUT deadline) would otherwise be reported as a
+          // page failure naming a healthy page. An abort is the caller's, never the page's: rethrow its reason.
+          if (options.signal?.aborted) {
+            throw options.signal.reason;
           }
+          // Gap (h): record the item that actually failed. WHY: with concurrent workers the first selected page
+          // without a result may not have started or may still be in flight, so selected.find named a healthy page.
+          if (failure === undefined) {
+            failure = { item, error };
+            // WHY abort now: the search fails as a whole on the first page failure, so sibling in-flight fetches are
+            // wasted work; without this they run to their own per-fetch timeout before Promise.all settles and delay
+            // the failure. Later sibling errors (caused by this abort) cannot overwrite `failure`: it is already set.
+            // A caller abort (or the deadline) that races this page failure wins: a sibling then rethrows the signal's reason.
+            local.abort();
+          }
+          return;
         }
-      };
-
-      await Promise.all(
-        Array.from(
-          { length: Math.min(CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES, selected.length) },
-          worker,
-        ),
-      );
-      if (firstError !== undefined) {
-        const failed =
-          selected.find(s => !results.has(s.index)) ??
-          selected[selected.length - 1];
-        throw failSelectedPage(failed, firstError);
       }
-      options.signal?.throwIfAborted();
-      deadlineController.signal.throwIfAborted();
-      // Preserve the selection's own order (score, then index order).
-      return selected.map(s => results.get(s.index)!);
-    });
+    };
 
-    return await Promise.race([run(), deadline]);
+    await Promise.all(
+      Array.from({ length: Math.min(CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES, selected.length) }, worker),
+    );
+    if (failure !== undefined) {
+      throw failSelectedPage(failure.item, failure.error);
+    }
+    options.signal?.throwIfAborted();
+    // Preserve the selection's own order (score, then index order).
+    return selected.map(s => results.get(s.index)!);
   } finally {
-    clearTimeout(timer);
-    deadlineController.abort(); // release any in-flight fetch on early exit
+    local.abort(); // release any in-flight fetch on early exit
   }
 }

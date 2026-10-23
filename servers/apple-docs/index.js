@@ -7209,7 +7209,7 @@ var require_dist = __commonJS({
 });
 
 // src/utils/constants.ts
-var API_LIMITS, SEARCH_DEPTH_LIMITS, CACHE_TTL, CACHE_SIZE, JEV_CONFIG, RANKING_CONFIG, WIDE_RECALL_CONFIG, PASS2_PAYLOAD_CAP_BYTES, WWDC_RANK_CONFIG, SAFARI_USER_AGENTS, SAFARI_USER_AGENT_CATEGORIES, REQUEST_CONFIG, STDIN_EOF_BACKSTOP_MS, RATE_LIMIT, PROCESSING_LIMITS, ASSET_REFERENCE_TYPES, APPLE_URLS, WWDC_CONFIG, WWDC_DATA, ERROR_MESSAGES;
+var API_LIMITS, SEARCH_DEPTH_LIMITS, CACHE_TTL, CACHE_SIZE, JEV_CONFIG, RANKING_CONFIG, WIDE_RECALL_CONFIG, PASS2_PAYLOAD_CAP_BYTES, CC_DOCS_RESPONSE_CHAR_LIMIT, CC_DOCS_CHANGELOG_URL, WWDC_RANK_CONFIG, SAFARI_USER_AGENTS, SAFARI_USER_AGENT_CATEGORIES, REQUEST_CONFIG, STDIN_EOF_BACKSTOP_MS, RATE_LIMIT, PROCESSING_LIMITS, ASSET_REFERENCE_TYPES, APPLE_URLS, WWDC_CONFIG, WWDC_DATA, ERROR_MESSAGES;
 var init_constants = __esm({
   "src/utils/constants.ts"() {
     "use strict";
@@ -7343,6 +7343,8 @@ var init_constants = __esm({
       FILLER: "a an the and or of to in on for with how what is are be my your using use into from at by about all apple docs documentation show me find get do automatically ios macos app apps api apis"
     };
     PASS2_PAYLOAD_CAP_BYTES = 4 * 1024 * 1024;
+    CC_DOCS_RESPONSE_CHAR_LIMIT = 5e4;
+    CC_DOCS_CHANGELOG_URL = "https://code.claude.com/docs/en/changelog.md";
     WWDC_RANK_CONFIG = {
       WEIGHTS: { title: 6, topics: 2, code: 1.5, transcript: 1 },
       // field weights: a title hit outranks a transcript hit
@@ -37408,21 +37410,21 @@ async function installWWDCData(dir, { url: url2 = WWDC_DATA.URL, sha256 = WWDC_D
   if (await pathExists(marker)) {
     return dir;
   }
-  const fail = (reason2, cause) => installError(dir, url2, reason2, cause);
+  const fail2 = (reason2, cause) => installError(dir, url2, reason2, cause);
   logger.info(`Downloading WWDC data from ${url2}`);
   let archive;
   try {
     const response = await fetch(url2, { signal: AbortSignal.timeout(WWDC_DATA.DOWNLOAD_TIMEOUT_MS) });
     if (!response.ok) {
-      throw fail(`HTTP ${response.status}`);
+      throw fail2(`HTTP ${response.status}`);
     }
     archive = Buffer.from(await response.arrayBuffer());
   } catch (error62) {
-    throw error62 instanceof AppError ? error62 : fail(error62 instanceof Error ? error62.message : String(error62), error62);
+    throw error62 instanceof AppError ? error62 : fail2(error62 instanceof Error ? error62.message : String(error62), error62);
   }
   const actual = createHash2("sha256").update(archive).digest("hex");
   if (actual !== sha256) {
-    throw fail(`sha256 mismatch (expected ${sha256}, got ${actual})`);
+    throw fail2(`sha256 mismatch (expected ${sha256}, got ${actual})`);
   }
   const tempDir = `${dir}.tmp-${process.pid}-${Date.now()}`;
   const archivePath = `${tempDir}.tar.gz`;
@@ -37432,10 +37434,10 @@ async function installWWDCData(dir, { url: url2 = WWDC_DATA.URL, sha256 = WWDC_D
     try {
       await execFileAsync("tar", ["-xzf", archivePath, "-C", tempDir]);
     } catch (error62) {
-      throw fail(`could not extract the archive with the system tar (${error62 instanceof Error ? error62.message : String(error62)})`, error62);
+      throw fail2(`could not extract the archive with the system tar (${error62 instanceof Error ? error62.message : String(error62)})`, error62);
     }
     if (!await pathExists(path2.join(tempDir, "index.json"))) {
-      throw fail("the archive has no index.json at its top level");
+      throw fail2("the archive has no index.json at its top level");
     }
     await fs.writeFile(path2.join(tempDir, WWDC_DATA.MARKER_FILE), sha256, "utf-8");
     if (!await pathExists(marker)) {
@@ -38592,6 +38594,10 @@ async function handleListWWDCYears() {
   }
 }
 
+// src/tools/cc-docs/cc-docs-handlers.ts
+init_error();
+init_constants();
+
 // src/tools/cc-docs/live-index.ts
 init_error();
 var INDEX_URL = "https://code.claude.com/docs/llms.txt";
@@ -39248,6 +39254,185 @@ function findBlockEnd(lines, i, skips) {
   }
   return orUnclosed(findBalancedEnd(lines, i, generic[1], skips));
 }
+var LIST_MARKER_PATTERN = /^([ \t]*)([-*+]|\d{1,9}[.)])(?:([ \t]+)(.*))?$/;
+function listItemMarker(content) {
+  const match = LIST_MARKER_PATTERN.exec(content);
+  if (match === null) {
+    return null;
+  }
+  const indent = match[1].length;
+  const markerEnd = indent + match[2].length;
+  const spaces = match[3]?.length ?? 0;
+  const rest = match[4] ?? "";
+  const gap = spaces === 0 || spaces >= 5 || rest === "" ? 1 : spaces;
+  return { indent, contentIndent: markerEnd + gap };
+}
+var THEMATIC_BREAK_PATTERN = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
+function isThematicBreak(content) {
+  return THEMATIC_BREAK_PATTERN.test(content);
+}
+function splitTableCells(content) {
+  let line = content.trim();
+  let sawPipe = false;
+  if (line.startsWith("|")) {
+    line = line.slice(1);
+    sawPipe = true;
+  }
+  const cells = [];
+  let cell = "";
+  let endsWithPipe = false;
+  for (let c = 0; c < line.length; c++) {
+    const ch = line[c];
+    endsWithPipe = false;
+    if (ch === "\\" && c + 1 < line.length) {
+      cell += ch + line[c + 1];
+      c++;
+    } else if (ch === "|") {
+      sawPipe = true;
+      endsWithPipe = true;
+      cells.push(cell);
+      cell = "";
+    } else {
+      cell += ch;
+    }
+  }
+  if (!endsWithPipe) {
+    cells.push(cell);
+  }
+  return sawPipe ? cells : null;
+}
+var DELIMITER_CELL_PATTERN = /^\s*:?-+:?\s*$/;
+function tableDelimiterCellCount(content) {
+  const cells = splitTableCells(content);
+  if (cells === null || cells.length === 0 || !cells.every((cell) => DELIMITER_CELL_PATTERN.test(cell))) {
+    return null;
+  }
+  return cells.length;
+}
+function findTableEnd(lines, i) {
+  if (i + 1 >= lines.length) {
+    return null;
+  }
+  const header = lines[i].content;
+  if (header.trim() === "" || isHeadingShaped(header)) {
+    return null;
+  }
+  const headerCells = splitTableCells(header);
+  const delimiterCells = tableDelimiterCellCount(lines[i + 1].content);
+  if (headerCells === null || delimiterCells === null || headerCells.length !== delimiterCells) {
+    return null;
+  }
+  const headerIndent = header.length - header.trimStart().length;
+  let last2 = i + 1;
+  for (let j = i + 2; j < lines.length; j++) {
+    const content = lines[j].content;
+    if (content.trim() === "" || content.length - content.trimStart().length < headerIndent || opensFence(content) !== null || isHeadingShaped(content) || isThematicBreak(content) || listItemMarker(content) !== null || /^ {0,3}>/.test(content) || findBlockEnd(lines, j, { count: 0 }) !== null) {
+      break;
+    }
+    last2 = j;
+  }
+  return last2;
+}
+var INLINE_TAG_PATTERN = /^<(\/?)([A-Za-z][A-Za-z0-9.-]*)(?=[\s>/]|$)/;
+function findAcrossLines(lines, j, c, last2, needle) {
+  for (let k = j; k <= last2; k++) {
+    const at = lines[k].content.indexOf(needle, k === j ? c : 0);
+    if (at >= 0) {
+      return { line: k, col: at + needle.length };
+    }
+  }
+  return null;
+}
+function findClosingBackticks(lines, j, c, last2, n) {
+  for (let k = j; k <= last2; k++) {
+    const runs = /`+/g;
+    runs.lastIndex = k === j ? c : 0;
+    for (let run = runs.exec(lines[k].content); run !== null; run = runs.exec(lines[k].content)) {
+      if (run[0].length === n) {
+        return { line: k, col: run.index + n };
+      }
+    }
+  }
+  return null;
+}
+function findClosingBrace(lines, j, c, last2) {
+  let depth = 0;
+  for (let k = j; k <= last2; k++) {
+    const content = lines[k].content;
+    for (let col = k === j ? c : 0; col < content.length; col++) {
+      if (content[col] === "{") {
+        depth++;
+      } else if (content[col] === "}") {
+        depth--;
+        if (depth === 0) {
+          return { line: k, col: col + 1 };
+        }
+      }
+    }
+  }
+  return null;
+}
+function findInlineSpans(lines, first2, last2) {
+  const spans = [];
+  const openElements = [];
+  const at = (line, col) => lines[line].start + col;
+  let j = first2;
+  let c = 0;
+  while (j <= last2) {
+    const content = lines[j].content;
+    if (c >= content.length) {
+      j++;
+      c = 0;
+      continue;
+    }
+    const ch = content[c];
+    let end2 = null;
+    let kind = "code span";
+    if (ch === "\\") {
+      c += 2;
+      continue;
+    } else if (ch === "`") {
+      const n = /^`+/.exec(content.slice(c))?.[0].length ?? 1;
+      end2 = findClosingBackticks(lines, j, c + n, last2, n);
+      if (end2 === null) {
+        c += n;
+        continue;
+      }
+    } else if (content.startsWith("<!--", c)) {
+      kind = "comment";
+      end2 = findAcrossLines(lines, j, c + 4, last2, "-->");
+    } else if (ch === "<") {
+      const tag2 = INLINE_TAG_PATTERN.exec(content.slice(c));
+      const extent = tag2 === null ? null : findTagExtent(lines, j, c);
+      if (tag2 !== null && extent !== null && extent.line <= last2) {
+        kind = "tag";
+        end2 = { line: extent.line, col: extent.col };
+        const start = at(j, c);
+        const name = tag2[2];
+        if (tag2[1] === "/") {
+          const index2 = openElements.map((open3) => open3.name).lastIndexOf(name);
+          if (index2 >= 0) {
+            spans.push({ kind: "element", start: openElements[index2].start, end: at(end2.line, end2.col) });
+            openElements.length = index2;
+          }
+        } else if (!extent.selfClosing && !VOID_ELEMENTS.has(name.toLowerCase())) {
+          openElements.push({ name, start });
+        }
+      }
+    } else if (ch === "{") {
+      kind = "expression";
+      end2 = findClosingBrace(lines, j, c, last2);
+    }
+    if (end2 === null) {
+      c++;
+      continue;
+    }
+    spans.push({ kind, start: at(j, c), end: at(end2.line, end2.col) });
+    j = end2.line;
+    c = end2.col;
+  }
+  return spans;
+}
 
 // src/tools/cc-docs/section-tree.ts
 function hasNonWhitespaceText(bodyStart, bodyEnd, text3) {
@@ -39646,7 +39831,7 @@ async function scoreIndexPagesWithJev(query, pages, opts = {}) {
   }
   const rows = pages.map(liveIndexPageToJevRow);
   const jev = await selectWithJev(query, rows, {
-    maxResults: opts.maxResults,
+    maxResults: opts.maxSelectedPages,
     source: "cc-docs",
     env: opts.env,
     fetchImpl: opts.fetchImpl,
@@ -39665,13 +39850,9 @@ async function scoreIndexPagesWithJev(query, pages, opts = {}) {
 
 // src/tools/cc-docs/cc-docs-fetch.ts
 init_error();
-init_constants();
 var CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES = 4;
 function failSelectedPage(page, cause) {
   const reason2 = cause instanceof Error ? cause.message : String(cause);
-  if (cause instanceof AppError && cause.type === "TIMEOUT" /* TIMEOUT */) {
-    throw cause;
-  }
   return new AppError({
     type: "NETWORK_ERROR" /* NETWORK_ERROR */,
     message: `Claude Code docs selected page failed: "${page.page.title}" (${page.page.url}): ${reason2}`,
@@ -39687,94 +39868,768 @@ async function fetchSelectedPages(selected, options = {}) {
   }
   options.signal?.throwIfAborted();
   const inflight = /* @__PURE__ */ new Map();
-  const fetchPageImpl = options.fetchPageImpl ?? ((url2, opts) => fetchClaudeCodeDocPage(url2, { signal: opts?.signal, inflight }));
-  const deadlineMs = options.deadlineMs ?? WIDE_RECALL_CONFIG.DEADLINE_MS;
-  const deadlineController = new AbortController();
-  let timer;
-  const deadline = new Promise((_, reject) => {
-    timer = setTimeout(() => {
-      deadlineController.abort();
-      reject(
-        new AppError({
-          type: "TIMEOUT" /* TIMEOUT */,
-          message: `Claude Code docs selected-page fetching exceeded the whole-tool deadline (${deadlineMs} ms)`,
-          suggestions: ["Retry the search; the deadline bounds the whole tool call and no partial results are returned."]
-        })
-      );
-    }, deadlineMs);
-  });
+  const fetchPageImpl = options.fetchPageImpl ?? ((url2, opts) => fetchClaudeCodeDocPage(url2, { signal: opts?.signal, inflight, fetchImpl: options.fetchImpl }));
+  const local = new AbortController();
+  const fetchSignal = options.signal ? AbortSignal.any([options.signal, local.signal]) : local.signal;
   try {
-    const run = (async () => {
-      const results = /* @__PURE__ */ new Map();
-      let next2 = 0;
-      let firstError = void 0;
-      const worker = async () => {
-        while (next2 < selected.length && firstError === void 0) {
-          options.signal?.throwIfAborted();
-          deadlineController.signal.throwIfAborted();
-          const item = selected[next2++];
-          try {
-            const fetched = await fetchPageImpl(item.page.url, { signal: deadlineController.signal });
-            results.set(item.index, {
-              index: item.index,
-              score: item.score,
-              page: item.page,
-              text: stripCcDocsPageText(fetched.text)
-            });
-          } catch (error62) {
-            if (firstError === void 0) {
-              firstError = error62;
-            }
-            return;
+    const results = /* @__PURE__ */ new Map();
+    let next2 = 0;
+    let failure2;
+    const worker = async () => {
+      while (next2 < selected.length && failure2 === void 0) {
+        options.signal?.throwIfAborted();
+        const item = selected[next2++];
+        try {
+          const fetched = await fetchPageImpl(item.page.url, { signal: fetchSignal });
+          results.set(item.index, { index: item.index, score: item.score, page: item.page, text: fetched.text });
+        } catch (error62) {
+          if (options.signal?.aborted) {
+            throw options.signal.reason;
           }
+          if (failure2 === void 0) {
+            failure2 = { item, error: error62 };
+            local.abort();
+          }
+          return;
         }
-      };
-      await Promise.all(
-        Array.from(
-          { length: Math.min(CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES, selected.length) },
-          worker
-        )
-      );
-      if (firstError !== void 0) {
-        const failed = selected.find((s) => !results.has(s.index)) ?? selected[selected.length - 1];
-        throw failSelectedPage(failed, firstError);
       }
-      options.signal?.throwIfAborted();
-      deadlineController.signal.throwIfAborted();
-      return selected.map((s) => results.get(s.index));
-    });
-    return await Promise.race([run(), deadline]);
+    };
+    await Promise.all(
+      Array.from({ length: Math.min(CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES, selected.length) }, worker)
+    );
+    if (failure2 !== void 0) {
+      throw failSelectedPage(failure2.item, failure2.error);
+    }
+    options.signal?.throwIfAborted();
+    return selected.map((s) => results.get(s.index));
   } finally {
-    clearTimeout(timer);
-    deadlineController.abort();
+    local.abort();
   }
 }
 
-// src/tools/cc-docs/cc-docs-handlers.ts
-async function handleSearchClaudeCodeDocs(query, maxPages, maxResults) {
-  const index2 = await fetchLiveIndex();
-  const pass1 = await scoreIndexPagesWithJev(query, index2.pages, { maxResults });
-  const toFetch = pass1.selected.slice(0, maxPages);
-  const fetched = await fetchSelectedPages(toFetch);
-  const lines = [
-    `# Claude Code documentation search: ${query}`,
-    "",
-    `Pass 1: ${index2.pages.length} candidate pages scored, ${pass1.selected.length} selected, ${fetched.length} fetched.`
-  ];
-  if (pass1.weakMatch) {
-    lines.push("> **Weak match:** the best pass-1 score is low.");
+// src/tools/cc-docs/cc-docs-pass2.ts
+init_error();
+init_constants();
+
+// src/tools/cc-docs/scoring-windows.ts
+init_error();
+var DEFAULT_ROW_CAP_BYTES = 12288;
+var MAX_WINDOW_COUNT = 9999;
+function windowLabel(windowIndex, windowCount) {
+  return `window ${windowIndex}/${windowCount}`;
+}
+var SINGLE_WINDOW_LABEL = windowLabel(1, 1);
+var WIDEST_LABEL = windowLabel(MAX_WINDOW_COUNT, MAX_WINDOW_COUNT);
+function fail(message) {
+  throw new AppError({
+    type: "VALIDATION_ERROR" /* VALIDATION_ERROR */,
+    message: `Scoring windows: ${message}`,
+    suggestions: ["The unit cannot be scored without cutting an element in its middle; nothing was truncated."]
+  });
+}
+function unitLines(text3, start, end2) {
+  return scanLines(text3.slice(start, end2)).filter((line) => line.start < end2 - start).map((line) => ({
+    start: line.start + start,
+    contentEnd: line.contentEnd + start,
+    nextStart: line.nextStart + start,
+    content: line.content
+  }));
+}
+function blockAt(lines, i) {
+  const fence = opensFence(lines[i].content);
+  if (fence !== null) {
+    for (let j = i + 1; j < lines.length; j++) {
+      if (closesFence(lines[j].content, fence)) {
+        return { kind: "fence", last: j };
+      }
+    }
+    return { kind: "fence", last: lines.length - 1 };
   }
-  if (pass1.noStrongMatch) {
-    lines.push("> **No strong match** in the Claude Code documentation for this query.");
+  const blockEnd = findBlockEnd(lines, i, { count: 0 });
+  if (blockEnd !== null) {
+    return { kind: "html", last: blockEnd === "unclosed" ? i : blockEnd };
   }
-  lines.push("", `Jev usage: ${pass1.usage}`, "");
-  for (const page of fetched) {
-    lines.push(`## ${page.page.title} (score ${page.score.toFixed(2)})`, "", `Source: ${page.page.url}`, "", page.text, "");
+  const tableEnd = findTableEnd(lines, i);
+  return tableEnd === null ? null : { kind: "table", last: tableEnd };
+}
+function indentOf(content) {
+  return content.length - content.trimStart().length;
+}
+var ATX_HEADING_PATTERN = /^ {0,3}#{1,6}(?:[ \t]|$)/;
+function interruptsParagraph(content) {
+  return ATX_HEADING_PATTERN.test(content) || isHeadingShaped(content) || isThematicBreak(content) || /^ {0,3}>/.test(content);
+}
+function walkList(lines, i) {
+  const opener = listItemMarker(lines[i].content);
+  if (opener === null) {
+    return fail(`internal: line ${i} is not a list item start`);
   }
-  lines.push(
-    `Diagnostics: totalEntries=${index2.counts.totalEntries}, retainedPages=${index2.counts.retainedPages}, placements=${index2.counts.placements}, excluded=${index2.counts.excluded}.`
+  const itemStarts = [{ line: i, indent: opener.indent }];
+  const tables = [];
+  const base = opener.indent;
+  let contentIndent = opener.contentIndent;
+  let last2 = i;
+  let previousBlank = false;
+  let previousParagraph = true;
+  let j = i + 1;
+  while (j < lines.length) {
+    const content = lines[j].content;
+    if (content.trim() === "") {
+      previousBlank = true;
+      previousParagraph = false;
+      j++;
+      continue;
+    }
+    const indented = indentOf(content) >= contentIndent;
+    const marker = isThematicBreak(content) ? null : listItemMarker(content);
+    const block = marker === null ? blockAt(lines, j) : null;
+    const belongs = marker !== null ? marker.indent >= base : indented || !previousBlank && previousParagraph && block === null && !interruptsParagraph(content);
+    if (!belongs) {
+      break;
+    }
+    previousBlank = false;
+    if (marker !== null) {
+      itemStarts.push({ line: j, indent: marker.indent });
+      if (marker.indent === base) {
+        contentIndent = marker.contentIndent;
+      }
+      previousParagraph = true;
+      last2 = j;
+      j++;
+    } else if (block !== null) {
+      if (block.kind === "table") {
+        tables.push({ first: j, last: block.last });
+      }
+      previousParagraph = false;
+      last2 = block.last;
+      j = block.last + 1;
+    } else {
+      previousParagraph = true;
+      last2 = j;
+      j++;
+    }
+  }
+  return { kind: "list", first: i, last: last2, itemStarts, tables };
+}
+function segmentScoringBlocks(lines) {
+  const blocks = [];
+  let paragraph = -1;
+  const closeParagraph = (last2) => {
+    if (paragraph >= 0) {
+      blocks.push({ kind: "paragraph", first: paragraph, last: last2, itemStarts: [], tables: [] });
+      paragraph = -1;
+    }
+  };
+  let i = 0;
+  while (i < lines.length) {
+    if (lines[i].content.trim() === "") {
+      closeParagraph(i - 1);
+      i++;
+      continue;
+    }
+    const block = blockAt(lines, i);
+    if (block !== null) {
+      closeParagraph(i - 1);
+      blocks.push({ kind: block.kind, first: i, last: block.last, itemStarts: [], tables: [] });
+      i = block.last + 1;
+      continue;
+    }
+    if (!isThematicBreak(lines[i].content) && listItemMarker(lines[i].content) !== null) {
+      closeParagraph(i - 1);
+      const list = walkList(lines, i);
+      blocks.push(list);
+      i = list.last + 1;
+      continue;
+    }
+    if (paragraph < 0) {
+      paragraph = i;
+    }
+    i++;
+  }
+  closeParagraph(lines.length - 1);
+  return blocks;
+}
+var Splitter = class {
+  constructor(text3, lines, measure, cap) {
+    this.text = text3;
+    this.lines = lines;
+    this.measure = measure;
+    this.cap = cap;
+  }
+  text;
+  lines;
+  measure;
+  cap;
+  /** True when prefix + text[start, end) fits the cap measured with the widest label. */
+  fits(prefix, start, end2) {
+    return this.measure(prefix + this.text.slice(start, end2), WIDEST_LABEL) <= this.cap;
+  }
+  tooLarge(what, start, end2) {
+    const size = this.measure(this.text.slice(start, end2), WIDEST_LABEL);
+    return fail(
+      `${what} at offset ${start} measures ${size} B with label "${WIDEST_LABEL}", over the row cap of ${this.cap} B, and has no split point left`
+    );
+  }
+  /** The pieces of [start, end), cut at the starts of the given line indices (all after the first line). */
+  cutAt(cutLines, start, end2) {
+    const bounds = [start, ...cutLines.map((line) => this.lines[line].start), end2];
+    return bounds.slice(0, -1).map((from, k) => ({ start: from, end: bounds[k + 1] }));
+  }
+  /** The index of the first line whose start is at or after `offset` (lines.length when none). */
+  lineAt(offset, from) {
+    let k = from;
+    while (k < this.lines.length && this.lines[k].start < offset) {
+      k++;
+    }
+    return k;
+  }
+  block(block, start, end2) {
+    if (this.fits("", start, end2)) {
+      return [{ kind: "atom", start, end: end2 }];
+    }
+    switch (block.kind) {
+      case "fence":
+        return this.tooLarge("a fenced code block", start, end2);
+      case "html":
+        return this.tooLarge("an HTML/MDX block", start, end2);
+      case "table":
+        return [this.table(block, start, end2)];
+      case "list":
+        return this.items(block.first, block.last, start, end2, block, -1);
+      case "paragraph":
+        return this.paragraph(block.first, block.last, start, end2);
+    }
+  }
+  /** Level 4: a table over the cap, split between rows (the header+delimiter repeat as a prefix). */
+  table(block, start, end2) {
+    const header = block.first;
+    const prefix = this.text.slice(this.lines[header].start, this.lines[header + 1].nextStart);
+    const rowLines = [];
+    for (let k = header + 2; k <= block.last; k++) {
+      rowLines.push(k);
+    }
+    if (rowLines.length === 0) {
+      return this.tooLarge("a table header and delimiter row", start, end2);
+    }
+    const bounds = this.cutAt(rowLines, start, end2);
+    return { kind: "table", start, headerEnd: bounds[0].end, prefix, rows: bounds.slice(1) };
+  }
+  /**
+   * Levels 2 and 2b: lines a..b do not fit; cut at the item starts of the
+   * coarsest depth deeper than `outerIndent`, then recurse into each piece
+   * that still does not fit. The head (before the first cut) recurses too.
+   */
+  items(a, b, start, end2, list, outerIndent) {
+    const inner = list.itemStarts.filter((s) => s.line > a && s.line <= b && s.indent > outerIndent);
+    if (inner.length === 0) {
+      return this.itemWithTables(a, b, start, end2, list);
+    }
+    const level = Math.min(...inner.map((s) => s.indent));
+    const cutLines = inner.filter((s) => s.indent === level).map((s) => s.line);
+    const pieces = [];
+    const lastLines = [...cutLines.map((line) => line - 1), b];
+    this.cutAt(cutLines, start, end2).forEach((piece, k) => {
+      if (this.fits("", piece.start, piece.end)) {
+        pieces.push({ kind: "atom", ...piece });
+        return;
+      }
+      const first2 = k === 0 ? a : cutLines[k - 1];
+      pieces.push(...this.items(first2, lastLines[k], piece.start, piece.end, list, level));
+    });
+    return pieces;
+  }
+  /**
+   * A list item (lines a..b) over the cap with no item start left: the only
+   * remaining cut points are the edges of a table inside it that alone
+   * exceeds the cap (level 4, like a top-level table; work order section 4:
+   * an item head's oversized table is still split). The item's text before
+   * and after such a table forms its own pieces, which must fit; a fence or
+   * HTML block inside the item is never cut.
+   */
+  itemWithTables(a, b, start, end2, list) {
+    const lineStart = (line) => line < this.lines.length ? this.lines[line].start : end2;
+    const oversized = list.tables.filter(
+      (t) => t.first > a && t.last <= b && !this.fits("", this.lines[t.first].start, Math.min(lineStart(t.last + 1), end2))
+    );
+    if (oversized.length === 0) {
+      return this.tooLarge("a list item (its marker line with its continuation lines)", start, end2);
+    }
+    const pieces = [];
+    let from = start;
+    for (const t of oversized) {
+      const tableStart = this.lines[t.first].start;
+      const tableEnd = Math.min(lineStart(t.last + 1), end2);
+      if (!this.fits("", from, tableStart)) {
+        return this.tooLarge("the list item text before a table inside it", from, tableStart);
+      }
+      pieces.push({ kind: "atom", start: from, end: tableStart });
+      pieces.push(this.table({ kind: "table", first: t.first, last: t.last, itemStarts: [], tables: [] }, tableStart, tableEnd));
+      from = tableEnd;
+    }
+    if (from < end2) {
+      if (!this.fits("", from, end2)) {
+        return this.tooLarge("the list item text after a table inside it", from, end2);
+      }
+      pieces.push({ kind: "atom", start: from, end: end2 });
+    }
+    return pieces;
+  }
+  /** Level 3: a paragraph over the cap, cut at line breaks no inline construct spans. */
+  paragraph(a, b, start, end2) {
+    const spans = findInlineSpans(this.lines, a, b);
+    const cutLines = [];
+    for (let k = a + 1; k <= b; k++) {
+      const offset = this.lines[k].start;
+      if (!spans.some((span) => span.start < offset && offset < span.end)) {
+        cutLines.push(k);
+      }
+    }
+    return this.cutAt(cutLines, start, end2).map((piece) => {
+      if (this.fits("", piece.start, piece.end)) {
+        return { kind: "atom", ...piece };
+      }
+      const first2 = this.lineAt(piece.start, a);
+      const last2 = this.lineAt(piece.end, first2) - 1;
+      if (first2 >= last2) {
+        return this.tooLarge("a single paragraph line", piece.start, piece.end);
+      }
+      const lineStarts = this.lines.slice(first2 + 1, last2 + 1).map((line) => line.start);
+      const joining = spans.find((s) => lineStarts.some((offset) => s.start < offset && offset < s.end));
+      const what = `paragraph lines joined by an inline ${joining?.kind ?? "construct"} spanning lines`;
+      return this.tooLarge(what, piece.start, piece.end);
+    });
+  }
+  /** Greedy fill of the pieces into window ranges. */
+  pack(pieces) {
+    const windows = [];
+    let current = null;
+    for (const piece of pieces) {
+      if (piece.kind === "atom") {
+        if (current !== null && this.fits("", current.start, piece.end)) {
+          current.end = piece.end;
+        } else {
+          if (current !== null) {
+            windows.push(current);
+          }
+          current = { start: piece.start, end: piece.end, prefix: "" };
+        }
+        continue;
+      }
+      if (current !== null) {
+        windows.push(current);
+      }
+      let table = { start: piece.start, end: piece.headerEnd, prefix: "" };
+      for (const row of piece.rows) {
+        if (this.fits(table.prefix, table.start, row.end)) {
+          table.end = row.end;
+          continue;
+        }
+        if (table.end === piece.headerEnd) {
+          return this.tooLarge("a table header, delimiter row and first body row", piece.start, row.end);
+        }
+        windows.push(table);
+        table = { start: row.start, end: row.end, prefix: piece.prefix };
+        if (!this.fits(piece.prefix, row.start, row.end)) {
+          return fail(
+            `a table row at offset ${row.start} with its repeated header prefix measures ${this.measure(piece.prefix + this.text.slice(row.start, row.end), WIDEST_LABEL)} B with label "${WIDEST_LABEL}", over the row cap of ${this.cap} B`
+          );
+        }
+      }
+      windows.push(table);
+      current = null;
+    }
+    if (current !== null) {
+      windows.push(current);
+    }
+    return windows;
+  }
+};
+function buildScoringWindows(text3, range, options) {
+  const cap = options.rowCapBytes ?? DEFAULT_ROW_CAP_BYTES;
+  if (!Number.isInteger(cap) || cap <= 0) {
+    return fail(`rowCapBytes must be a positive integer, got ${cap}`);
+  }
+  if (!Number.isInteger(range.start) || !Number.isInteger(range.end) || range.start < 0 || range.start > range.end || range.end > text3.length) {
+    return fail(`invalid unit range ${range.start}..${range.end} for a text of length ${text3.length}`);
+  }
+  const measure = (evidence, label) => {
+    const size = options.measureRow(evidence, label);
+    if (!Number.isFinite(size) || size < 0) {
+      return fail(`measureRow returned ${size}, not a non-negative finite number`);
+    }
+    return size;
+  };
+  const whole = text3.slice(range.start, range.end);
+  if (measure(whole, SINGLE_WINDOW_LABEL) <= cap) {
+    return [{ range: { ...range }, prefix: "", text: whole, windowIndex: 1, windowCount: 1, label: SINGLE_WINDOW_LABEL }];
+  }
+  const lines = unitLines(text3, range.start, range.end);
+  const blocks = segmentScoringBlocks(lines);
+  if (blocks.length === 0) {
+    return fail(`the unit at offset ${range.start} holds only blank lines yet exceeds the row cap of ${cap} B`);
+  }
+  const splitter = new Splitter(text3, lines, measure, cap);
+  const pieces = blocks.flatMap(
+    (block, k) => splitter.block(
+      block,
+      k === 0 ? range.start : lines[block.first].start,
+      k + 1 < blocks.length ? lines[blocks[k + 1].first].start : range.end
+    )
   );
-  return lines.join("\n");
+  const spans = splitter.pack(pieces);
+  if (spans.length > MAX_WINDOW_COUNT) {
+    return fail(
+      `the unit at offset ${range.start} needs ${spans.length} windows, more than the ${MAX_WINDOW_COUNT} the label template supports`
+    );
+  }
+  return spans.map((span, k) => {
+    const label = windowLabel(k + 1, spans.length);
+    const evidence = span.prefix + text3.slice(span.start, span.end);
+    const size = measure(evidence, label);
+    if (size > cap) {
+      return fail(`window ${k + 1} at offset ${span.start} measures ${size} B with label "${label}", over the cap of ${cap} B`);
+    }
+    return {
+      range: { start: span.start, end: span.end },
+      prefix: span.prefix,
+      text: evidence,
+      windowIndex: k + 1,
+      windowCount: spans.length,
+      label
+    };
+  });
+}
+
+// src/tools/cc-docs/cc-docs-pass2.ts
+function windowToJevRow(page, headingPath, evidence, label) {
+  const breadcrumb2 = [page.title, ...headingPath].join(" > ");
+  const row = { title: `${breadcrumb2} (${label})` };
+  if (page.summary) {
+    row.summary = page.summary;
+  }
+  row.url = page.url;
+  const topics = page.topicPaths.join(" | ");
+  if (topics) {
+    row.topics = topics;
+  }
+  row.evidence = evidence;
+  return row;
+}
+function measureRow(row) {
+  return Buffer.byteLength(JSON.stringify({ ...row, id: `r${JEV_CONFIG.BATCH_SIZE - 1}` }), "utf8");
+}
+function overCap(what, observed, cap, suggestion) {
+  return new AppError({
+    type: "INVALID_INPUT" /* INVALID_INPUT */,
+    message: `Claude Code docs pass 2: ${what} is ${observed}, above the cap (${cap}). Scoring fewer than every window would silently drop sections Jev must see.`,
+    suggestions: [suggestion]
+  });
+}
+async function scorePass2Windows(query, fetched, opts = {}) {
+  opts.signal?.throwIfAborted();
+  const payloadCap = opts.payloadCapBytes ?? PASS2_PAYLOAD_CAP_BYTES;
+  const pool = [];
+  for (const fetchedPage of fetched) {
+    const { text: text3, units, ids, parentIds } = resolvePageSections(fetchedPage.page.url, fetchedPage.text);
+    units.forEach((u, i) => {
+      const measure = (evidence, label) => measureRow(windowToJevRow(fetchedPage.page, u.headingPath, evidence, label));
+      const windows2 = buildScoringWindows(text3, u.byteRange, { measureRow: measure, rowCapBytes: DEFAULT_ROW_CAP_BYTES });
+      const unit = {
+        id: ids[i],
+        parentId: parentIds[i],
+        headingPath: u.headingPath,
+        level: u.level,
+        byteRange: u.byteRange,
+        body: u.body,
+        text: text3.slice(u.byteRange.start, u.byteRange.end),
+        page: fetchedPage
+      };
+      for (const w of windows2) {
+        const row = windowToJevRow(fetchedPage.page, u.headingPath, w.text, w.label);
+        const rowBytes = measureRow(row);
+        if (rowBytes > DEFAULT_ROW_CAP_BYTES) {
+          throw new AppError({
+            type: "UNKNOWN" /* UNKNOWN */,
+            message: `Claude Code docs pass 2: internal invariant: the scoring row of ${fetchedPage.page.url} > ${u.headingPath.join(" > ")} (${w.label}) is ${rowBytes} B, above the row cap (${DEFAULT_ROW_CAP_BYTES} B).`
+          });
+        }
+        pool.push({ unit, windowIndex: w.windowIndex, windowCount: w.windowCount, label: w.label, row, rowBytes });
+      }
+    });
+  }
+  if (pool.length === 0) {
+    throw new AppError({
+      type: "INVALID_INPUT" /* INVALID_INPUT */,
+      message: "Claude Code docs pass 2 found no scoring windows in the fetched pages; nothing to score."
+    });
+  }
+  if (pool.length > WIDE_RECALL_CONFIG.MAX_CANDIDATES) {
+    throw overCap(
+      "the pool of scoring windows",
+      `${pool.length} windows`,
+      `${WIDE_RECALL_CONFIG.MAX_CANDIDATES} windows`,
+      "Select fewer pages (lower maxPages) or narrow the query."
+    );
+  }
+  const payloadBytes = pool.reduce((sum, entry) => sum + entry.rowBytes, 0);
+  if (payloadBytes > payloadCap) {
+    throw overCap(
+      "the pool payload",
+      `${payloadBytes} B`,
+      `${payloadCap} B`,
+      "Select fewer pages (lower maxPages) or narrow the query."
+    );
+  }
+  const jev = await selectWithJev(query, pool.map((entry) => entry.row), {
+    maxResults: JEV_CONFIG.MAX_RESULTS,
+    source: "cc-docs-section",
+    env: opts.env,
+    fetchImpl: opts.fetchImpl,
+    signal: opts.signal,
+    sleep: opts.sleep
+  });
+  if (jev.scores.length !== pool.length || !jev.scores.every(Number.isFinite)) {
+    throw new AppError({
+      type: "UNKNOWN" /* UNKNOWN */,
+      message: `Claude Code docs pass 2: internal invariant: Jev returned ${jev.scores.length} scores for ${pool.length} windows, or a non-finite score; scores must align one-to-one with the pool.`
+    });
+  }
+  const windows = pool.map((entry, i) => ({
+    unit: entry.unit,
+    windowIndex: entry.windowIndex,
+    windowCount: entry.windowCount,
+    label: entry.label,
+    score: jev.scores[i]
+  }));
+  return { windows, jev, usage: formatJevUsage(jev) };
+}
+
+// src/tools/cc-docs/cc-docs-assemble.ts
+init_error();
+init_constants();
+var SEPARATOR = "\n\n";
+var pageUrl = (u) => u.page.page.url;
+var unitKey = (url2, id) => `${url2}\0${id}`;
+var breadcrumb = (u) => [u.page.page.title, ...u.headingPath].join(" > ");
+function internal(message) {
+  return new AppError({ type: "UNKNOWN" /* UNKNOWN */, message: `Claude Code docs assembly: internal invariant: ${message}` });
+}
+function selectCandidates(input2, pass2) {
+  const rankByUrl = new Map(input2.fetched.map((f, i) => [f.page.url, i]));
+  const best = /* @__PURE__ */ new Map();
+  for (const sel of pass2.jev.selected) {
+    const w = pass2.windows[sel.index];
+    if (w === void 0) {
+      throw internal(`selected window index ${sel.index} is outside the ${pass2.windows.length} scored windows.`);
+    }
+    const key = unitKey(pageUrl(w.unit), w.unit.id);
+    const prev2 = best.get(key);
+    if (prev2 === void 0 || w.score > prev2.score) {
+      best.set(key, { unit: w.unit, score: w.score });
+    }
+  }
+  const ranked = [...best.values()].map((b) => {
+    const rank = rankByUrl.get(pageUrl(b.unit));
+    if (rank === void 0) {
+      throw internal(`the selected unit ${b.unit.id} belongs to ${pageUrl(b.unit)}, which is not among the fetched pages.`);
+    }
+    return { unit: b.unit, score: b.score, rank, lead: null };
+  });
+  ranked.sort((a, b) => b.score - a.score || a.rank - b.rank || a.unit.byteRange.start - b.unit.byteRange.start);
+  const survivors = ranked.slice(0, input2.maxResults);
+  if (survivors.length > JEV_CONFIG.MAX_RESULTS) {
+    throw internal(`${survivors.length} units survived the cut, above the selection cap ${JEV_CONFIG.MAX_RESULTS}.`);
+  }
+  const survivorKeys = new Set(survivors.map((s) => unitKey(pageUrl(s.unit), s.unit.id)));
+  const unitsByKey = new Map(pass2.windows.map((w) => [unitKey(pageUrl(w.unit), w.unit.id), w.unit]));
+  for (const s of survivors) {
+    if (s.unit.parentId === null) {
+      continue;
+    }
+    const leadKey = unitKey(pageUrl(s.unit), s.unit.parentId);
+    if (survivorKeys.has(leadKey)) {
+      continue;
+    }
+    const lead = unitsByKey.get(leadKey);
+    if (lead === void 0) {
+      throw internal(`the unit ${s.unit.id} of ${pageUrl(s.unit)} names the lead ${s.unit.parentId}, which has no scored window.`);
+    }
+    s.lead = lead;
+  }
+  return { survivors, matched: ranked.length };
+}
+function unitBlock(u, note, scoreText) {
+  return [`## ${breadcrumb(u)}${note}`, `sectionId: ${u.id} | ${pageUrl(u)} | ${scoreText}`, "", u.text].join("\n");
+}
+function listingLine(u) {
+  const url2 = pageUrl(u);
+  return `- ${breadcrumb(u)} | ${url2} | sectionId ${u.id} | read it with get_claude_code_doc_content {"url": ${JSON.stringify(url2)}, "sectionId": ${JSON.stringify(u.id)}}`;
+}
+var yesNo = (flag) => flag ? "yes" : "no";
+function pass1Chunk(p) {
+  return [
+    `Pass 1 (pages): ${p.candidatePages} candidate pages, ${p.selectedPages} selected, ${p.fetchedPages} fetched. Weak match: ${yesNo(p.weakMatch)}. No strong match: ${yesNo(p.noStrongMatch)}.`,
+    p.usage
+  ].join("\n");
+}
+function pass2Chunk(pass2, c) {
+  return [
+    `Pass 2 (sections): ${c.windowsScored} windows scored, ${c.windowsSelected} selected; ${c.unitsSelected} units selected of ${c.unitsMatched} matched, ${c.unitsVisible} visible (context leads included), ${c.unitsOmitted} omitted by the size budget. Weak match: ${yesNo(pass2.jev.weakMatch)}. No strong match: ${yesNo(pass2.jev.noStrongMatch)}.`,
+    pass2.usage
+  ].join("\n");
+}
+function assembleCcDocsSearch(input2, opts = {}) {
+  const charLimit = opts.charLimit ?? CC_DOCS_RESPONSE_CHAR_LIMIT;
+  if (!Number.isInteger(input2.maxResults) || input2.maxResults < 1) {
+    throw new AppError({
+      type: "INVALID_INPUT" /* INVALID_INPUT */,
+      message: `Claude Code docs assembly: maxResults must be a positive integer, got ${input2.maxResults}.`
+    });
+  }
+  const pass2 = "notRun" in input2.pass2 ? null : input2.pass2;
+  const { survivors, matched } = pass2 === null ? { survivors: [], matched: 0 } : selectCandidates(input2, pass2);
+  const cost = (chunk) => chunk.length + SEPARATOR.length;
+  const noStrongNote = pass2?.jev.noStrongMatch === true ? " [no strong match: the single best section]" : "";
+  const blockOf = (s) => unitBlock(s.unit, noStrongNote, `score ${s.score.toFixed(3)}`);
+  const leadBlockOf = (s) => {
+    if (s.lead === null) {
+      throw internal("leadBlockOf called for a unit without a lead.");
+    }
+    return unitBlock(s.lead, " [context lead of the section below]", "context lead, not scored on its own");
+  };
+  const fixedChunks = (counts2) => {
+    const chunks2 = [`Claude Code docs search: ${JSON.stringify(input2.query)}`, pass1Chunk(input2.pass1)];
+    if (pass2 === null) {
+      chunks2.push(`Pass 2: not run \u2014 ${input2.pass2.notRun}`);
+    } else if (counts2 !== null) {
+      chunks2.push(pass2Chunk(pass2, counts2));
+    }
+    if (input2.changelog !== void 0) {
+      chunks2.push(
+        `Changelog: ${input2.changelog.url} matched in pass 1 (score ${input2.changelog.score.toFixed(3)}) and is not searched by section. Read it with get_claude_code_doc_content {"url": ${JSON.stringify(input2.changelog.url)}}.`
+      );
+    }
+    if (input2.diagnostics !== "") {
+      chunks2.push(input2.diagnostics);
+    }
+    return chunks2;
+  };
+  const omittedHeader = "Sections omitted by the size budget (read each one with the instruction on its line):";
+  const counts = (visible, omitted2) => ({
+    windowsScored: pass2?.windows.length ?? 0,
+    windowsSelected: pass2?.jev.selected.length ?? 0,
+    unitsMatched: matched,
+    unitsSelected: survivors.length,
+    unitsVisible: visible,
+    unitsOmitted: omitted2
+  });
+  const worstCase = { ...counts(2 * survivors.length, survivors.length), unitsMatched: pass2?.jev.selected.length ?? 0 };
+  const fixedCost = [...fixedChunks(worstCase), ...pass2 === null ? [] : [omittedHeader]].reduce((sum, c) => sum + cost(c), 0);
+  const listAllCost = survivors.reduce((sum, s) => sum + cost(listingLine(s.unit)), 0);
+  if (fixedCost + listAllCost > charLimit) {
+    throw new AppError({
+      type: "INVALID_INPUT" /* INVALID_INPUT */,
+      message: `Claude Code docs search: the fixed parts (${fixedCost} characters) plus the listing of the selected sections (${listAllCost} characters) exceed the ${charLimit} limit; the cause is the query (${input2.query.length} characters) or the section listing, so shorten the query or lower maxResults.`,
+      suggestions: ["Shorten the query."]
+    });
+  }
+  let remaining = charLimit - fixedCost - listAllCost;
+  const shown = /* @__PURE__ */ new Set();
+  const shownLeadKeys = /* @__PURE__ */ new Set();
+  for (const s of survivors) {
+    const leadKey = s.lead === null ? null : unitKey(pageUrl(s.lead), s.lead.id);
+    const leadCost = s.lead !== null && leadKey !== null && !shownLeadKeys.has(leadKey) ? cost(leadBlockOf(s)) : 0;
+    const total = cost(blockOf(s)) + leadCost;
+    if (total <= remaining) {
+      remaining -= total;
+      shown.add(s);
+      if (leadKey !== null) {
+        shownLeadKeys.add(leadKey);
+      }
+    }
+  }
+  const parts = [];
+  const emittedLeads = /* @__PURE__ */ new Set();
+  for (const s of shown) {
+    parts.push({ rank: s.rank, start: s.unit.byteRange.start, block: blockOf(s) });
+    if (s.lead !== null) {
+      const leadKey = unitKey(pageUrl(s.lead), s.lead.id);
+      if (!emittedLeads.has(leadKey)) {
+        emittedLeads.add(leadKey);
+        parts.push({ rank: s.rank, start: s.lead.byteRange.start, block: leadBlockOf(s) });
+      }
+    }
+  }
+  parts.sort((a, b) => a.rank - b.rank || a.start - b.start);
+  const omitted = survivors.filter((s) => !shown.has(s)).sort((a, b) => a.rank - b.rank || a.unit.byteRange.start - b.unit.byteRange.start);
+  const chunks = [
+    ...fixedChunks(pass2 === null ? null : counts(shown.size + emittedLeads.size, omitted.length)),
+    ...parts.map((p) => p.block),
+    ...omitted.length > 0 ? [omittedHeader, ...omitted.map((s) => listingLine(s.unit))] : []
+  ];
+  const output2 = chunks.join(SEPARATOR);
+  if (output2.length > charLimit) {
+    throw internal(`the assembled response is ${output2.length} characters, above the ${charLimit} limit.`);
+  }
+  return output2;
+}
+
+// src/tools/cc-docs/cc-docs-handlers.ts
+async function handleSearchClaudeCodeDocs(query, maxPages, maxResults, opts = {}) {
+  const deadlineMs = opts.deadlineMs ?? WIDE_RECALL_CONFIG.DEADLINE_MS;
+  const controller = new AbortController();
+  const signal = opts.signal ? AbortSignal.any([opts.signal, controller.signal]) : controller.signal;
+  let timer;
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      const timeout = new AppError({
+        type: "TIMEOUT" /* TIMEOUT */,
+        message: `Claude Code docs search exceeded the whole-tool deadline (${deadlineMs} ms)`,
+        suggestions: ["Retry the search; the deadline bounds the whole tool call and no partial results are returned."]
+      });
+      controller.abort(timeout);
+      reject(timeout);
+    }, deadlineMs);
+  });
+  const run = async () => {
+    const index2 = await fetchLiveIndex({ fetchImpl: opts.fetchImpl, signal });
+    const pass1 = await scoreIndexPagesWithJev(query, index2.pages, {
+      maxSelectedPages: maxPages + 1,
+      env: opts.env,
+      fetchImpl: opts.fetchImpl,
+      signal,
+      sleep: opts.sleep
+    });
+    const changelogPick = pass1.selected.find((s) => s.page.url === CC_DOCS_CHANGELOG_URL);
+    const changelog = changelogPick ? { url: CC_DOCS_CHANGELOG_URL, score: changelogPick.score } : void 0;
+    const toFetch = pass1.selected.filter((s) => s.page.url !== CC_DOCS_CHANGELOG_URL).slice(0, maxPages);
+    const fetched = toFetch.length > 0 ? await fetchSelectedPages(toFetch, { fetchImpl: opts.fetchImpl, signal }) : [];
+    const pass2 = fetched.length > 0 ? await scorePass2Windows(query, fetched, { env: opts.env, fetchImpl: opts.fetchImpl, signal, sleep: opts.sleep }) : { notRun: "only the changelog was selected" };
+    return assembleCcDocsSearch({
+      query,
+      pass1: {
+        candidatePages: index2.pages.length,
+        // WHY not pass1.selected.length: that also counts the spare pick (maxPages + 1) and the changelog, which the search
+        // never keeps as a page. Report the pages the search kept: the fetched candidates, plus the changelog pointer.
+        selectedPages: toFetch.length + (changelog ? 1 : 0),
+        fetchedPages: fetched.length,
+        weakMatch: pass1.weakMatch,
+        noStrongMatch: pass1.noStrongMatch,
+        usage: pass1.usage
+      },
+      fetched,
+      pass2,
+      maxResults,
+      changelog,
+      diagnostics: `Diagnostics: totalEntries=${index2.counts.totalEntries}, retainedPages=${index2.counts.retainedPages}, placements=${index2.counts.placements}, excluded=${index2.counts.excluded}.`
+    });
+  };
+  try {
+    return await Promise.race([run(), deadline]);
+  } finally {
+    clearTimeout(timer);
+    controller.abort();
+  }
 }
 async function handleGetClaudeCodeDocContent(url2, sectionId) {
   return readClaudeCodeDoc(url2, sectionId);

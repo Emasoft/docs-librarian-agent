@@ -1,63 +1,120 @@
 /**
- * TRDD-WXJTXCAY increment 2+4+6 — orchestration handlers for the Claude Code
+ * TRDD-WXJTXCAY increment 2+4+6+8c — orchestration handlers for the Claude Code
  * docs tools.
  *
- * Increment 4 scope: the search handler now wires Jev pass 1 (page selection)
- * and selected-page fetching into the orchestration: fetch+parse the live
- * index, score every page with Jev (all-or-nothing), fetch ONLY the selected
- * pages under bounded concurrency/cancellation/one whole-tool deadline (any
- * selected-page failure fails the whole search and identifies the page), and
- * normalize the fetched text (strip the injected Documentation Index
- * blockquote and fixture-proven balanced widget sources; source is inert).
- * The SEARCH handler builds NO section trees, NO scoring windows, NO Jev
- * pass 2 and NO response assembly; those are later increments. Increment 6:
- * the content handler delegates to the direct read (live index membership,
- * stripped text, exact-sectionId unit slice), which does build the section
- * tree (via page-sections.ts) to resolve the id.
+ * Search (increment 8c, work order design/tasks/WXJTXCAY-inc8-work-order.md):
+ * fetch+parse the live index, Jev pass 1 scores every page (all-or-nothing),
+ * the changelog is dropped from the selection (D4) and the rest sliced to
+ * maxPages, ONLY those pages are fetched (raw text), Jev pass 2 scores every
+ * section window of the fetched pages, and assembleCcDocsSearch renders the
+ * response (maxResults counts UNITS, D5/D10). One whole-tool deadline and
+ * AbortController, owned here, covers all four network stages (D9).
+ *
+ * The content handler delegates to the direct read (live index membership,
+ * stripped text, exact-sectionId unit slice, see cc-docs-direct-read.ts).
  */
 
+import { AppError, ErrorType } from '../../types/error.js';
+import { CC_DOCS_CHANGELOG_URL, WIDE_RECALL_CONFIG } from '../../utils/constants.js';
 import { fetchLiveIndex } from './live-index.js';
 import { readClaudeCodeDoc } from './cc-docs-direct-read.js';
 import { scoreIndexPagesWithJev } from './cc-docs-search.js';
 import { fetchSelectedPages } from './cc-docs-fetch.js';
+import { scorePass2Windows } from './cc-docs-pass2.js';
+import { assembleCcDocsSearch } from './cc-docs-assemble.js';
+
+export interface SearchClaudeCodeDocsOptions {
+  /** Network seam shared by the index fetch, both Jev passes and the page fetches. */
+  fetchImpl?: typeof fetch;
+  env?: NodeJS.ProcessEnv;
+  sleep?: (ms: number) => Promise<void>;
+  /** Caller cancellation. */
+  signal?: AbortSignal;
+  /** Whole-tool deadline in ms (defaults to the shared wide-recall deadline). */
+  deadlineMs?: number;
+}
 
 /**
  * Handle search_claude_code_docs.
- * Orchestration: live index → Jev pass 1 → fetch selected pages (inert).
+ *
+ * Error contract: the whole-tool deadline fails the call with TIMEOUT; a caller abort fails it with the caller's own
+ * reason; every other stage error (preflight, selected-page failure, Jev failure, assembly invariant) passes through
+ * unwrapped. There is never a partial result.
  */
 export async function handleSearchClaudeCodeDocs(
   query: string,
-  maxPages?: number,
-  maxResults?: number,
+  maxPages: number,
+  maxResults: number,
+  opts: SearchClaudeCodeDocsOptions = {},
 ): Promise<string> {
-  const index = await fetchLiveIndex();
-  // Jev pass 1 selects from the FULL deduplicated page list (all-or-nothing;
-  // maxResults bounds the selection size).
-  const pass1 = await scoreIndexPagesWithJev(query, index.pages, { maxResults });
-  // maxPages caps how many selected pages are fetched (user-provided limit;
-  // the pass-1 order is score-then-index, so the cut is deterministic).
-  const toFetch = pass1.selected.slice(0, maxPages);
-  const fetched = await fetchSelectedPages(toFetch);
+  const deadlineMs = opts.deadlineMs ?? WIDE_RECALL_CONFIG.DEADLINE_MS;
+  // Same deadline shape as cc-docs-direct-read.ts: one controller whose signal reaches every stage, plus a timer that
+  // aborts it with a TIMEOUT reason and releases the caller by rejecting a race against the work.
+  const controller = new AbortController();
+  const signal = opts.signal ? AbortSignal.any([opts.signal, controller.signal]) : controller.signal;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      const timeout = new AppError({
+        type: ErrorType.TIMEOUT,
+        message: `Claude Code docs search exceeded the whole-tool deadline (${deadlineMs} ms)`,
+        suggestions: ['Retry the search; the deadline bounds the whole tool call and no partial results are returned.'],
+      });
+      controller.abort(timeout);
+      reject(timeout);
+    }, deadlineMs);
+  });
 
-  const lines: string[] = [
-    `# Claude Code documentation search: ${query}`,
-    '',
-    `Pass 1: ${index.pages.length} candidate pages scored, ${pass1.selected.length} selected, ${fetched.length} fetched.`,
-  ];
-  if (pass1.weakMatch) {
-    lines.push('> **Weak match:** the best pass-1 score is low.');
+  const run = async (): Promise<string> => {
+    const index = await fetchLiveIndex({ fetchImpl: opts.fetchImpl, signal });
+    // D4/D10: ask pass 1 for one spare pick so a selected changelog consumes no maxPages slot. With maxPages 20 the
+    // request is 21 and selectWithJev clamps it to 20 (JEV_CONFIG.MAX_RESULTS), so a picked changelog then costs one
+    // of the 20 slots: maxPages 20 gets no spare pick.
+    const pass1 = await scoreIndexPagesWithJev(query, index.pages, {
+      maxSelectedPages: maxPages + 1,
+      env: opts.env,
+      fetchImpl: opts.fetchImpl,
+      signal,
+      sleep: opts.sleep,
+    });
+    const changelogPick = pass1.selected.find(s => s.page.url === CC_DOCS_CHANGELOG_URL);
+    const changelog = changelogPick ? { url: CC_DOCS_CHANGELOG_URL, score: changelogPick.score } : undefined;
+    // Remove the changelog BEFORE the slice so it never takes a maxPages slot (the pass-1 order is score-then-index,
+    // so the cut is deterministic).
+    const toFetch = pass1.selected.filter(s => s.page.url !== CC_DOCS_CHANGELOG_URL).slice(0, maxPages);
+
+    const fetched = toFetch.length > 0 ? await fetchSelectedPages(toFetch, { fetchImpl: opts.fetchImpl, signal }) : [];
+    const pass2 =
+      fetched.length > 0
+        ? await scorePass2Windows(query, fetched, { env: opts.env, fetchImpl: opts.fetchImpl, signal, sleep: opts.sleep })
+        : { notRun: 'only the changelog was selected' };
+
+    return assembleCcDocsSearch({
+      query,
+      pass1: {
+        candidatePages: index.pages.length,
+        // WHY not pass1.selected.length: that also counts the spare pick (maxPages + 1) and the changelog, which the search
+        // never keeps as a page. Report the pages the search kept: the fetched candidates, plus the changelog pointer.
+        selectedPages: toFetch.length + (changelog ? 1 : 0),
+        fetchedPages: fetched.length,
+        weakMatch: pass1.weakMatch,
+        noStrongMatch: pass1.noStrongMatch,
+        usage: pass1.usage,
+      },
+      fetched,
+      pass2,
+      maxResults,
+      changelog,
+      diagnostics: `Diagnostics: totalEntries=${index.counts.totalEntries}, retainedPages=${index.counts.retainedPages}, placements=${index.counts.placements}, excluded=${index.counts.excluded}.`,
+    });
+  };
+
+  try {
+    return await Promise.race([run(), deadline]);
+  } finally {
+    clearTimeout(timer);
+    controller.abort();
   }
-  if (pass1.noStrongMatch) {
-    lines.push('> **No strong match** in the Claude Code documentation for this query.');
-  }
-  lines.push('', `Jev usage: ${pass1.usage}`, '');
-  for (const page of fetched) {
-    lines.push(`## ${page.page.title} (score ${page.score.toFixed(2)})`, '', `Source: ${page.page.url}`, '', page.text, '');
-  }
-  lines.push(
-    `Diagnostics: totalEntries=${index.counts.totalEntries}, retainedPages=${index.counts.retainedPages}, placements=${index.counts.placements}, excluded=${index.counts.excluded}.`,
-  );
-  return lines.join('\n');
 }
 
 /**

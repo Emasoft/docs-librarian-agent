@@ -7,8 +7,7 @@
  *   produce a fetch;
  * - any selected-page failure fails the whole search and IDENTIFIES the page;
  * - page fetches run under bounded concurrency (a semaphore, not all-at-once);
- * - one whole-tool deadline bounds the search: past it the call fails and
- *   in-flight fetches are cancelled through the signal;
+ * - NO deadline of its own (the search handler owns the single whole-tool deadline and passes its signal);
  * - fetched page text flows through as inert data.
  *
  * Pass 1 is exercised through the real scoreIndexPagesWithJev with a fake
@@ -130,29 +129,82 @@ describe('fetchSelectedPages (TRDD-WXJTXCAY increment 4)', () => {
     expect(fetchPageMock).not.toHaveBeenCalled();
   });
 
-  it('bounds the whole search with one deadline: a fetch that never settles fails at the deadline', async () => {
-    jest.useFakeTimers();
-    try {
-      const pages = makePages(1);
-      fetchPageMock.mockImplementation(
-        () => new Promise<never>(() => undefined),
-      );
-      const selected = [{ index: 0, score: 0.9, page: pages[0] }];
-      const pending = fetchSelectedPages(selected, {
-        fetchPageImpl: fetchPageMock,
-        deadlineMs: 1000,
-      });
-      const early = await Promise.race([pending, Promise.resolve('still waiting')]);
-      expect(early).toBe('still waiting');
-      await jest.advanceTimersByTimeAsync(1100);
-      const err = await pending.catch((e: unknown) => e);
-      expect(err).toBeInstanceOf(AppError);
-      expect((err as AppError).type).toBe(ErrorType.TIMEOUT);
-    } finally {
-      jest.useRealTimers();
-    }
+  it('fetch-caller-abort-in-flight: a caller abort cancels the request already running and rejects with the caller reason, not NETWORK_ERROR', async () => {
+    const controller = new AbortController();
+    const seen: Array<AbortSignal | null | undefined> = [];
+    // Behaves like the real fetch: never settles by itself, rejects with the signal's reason when aborted.
+    const fetchImpl = ((_url: string, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        seen.push(init?.signal);
+        init?.signal?.addEventListener('abort', () => reject(init.signal?.reason as Error), { once: true });
+      })) as unknown as typeof fetch;
+    const selected = [{ index: 0, score: 0.9, page: makePages(1)[0] }];
+    const pending = fetchSelectedPages(selected, { fetchImpl, signal: controller.signal });
+    await new Promise(resolve => setImmediate(resolve));
+    expect(seen).toHaveLength(1);
+    const reason = new Error('caller gave up');
+    controller.abort(reason);
+    const err = await pending.catch((e: unknown) => e);
+    expect(seen[0]?.aborted).toBe(true);
+    expect(err).toBe(reason);
   });
 
+  it('fetch-names-failing-page: the failure names the page that failed FIRST, not an earlier page that failed later while still in flight', async () => {
+    const pages = makePages(4);
+    // Page 3 fails first; page 1 is still in flight and fails afterwards. selected.find would name page 1 (the first
+    // page without a result) together with page 3's error text.
+    const late: { reject?: (e: unknown) => void } = {};
+    fetchPageMock.mockImplementation(async (url: string) => {
+      const n = Number(/page-(\d+)\.md/.exec(url)?.[1]);
+      if (n === 3) {
+        throw new AppError({ type: ErrorType.NETWORK_ERROR, message: 'boom-3' });
+      }
+      if (n === 1) {
+        await new Promise<never>((_resolve, reject) => {
+          late.reject = reject;
+        });
+      }
+      return { url, text: PAGE_TEXT(url) };
+    });
+    const selected = pages.map((page, index) => ({ index, score: 1 - index / 100, page }));
+    const pending = fetchSelectedPages(selected, { fetchPageImpl: fetchPageMock });
+    await new Promise(resolve => setImmediate(resolve));
+    late.reject?.(new AppError({ type: ErrorType.NETWORK_ERROR, message: 'boom-1' }));
+    const err = await pending.catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(AppError);
+    expect((err as AppError).message).toContain('https://code.claude.com/docs/en/page-3.md');
+    expect((err as AppError).message).toContain('boom-3');
+    expect((err as AppError).message).not.toContain('page-1.md');
+  });
+
+  it('fetch-aborts-siblings-on-first-failure: the first page failure cancels the sibling fetch still in flight', async () => {
+    const pages = makePages(2);
+    let siblingSignal: AbortSignal | undefined;
+    fetchPageMock.mockImplementation(async (url: string, options?: { signal?: AbortSignal }) => {
+      if (url.endsWith('page-0.md')) {
+        throw new AppError({ type: ErrorType.NETWORK_ERROR, message: 'boom-0' });
+      }
+      siblingSignal = options?.signal;
+      // Hangs like a real fetch: settles only when its signal aborts. Without the early abort this never settles.
+      return new Promise<FetchedDocPage>((_resolve, reject) => {
+        options?.signal?.addEventListener('abort', () => reject(options.signal?.reason as Error), { once: true });
+      });
+    });
+    const selected = pages.map((page, index) => ({ index, score: 1 - index / 100, page }));
+    const err = await fetchSelectedPages(selected, { fetchPageImpl: fetchPageMock }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(AppError);
+    expect((err as AppError).message).toContain('https://code.claude.com/docs/en/page-0.md');
+    expect((err as AppError).message).toContain('boom-0');
+    expect(siblingSignal?.aborted).toBe(true);
+  }, 2000);
+  it('fetch-returns-raw-text: the returned text still holds the injected Documentation Index blockquote (stripping happens once, in resolvePageSections)', async () => {
+    const raw = '> ## Documentation Index\n> Fetch the complete documentation index at: https://code.claude.com/docs/llms.txt\n> Use this file to discover all available pages before exploring further.\n\n# Page 0\n\nBody.\n';
+    fetchPageMock.mockImplementation(async (url: string) => ({ url, text: raw }));
+    const selected = [{ index: 0, score: 0.9, page: makePages(1)[0] }];
+    const fetched = await fetchSelectedPages(selected, { fetchPageImpl: fetchPageMock });
+    expect(fetched[0]?.text).toBe(raw);
+    expect(fetched[0]?.text).toContain('Documentation Index');
+  });
   it('rejects an empty selection as invalid input without fetching anything', async () => {
     const err = await fetchSelectedPages([], { fetchPageImpl: fetchPageMock }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(AppError);

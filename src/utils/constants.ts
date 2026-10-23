@@ -139,6 +139,11 @@ export const PASS2_PAYLOAD_CAP_BYTES = 4 * 1024 * 1024;
 // assembler derives the unit budget from this limit minus the rendered fixed parts and the listing of all units.
 export const CC_DOCS_RESPONSE_CHAR_LIMIT = 50_000;
 
+// Claude Code changelog page (work order design/tasks/WXJTXCAY-inc8-work-order.md D4). WHY a constant: the search
+// handler never fetches or scores it in pass 2 (it is huge and has its own planned tool, TRDD-WVPL9C17); when pass 1
+// selects it, the response carries only a pointer line with its pass-1 score.
+export const CC_DOCS_CHANGELOG_URL = 'https://code.claude.com/docs/en/changelog.md';
+
 // WWDC relevance ranking (src/tools/wwdc/wwdc-rank.ts); values come from the measured prototype v4 in
 // reports/advisor/20261002_001347+0200-search-quality-advice.md (Appendix A).
 export const WWDC_RANK_CONFIG = {
