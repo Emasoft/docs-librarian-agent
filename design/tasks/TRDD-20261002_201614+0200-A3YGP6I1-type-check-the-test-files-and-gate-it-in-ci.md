@@ -1,10 +1,10 @@
 ---
 trdd-id: A3YGP6I1
 title: Type-check the test files and gate it in CI
-column: dev
+column: human_review
 status: tasked
 created: 2026-10-02T20:16:14+0200
-updated: 2026-10-21T05:44:24+0200
+updated: 2026-10-23T23:52:42+0200
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: infra
@@ -15,12 +15,14 @@ mandated-by: none
 approved: true
 approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-10-02T20:16:14+0200
+implementation-commits: [1ccdf92, c71ad09, ace1f67]
 ---
 
 # Type-check the test files and gate it in CI
 
 ## ⏵ STATE — READ THIS FIRST ON RESUME (authoritative; supersedes the body) — 2026-10-21
 
+- 2026-10-23: WORK COMPLETE, moved to human_review for the user's sign-off. Re-verified on this date: package.json typecheck = node scripts/typecheck.mjs (runs both configs, never short-circuits); ci.yml Type check step runs pnpm run typecheck; tests/typecheck-gate.test.ts guards the no-masking property; pnpm run typecheck exits 0; full jest at 769008e 1022 passed, 14 skipped. Nothing is left for the agent; the user approves completion.
 - THE BULK FIX IS NOT EASY, AND THE CARD MUST SAY WHY — BUT THE WORK IS NOW DONE, so this is a CONSTRAINT WORTH KEEPING FOR A FUTURE EDIT, NOT A STATEMENT OF WHAT REMAINS (this bullet's earlier version said "The remaining work is ~226 `jest.fn()` sites", which was STALE: the bulk fix landed as 1ccdf92, and that route did NOT edit ~226 sites at all — it deleted the name `jest` from 19 import lines, 21 files touched in total, and reached ZERO type errors in one step. MEASURED now: `npx tsc -p tsconfig.test.json --noEmit` exits 0, and 0 files under tests/ still import `jest` from `@jest/globals`. THE CONSTRAINT, WHICH STANDS FOR ANY FUTURE SITE-BY-SITE EDIT, AND WHICH THE NEXT BULOW'S CAPABILITY MAKES POSSIBLE (the fastedit capability is recorded in the NEXT BULOW, "UNBLOCKED 2026-10-21"): fastedit's anchored edits need an anchor line that is UNIQUE in its file — '0 matches / >1 matches refuse, exit 1'. Many lines in these test files are near-identical (`const mockX = x;`, `jest.fn().mockResolvedValue(`), so a site-by-site edit WILL hit refusals. The refusals are the tool working as designed, not a regression — pick an anchor that IS unique (more surrounding context, or a different nearby line) and re-run. Recorded 2026-10-21 after an adversarial review flagged that the card recorded the capability without the constraint; the stale "remaining work" clause was removed 2026-10-21 when the same defect class (a card asserting a state the tree does not support) was found in this card's other bullets.
 - UNBLOCKED 2026-10-21. The card's blocker premise was STALE: fastedit 0.5.0 has `--replace-literal` and `--insert-after` with a literal line anchor, which edits a single line inside a 300-1300 line test file in 0 tokens, instantly, with no symbol lookup. VERIFIED by execution on a copy of tests/tools/wwdc/wwdc-handlers.test.ts (1327 lines) — both forms applied and the result verified with `fastedit diff`.
 - ROOT CAUSE ESTABLISHED 2026-10-21 (was a hypothesis; now measured). The project has BOTH `@types/jest@30.0.0` (GLOBAL `jest` namespace) and `@jest/globals@30.5.2` (IMPORTED `jest` binding), and the two define `Mock` with different type parameters. `@jest/globals` `jest.fn()` with NO argument returns `Mock<UnknownFunction>`; its `mockResolvedValue(value: ResolveType<T>)` then takes `ResolveType<UnknownFunction>` = **`never`**. Hence 'not assignable to parameter of type never' at every bare `jest.fn()` in a file that imports `jest` from `@jest/globals`. The GLOBAL `@types/jest` `jest.fn()` returns `Mock<any>` and accepts anything, so files that do NOT import it never fail. VERIFIED by a 4-variant probe: with-import `jest.Mock`/`jest.Mock<any>` BOTH error; `jest.Mock<typeof X>` and the no-import variant both pass. NOTE: the earlier review's proposed direction (that importing `@jest/globals` fixes it) is BACKWARDS — the file that imports it is the broken one.
@@ -53,3 +55,4 @@ approval-datetime: 2026-10-02T20:16:14+0200
 
 - 2026-10-02T20:16:14+0200 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
 - 2026-10-21T03:21:13+0200 — column → dev by main-agent@apple-docs-mcp. Blocker premise stale: fastedit 0.5.0 anchored edits verified working; root cause established by measurement; fix under way
+- 2026-10-23T23:52:42+0200 — column → human_review. work complete and re-verified 2026-10-23; awaiting user sign-off
