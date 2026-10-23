@@ -731,7 +731,7 @@ export const toolDefinitions: Tool[] = [
   },
   {
     name: 'get_claude_code_doc_content',
-    description: 'Read a Claude Code documentation page from https://code.claude.com/docs/en/. Use after search_claude_code_docs with one of the returned page URLs. The page is checked against the live docs index, fetched live with no cached fallback, and its text is returned with the injected index blockquote and widget source removed.',
+    description: 'Read a Claude Code documentation page from https://code.claude.com/docs/en/. Use after search_claude_code_docs with one of the returned page URLs. The page is checked against the live docs index, fetched live with no cached fallback, and its text is returned with the injected index blockquote and widget source removed. The bare page slug as sectionId reads the page intro, the text before the first section.',
     inputSchema: {
       type: 'object',
       properties: {

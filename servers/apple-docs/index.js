@@ -37001,7 +37001,7 @@ var toolDefinitions = [
   },
   {
     name: "get_claude_code_doc_content",
-    description: "Read a Claude Code documentation page from https://code.claude.com/docs/en/. Use after search_claude_code_docs with one of the returned page URLs. The page is checked against the live docs index, fetched live with no cached fallback, and its text is returned with the injected index blockquote and widget source removed.",
+    description: "Read a Claude Code documentation page from https://code.claude.com/docs/en/. Use after search_claude_code_docs with one of the returned page URLs. The page is checked against the live docs index, fetched live with no cached fallback, and its text is returned with the injected index blockquote and widget source removed. The bare page slug as sectionId reads the page intro, the text before the first section.",
     inputSchema: {
       type: "object",
       properties: {
@@ -38641,7 +38641,7 @@ function validateCcDocsUrl(rawUrl) {
   if (parsed.pathname.startsWith(`${CC_DOCS_BASE_PATH}whats-new/`)) {
     throw new AppError({
       type: "INVALID_INPUT" /* INVALID_INPUT */,
-      message: `Claude Code docs What's New/changelog pages are excluded from this corpus: ${rawUrl}`
+      message: `Claude Code docs What's New pages are excluded from this corpus: ${rawUrl}`
     });
   }
   if (!parsed.pathname.endsWith(".md")) {
@@ -39536,7 +39536,10 @@ function deriveSectionIds(pagePath, units) {
 function resolvePageSections(canonicalUrl, rawText) {
   const text3 = stripCcDocsPageText(rawText);
   assertNonEmptyPageText(canonicalUrl, text3);
-  const units = buildSectionTree(text3);
+  const tree = buildSectionTree(text3);
+  const introEnd = tree.length > 0 ? tree[0].byteRange.start : text3.length;
+  const intro = text3.slice(0, introEnd);
+  const units = intro.trim().length > 0 ? [{ headingPath: [], body: intro, byteRange: { start: 0, end: introEnd }, level: 1 }, ...tree] : tree;
   const ids = deriveSectionIds(new URL(canonicalUrl).pathname, units);
   return { text: text3, units, ids };
 }

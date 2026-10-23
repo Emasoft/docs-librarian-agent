@@ -241,10 +241,11 @@ describe('TRDD-WXJTXCAY increment 6 — direct read', () => {
     expect(error.type).toBe(ErrorType.PARSE_ERROR);
   });
 
-  it('[NEW][PINS KNOWN GAP] test 15: the bare page-slug id is NOT_FOUND', async () => {
-    // The tree emits no intro unit yet; when it does, this turns red ON PURPOSE.
+  it('[NEW] test 15: the bare page-slug id reads the page intro (work order section 7)', async () => {
     const { fetchImpl } = makeFetch();
-    const error = await failure(readClaudeCodeDoc(`${BASE}hooks.md`, 'hooks', { fetchImpl }));
-    expect(error.type).toBe(ErrorType.NOT_FOUND);
+    const text = await readClaudeCodeDoc(`${BASE}hooks.md`, 'hooks', { fetchImpl });
+    expect(text.startsWith('# Hooks sample')).toBe(true);
+    expect(text).toContain('Intro paragraph before the first H2.');
+    expect(text).not.toContain('## Overview');
   });
 });

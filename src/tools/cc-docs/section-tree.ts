@@ -179,7 +179,8 @@ export interface SectionUnit {
    * The unit's body text: the content that FOLLOWS its heading, never including its own heading line.
    * For a RAW heading the body begins immediately after the closing tag, which
    * may be on the heading's last line, so it can start with the rest of that
-   * line or with a newline.
+   * line or with a newline. For the intro unit (level 1) the body is the WHOLE
+   * range text: the intro has no heading line (work order section 7 rule 4).
    */
   body: string;
   /**
@@ -188,7 +189,9 @@ export interface SectionUnit {
    * its heading line (including any leading indentation), through the END of
    * its body. A slice of the range may therefore START WITH AN ANCHOR LINE
    * plus blank lines, NOT the heading: a consumer must not assume the first
-   * line of a range is the heading line.
+   * line of a range is the heading line. For the intro unit (level 1) the range
+   * starts at offset 0, not at a heading or anchor line (work order section 7
+   * rule 4).
    *
    * `start` is INCLUSIVE and `end` is EXCLUSIVE, so
    * `text.slice(byteRange.start, byteRange.end)` is exactly the heading line
@@ -204,10 +207,18 @@ export interface SectionUnit {
    * heading line and its empty lead are covered by NO unit's range — the
    * first promoted child starts at the level-3 heading. A consumer mapping
    * units back onto the page will find that gap; the parent's heading TEXT
-   * is not lost, it survives in the promoted children's `headingPath`.
+   * is not lost, it survives in the promoted children's `headingPath`. In
+   * resolvePageSections output the page intro (level 1) may end with such a
+   * promoted parent's level-2 heading line, closing that page's first such gap
+   * (work order section 7, rule 2).
    */
   byteRange: { start: number; end: number };
-  /** The heading level: 2 for a level-2 unit, 3 for a level-3 unit. */
+  /**
+   * The heading level: 1 for the page intro (content before the first section,
+   * the page's level-1 title line included; added by resolvePageSections, never
+   * by buildSectionTree, work order section 7 rule 4), 2 for a level-2 unit,
+   * 3 for a level-3 unit.
+   */
   level: number;
   /**
    * The value of the `<a id>` / `<a name>` anchor captured directly above this
