@@ -221,6 +221,13 @@ export interface SectionUnit {
    */
   level: number;
   /**
+   * A STRUCTURAL KEY, not an API id: the `byteRange.start` of the level-2 lead unit of this level-3 unit, in the
+   * same stripped text. null for level 1 and level 2, and for a level-3 promoted under an empty-lead level-2
+   * (that level-2 has no unit). WHY a start offset and not an id or index: the tree has no ids yet, and unit
+   * indexes shift when resolvePageSections prepends the intro; a start offset survives both.
+   */
+  parentStart: number | null;
+  /**
    * The value of the `<a id>` / `<a name>` anchor captured directly above this
    * unit's heading (separated from it by blank lines only), absent when none.
    * It is NOT the sectionId. A unit with an anchor has its byteRange START AT
@@ -254,6 +261,8 @@ interface OpenUnit {
   bodyStart: number;
   /** Whether a level-3 child has already been seen under this level-2 heading. */
   hasH3Child: boolean;
+  /** Set at the first level-3 child: the lead unit's `start` when the lead was pushed as a unit, else null (empty lead, children promoted). */
+  leadParentStart: number | null;
   /** The captured preceding anchor value, if any. */
   anchor: string | undefined;
 }
@@ -268,6 +277,8 @@ interface OpenChildUnit {
   bodyStart: number;
   /** The heading text of the enclosing level-2 heading. */
   parentHeadingText: string;
+  /** The enclosing level-2 lead unit's `start`, or null when that level-2 has no unit (see SectionUnit.parentStart). */
+  parentStart: number | null;
   /** The captured preceding anchor value, if any. */
   anchor: string | undefined;
 }
@@ -304,6 +315,7 @@ function closeUnit(text: string, open: OpenUnit, bodyEnd: number): SectionUnit {
     body: text.slice(open.bodyStart, bodyEnd),
     byteRange: { start: open.start, end: bodyEnd },
     level: 2,
+    parentStart: null,
     ...(open.anchor === undefined ? {} : { anchor: open.anchor }),
   };
 }
@@ -315,6 +327,7 @@ function closeChildUnit(text: string, open: OpenChildUnit, bodyEnd: number): Sec
     body: text.slice(open.bodyStart, bodyEnd),
     byteRange: { start: open.start, end: bodyEnd },
     level: 3,
+    parentStart: open.parentStart,
     ...(open.anchor === undefined ? {} : { anchor: open.anchor }),
   };
 }
@@ -571,9 +584,13 @@ export function buildSectionTree(text: string, diagnostics?: SectionTreeDiagnost
         // never emitted (it would be a unit with no text, and the rules forbid
         // one). Its H3 children stand on their own, and their heading path
         // still names the H2, so the breadcrumb is not lost.
-        if (hasNonWhitespaceText(open.bodyStart, boundary, text)) {
+        const leadPushed = hasNonWhitespaceText(open.bodyStart, boundary, text);
+        if (leadPushed) {
           units.push(closeUnit(text, open, boundary));
         }
+        // WHY recorded here: this is the one place that decides whether the lead became a unit; a level-3 must link
+        // to it by this structural key, never by headingPath (two level-2 headings can share a title).
+        open.leadParentStart = leadPushed ? open.start : null;
         open.hasH3Child = true;
       } else {
         units.push(closeChildUnit(text, openChild, boundary));
@@ -586,6 +603,7 @@ export function buildSectionTree(text: string, diagnostics?: SectionTreeDiagnost
         headingText: heading.text,
         bodyStart: heading.bodyStart,
         parentHeadingText: open.headingText,
+        parentStart: open.leadParentStart,
         anchor: captured?.value,
       };
       continue;
@@ -610,6 +628,7 @@ export function buildSectionTree(text: string, diagnostics?: SectionTreeDiagnost
       headingText: heading.text,
       bodyStart: heading.bodyStart,
       hasH3Child: false,
+      leadParentStart: null,
       anchor: captured?.value,
     };
   }

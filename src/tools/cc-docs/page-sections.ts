@@ -19,6 +19,7 @@
 import { assertNonEmptyPageText, stripCcDocsPageText } from './page-text.js';
 import { buildSectionTree, type SectionUnit } from './section-tree.js';
 import { deriveSectionIds } from './section-id.js';
+import { AppError, ErrorType } from '../../types/error.js';
 
 export interface ResolvedPageSections {
   /** The stripped page text; every unit's byteRange indexes into THIS string. */
@@ -27,6 +28,11 @@ export interface ResolvedPageSections {
   units: SectionUnit[];
   /** The sectionId of each unit; `ids[i]` belongs to `units[i]`. */
   ids: string[];
+  /**
+   * The sectionId of each unit's level-2 lead unit; `parentIds[i]` belongs to `units[i]`. null for the intro,
+   * level-2 units and a level-3 promoted under an empty-lead level-2 (no lead unit exists).
+   */
+  parentIds: (string | null)[];
 }
 
 export function resolvePageSections(canonicalUrl: string, rawText: string): ResolvedPageSections {
@@ -43,8 +49,23 @@ export function resolvePageSections(canonicalUrl: string, rawText: string): Reso
   const intro = text.slice(0, introEnd);
   const units: SectionUnit[] =
     intro.trim().length > 0
-      ? [{ headingPath: [], body: intro, byteRange: { start: 0, end: introEnd }, level: 1 }, ...tree]
+      ? [{ headingPath: [], body: intro, byteRange: { start: 0, end: introEnd }, level: 1, parentStart: null }, ...tree]
       : tree;
   const ids = deriveSectionIds(new URL(canonicalUrl).pathname, units);
-  return { text, units, ids };
+  // The tree links by byteRange.start (SectionUnit.parentStart) because it has no ids; resolve to ids here.
+  const indexByStart = new Map<number, number>(units.map((u, i) => [u.byteRange.start, i]));
+  const parentIds = units.map((u, i) => {
+    if (u.parentStart === null) {
+      return null;
+    }
+    const parentIndex = indexByStart.get(u.parentStart);
+    if (parentIndex === undefined) {
+      throw new AppError({
+        type: ErrorType.UNKNOWN,
+        message: `Claude Code docs page sections: internal invariant: the level-3 unit ${ids[i]} of ${canonicalUrl} links to a lead starting at ${u.parentStart}, but no unit starts there.`,
+      });
+    }
+    return ids[parentIndex];
+  });
+  return { text, units, ids, parentIds };
 }

@@ -31,6 +31,8 @@ import { buildScoringWindows, DEFAULT_ROW_CAP_BYTES } from './scoring-windows.js
 export interface Pass2Unit {
   /** The sectionId, exactly as direct read accepts it. */
   id: string;
+  /** The sectionId of this unit's level-2 lead unit, or null (intro, level 2, or a level-3 promoted under an empty-lead level-2). */
+  parentId: string | null;
   headingPath: string[];
   level: number;
   /** UTF-16 range into the STRIPPED page text (not into page.text). */
@@ -130,13 +132,14 @@ export async function scorePass2Windows(
   const payloadCap = opts.payloadCapBytes ?? PASS2_PAYLOAD_CAP_BYTES;
   const pool: PoolEntry[] = [];
   for (const fetchedPage of fetched) {
-    const { text, units, ids } = resolvePageSections(fetchedPage.page.url, fetchedPage.text);
+    const { text, units, ids, parentIds } = resolvePageSections(fetchedPage.page.url, fetchedPage.text);
     units.forEach((u, i) => {
       const measure = (evidence: string, label: string): number =>
         measureRow(windowToJevRow(fetchedPage.page, u.headingPath, evidence, label));
       const windows = buildScoringWindows(text, u.byteRange, { measureRow: measure, rowCapBytes: DEFAULT_ROW_CAP_BYTES });
       const unit: Pass2Unit = {
         id: ids[i],
+        parentId: parentIds[i],
         headingPath: u.headingPath,
         level: u.level,
         byteRange: u.byteRange,

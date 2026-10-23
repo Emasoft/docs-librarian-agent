@@ -39259,6 +39259,7 @@ function closeUnit(text3, open3, bodyEnd) {
     body: text3.slice(open3.bodyStart, bodyEnd),
     byteRange: { start: open3.start, end: bodyEnd },
     level: 2,
+    parentStart: null,
     ...open3.anchor === void 0 ? {} : { anchor: open3.anchor }
   };
 }
@@ -39268,6 +39269,7 @@ function closeChildUnit(text3, open3, bodyEnd) {
     body: text3.slice(open3.bodyStart, bodyEnd),
     byteRange: { start: open3.start, end: bodyEnd },
     level: 3,
+    parentStart: open3.parentStart,
     ...open3.anchor === void 0 ? {} : { anchor: open3.anchor }
   };
 }
@@ -39422,9 +39424,11 @@ function buildSectionTree(text3, diagnostics) {
       }
       const boundary2 = captured === null ? heading.lineStart : captured.start;
       if (openChild === null) {
-        if (hasNonWhitespaceText(open3.bodyStart, boundary2, text3)) {
+        const leadPushed = hasNonWhitespaceText(open3.bodyStart, boundary2, text3);
+        if (leadPushed) {
           units.push(closeUnit(text3, open3, boundary2));
         }
+        open3.leadParentStart = leadPushed ? open3.start : null;
         open3.hasH3Child = true;
       } else {
         units.push(closeChildUnit(text3, openChild, boundary2));
@@ -39437,6 +39441,7 @@ function buildSectionTree(text3, diagnostics) {
         headingText: heading.text,
         bodyStart: heading.bodyStart,
         parentHeadingText: open3.headingText,
+        parentStart: open3.leadParentStart,
         anchor: captured?.value
       };
       continue;
@@ -39457,6 +39462,7 @@ function buildSectionTree(text3, diagnostics) {
       headingText: heading.text,
       bodyStart: heading.bodyStart,
       hasH3Child: false,
+      leadParentStart: null,
       anchor: captured?.value
     };
   }
@@ -39534,15 +39540,30 @@ function deriveSectionIds(pagePath, units) {
 }
 
 // src/tools/cc-docs/page-sections.ts
+init_error();
 function resolvePageSections(canonicalUrl, rawText) {
   const text3 = stripCcDocsPageText(rawText);
   assertNonEmptyPageText(canonicalUrl, text3);
   const tree = buildSectionTree(text3);
   const introEnd = tree.length > 0 ? tree[0].byteRange.start : text3.length;
   const intro = text3.slice(0, introEnd);
-  const units = intro.trim().length > 0 ? [{ headingPath: [], body: intro, byteRange: { start: 0, end: introEnd }, level: 1 }, ...tree] : tree;
+  const units = intro.trim().length > 0 ? [{ headingPath: [], body: intro, byteRange: { start: 0, end: introEnd }, level: 1, parentStart: null }, ...tree] : tree;
   const ids = deriveSectionIds(new URL(canonicalUrl).pathname, units);
-  return { text: text3, units, ids };
+  const indexByStart = new Map(units.map((u, i) => [u.byteRange.start, i]));
+  const parentIds = units.map((u, i) => {
+    if (u.parentStart === null) {
+      return null;
+    }
+    const parentIndex = indexByStart.get(u.parentStart);
+    if (parentIndex === void 0) {
+      throw new AppError({
+        type: "UNKNOWN" /* UNKNOWN */,
+        message: `Claude Code docs page sections: internal invariant: the level-3 unit ${ids[i]} of ${canonicalUrl} links to a lead starting at ${u.parentStart}, but no unit starts there.`
+      });
+    }
+    return ids[parentIndex];
+  });
+  return { text: text3, units, ids, parentIds };
 }
 
 // src/tools/cc-docs/cc-docs-direct-read.ts

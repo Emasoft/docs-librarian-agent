@@ -46,6 +46,28 @@ describe('TRDD-WXJTXCAY increment 6 — resolvePageSections', () => {
   const URL_P = 'https://code.claude.com/docs/en/p.md';
   const resolve = (md: string) => resolvePageSections(URL_P, md);
 
+  // Increment 8b: the structural parent link. The literals below were obtained by running the UNCHANGED
+  // resolvePageSections (before parentStart existed) on DUP_SETUP; they are never recomputed from the code under test.
+  const DUP_SETUP =
+    '# Title\n\nIntro text here.\n\n## Setup\n\nLead of first setup.\n\n### X\n\nBody of X.\n\n## Setup\n\n### Y\n\nBody of Y.\n';
+
+  it('8b: a level-3 under a nonempty lead links to that lead; a promoted level-3 and every other unit link to null', () => {
+    const { ids, parentIds } = resolvePageSections(URL_P, DUP_SETUP);
+    expect(ids).toEqual(['p', 'p--setup', 'p--setup--x', 'p--setup--y']);
+    expect(parentIds).toEqual([null, null, 'p--setup', null]);
+  });
+
+  it('8b: duplicate-h2-empty-lead: adding the link changes no unit id and no byteRange (literals from the unchanged code)', () => {
+    const { ids, units } = resolvePageSections(URL_P, DUP_SETUP);
+    expect(ids).toEqual(['p', 'p--setup', 'p--setup--x', 'p--setup--y']);
+    expect(units.map((u) => u.byteRange)).toEqual([
+      { start: 0, end: 27 },
+      { start: 27, end: 59 },
+      { start: 59, end: 78 },
+      { start: 88, end: 106 },
+    ]);
+  });
+
   it('7c: the hooks intro is units[0], id hooks, level 1, and is exactly the text before the first unit', () => {
     const { text, units, ids } = resolvePageSections(URL_HOOKS, RAW);
     expect(ids[0]).toBe('hooks');
