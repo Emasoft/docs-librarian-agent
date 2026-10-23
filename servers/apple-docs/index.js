@@ -40554,7 +40554,7 @@ function assembleCcDocsSearch(input2, opts = {}) {
   if (fixedCost + listAllCost > charLimit) {
     throw new AppError({
       type: "INVALID_INPUT" /* INVALID_INPUT */,
-      message: `Claude Code docs search: the fixed parts (${fixedCost} characters) plus the listing of the selected sections (${listAllCost} characters) exceed the ${charLimit} limit; the cause is the query (${JSON.stringify(input2.query).length} characters once JSON-encoded) or the section listing, so shorten the query or lower maxResults.`,
+      message: `Claude Code docs search: the fixed parts (${fixedCost} characters) plus the listing of the selected sections (${listAllCost} characters) exceed the ${charLimit} limit; the cause is the section listing (page data longer than the measured reserve allows) or the query (${JSON.stringify(input2.query).length} characters once JSON-encoded), so lower maxResults or shorten the query.`,
       suggestions: ["Shorten the query."]
     });
   }

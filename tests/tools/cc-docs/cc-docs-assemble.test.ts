@@ -18,7 +18,15 @@ import {
 import type { Pass2Result, Pass2Unit, Pass2Window } from '../../../src/tools/cc-docs/cc-docs-pass2.js';
 import type { FetchedSelectedPage } from '../../../src/tools/cc-docs/cc-docs-fetch.js';
 import { resolvePageSections } from '../../../src/tools/cc-docs/page-sections.js';
-import { CC_DOCS_CHANGELOG_URL, CC_DOCS_MAX_ENCODED_QUERY_CHARS, CC_DOCS_RESPONSE_CHAR_LIMIT } from '../../../src/utils/constants.js';
+import {
+  CC_DOCS_CHANGELOG_URL,
+  CC_DOCS_MAX_ENCODED_QUERY_CHARS,
+  CC_DOCS_QUERY_RESERVE_CHARS,
+  CC_DOCS_RESPONSE_CHAR_LIMIT,
+  CC_DOCS_RESPONSE_SEPARATOR,
+  CC_DOCS_SEARCH_HEADER_PREFIX,
+  JEV_CONFIG,
+} from '../../../src/utils/constants.js';
 import { AppError, ErrorType } from '../../../src/types/error.js';
 import type { JevResult } from '../../../src/utils/jev-select.js';
 
@@ -523,7 +531,8 @@ describe('TRDD-WXJTXCAY increment 9b — query bound', () => {
     // it would not prove the reserve covers the measurement.
     const MEASURED_WORST_NON_QUERY_CHARS = 13_487;
     const heading = (n: number): string => `Sec ${String(n).padStart(2, '0')} ${'a'.repeat(147)}`;
-    const names = Array.from({ length: 20 }, (_, n) => heading(n));
+    const UNITS = JEV_CONFIG.MAX_RESULTS;
+    const names = Array.from({ length: UNITS }, (_, n) => heading(n));
     // A 3,000-character body per unit: none fits the budget left at the maximum query, so all 20 are listed and the
     // output length is the fixed chunks plus the 20 listing lines, i.e. the non-query cost.
     const md = `# T\n\nintro\n\n${names.map((h) => `## ${h}\n\n${'x'.repeat(3000)}\n`).join('\n')}`;
@@ -540,7 +549,7 @@ describe('TRDD-WXJTXCAY increment 9b — query bound', () => {
     const usage = 'Jev: 999 requests, 99 999 999 input tokens, $99.9999 (estimated)';
     const query = 'a'.repeat(MAX - 2);
     expect(() => assertCcDocsQueryFits(query)).not.toThrow();
-    const base = input([p], scores, { query, maxResults: 20 }, { noStrongMatch: true });
+    const base = input([p], scores, { query, maxResults: UNITS }, { noStrongMatch: true });
     const out = run({
       ...base,
       pass1: { candidatePages: 999, selectedPages: 21, fetchedPages: 20, weakMatch: true, noStrongMatch: true, usage },
@@ -549,9 +558,23 @@ describe('TRDD-WXJTXCAY increment 9b — query bound', () => {
       diagnostics: 'Diagnostics: totalEntries=275, retainedPages=203, placements=239, excluded=36.',
     });
     expect(out.length).toBeLessThanOrEqual(CC_DOCS_RESPONSE_CHAR_LIMIT);
-    expect(out).toMatch(/20 units selected of 20 matched/);
-    expect(out).toMatch(/0 visible \(context leads included\), 20 omitted/);
+    expect(out).toMatch(new RegExp(`${UNITS} units selected of ${UNITS} matched`));
+    expect(out).toMatch(new RegExp(`0 visible \\(context leads included\\), ${UNITS} omitted`));
     const nonQuery = out.length - ccDocsSearchHeader(query).length - 2;
     expect(nonQuery).toBeGreaterThanOrEqual(MEASURED_WORST_NON_QUERY_CHARS);
+  });
+
+  it('query-bound-formula: the maximum plus the header prefix, the separator and the reserve is exactly the response limit', () => {
+    expect(MAX + CC_DOCS_SEARCH_HEADER_PREFIX.length + CC_DOCS_RESPONSE_SEPARATOR.length + CC_DOCS_QUERY_RESERVE_CHARS).toBe(
+      CC_DOCS_RESPONSE_CHAR_LIMIT,
+    );
+  });
+
+  it('query-bound-counts-control-characters: a control character costs six encoded characters', () => {
+    const ctl = '\u0001'.repeat(Math.ceil((MAX - 2) / 6));
+    expect(ctl.length).toBeLessThan(MAX);
+    expect(encodedOf(ctl)).toBeGreaterThan(MAX);
+    expect(() => assertCcDocsQueryFits(ctl)).toThrow(AppError);
+    expect(() => assertCcDocsQueryFits('\u0001'.repeat(Math.floor((MAX - 2) / 6)))).not.toThrow();
   });
 });

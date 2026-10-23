@@ -44,7 +44,8 @@ export function ccDocsSearchHeader(query: string): string {
  * data longer than the measurement saw.
  */
 export function assertCcDocsQueryFits(query: string): void {
-  // TRDD-WXJTXCAY Q9 (unanswered): a lower product cap for cost, if the user wants one, goes here as a second bound.
+  // TRDD-WXJTXCAY Q9 (unanswered): a lower product cap for cost, if the user wants one, must lower the number the public description prints
+  // (CC_DOCS_QUERY_TEXT prints CC_DOCS_MAX_ENCODED_QUERY_CHARS), never be added only as a second check here, or the description advertises a limit that is not enforced.
   const encoded = JSON.stringify(query).length;
   if (encoded > CC_DOCS_MAX_ENCODED_QUERY_CHARS) {
     throw new AppError({
@@ -246,7 +247,7 @@ export function assembleCcDocsSearch(input: AssembleInput, opts: AssembleOptions
   if (fixedCost + listAllCost > charLimit) {
     throw new AppError({
       type: ErrorType.INVALID_INPUT,
-      message: `Claude Code docs search: the fixed parts (${fixedCost} characters) plus the listing of the selected sections (${listAllCost} characters) exceed the ${charLimit} limit; the cause is the query (${JSON.stringify(input.query).length} characters once JSON-encoded) or the section listing, so shorten the query or lower maxResults.`,
+      message: `Claude Code docs search: the fixed parts (${fixedCost} characters) plus the listing of the selected sections (${listAllCost} characters) exceed the ${charLimit} limit; the cause is the section listing (page data longer than the measured reserve allows) or the query (${JSON.stringify(input.query).length} characters once JSON-encoded), so lower maxResults or shorten the query.`,
       suggestions: ['Shorten the query.'],
     });
   }
