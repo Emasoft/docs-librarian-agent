@@ -92,11 +92,12 @@ export function windowToJevRow(
 }
 
 /**
- * UTF-8 bytes of the row as postBatch serialises it. The id is the LONGEST one postBatch assigns ("r15",
- * jev-select.ts), so a row measured under the cap is under it in any batch position.
+ * UTF-8 bytes of the row as postBatch serialises it. The id is the LONGEST one postBatch assigns
+ * (`r${JEV_CONFIG.BATCH_SIZE - 1}`, the last row of a full batch, jev-select.ts), so a row measured under the
+ * cap is under it in any batch position.
  */
 export function measureRow(row: JevRow): number {
-  return Buffer.byteLength(JSON.stringify({ ...row, id: 'r15' }), 'utf8');
+  return Buffer.byteLength(JSON.stringify({ ...row, id: `r${JEV_CONFIG.BATCH_SIZE - 1}` }), 'utf8');
 }
 
 interface PoolEntry {
@@ -145,7 +146,16 @@ export async function scorePass2Windows(
       };
       for (const w of windows) {
         const row = windowToJevRow(fetchedPage.page, u.headingPath, w.text, w.label);
-        pool.push({ unit, windowIndex: w.windowIndex, windowCount: w.windowCount, label: w.label, row, rowBytes: measureRow(row) });
+        const rowBytes = measureRow(row);
+        // Fail fast: buildScoringWindows measures rows while building them, so a final label that differs from its
+        // measured one could push a row over the cap; assembly must never receive an oversize row.
+        if (rowBytes > DEFAULT_ROW_CAP_BYTES) {
+          throw new AppError({
+            type: ErrorType.UNKNOWN,
+            message: `Claude Code docs pass 2: internal invariant: the scoring row of ${fetchedPage.page.url} > ${u.headingPath.join(' > ')} (${w.label}) is ${rowBytes} B, above the row cap (${DEFAULT_ROW_CAP_BYTES} B).`,
+          });
+        }
+        pool.push({ unit, windowIndex: w.windowIndex, windowCount: w.windowCount, label: w.label, row, rowBytes });
       }
     });
   }
@@ -183,6 +193,16 @@ export async function scorePass2Windows(
     signal: opts.signal,
     sleep: opts.sleep,
   });
+  // Fail fast: windows[i].score must be the score of pool[i]; a changed slicing or caching in selectWithJev
+  // would otherwise reach assembly as undefined/NaN scores. A NaN that selectWithJev leaves for any unscored
+  // row is deliberately turned into a thrown error here. selectWithJev throws on a missing answer
+  // (jev-select.ts:167-169), so no legitimate path leaves a NaN.
+  if (jev.scores.length !== pool.length || !jev.scores.every(Number.isFinite)) {
+    throw new AppError({
+      type: ErrorType.UNKNOWN,
+      message: `Claude Code docs pass 2: internal invariant: Jev returned ${jev.scores.length} scores for ${pool.length} windows, or a non-finite score; scores must align one-to-one with the pool.`,
+    });
+  }
   const windows = pool.map((entry, i) => ({
     unit: entry.unit,
     windowIndex: entry.windowIndex,

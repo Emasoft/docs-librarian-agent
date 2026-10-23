@@ -4,7 +4,7 @@
  * Contract under test (work order design/tasks/WXJTXCAY-inc8-work-order.md, D1-D3, D5, D11, slice 8a):
  * - each window is one Jev row: page-title breadcrumb, the page synopsis as summary (never the parent
  *   lead), URL without fragment, every topic path, the window text as evidence;
- * - measureRow is the UTF-8 size of the row as postBatch serialises it, id "r15" included;
+ * - measureRow is the UTF-8 size of the row as postBatch serialises it, longest batch id included;
  * - both preflights (window count, payload bytes) fail before any request with the observed value and the cap;
  * - pass 2 has its own Jev statement, so its scores never share pass-1 cache entries;
  * - the window selection cap is JEV_CONFIG.MAX_RESULTS, independent of any caller unit cap;
@@ -128,14 +128,16 @@ describe('row-fields (D1)', () => {
 });
 
 describe('measure-row-bytes (D1)', () => {
-  it('measures the UTF-8 size of the row serialised with the longest id r15', () => {
+  it('measures the UTF-8 size of the row serialised with the longest batch id', () => {
     const row: JevRow = {
       title: 'T "quoted" > back\\slash (window 1/1)',
       summary: 's',
       url: 'https://code.claude.com/docs/en/x.md',
       evidence: 'line one\nline "two" \\ end €€€',
     };
-    const serialised = JSON.stringify({ ...row, id: 'r15' });
+    // A batch-size change moves the longest id; forcing review here keeps measureRow honest.
+    expect(JEV_CONFIG.BATCH_SIZE).toBe(16);
+    const serialised = JSON.stringify({ ...row, id: `r${JEV_CONFIG.BATCH_SIZE - 1}` });
     expect(measureRow(row)).toBe(Buffer.byteLength(serialised, 'utf8'));
     // 3-byte characters: bytes exceed the string length, so a length-based measure would under-count.
     expect(measureRow(row)).toBeGreaterThan(serialised.length);
@@ -164,6 +166,16 @@ describe('window-cap-preflight (D3 a)', () => {
     const expected = WIDE_RECALL_CONFIG.MAX_CANDIDATES + 2; // intro + sections, one window each
     await expect(run([page], provider)).rejects.toThrow(new RegExp(`${expected} windows.*${WIDE_RECALL_CONFIG.MAX_CANDIDATES} windows`));
     expect(provider.requests).toHaveLength(0);
+  });
+});
+
+describe('window-cap-boundary (D3 a)', () => {
+  it('passes with a pool of exactly the candidate cap', async () => {
+    const provider = fakeProvider();
+    const sections = Array.from({ length: WIDE_RECALL_CONFIG.MAX_CANDIDATES - 1 }, (_, i) => `## S${i}\n\nbody ${i}\n`).join('\n');
+    const page = fetchedPage('exact', 'Exact', `# Exact\n\nIntro.\n\n${sections}`);
+    const result = await run([page], provider);
+    expect(result.windows).toHaveLength(WIDE_RECALL_CONFIG.MAX_CANDIDATES);
   });
 });
 
