@@ -118,7 +118,7 @@ export function validateCcDocsUrl(rawUrl: string): string {
   if (parsed.pathname.startsWith(`${CC_DOCS_BASE_PATH}whats-new/`)) {
     throw new AppError({
       type: ErrorType.INVALID_INPUT,
-      message: `Claude Code docs What's New/changelog pages are excluded from this corpus: ${rawUrl}`,
+      message: `Claude Code docs What's New pages are excluded from this corpus: ${rawUrl}`,
     });
   }
   if (!parsed.pathname.endsWith('.md')) {
