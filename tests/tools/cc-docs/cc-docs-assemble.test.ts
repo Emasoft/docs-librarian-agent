@@ -220,6 +220,18 @@ describe('TRDD-WXJTXCAY increment 8b — assembleCcDocsSearch', () => {
     expect(() => run(i)).toThrow(expect.objectContaining({ type: ErrorType.UNKNOWN }));
   });
 
+  it('21 selected units with maxResults 21 fail the survivors <= JEV_CONFIG.MAX_RESULTS invariant with UNKNOWN', () => {
+    const sections = Array.from({ length: 21 }, (_, n) => `## S${n}\n\nbody ${n}\n`).join('\n');
+    const p = page('big21', `# Big\n\nintro\n\n${sections}`);
+    const scores: ScoreMap = {};
+    for (let n = 0; n < 21; n++) {
+      scores[ID('big21', `s${n}`)] = 0.9 - n / 100;
+    }
+    const i = input([p], scores, { maxResults: 21 });
+    expect((i.pass2 as Pass2Result).jev.selected).toHaveLength(21);
+    expect(() => run(i)).toThrow(expect.objectContaining({ type: ErrorType.UNKNOWN, message: expect.stringContaining('selection cap') }));
+  });
+
   it('ordering: pages in pass-1 order and parts by byteRange.start, not score order', () => {
     const p1 = page('o1', '# O1\n\nintro\n\n## A\n\nfirst-a\n\n## B\n\nsecond-b\n');
     const p2 = page('o2', '# O2\n\nintro\n\n## C\n\nthird-c\n');
@@ -334,11 +346,15 @@ describe('TRDD-WXJTXCAY increment 8b — assembleCcDocsSearch', () => {
     expect(lineC).toBeDefined();
     const C_lo = leadText.length + childText.length;
     expect(O - (lineC as string).length + C_lo).toBeGreaterThan(CC_DOCS_RESPONSE_CHAR_LIMIT);
-    // The candidate's MEASURED rendered cost (lead block + child block, each plus the 3-character '## ' removed by the split and the 2-character separator), from an unconstrained rendering.
+    // The candidate's MEASURED rendered cost, from block boundaries of an unconstrained rendering: from the lead block's
+    // header line to the start of the first leaf block's header, plus one separator (2).
     const everything = run(input(pages, scores), 10_000_000);
-    const candidateBlocks = everything.split('\n\n## ').filter((b) => b.includes('lead-token') || b.includes('child-token'));
-    expect(candidateBlocks).toHaveLength(2);
-    const candidateCost = candidateBlocks.reduce((sum, b) => sum + b.length + 3 + 2, 0);
+    const leadHeaderAt = everything.lastIndexOf('\n\n## ', everything.indexOf('[context lead')) + 2;
+    const nextBlockAt = everything.indexOf('\n\n## Claude Code reference documentation page number 01');
+    expect(leadHeaderAt).toBeGreaterThan(1);
+    expect(nextBlockAt).toBeGreaterThan(leadHeaderAt);
+    const candidateCost = nextBlockAt - leadHeaderAt + 2;
+    expect(candidateCost).toBeGreaterThan(C_lo);
     expect(candidateCost).toBeLessThanOrEqual(40_000);
     // Each of the 19 others renders to more than 40,000 characters (same rendering).
     const leafBlocks = everything.split('\n\n## ').filter((b) => b.includes('leaf-token-'));
