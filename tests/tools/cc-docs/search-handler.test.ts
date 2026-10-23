@@ -366,18 +366,18 @@ describe('handler failures', () => {
     expect(world.stageCalls('pass2')).toHaveLength(0);
   });
 
-  it('handler-overlong-query-fails-late (KNOWN DEFECT): INVALID_INPUT reaches the caller only after paid Jev calls', async () => {
+  it('handler-overlong-query-fails-early: an over-long query is INVALID_INPUT before any request, index fetch included', async () => {
     const world = makeWorld({ slugs: ['alpha'], pages: { alpha: HIT_PAGE('Alpha') }, pass1: { alpha: 0.9 } });
     const err = await failure(run(world, 3, 5, { query: 'q'.repeat(60_000) }));
     expect(err).toBeInstanceOf(AppError);
     expect((err as AppError).type).toBe(ErrorType.INVALID_INPUT);
-    // KNOWN DEFECT, owed to increment 9 (query-length preflight before pass 1): the only gate today is assembleCcDocsSearch's,
-    // AFTER every network stage, so one pass-1 request, the page fetch and one pass-2 request (paid Jev calls) are made
-    // before this failure. When the preflight lands, flip these three counts to 0.
-    expect((err as AppError).message).toContain('exceed the 50000 limit; the cause is the query (60000 characters)');
-    expect(world.stageCalls('pass1')).toHaveLength(1);
-    expect(world.stageCalls('page')).toHaveLength(1);
-    expect(world.stageCalls('pass2')).toHaveLength(1);
+    // The preflight is the handler's first statement, so nothing is fetched and no paid Jev call is made.
+    expect((err as AppError).message).toContain('60002 characters once JSON-encoded');
+    expect(world.calls).toHaveLength(0);
+    expect(world.stageCalls('index')).toHaveLength(0);
+    expect(world.stageCalls('pass1')).toHaveLength(0);
+    expect(world.stageCalls('page')).toHaveLength(0);
+    expect(world.stageCalls('pass2')).toHaveLength(0);
   });
 });
 

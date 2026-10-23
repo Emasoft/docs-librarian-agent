@@ -63,6 +63,8 @@ jest.mock('../../../src/tools/cc-docs/cc-docs-pass2.js', () => ({
 
 jest.mock('../../../src/tools/cc-docs/cc-docs-assemble.js', () => ({
   assembleCcDocsSearch: jest.fn(),
+  // The handler calls the preflight first; it is covered by cc-docs-assemble.test.ts and search-handler.test.ts.
+  assertCcDocsQueryFits: jest.fn(),
 }));
 
 import { toolDefinitions } from '../../../src/tools/definitions.js';
@@ -71,12 +73,14 @@ import {
   fetchLiveIndex,
   fetchClaudeCodeDocPage,
 } from '../../../src/tools/cc-docs/live-index.js';
+import { searchClaudeCodeDocsSchema } from '../../../src/schemas/cc-docs.schema.js';
 import { scoreIndexPagesWithJev } from '../../../src/tools/cc-docs/cc-docs-search.js';
 import { fetchSelectedPages } from '../../../src/tools/cc-docs/cc-docs-fetch.js';
 import { scorePass2Windows } from '../../../src/tools/cc-docs/cc-docs-pass2.js';
 import { assembleCcDocsSearch } from '../../../src/tools/cc-docs/cc-docs-assemble.js';
 import {
   CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES,
+  CC_DOCS_MAX_ENCODED_QUERY_CHARS,
   CC_DOCS_RESPONSE_CHAR_LIMIT,
   WIDE_RECALL_CONFIG,
 } from '../../../src/utils/constants.js';
@@ -128,6 +132,11 @@ describe('cc-docs tool definitions (TRDD-WXJTXCAY increment 2)', () => {
     expect(Object.keys(props).sort()).toEqual(['maxPages', 'maxResults', 'query']);
   });
 
+  it('def-query-states-limit: the query text states the JSON-encoded limit and is the one string the zod schema also uses', () => {
+    const props = findDefinition(SEARCH_TOOL)!.inputSchema.properties as Record<string, { description: string }>;
+    expect(props.query.description).toContain(`Limit: ${CC_DOCS_MAX_ENCODED_QUERY_CHARS.toLocaleString('en-US')} characters of JSON-encoded length`);
+    expect(searchClaudeCodeDocsSchema.shape.query.description).toBe(props.query.description);
+  });
   it('defines get_claude_code_doc_content with a fetch-oriented description and readOnly annotation', () => {
     const def = findDefinition(CONTENT_TOOL);
     expect(def).toBeDefined();

@@ -7209,7 +7209,7 @@ var require_dist = __commonJS({
 });
 
 // src/utils/constants.ts
-var API_LIMITS, SEARCH_DEPTH_LIMITS, CACHE_TTL, CACHE_SIZE, JEV_CONFIG, RANKING_CONFIG, WIDE_RECALL_CONFIG, PASS2_PAYLOAD_CAP_BYTES, CC_DOCS_RESPONSE_CHAR_LIMIT, CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES, CC_DOCS_CHANGELOG_URL, WWDC_RANK_CONFIG, SAFARI_USER_AGENTS, SAFARI_USER_AGENT_CATEGORIES, REQUEST_CONFIG, STDIN_EOF_BACKSTOP_MS, RATE_LIMIT, PROCESSING_LIMITS, ASSET_REFERENCE_TYPES, APPLE_URLS, WWDC_CONFIG, WWDC_DATA, ERROR_MESSAGES;
+var API_LIMITS, SEARCH_DEPTH_LIMITS, CACHE_TTL, CACHE_SIZE, JEV_CONFIG, RANKING_CONFIG, WIDE_RECALL_CONFIG, PASS2_PAYLOAD_CAP_BYTES, CC_DOCS_RESPONSE_CHAR_LIMIT, CC_DOCS_QUERY_RESERVE_CHARS, CC_DOCS_SEARCH_HEADER_PREFIX, CC_DOCS_RESPONSE_SEPARATOR, CC_DOCS_MAX_ENCODED_QUERY_CHARS, CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES, CC_DOCS_CHANGELOG_URL, WWDC_RANK_CONFIG, SAFARI_USER_AGENTS, SAFARI_USER_AGENT_CATEGORIES, REQUEST_CONFIG, STDIN_EOF_BACKSTOP_MS, RATE_LIMIT, PROCESSING_LIMITS, ASSET_REFERENCE_TYPES, APPLE_URLS, WWDC_CONFIG, WWDC_DATA, ERROR_MESSAGES;
 var init_constants = __esm({
   "src/utils/constants.ts"() {
     "use strict";
@@ -7344,6 +7344,10 @@ var init_constants = __esm({
     };
     PASS2_PAYLOAD_CAP_BYTES = 4 * 1024 * 1024;
     CC_DOCS_RESPONSE_CHAR_LIMIT = 5e4;
+    CC_DOCS_QUERY_RESERVE_CHARS = 15e3;
+    CC_DOCS_SEARCH_HEADER_PREFIX = "Claude Code docs search: ";
+    CC_DOCS_RESPONSE_SEPARATOR = "\n\n";
+    CC_DOCS_MAX_ENCODED_QUERY_CHARS = CC_DOCS_RESPONSE_CHAR_LIMIT - CC_DOCS_QUERY_RESERVE_CHARS - CC_DOCS_RESPONSE_SEPARATOR.length - CC_DOCS_SEARCH_HEADER_PREFIX.length;
     CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES = 4;
     CC_DOCS_CHANGELOG_URL = "https://code.claude.com/docs/en/changelog.md";
     WWDC_RANK_CONFIG = {
@@ -36284,10 +36288,12 @@ init_search_framework_symbols();
 init_search_framework_symbols();
 
 // src/schemas/cc-docs.schema.ts
+init_constants();
+var CC_DOCS_QUERY_TEXT = `Search query for the Claude Code documentation. Examples: "hooks", "subagents", "settings", "MCP configuration". Limit: ${CC_DOCS_MAX_ENCODED_QUERY_CHARS.toLocaleString("en-US")} characters of JSON-encoded length: escaped characters (quotes, backslashes, newlines, tabs) count twice, other control characters six times. A longer query is rejected with an error before any request is made.`;
 var CC_DOCS_MAX_PAGES_TEXT = "Maximum number of documentation PAGES fetched and searched by section (default 5). Counts pages, not sections; the changelog is never searched by section and does not use one of these slots except when maxPages is 20.";
 var CC_DOCS_MAX_RESULTS_TEXT = "Maximum number of SECTIONS (units) returned (default 5). Counts sections, not pages; a context lead shown with a section does not count.";
 var searchClaudeCodeDocsSchema = external_exports.object({
-  query: external_exports.string().min(1).describe("Search query against the live Claude Code documentation index"),
+  query: external_exports.string().min(1).describe(CC_DOCS_QUERY_TEXT),
   maxPages: external_exports.number().int().min(1).default(5).describe(CC_DOCS_MAX_PAGES_TEXT),
   maxResults: external_exports.number().int().min(1).default(5).describe(CC_DOCS_MAX_RESULTS_TEXT)
 });
@@ -37001,7 +37007,7 @@ var toolDefinitions = [
       properties: {
         query: {
           type: "string",
-          description: 'Search query for the Claude Code documentation. Examples: "hooks", "subagents", "settings", "MCP configuration".'
+          description: CC_DOCS_QUERY_TEXT
         },
         maxPages: {
           type: "number",
@@ -40413,7 +40419,20 @@ async function scorePass2Windows(query, fetched, opts = {}) {
 // src/tools/cc-docs/cc-docs-assemble.ts
 init_error();
 init_constants();
-var SEPARATOR = "\n\n";
+var SEPARATOR = CC_DOCS_RESPONSE_SEPARATOR;
+function ccDocsSearchHeader(query) {
+  return `${CC_DOCS_SEARCH_HEADER_PREFIX}${JSON.stringify(query)}`;
+}
+function assertCcDocsQueryFits(query) {
+  const encoded = JSON.stringify(query).length;
+  if (encoded > CC_DOCS_MAX_ENCODED_QUERY_CHARS) {
+    throw new AppError({
+      type: "INVALID_INPUT" /* INVALID_INPUT */,
+      message: `Claude Code docs search: the query is ${encoded} characters once JSON-encoded (escaped characters count twice, other control characters six times), above the ${CC_DOCS_MAX_ENCODED_QUERY_CHARS} limit.`,
+      suggestions: ["Shorten the query."]
+    });
+  }
+}
 var pageUrl = (u) => u.page.page.url;
 var unitKey = (url2, id) => `${url2}\0${id}`;
 var breadcrumb = (u) => [u.page.page.title, ...u.headingPath].join(" > ");
@@ -40504,7 +40523,7 @@ function assembleCcDocsSearch(input2, opts = {}) {
     return unitBlock(s.lead, " [context lead of the section below]", "context lead, not scored on its own");
   };
   const fixedChunks = (counts2) => {
-    const chunks2 = [`Claude Code docs search: ${JSON.stringify(input2.query)}`, pass1Chunk(input2.pass1)];
+    const chunks2 = [ccDocsSearchHeader(input2.query), pass1Chunk(input2.pass1)];
     if (pass2 === null) {
       chunks2.push(`Pass 2: not run \u2014 ${input2.pass2.notRun}`);
     } else if (counts2 !== null) {
@@ -40535,7 +40554,7 @@ function assembleCcDocsSearch(input2, opts = {}) {
   if (fixedCost + listAllCost > charLimit) {
     throw new AppError({
       type: "INVALID_INPUT" /* INVALID_INPUT */,
-      message: `Claude Code docs search: the fixed parts (${fixedCost} characters) plus the listing of the selected sections (${listAllCost} characters) exceed the ${charLimit} limit; the cause is the query (${input2.query.length} characters) or the section listing, so shorten the query or lower maxResults.`,
+      message: `Claude Code docs search: the fixed parts (${fixedCost} characters) plus the listing of the selected sections (${listAllCost} characters) exceed the ${charLimit} limit; the cause is the query (${JSON.stringify(input2.query).length} characters once JSON-encoded) or the section listing, so shorten the query or lower maxResults.`,
       suggestions: ["Shorten the query."]
     });
   }
@@ -40582,6 +40601,7 @@ function assembleCcDocsSearch(input2, opts = {}) {
 
 // src/tools/cc-docs/cc-docs-handlers.ts
 async function handleSearchClaudeCodeDocs(query, maxPages, maxResults, opts = {}) {
+  assertCcDocsQueryFits(query);
   const deadlineMs = opts.deadlineMs ?? WIDE_RECALL_CONFIG.DEADLINE_MS;
   const controller = new AbortController();
   const signal = opts.signal ? AbortSignal.any([opts.signal, controller.signal]) : controller.signal;

@@ -21,7 +21,7 @@ import { readClaudeCodeDoc } from './cc-docs-direct-read.js';
 import { scoreIndexPagesWithJev } from './cc-docs-search.js';
 import { fetchSelectedPages } from './cc-docs-fetch.js';
 import { scorePass2Windows } from './cc-docs-pass2.js';
-import { assembleCcDocsSearch } from './cc-docs-assemble.js';
+import { assembleCcDocsSearch, assertCcDocsQueryFits } from './cc-docs-assemble.js';
 
 export interface SearchClaudeCodeDocsOptions {
   /** Network seam shared by the index fetch, both Jev passes and the page fetches. */
@@ -47,6 +47,9 @@ export async function handleSearchClaudeCodeDocs(
   maxResults: number,
   opts: SearchClaudeCodeDocsOptions = {},
 ): Promise<string> {
+  // WHY first, before the deadline timer and the controller: a rejected query must arm nothing and make no request
+  // (no index fetch, no Jev call); the late gate in the assembler would only fire after paid pass-1 and pass-2 calls.
+  assertCcDocsQueryFits(query);
   const deadlineMs = opts.deadlineMs ?? WIDE_RECALL_CONFIG.DEADLINE_MS;
   // Same deadline shape as cc-docs-direct-read.ts: one controller whose signal reaches every stage, plus a timer that
   // aborts it with a TIMEOUT reason and releases the caller by rejecting a race against the work.

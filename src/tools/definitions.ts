@@ -4,7 +4,7 @@
 
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { searchFrameworkSymbolsTool } from './search-framework-symbols.js';
-import { CC_DOCS_MAX_PAGES_TEXT, CC_DOCS_MAX_RESULTS_TEXT } from '../schemas/cc-docs.schema.js';
+import { CC_DOCS_MAX_PAGES_TEXT, CC_DOCS_MAX_RESULTS_TEXT, CC_DOCS_QUERY_TEXT } from '../schemas/cc-docs.schema.js';
 import {
   CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES,
   CC_DOCS_RESPONSE_CHAR_LIMIT,
@@ -717,7 +717,7 @@ export const toolDefinitions: Tool[] = [
       properties: {
         query: {
           type: 'string',
-          description: 'Search query for the Claude Code documentation. Examples: "hooks", "subagents", "settings", "MCP configuration".',
+          description: CC_DOCS_QUERY_TEXT,
         },
         maxPages: {
           type: 'number',

@@ -135,9 +135,42 @@ export const PASS2_PAYLOAD_CAP_BYTES = 4 * 1024 * 1024;
 // Claude Code docs search: cap on the CHARACTERS (JS string .length, UTF-16 code units, an assumption about how
 // Claude Code counts) of one assembled response. Claude Code saves a tool result above 50,000 characters to a file
 // (and warns at 10,000 tokens, limit 25,000); at <= 0.5 tokens per character the character threshold is reached first
-// (work order design/tasks/WXJTXCAY-inc8-work-order.md D7, measurement M6). There is no fixed reserve constant: the
-// assembler derives the unit budget from this limit minus the rendered fixed parts and the listing of all units.
+// (work order design/tasks/WXJTXCAY-inc8-work-order.md D7, measurement M6). The assembler derives the unit budget from
+// this limit minus the rendered fixed parts and the listing of all units; CC_DOCS_QUERY_RESERVE_CHARS below is used only by the query preflight.
 export const CC_DOCS_RESPONSE_CHAR_LIMIT = 50_000;
+
+// Claude Code docs search (TRDD-WXJTXCAY inc 9b): characters of the response that are NOT the query line: every other
+// fixed chunk (pass 1 and pass 2 count lines, changelog pointer, diagnostics, omitted header, separators) at worst-case
+// widths plus the listing line of JEV_CONFIG.MAX_RESULTS (20) units. The query preflight rejects a query whose JSON-encoded
+// header line plus this reserve exceeds CC_DOCS_RESPONSE_CHAR_LIMIT, so the assembler gate cannot fire for an accepted query
+// unless the listing exceeds the measured worst case. WHY a constant and not an exact bound: the listing depends on page
+// headings and ids that the handler has not fetched yet, and an assembler that dropped listing lines would break the rule
+// that an omitted section is always listed.
+// MEASURED 2026-10-23 on the live corpus, method (repeat it to re-measure, e.g. when the fixed chunks change, such as the
+// moved-page line of slice 9c): (1) fetchLiveIndex, then fetchClaudeCodeDocPage for every indexed page: 203 pages, 275
+// entries; claude-tag.md fails because it redirects off-host, so 201 pages were parsed with resolvePageSections (changelog
+// excluded, it is never searched by section), 4,745 units. (2) The listing line of a unit is
+//   "- <title > headings> | <url> | sectionId <id> | read it with get_claude_code_doc_content {"url": <json url>, "sectionId": <json id>}"
+// and the 20 longest lines measured 600 to 705 characters (median unit 368). (3) Those 20 units, with maximum-width
+// counts and usage lines, weak and no-strong flags set, a changelog pointer and a diagnostics line, went into the REAL
+// assembleCcDocsSearch, and a binary search found the longest query it accepts: 36,484 raw characters, a header line of
+// 36,511 characters plus 2 for the separator, so the worst non-query cost is 50,000 - 36,513 = 13,487 (of which the 20
+// listing lines are 12,677). 15,000 leaves a margin of 1,513 (11 percent) for longer headings on future pages; page data
+// beyond it still ends in the assembler gate (INVALID_INPUT), kept as the backstop.
+export const CC_DOCS_QUERY_RESERVE_CHARS = 15_000;
+
+/** First line of a Claude Code docs search response is this prefix followed by the JSON-encoded query. */
+export const CC_DOCS_SEARCH_HEADER_PREFIX = 'Claude Code docs search: ';
+
+/** Joins the chunks of a Claude Code docs search response. */
+export const CC_DOCS_RESPONSE_SEPARATOR = '\n\n';
+
+// Longest JSON-encoded query (JSON.stringify(query).length) the preflight accepts: the response limit minus the reserve
+// for everything that is not the query line, minus the header prefix and the separator that follows the header. WHY derived
+// here and not in the assembler: the zod schema and the tool definition print this number into the query description and
+// must not import the assembler.
+export const CC_DOCS_MAX_ENCODED_QUERY_CHARS =
+  CC_DOCS_RESPONSE_CHAR_LIMIT - CC_DOCS_QUERY_RESERVE_CHARS - CC_DOCS_RESPONSE_SEPARATOR.length - CC_DOCS_SEARCH_HEADER_PREFIX.length;
 
 // WHY here and not in cc-docs-fetch.ts: definitions.ts renders this number into the tool description, and must not import
 // runtime fetch code for one value; test mocks of cc-docs-fetch also cannot replace it here.

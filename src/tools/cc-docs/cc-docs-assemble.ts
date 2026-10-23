@@ -19,11 +19,41 @@
  */
 
 import { AppError, ErrorType } from '../../types/error.js';
-import { CC_DOCS_RESPONSE_CHAR_LIMIT, JEV_CONFIG } from '../../utils/constants.js';
+import {
+  CC_DOCS_MAX_ENCODED_QUERY_CHARS,
+  CC_DOCS_RESPONSE_CHAR_LIMIT,
+  CC_DOCS_RESPONSE_SEPARATOR,
+  CC_DOCS_SEARCH_HEADER_PREFIX,
+  JEV_CONFIG,
+} from '../../utils/constants.js';
 import type { FetchedSelectedPage } from './cc-docs-fetch.js';
 import type { Pass2Result, Pass2Unit } from './cc-docs-pass2.js';
 
-const SEPARATOR = '\n\n';
+const SEPARATOR = CC_DOCS_RESPONSE_SEPARATOR;
+
+/** The first line of the response. Shared by the assembler and the query preflight so the two cannot drift. */
+export function ccDocsSearchHeader(query: string): string {
+  return `${CC_DOCS_SEARCH_HEADER_PREFIX}${JSON.stringify(query)}`;
+}
+
+/**
+ * Preflight for the query, run before any network work. The query is rendered once, in the header, as its JSON
+ * encoding (escaped characters cost 2, other control characters 6), so the encoded length is what is bounded, never
+ * query.length. The rest of the response (every other fixed chunk and the listing of up to JEV_CONFIG.MAX_RESULTS
+ * units) is covered by CC_DOCS_QUERY_RESERVE_CHARS; the gate in assembleCcDocsSearch stays as the backstop for page
+ * data longer than the measurement saw.
+ */
+export function assertCcDocsQueryFits(query: string): void {
+  // TRDD-WXJTXCAY Q9 (unanswered): a lower product cap for cost, if the user wants one, goes here as a second bound.
+  const encoded = JSON.stringify(query).length;
+  if (encoded > CC_DOCS_MAX_ENCODED_QUERY_CHARS) {
+    throw new AppError({
+      type: ErrorType.INVALID_INPUT,
+      message: `Claude Code docs search: the query is ${encoded} characters once JSON-encoded (escaped characters count twice, other control characters six times), above the ${CC_DOCS_MAX_ENCODED_QUERY_CHARS} limit.`,
+      suggestions: ['Shorten the query.'],
+    });
+  }
+}
 
 export interface AssemblePass1 {
   candidatePages: number;
@@ -177,7 +207,7 @@ export function assembleCcDocsSearch(input: AssembleInput, opts: AssembleOptions
   };
 
   const fixedChunks = (counts: Pass2Counts | null): string[] => {
-    const chunks = [`Claude Code docs search: ${JSON.stringify(input.query)}`, pass1Chunk(input.pass1)];
+    const chunks = [ccDocsSearchHeader(input.query), pass1Chunk(input.pass1)];
     if (pass2 === null) {
       chunks.push(`Pass 2: not run — ${(input.pass2 as { notRun: string }).notRun}`);
     } else if (counts !== null) {
@@ -216,7 +246,7 @@ export function assembleCcDocsSearch(input: AssembleInput, opts: AssembleOptions
   if (fixedCost + listAllCost > charLimit) {
     throw new AppError({
       type: ErrorType.INVALID_INPUT,
-      message: `Claude Code docs search: the fixed parts (${fixedCost} characters) plus the listing of the selected sections (${listAllCost} characters) exceed the ${charLimit} limit; the cause is the query (${input.query.length} characters) or the section listing, so shorten the query or lower maxResults.`,
+      message: `Claude Code docs search: the fixed parts (${fixedCost} characters) plus the listing of the selected sections (${listAllCost} characters) exceed the ${charLimit} limit; the cause is the query (${JSON.stringify(input.query).length} characters once JSON-encoded) or the section listing, so shorten the query or lower maxResults.`,
       suggestions: ['Shorten the query.'],
     });
   }

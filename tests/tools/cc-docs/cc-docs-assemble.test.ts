@@ -9,11 +9,16 @@
  * No network: pass 2 results are built from markdown through the REAL resolvePageSections, with a score map.
  */
 
-import { assembleCcDocsSearch, type AssembleInput } from '../../../src/tools/cc-docs/cc-docs-assemble.js';
+import {
+  assembleCcDocsSearch,
+  assertCcDocsQueryFits,
+  ccDocsSearchHeader,
+  type AssembleInput,
+} from '../../../src/tools/cc-docs/cc-docs-assemble.js';
 import type { Pass2Result, Pass2Unit, Pass2Window } from '../../../src/tools/cc-docs/cc-docs-pass2.js';
 import type { FetchedSelectedPage } from '../../../src/tools/cc-docs/cc-docs-fetch.js';
 import { resolvePageSections } from '../../../src/tools/cc-docs/page-sections.js';
-import { CC_DOCS_RESPONSE_CHAR_LIMIT } from '../../../src/utils/constants.js';
+import { CC_DOCS_CHANGELOG_URL, CC_DOCS_MAX_ENCODED_QUERY_CHARS, CC_DOCS_RESPONSE_CHAR_LIMIT } from '../../../src/utils/constants.js';
 import { AppError, ErrorType } from '../../../src/types/error.js';
 import type { JevResult } from '../../../src/utils/jev-select.js';
 
@@ -421,7 +426,7 @@ describe('TRDD-WXJTXCAY increment 8b — assembleCcDocsSearch', () => {
     const p = page('u', '# U\n\nintro\n\n## A\n\na-body\n');
     const error = invalid(60_000, [p], { [ID('u', 'a')]: 0.9 });
     expect(error.type).toBe(ErrorType.INVALID_INPUT);
-    expect(error.message).toContain('60000 characters');
+    expect(error.message).toContain('60002 characters once JSON-encoded');
   });
 
   it('length-assertion (b): fixed parts fit but fixed parts plus the listing do not is INVALID_INPUT from the gate, not UNKNOWN', () => {
@@ -429,7 +434,7 @@ describe('TRDD-WXJTXCAY increment 8b — assembleCcDocsSearch', () => {
     const error = invalid(40_000, pages, scores);
     expect(error.type).toBe(ErrorType.INVALID_INPUT);
     expect(error.message).toContain('plus the listing');
-    expect(error.message).toContain('40000 characters');
+    expect(error.message).toContain('40002 characters once JSON-encoded');
   });
 
   it('length-assertion (c): the response never exceeds the limit over the big fixtures', () => {
@@ -475,3 +480,78 @@ function twenty(size: number, withCandidate: boolean): {
   }
   return { pages, scores, candidateChildId, leadText, childText };
 }
+
+describe('TRDD-WXJTXCAY increment 9b — query bound', () => {
+  const MAX = CC_DOCS_MAX_ENCODED_QUERY_CHARS;
+  const encodedOf = (q: string): number => JSON.stringify(q).length;
+
+  it('query-bound-boundary: a query whose JSON-encoded length is exactly the maximum passes, one character more fails', () => {
+    const atMax = 'a'.repeat(MAX - 2);
+    expect(encodedOf(atMax)).toBe(MAX);
+    expect(() => assertCcDocsQueryFits(atMax)).not.toThrow();
+    const over = 'a'.repeat(MAX - 1);
+    let error: unknown;
+    try {
+      assertCcDocsQueryFits(over);
+    } catch (e) {
+      error = e;
+    }
+    expect(error).toBeInstanceOf(AppError);
+    expect((error as AppError).type).toBe(ErrorType.INVALID_INPUT);
+    expect((error as AppError).message).toContain(`${MAX + 1} characters once JSON-encoded`);
+    expect((error as AppError).message).toContain(`above the ${MAX} limit`);
+  });
+
+  it('query-bound-counts-json-escapes: quotes whose raw length is under the maximum but whose JSON length is over fail', () => {
+    const quotes = '"'.repeat(Math.floor(MAX / 2));
+    expect(quotes.length).toBeLessThan(MAX);
+    expect(encodedOf(quotes)).toBeGreaterThan(MAX);
+    expect(() => assertCcDocsQueryFits(quotes)).toThrow(AppError);
+  });
+
+  it('query-bound-same-header: the preflight header helper is exactly the first line of the assembled response', () => {
+    const p = page('h', '# H\n\nintro\n\n## A\n\na-body\n');
+    const query = 'quote " and \\ backslash';
+    expect(ccDocsSearchHeader(query)).toBe('Claude Code docs search: "quote \\" and \\\\ backslash"');
+    const out = run(input([p], { [ID('h', 'a')]: 0.9 }, { query }));
+    expect(out.startsWith(`${ccDocsSearchHeader(query)}\n\n`)).toBe(true);
+  });
+
+  it('query-bound-guarantees-late-gate: 20 units with listing lines near the corpus maximum, every fixed chunk at maximum width and a query at the maximum do not trip the assembler gate', () => {
+    // MEASURED_WORST_NON_QUERY_CHARS is the worst non-query cost measured on the live corpus 2026-10-23 (see the
+    // CC_DOCS_QUERY_RESERVE_CHARS note in src/utils/constants.ts). The fixture must cost at least that much, otherwise
+    // it would not prove the reserve covers the measurement.
+    const MEASURED_WORST_NON_QUERY_CHARS = 13_487;
+    const heading = (n: number): string => `Sec ${String(n).padStart(2, '0')} ${'a'.repeat(147)}`;
+    const names = Array.from({ length: 20 }, (_, n) => heading(n));
+    // A 3,000-character body per unit: none fits the budget left at the maximum query, so all 20 are listed and the
+    // output length is the fixed chunks plus the 20 listing lines, i.e. the non-query cost.
+    const md = `# T\n\nintro\n\n${names.map((h) => `## ${h}\n\n${'x'.repeat(3000)}\n`).join('\n')}`;
+    const p = page('troubleshooting', md, 'Troubleshooting');
+    const resolved = resolvePageSections(urlOf('troubleshooting'), md);
+    const scores: ScoreMap = {};
+    for (const id of resolved.ids.slice(1)) {
+      scores[id] = 0.9;
+    }
+    const url = urlOf('troubleshooting');
+    const lineOf = (i: number, id: string): string =>
+      `- Troubleshooting > ${names[i]} | ${url} | sectionId ${id} | read it with get_claude_code_doc_content {"url": ${JSON.stringify(url)}, "sectionId": ${JSON.stringify(id)}}`;
+    resolved.ids.slice(1).forEach((id, i) => expect(lineOf(i, id).length).toBeGreaterThanOrEqual(700));
+    const usage = 'Jev: 999 requests, 99 999 999 input tokens, $99.9999 (estimated)';
+    const query = 'a'.repeat(MAX - 2);
+    expect(() => assertCcDocsQueryFits(query)).not.toThrow();
+    const base = input([p], scores, { query, maxResults: 20 }, { noStrongMatch: true });
+    const out = run({
+      ...base,
+      pass1: { candidatePages: 999, selectedPages: 21, fetchedPages: 20, weakMatch: true, noStrongMatch: true, usage },
+      pass2: { ...(base.pass2 as Pass2Result), usage },
+      changelog: { url: CC_DOCS_CHANGELOG_URL, score: 0.999 },
+      diagnostics: 'Diagnostics: totalEntries=275, retainedPages=203, placements=239, excluded=36.',
+    });
+    expect(out.length).toBeLessThanOrEqual(CC_DOCS_RESPONSE_CHAR_LIMIT);
+    expect(out).toMatch(/20 units selected of 20 matched/);
+    expect(out).toMatch(/0 visible \(context leads included\), 20 omitted/);
+    const nonQuery = out.length - ccDocsSearchHeader(query).length - 2;
+    expect(nonQuery).toBeGreaterThanOrEqual(MEASURED_WORST_NON_QUERY_CHARS);
+  });
+});
