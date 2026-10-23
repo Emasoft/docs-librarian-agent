@@ -76,6 +76,8 @@ import { scoreIndexPagesWithJev } from '../../../src/tools/cc-docs/cc-docs-searc
 import { fetchSelectedPages } from '../../../src/tools/cc-docs/cc-docs-fetch.js';
 import { scorePass2Windows } from '../../../src/tools/cc-docs/cc-docs-pass2.js';
 import { assembleCcDocsSearch } from '../../../src/tools/cc-docs/cc-docs-assemble.js';
+import { CC_DOCS_RESPONSE_CHAR_LIMIT, WIDE_RECALL_CONFIG } from '../../../src/utils/constants.js';
+import { CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES } from '../../../src/tools/cc-docs/cc-docs-fetch.js';
 
 const mockedFetchLiveIndex = jest.mocked(fetchLiveIndex);
 const mockedFetchClaudeCodeDocPage = jest.mocked(fetchClaudeCodeDocPage);
@@ -142,6 +144,39 @@ describe('cc-docs tool definitions (TRDD-WXJTXCAY increment 2)', () => {
     expect(props.url.description).toContain('https://code.claude.com/docs/en/');
     expect(props.sectionId).toMatchObject({ type: 'string' });
     expect(Object.keys(props).sort()).toEqual(['sectionId', 'url']);
+  });
+
+  // Increment 9a public-contract text gates (TRDD-WXJTXCAY).
+  const searchProps = () =>
+    findDefinition(SEARCH_TOOL)!.inputSchema.properties as Record<string, { type: string; description: string }>;
+
+  it('def-maxresults-says-units: maxResults describes sections/units, not the old "results returned"', () => {
+    const text = searchProps().maxResults.description;
+    expect(text).toMatch(/section|unit/i);
+    expect(text).not.toContain('Maximum number of results returned');
+    expect(text).toMatch(/not pages/i);
+  });
+
+  it('def-pages-vs-sections: maxPages describes pages and says it is not the section count', () => {
+    const text = searchProps().maxPages.description;
+    expect(text).toMatch(/pages?/i);
+    expect(text).toMatch(/not sections/i);
+  });
+
+  it('def-cost-not-characterised: the search description says cost is not characterised and quotes no figure', () => {
+    const text = findDefinition(SEARCH_TOOL)!.description!;
+    expect(text).toContain('not yet characterised');
+    expect(text).not.toContain('$');
+    expect(text).not.toMatch(/\bcents?\b/i);
+  });
+
+  it('def-no-stale-latency: the search description derives its latency numbers from the constants', () => {
+    const text = findDefinition(SEARCH_TOOL)!.description!;
+    expect(text).not.toContain('one fresh index fetch per call');
+    expect(text).toContain('Jev');
+    expect(text).toContain(`${WIDE_RECALL_CONFIG.DEADLINE_MS / 1000} s deadline`);
+    expect(text).toContain(`${CC_DOCS_RESPONSE_CHAR_LIMIT.toLocaleString('en-US')}-character response limit`);
+    expect(text).toContain(`at most ${CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES} in flight`);
   });
 });
 

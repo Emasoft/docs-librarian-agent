@@ -4,6 +4,9 @@
 
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { searchFrameworkSymbolsTool } from './search-framework-symbols.js';
+import { CC_DOCS_MAX_PAGES_TEXT, CC_DOCS_MAX_RESULTS_TEXT } from '../schemas/cc-docs.schema.js';
+import { CC_DOCS_RESPONSE_CHAR_LIMIT, WIDE_RECALL_CONFIG } from '../utils/constants.js';
+import { CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES } from './cc-docs/cc-docs-fetch.js';
 
 /**
  * All available tools
@@ -705,7 +708,7 @@ export const toolDefinitions: Tool[] = [
   },
   {
     name: 'search_claude_code_docs',
-    description: 'Search the live Claude Code documentation index (https://code.claude.com/docs/llms.txt) for pages about Claude Code. Best for finding Claude Code CLI, hooks, settings, and usage documentation. Returns matching documentation pages with their titles, URLs, and topics; use get_claude_code_doc_content to read a page. Latency: one fresh index fetch per call.',
+    description: `Search the live Claude Code documentation index (https://code.claude.com/docs/llms.txt) for sections of Claude Code docs pages. Best for finding Claude Code CLI, hooks, settings, and usage documentation. Returns sections, not pages; a context lead (the parent section intro) may precede a subsection. The sectionIds can be used as-is with get_claude_code_doc_content. Sections that do not fit the ${CC_DOCS_RESPONSE_CHAR_LIMIT.toLocaleString('en-US')}-character response limit are listed with a ready get_claude_code_doc_content instruction instead of being truncated. The changelog is never searched by section; when it matches, the response carries a pointer line saying how to read it. Latency: one live index fetch, one live page fetch per selected page (at most maxPages, at most ${CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES} in flight), and two Jev passes (pages, then sections); the whole call has a ${WIDE_RECALL_CONFIG.DEADLINE_MS / 1000} s deadline and fails as a whole with TIMEOUT, never partially. Failure: any selected-page fetch failure (including a page that redirects off code.claude.com), any Jev failure, or the deadline fails the whole search; there is no unranked fallback. Cost is not yet characterised: each search makes two Jev passes plus page fetches; do not assume the single-pass cost quoted for the Apple search tools.`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -715,11 +718,11 @@ export const toolDefinitions: Tool[] = [
         },
         maxPages: {
           type: 'number',
-          description: 'Maximum number of documentation pages considered. Default: 5.',
+          description: CC_DOCS_MAX_PAGES_TEXT,
         },
         maxResults: {
           type: 'number',
-          description: 'Maximum number of results returned. Default: 5.',
+          description: CC_DOCS_MAX_RESULTS_TEXT,
         },
       },
       required: ['query'],

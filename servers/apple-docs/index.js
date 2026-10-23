@@ -36281,6 +36281,388 @@ init_search_framework_symbols();
 
 // src/tools/definitions.ts
 init_search_framework_symbols();
+
+// src/schemas/cc-docs.schema.ts
+var CC_DOCS_MAX_PAGES_TEXT = "Maximum number of documentation PAGES fetched and searched by section (default 5). Counts pages, not sections; the changelog is never searched by section and does not use one of these slots except when maxPages is 20.";
+var CC_DOCS_MAX_RESULTS_TEXT = "Maximum number of SECTIONS (units) returned (default 5). Counts sections, not pages; a context lead shown with a section does not count.";
+var searchClaudeCodeDocsSchema = external_exports.object({
+  query: external_exports.string().min(1).describe("Search query against the live Claude Code documentation index"),
+  maxPages: external_exports.number().int().min(1).default(5).describe(CC_DOCS_MAX_PAGES_TEXT),
+  maxResults: external_exports.number().int().min(1).default(5).describe(CC_DOCS_MAX_RESULTS_TEXT)
+});
+var getClaudeCodeDocContentSchema = external_exports.object({
+  url: external_exports.string().min(1).describe("Claude Code docs page URL (https://code.claude.com/docs/en/... .md) returned by search_claude_code_docs"),
+  sectionId: external_exports.string().optional().describe("Exact sectionId returned by search_claude_code_docs (format <page-slug>--<heading-slug>[--...][~N]); omit it to read the whole page.")
+});
+
+// src/tools/definitions.ts
+init_constants();
+
+// src/tools/cc-docs/cc-docs-fetch.ts
+init_error();
+
+// src/tools/cc-docs/live-index.ts
+init_error();
+var INDEX_URL = "https://code.claude.com/docs/llms.txt";
+var CC_DOCS_HOST = "code.claude.com";
+var CC_DOCS_BASE_PATH = "/docs/en/";
+var MAX_INDEX_BYTES = 4 * 1024 * 1024;
+var MAX_PAGE_BYTES = 4 * 1024 * 1024;
+var TEXT_MIME_PREFIXES = ["text/", "application/markdown", "application/x-markdown"];
+function isTextMime(contentType) {
+  if (contentType === null) {
+    return false;
+  }
+  const mime = contentType.split(";")[0]?.trim().toLowerCase() ?? "";
+  return TEXT_MIME_PREFIXES.some((prefix) => mime === prefix || mime.startsWith(prefix));
+}
+function cacheBuster() {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+function validateCcDocsUrl(rawUrl) {
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw new AppError({
+      type: "INVALID_INPUT" /* INVALID_INPUT */,
+      message: `Invalid Claude Code docs URL: ${rawUrl}`,
+      suggestions: ["Use an absolute https://code.claude.com/docs/en/... .md URL returned by search_claude_code_docs."]
+    });
+  }
+  if (parsed.protocol !== "https:") {
+    throw new AppError({
+      type: "INVALID_INPUT" /* INVALID_INPUT */,
+      message: `Claude Code docs URLs must use HTTPS, got ${parsed.protocol}: ${rawUrl}`
+    });
+  }
+  if (parsed.hostname !== CC_DOCS_HOST) {
+    throw new AppError({
+      type: "INVALID_INPUT" /* INVALID_INPUT */,
+      message: `Claude Code docs URLs must be on ${CC_DOCS_HOST}, got ${parsed.hostname}`
+    });
+  }
+  if (!parsed.pathname.startsWith(CC_DOCS_BASE_PATH)) {
+    throw new AppError({
+      type: "INVALID_INPUT" /* INVALID_INPUT */,
+      message: `Claude Code docs page URLs must be under ${CC_DOCS_BASE_PATH}, got ${parsed.pathname}`
+    });
+  }
+  if (parsed.pathname.startsWith(`${CC_DOCS_BASE_PATH}whats-new/`)) {
+    throw new AppError({
+      type: "INVALID_INPUT" /* INVALID_INPUT */,
+      message: `Claude Code docs What's New pages are excluded from this corpus: ${rawUrl}`
+    });
+  }
+  if (!parsed.pathname.endsWith(".md")) {
+    throw new AppError({
+      type: "INVALID_INPUT" /* INVALID_INPUT */,
+      message: `Claude Code docs page URLs must end in .md, got ${parsed.pathname}`
+    });
+  }
+  parsed.search = "";
+  parsed.hash = "";
+  return parsed.toString();
+}
+function normalizeHeading(text3) {
+  return text3.replace(/[’']/g, "").replace(/\s+/g, "").trim().toLowerCase();
+}
+var TOPIC_PATH_SEPARATOR = " | ";
+function hasControlChar(text3) {
+  for (const char of text3) {
+    const code = char.codePointAt(0) ?? 0;
+    if (code < 32 || code === 127) {
+      return true;
+    }
+  }
+  return false;
+}
+function assertUsableTopicPath(path4) {
+  if (!path4.includes(TOPIC_PATH_SEPARATOR) && !hasControlChar(path4)) {
+    return;
+  }
+  throw new AppError({
+    type: "PARSE_ERROR" /* PARSE_ERROR */,
+    message: `Claude Code docs index contains a malformed topic path: ${JSON.stringify(path4)}`,
+    suggestions: [
+      `A topic path must not contain the ${JSON.stringify(TOPIC_PATH_SEPARATOR)} separator: it would merge two topics into one.`,
+      "A topic path must not contain control characters: they break the Jev prompt line structure.",
+      "Retry later; if the failure persists the live index format has changed and needs a source update."
+    ]
+  });
+}
+function parseLiveIndex(body) {
+  const lines = body.split(/\r?\n/);
+  const byUrl = /* @__PURE__ */ new Map();
+  const seen = /* @__PURE__ */ new Set();
+  let placements = 0;
+  let excluded = 0;
+  let totalEntries = 0;
+  let h2 = null;
+  let h3 = null;
+  let h3Index = -1;
+  let inWhatsNewSubtree = false;
+  for (const line of lines) {
+    const headingMatch = /^(#{2,5})\s+(.+)$/.exec(line);
+    if (headingMatch) {
+      const level = headingMatch[1]?.length ?? 0;
+      const text3 = headingMatch[2]?.trim() ?? "";
+      if (level === 2) {
+        h2 = text3;
+        h3 = null;
+        h3Index = -1;
+        inWhatsNewSubtree = normalizeHeading(text3) === "whatsnew";
+      } else if (level === 3) {
+        h3 = text3;
+        h3Index++;
+      }
+      continue;
+    }
+    const entryMatch = /^-\s+\[([^\]]+)\]\(([^)]+)\)/.exec(line);
+    if (!entryMatch) {
+      continue;
+    }
+    totalEntries++;
+    const title = entryMatch[1]?.trim() ?? "";
+    const rawUrl = entryMatch[2]?.trim() ?? "";
+    const summary = /^-\s+\[[^\]]+\]\([^)]+\):\s+(.+)$/.exec(line)?.[1]?.trim();
+    if (inWhatsNewSubtree) {
+      excluded++;
+      continue;
+    }
+    let canonical;
+    try {
+      canonical = validateCcDocsUrl(rawUrl);
+    } catch {
+      excluded++;
+      continue;
+    }
+    placements++;
+    const topicParts = [h2, h3].filter((p) => p !== null);
+    const path4 = topicParts.join("/");
+    assertUsableTopicPath(path4);
+    const index2 = h3 === null ? -1 : h3Index;
+    const existing = byUrl.get(canonical);
+    if (existing) {
+      existing.placements.push({ h2, h3, path: path4, h3Index: index2 });
+      continue;
+    }
+    byUrl.set(canonical, {
+      page: { url: canonical, title, topic: "", summary },
+      placements: [{ h2, h3, path: path4, h3Index: index2 }]
+    });
+    seen.add(canonical);
+  }
+  if (totalEntries === 0) {
+    throw new AppError({
+      type: "PARSE_ERROR" /* PARSE_ERROR */,
+      message: "Claude Code docs index (llms.txt) has no entries \u2014 upstream structure changed. No fallback is used.",
+      suggestions: ["Retry later; if the failure persists the live index format has changed and needs a source update."]
+    });
+  }
+  const retained = [];
+  for (const record2 of byUrl.values()) {
+    const all = record2.placements;
+    let primary = all[0];
+    for (const candidate of all) {
+      if (candidate.h3Index > primary.h3Index) {
+        primary = candidate;
+      }
+    }
+    const topicPaths = [primary.path];
+    for (const placement of all) {
+      if (!topicPaths.includes(placement.path)) {
+        topicPaths.push(placement.path);
+      }
+    }
+    retained.push({ ...record2.page, topic: primary.path, topicPaths });
+  }
+  return {
+    pages: retained,
+    counts: {
+      totalEntries,
+      retainedPages: seen.size,
+      placements,
+      excluded
+    }
+  };
+}
+async function fetchTextWithLimits(url2, init, maxBytes, fetchImpl) {
+  const response = await fetchImpl(url2, init);
+  if (!response.ok) {
+    throw new AppError({
+      type: response.status === 404 ? "NOT_FOUND" /* NOT_FOUND */ : "NETWORK_ERROR" /* NETWORK_ERROR */,
+      message: `Claude Code docs request failed with HTTP ${response.status} for ${url2}`,
+      suggestions: ["Retry the request; no cached or stale fallback is used."]
+    });
+  }
+  const contentType = response.headers.get("Content-Type");
+  if (!isTextMime(contentType)) {
+    throw new AppError({
+      type: "NETWORK_ERROR" /* NETWORK_ERROR */,
+      message: `Claude Code docs response has a non-text MIME type (${contentType ?? "none"}) for ${url2}`
+    });
+  }
+  const contentLength = response.headers.get("Content-Length");
+  if (contentLength !== null) {
+    const declared = Number(contentLength);
+    if (Number.isFinite(declared) && declared > maxBytes) {
+      throw new AppError({
+        type: "NETWORK_ERROR" /* NETWORK_ERROR */,
+        message: `Claude Code docs response exceeds the ${maxBytes} byte limit (Content-Length: ${declared}) for ${url2}`
+      });
+    }
+  }
+  const text3 = await response.text();
+  const bodyBytes = Buffer.byteLength(text3, "utf8");
+  if (bodyBytes > maxBytes) {
+    throw new AppError({
+      type: "NETWORK_ERROR" /* NETWORK_ERROR */,
+      message: `Claude Code docs response exceeds the ${maxBytes} byte limit (${bodyBytes} bytes) for ${url2}`
+    });
+  }
+  const finalUrl = response.url || url2;
+  if (new URL(finalUrl).protocol !== "https:") {
+    throw new AppError({
+      type: "NETWORK_ERROR" /* NETWORK_ERROR */,
+      message: `Claude Code docs response redirected away from HTTPS: ${finalUrl}`
+    });
+  }
+  return { text: text3, finalUrl, redirected: response.redirected };
+}
+function noCacheHeaders() {
+  return { "Cache-Control": "no-cache" };
+}
+async function fetchLiveIndex(options = {}) {
+  const fetchImpl = options.fetchImpl ?? globalThis.fetch;
+  const url2 = `${INDEX_URL}?cb=${cacheBuster()}`;
+  let result;
+  try {
+    result = await fetchTextWithLimits(url2, { headers: noCacheHeaders(), redirect: "follow", signal: options.signal }, options.maxBytes ?? MAX_INDEX_BYTES, fetchImpl);
+  } catch (error62) {
+    if (error62 instanceof AppError) {
+      throw error62;
+    }
+    throw new AppError({
+      type: "NETWORK_ERROR" /* NETWORK_ERROR */,
+      message: `Claude Code docs index fetch failed for ${INDEX_URL}: ${error62 instanceof Error ? error62.message : String(error62)}`,
+      suggestions: ["Check network connectivity; the index is fetched live on every call with no cached fallback."]
+    });
+  }
+  return parseLiveIndex(result.text);
+}
+async function fetchClaudeCodeDocPage(rawUrl, options = {}) {
+  const canonical = validateCcDocsUrl(rawUrl);
+  const existing = options.inflight?.get(canonical);
+  if (existing) {
+    return existing;
+  }
+  const promise2 = (async () => {
+    options.signal?.throwIfAborted();
+    const fetchImpl = options.fetchImpl ?? globalThis.fetch;
+    const maxBytes = options.maxBytes ?? MAX_PAGE_BYTES;
+    const bustUrl = `${canonical}?cb=${cacheBuster()}`;
+    let currentUrl = bustUrl;
+    let text3;
+    for (let hop = 0; hop < 5; hop++) {
+      let response;
+      options.signal?.throwIfAborted();
+      try {
+        response = await fetchImpl(currentUrl, {
+          headers: noCacheHeaders(),
+          redirect: "manual",
+          signal: options.signal
+        });
+      } catch (error62) {
+        throw new AppError({
+          type: "NETWORK_ERROR" /* NETWORK_ERROR */,
+          message: `Claude Code docs page fetch failed for ${canonical}: ${error62 instanceof Error ? error62.message : String(error62)}`,
+          suggestions: ["Retry the request; no cached or stale fallback is used."]
+        });
+      }
+      const isRedirect = response.status >= 300 && response.status < 400;
+      const location = response.headers.get("Location");
+      const target = location ?? (isRedirect && response.url && response.url !== currentUrl ? response.url : null);
+      if (isRedirect && target) {
+        const next2 = new URL(target, currentUrl);
+        validateCcDocsUrl(next2.toString());
+        currentUrl = next2.toString();
+        continue;
+      }
+      const { text: bodyText, finalUrl } = await fetchTextWithLimits(currentUrl, { headers: noCacheHeaders(), redirect: "follow" }, maxBytes, () => Promise.resolve(response));
+      validateCcDocsUrl(finalUrl);
+      text3 = bodyText;
+      break;
+    }
+    return { url: canonical, text: text3 ?? "" };
+  })();
+  options.inflight?.set(canonical, promise2);
+  try {
+    return await promise2;
+  } finally {
+    options.inflight?.delete(canonical);
+  }
+}
+
+// src/tools/cc-docs/cc-docs-fetch.ts
+var CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES = 4;
+function failSelectedPage(page, cause) {
+  const reason2 = cause instanceof Error ? cause.message : String(cause);
+  return new AppError({
+    type: "NETWORK_ERROR" /* NETWORK_ERROR */,
+    message: `Claude Code docs selected page failed: "${page.page.title}" (${page.page.url}): ${reason2}`,
+    suggestions: ["Retry the search; a selected page must succeed or the whole search fails (no partial results)."]
+  });
+}
+async function fetchSelectedPages(selected, options = {}) {
+  if (selected.length === 0) {
+    throw new AppError({
+      type: "INVALID_INPUT" /* INVALID_INPUT */,
+      message: "Claude Code docs search selected no pages; nothing to fetch."
+    });
+  }
+  options.signal?.throwIfAborted();
+  const inflight = /* @__PURE__ */ new Map();
+  const fetchPageImpl = options.fetchPageImpl ?? ((url2, opts) => fetchClaudeCodeDocPage(url2, { signal: opts?.signal, inflight, fetchImpl: options.fetchImpl }));
+  const local = new AbortController();
+  const fetchSignal = options.signal ? AbortSignal.any([options.signal, local.signal]) : local.signal;
+  try {
+    const results = /* @__PURE__ */ new Map();
+    let next2 = 0;
+    let failure2;
+    const worker = async () => {
+      while (next2 < selected.length && failure2 === void 0) {
+        options.signal?.throwIfAborted();
+        const item = selected[next2++];
+        try {
+          const fetched = await fetchPageImpl(item.page.url, { signal: fetchSignal });
+          results.set(item.index, { index: item.index, score: item.score, page: item.page, text: fetched.text });
+        } catch (error62) {
+          if (options.signal?.aborted) {
+            throw options.signal.reason;
+          }
+          if (failure2 === void 0) {
+            failure2 = { item, error: error62 };
+            local.abort();
+          }
+          return;
+        }
+      }
+    };
+    await Promise.all(
+      Array.from({ length: Math.min(CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES, selected.length) }, worker)
+    );
+    if (failure2 !== void 0) {
+      throw failSelectedPage(failure2.item, failure2.error);
+    }
+    options.signal?.throwIfAborted();
+    return selected.map((s) => results.get(s.index));
+  } finally {
+    local.abort();
+  }
+}
+
+// src/tools/definitions.ts
 var toolDefinitions = [
   {
     name: "search_apple_docs",
@@ -36978,7 +37360,7 @@ var toolDefinitions = [
   },
   {
     name: "search_claude_code_docs",
-    description: "Search the live Claude Code documentation index (https://code.claude.com/docs/llms.txt) for pages about Claude Code. Best for finding Claude Code CLI, hooks, settings, and usage documentation. Returns matching documentation pages with their titles, URLs, and topics; use get_claude_code_doc_content to read a page. Latency: one fresh index fetch per call.",
+    description: `Search the live Claude Code documentation index (https://code.claude.com/docs/llms.txt) for sections of Claude Code docs pages. Best for finding Claude Code CLI, hooks, settings, and usage documentation. Returns sections, not pages; a context lead (the parent section intro) may precede a subsection. The sectionIds can be used as-is with get_claude_code_doc_content. Sections that do not fit the ${CC_DOCS_RESPONSE_CHAR_LIMIT.toLocaleString("en-US")}-character response limit are listed with a ready get_claude_code_doc_content instruction instead of being truncated. The changelog is never searched by section; when it matches, the response carries a pointer line saying how to read it. Latency: one live index fetch, one live page fetch per selected page (at most maxPages, at most ${CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES} in flight), and two Jev passes (pages, then sections); the whole call has a ${WIDE_RECALL_CONFIG.DEADLINE_MS / 1e3} s deadline and fails as a whole with TIMEOUT, never partially. Failure: any selected-page fetch failure (including a page that redirects off code.claude.com), any Jev failure, or the deadline fails the whole search; there is no unranked fallback. Cost is not yet characterised: each search makes two Jev passes plus page fetches; do not assume the single-pass cost quoted for the Apple search tools.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -36988,11 +37370,11 @@ var toolDefinitions = [
         },
         maxPages: {
           type: "number",
-          description: "Maximum number of documentation pages considered. Default: 5."
+          description: CC_DOCS_MAX_PAGES_TEXT
         },
         maxResults: {
           type: "number",
-          description: "Maximum number of results returned. Default: 5."
+          description: CC_DOCS_MAX_RESULTS_TEXT
         }
       },
       required: ["query"]
@@ -37294,17 +37676,6 @@ var getAppleDesignExamplesSchema = external_exports.object({
   resourceId: external_exports.string().optional().describe("Resource ID returned by list_apple_design_resources"),
   query: external_exports.string().optional().describe("Search query for examples and thumbnails"),
   limit: external_exports.number().int().min(1).max(10).default(3).describe("Maximum number of image examples to return")
-});
-
-// src/schemas/cc-docs.schema.ts
-var searchClaudeCodeDocsSchema = external_exports.object({
-  query: external_exports.string().min(1).describe("Search query against the live Claude Code documentation index"),
-  maxPages: external_exports.number().int().min(1).default(5).describe("Maximum number of index pages considered (default 5)"),
-  maxResults: external_exports.number().int().min(1).default(5).describe("Maximum number of results returned (default 5)")
-});
-var getClaudeCodeDocContentSchema = external_exports.object({
-  url: external_exports.string().min(1).describe("Claude Code docs page URL (https://code.claude.com/docs/en/... .md) returned by search_claude_code_docs"),
-  sectionId: external_exports.string().optional().describe("Exact sectionId returned by search_claude_code_docs (format <page-slug>--<heading-slug>[--...][~N]); omit it to read the whole page.")
 });
 
 // src/schemas/wwdc.schemas.ts
@@ -38598,309 +38969,6 @@ async function handleListWWDCYears() {
 init_error();
 init_constants();
 
-// src/tools/cc-docs/live-index.ts
-init_error();
-var INDEX_URL = "https://code.claude.com/docs/llms.txt";
-var CC_DOCS_HOST = "code.claude.com";
-var CC_DOCS_BASE_PATH = "/docs/en/";
-var MAX_INDEX_BYTES = 4 * 1024 * 1024;
-var MAX_PAGE_BYTES = 4 * 1024 * 1024;
-var TEXT_MIME_PREFIXES = ["text/", "application/markdown", "application/x-markdown"];
-function isTextMime(contentType) {
-  if (contentType === null) {
-    return false;
-  }
-  const mime = contentType.split(";")[0]?.trim().toLowerCase() ?? "";
-  return TEXT_MIME_PREFIXES.some((prefix) => mime === prefix || mime.startsWith(prefix));
-}
-function cacheBuster() {
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-}
-function validateCcDocsUrl(rawUrl) {
-  let parsed;
-  try {
-    parsed = new URL(rawUrl);
-  } catch {
-    throw new AppError({
-      type: "INVALID_INPUT" /* INVALID_INPUT */,
-      message: `Invalid Claude Code docs URL: ${rawUrl}`,
-      suggestions: ["Use an absolute https://code.claude.com/docs/en/... .md URL returned by search_claude_code_docs."]
-    });
-  }
-  if (parsed.protocol !== "https:") {
-    throw new AppError({
-      type: "INVALID_INPUT" /* INVALID_INPUT */,
-      message: `Claude Code docs URLs must use HTTPS, got ${parsed.protocol}: ${rawUrl}`
-    });
-  }
-  if (parsed.hostname !== CC_DOCS_HOST) {
-    throw new AppError({
-      type: "INVALID_INPUT" /* INVALID_INPUT */,
-      message: `Claude Code docs URLs must be on ${CC_DOCS_HOST}, got ${parsed.hostname}`
-    });
-  }
-  if (!parsed.pathname.startsWith(CC_DOCS_BASE_PATH)) {
-    throw new AppError({
-      type: "INVALID_INPUT" /* INVALID_INPUT */,
-      message: `Claude Code docs page URLs must be under ${CC_DOCS_BASE_PATH}, got ${parsed.pathname}`
-    });
-  }
-  if (parsed.pathname.startsWith(`${CC_DOCS_BASE_PATH}whats-new/`)) {
-    throw new AppError({
-      type: "INVALID_INPUT" /* INVALID_INPUT */,
-      message: `Claude Code docs What's New pages are excluded from this corpus: ${rawUrl}`
-    });
-  }
-  if (!parsed.pathname.endsWith(".md")) {
-    throw new AppError({
-      type: "INVALID_INPUT" /* INVALID_INPUT */,
-      message: `Claude Code docs page URLs must end in .md, got ${parsed.pathname}`
-    });
-  }
-  parsed.search = "";
-  parsed.hash = "";
-  return parsed.toString();
-}
-function normalizeHeading(text3) {
-  return text3.replace(/[’']/g, "").replace(/\s+/g, "").trim().toLowerCase();
-}
-var TOPIC_PATH_SEPARATOR = " | ";
-function hasControlChar(text3) {
-  for (const char of text3) {
-    const code = char.codePointAt(0) ?? 0;
-    if (code < 32 || code === 127) {
-      return true;
-    }
-  }
-  return false;
-}
-function assertUsableTopicPath(path4) {
-  if (!path4.includes(TOPIC_PATH_SEPARATOR) && !hasControlChar(path4)) {
-    return;
-  }
-  throw new AppError({
-    type: "PARSE_ERROR" /* PARSE_ERROR */,
-    message: `Claude Code docs index contains a malformed topic path: ${JSON.stringify(path4)}`,
-    suggestions: [
-      `A topic path must not contain the ${JSON.stringify(TOPIC_PATH_SEPARATOR)} separator: it would merge two topics into one.`,
-      "A topic path must not contain control characters: they break the Jev prompt line structure.",
-      "Retry later; if the failure persists the live index format has changed and needs a source update."
-    ]
-  });
-}
-function parseLiveIndex(body) {
-  const lines = body.split(/\r?\n/);
-  const byUrl = /* @__PURE__ */ new Map();
-  const seen = /* @__PURE__ */ new Set();
-  let placements = 0;
-  let excluded = 0;
-  let totalEntries = 0;
-  let h2 = null;
-  let h3 = null;
-  let h3Index = -1;
-  let inWhatsNewSubtree = false;
-  for (const line of lines) {
-    const headingMatch = /^(#{2,5})\s+(.+)$/.exec(line);
-    if (headingMatch) {
-      const level = headingMatch[1]?.length ?? 0;
-      const text3 = headingMatch[2]?.trim() ?? "";
-      if (level === 2) {
-        h2 = text3;
-        h3 = null;
-        h3Index = -1;
-        inWhatsNewSubtree = normalizeHeading(text3) === "whatsnew";
-      } else if (level === 3) {
-        h3 = text3;
-        h3Index++;
-      }
-      continue;
-    }
-    const entryMatch = /^-\s+\[([^\]]+)\]\(([^)]+)\)/.exec(line);
-    if (!entryMatch) {
-      continue;
-    }
-    totalEntries++;
-    const title = entryMatch[1]?.trim() ?? "";
-    const rawUrl = entryMatch[2]?.trim() ?? "";
-    const summary = /^-\s+\[[^\]]+\]\([^)]+\):\s+(.+)$/.exec(line)?.[1]?.trim();
-    if (inWhatsNewSubtree) {
-      excluded++;
-      continue;
-    }
-    let canonical;
-    try {
-      canonical = validateCcDocsUrl(rawUrl);
-    } catch {
-      excluded++;
-      continue;
-    }
-    placements++;
-    const topicParts = [h2, h3].filter((p) => p !== null);
-    const path4 = topicParts.join("/");
-    assertUsableTopicPath(path4);
-    const index2 = h3 === null ? -1 : h3Index;
-    const existing = byUrl.get(canonical);
-    if (existing) {
-      existing.placements.push({ h2, h3, path: path4, h3Index: index2 });
-      continue;
-    }
-    byUrl.set(canonical, {
-      page: { url: canonical, title, topic: "", summary },
-      placements: [{ h2, h3, path: path4, h3Index: index2 }]
-    });
-    seen.add(canonical);
-  }
-  if (totalEntries === 0) {
-    throw new AppError({
-      type: "PARSE_ERROR" /* PARSE_ERROR */,
-      message: "Claude Code docs index (llms.txt) has no entries \u2014 upstream structure changed. No fallback is used.",
-      suggestions: ["Retry later; if the failure persists the live index format has changed and needs a source update."]
-    });
-  }
-  const retained = [];
-  for (const record2 of byUrl.values()) {
-    const all = record2.placements;
-    let primary = all[0];
-    for (const candidate of all) {
-      if (candidate.h3Index > primary.h3Index) {
-        primary = candidate;
-      }
-    }
-    const topicPaths = [primary.path];
-    for (const placement of all) {
-      if (!topicPaths.includes(placement.path)) {
-        topicPaths.push(placement.path);
-      }
-    }
-    retained.push({ ...record2.page, topic: primary.path, topicPaths });
-  }
-  return {
-    pages: retained,
-    counts: {
-      totalEntries,
-      retainedPages: seen.size,
-      placements,
-      excluded
-    }
-  };
-}
-async function fetchTextWithLimits(url2, init, maxBytes, fetchImpl) {
-  const response = await fetchImpl(url2, init);
-  if (!response.ok) {
-    throw new AppError({
-      type: response.status === 404 ? "NOT_FOUND" /* NOT_FOUND */ : "NETWORK_ERROR" /* NETWORK_ERROR */,
-      message: `Claude Code docs request failed with HTTP ${response.status} for ${url2}`,
-      suggestions: ["Retry the request; no cached or stale fallback is used."]
-    });
-  }
-  const contentType = response.headers.get("Content-Type");
-  if (!isTextMime(contentType)) {
-    throw new AppError({
-      type: "NETWORK_ERROR" /* NETWORK_ERROR */,
-      message: `Claude Code docs response has a non-text MIME type (${contentType ?? "none"}) for ${url2}`
-    });
-  }
-  const contentLength = response.headers.get("Content-Length");
-  if (contentLength !== null) {
-    const declared = Number(contentLength);
-    if (Number.isFinite(declared) && declared > maxBytes) {
-      throw new AppError({
-        type: "NETWORK_ERROR" /* NETWORK_ERROR */,
-        message: `Claude Code docs response exceeds the ${maxBytes} byte limit (Content-Length: ${declared}) for ${url2}`
-      });
-    }
-  }
-  const text3 = await response.text();
-  const bodyBytes = Buffer.byteLength(text3, "utf8");
-  if (bodyBytes > maxBytes) {
-    throw new AppError({
-      type: "NETWORK_ERROR" /* NETWORK_ERROR */,
-      message: `Claude Code docs response exceeds the ${maxBytes} byte limit (${bodyBytes} bytes) for ${url2}`
-    });
-  }
-  const finalUrl = response.url || url2;
-  if (new URL(finalUrl).protocol !== "https:") {
-    throw new AppError({
-      type: "NETWORK_ERROR" /* NETWORK_ERROR */,
-      message: `Claude Code docs response redirected away from HTTPS: ${finalUrl}`
-    });
-  }
-  return { text: text3, finalUrl, redirected: response.redirected };
-}
-function noCacheHeaders() {
-  return { "Cache-Control": "no-cache" };
-}
-async function fetchLiveIndex(options = {}) {
-  const fetchImpl = options.fetchImpl ?? globalThis.fetch;
-  const url2 = `${INDEX_URL}?cb=${cacheBuster()}`;
-  let result;
-  try {
-    result = await fetchTextWithLimits(url2, { headers: noCacheHeaders(), redirect: "follow", signal: options.signal }, options.maxBytes ?? MAX_INDEX_BYTES, fetchImpl);
-  } catch (error62) {
-    if (error62 instanceof AppError) {
-      throw error62;
-    }
-    throw new AppError({
-      type: "NETWORK_ERROR" /* NETWORK_ERROR */,
-      message: `Claude Code docs index fetch failed for ${INDEX_URL}: ${error62 instanceof Error ? error62.message : String(error62)}`,
-      suggestions: ["Check network connectivity; the index is fetched live on every call with no cached fallback."]
-    });
-  }
-  return parseLiveIndex(result.text);
-}
-async function fetchClaudeCodeDocPage(rawUrl, options = {}) {
-  const canonical = validateCcDocsUrl(rawUrl);
-  const existing = options.inflight?.get(canonical);
-  if (existing) {
-    return existing;
-  }
-  const promise2 = (async () => {
-    options.signal?.throwIfAborted();
-    const fetchImpl = options.fetchImpl ?? globalThis.fetch;
-    const maxBytes = options.maxBytes ?? MAX_PAGE_BYTES;
-    const bustUrl = `${canonical}?cb=${cacheBuster()}`;
-    let currentUrl = bustUrl;
-    let text3;
-    for (let hop = 0; hop < 5; hop++) {
-      let response;
-      options.signal?.throwIfAborted();
-      try {
-        response = await fetchImpl(currentUrl, {
-          headers: noCacheHeaders(),
-          redirect: "manual",
-          signal: options.signal
-        });
-      } catch (error62) {
-        throw new AppError({
-          type: "NETWORK_ERROR" /* NETWORK_ERROR */,
-          message: `Claude Code docs page fetch failed for ${canonical}: ${error62 instanceof Error ? error62.message : String(error62)}`,
-          suggestions: ["Retry the request; no cached or stale fallback is used."]
-        });
-      }
-      const isRedirect = response.status >= 300 && response.status < 400;
-      const location = response.headers.get("Location");
-      const target = location ?? (isRedirect && response.url && response.url !== currentUrl ? response.url : null);
-      if (isRedirect && target) {
-        const next2 = new URL(target, currentUrl);
-        validateCcDocsUrl(next2.toString());
-        currentUrl = next2.toString();
-        continue;
-      }
-      const { text: bodyText, finalUrl } = await fetchTextWithLimits(currentUrl, { headers: noCacheHeaders(), redirect: "follow" }, maxBytes, () => Promise.resolve(response));
-      validateCcDocsUrl(finalUrl);
-      text3 = bodyText;
-      break;
-    }
-    return { url: canonical, text: text3 ?? "" };
-  })();
-  options.inflight?.set(canonical, promise2);
-  try {
-    return await promise2;
-  } finally {
-    options.inflight?.delete(canonical);
-  }
-}
-
 // src/tools/cc-docs/cc-docs-direct-read.ts
 init_error();
 init_constants();
@@ -39846,65 +39914,6 @@ async function scoreIndexPagesWithJev(query, pages, opts = {}) {
     jev,
     usage: formatJevUsage(jev)
   };
-}
-
-// src/tools/cc-docs/cc-docs-fetch.ts
-init_error();
-var CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES = 4;
-function failSelectedPage(page, cause) {
-  const reason2 = cause instanceof Error ? cause.message : String(cause);
-  return new AppError({
-    type: "NETWORK_ERROR" /* NETWORK_ERROR */,
-    message: `Claude Code docs selected page failed: "${page.page.title}" (${page.page.url}): ${reason2}`,
-    suggestions: ["Retry the search; a selected page must succeed or the whole search fails (no partial results)."]
-  });
-}
-async function fetchSelectedPages(selected, options = {}) {
-  if (selected.length === 0) {
-    throw new AppError({
-      type: "INVALID_INPUT" /* INVALID_INPUT */,
-      message: "Claude Code docs search selected no pages; nothing to fetch."
-    });
-  }
-  options.signal?.throwIfAborted();
-  const inflight = /* @__PURE__ */ new Map();
-  const fetchPageImpl = options.fetchPageImpl ?? ((url2, opts) => fetchClaudeCodeDocPage(url2, { signal: opts?.signal, inflight, fetchImpl: options.fetchImpl }));
-  const local = new AbortController();
-  const fetchSignal = options.signal ? AbortSignal.any([options.signal, local.signal]) : local.signal;
-  try {
-    const results = /* @__PURE__ */ new Map();
-    let next2 = 0;
-    let failure2;
-    const worker = async () => {
-      while (next2 < selected.length && failure2 === void 0) {
-        options.signal?.throwIfAborted();
-        const item = selected[next2++];
-        try {
-          const fetched = await fetchPageImpl(item.page.url, { signal: fetchSignal });
-          results.set(item.index, { index: item.index, score: item.score, page: item.page, text: fetched.text });
-        } catch (error62) {
-          if (options.signal?.aborted) {
-            throw options.signal.reason;
-          }
-          if (failure2 === void 0) {
-            failure2 = { item, error: error62 };
-            local.abort();
-          }
-          return;
-        }
-      }
-    };
-    await Promise.all(
-      Array.from({ length: Math.min(CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES, selected.length) }, worker)
-    );
-    if (failure2 !== void 0) {
-      throw failSelectedPage(failure2.item, failure2.error);
-    }
-    options.signal?.throwIfAborted();
-    return selected.map((s) => results.get(s.index));
-  } finally {
-    local.abort();
-  }
 }
 
 // src/tools/cc-docs/cc-docs-pass2.ts
