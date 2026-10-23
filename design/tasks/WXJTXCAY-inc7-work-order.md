@@ -8,7 +8,7 @@ Increment 7 lands as three commits, in this order:
 
 - 7a: a pure move of block recognition (fences, HTML/MDX blocks, and the like) out of the section tree code into src/tools/cc-docs/markdown-blocks.ts. No behaviour change; the corpus diff must be 0 pages (same units, same ids, same ranges). The guard is: (1) the moved code is byte-identical except for `export`; (2) the 228-page corpus diff of units, heading paths and ranges (ids derive from paths, so equal paths give equal ids); (3) the per-page SectionTreeDiagnostics counters (unclosedHtmlBlocks, skippedNestedOpeners, fencesOpenedAtIndent4Plus, unclosedFences, rawHeadings, anchors, headingLinesInsideBlocks, unclosedRawHeadings) compared before and after, the closest observable proxy for block boundaries; (4) all section-tree tests. House rule: dead code in section-tree.ts is removed first, as a separate commit. Reason: the scoring windows and the section tree must recognise blocks with the SAME code, otherwise a window boundary can disagree with a unit boundary.
 - 7b: src/tools/cc-docs/scoring-windows.ts, the scoring-window builder (section 4), with its tests (section 5).
-- 7c: the intro unit. Content before the first level-2 heading becomes a unit. It MUST land before increment 8 emits sectionIds, because ids are public API once emitted and 26 pages have no units today (section 2). 7c PREREQUISITE, before any 7c code: measure the changelog's structure (H1/H3 headings, MDX blocks such as <Update>, the largest top-level list item) and write a 7c section in this work order deciding (1) the intro unit's sectionId format (bare page slug, which also closes test 15's NOT_FOUND gap, versus a reserved segment), and (2) whether one 1,090,205 B intro unit is acceptable for direct read or the changelog needs finer units. Ids are public once increment 8 emits them.
+- 7c: the intro unit, designed in section 7. It MUST land before increment 8 emits sectionIds, because ids are public API once emitted. Its prerequisite (measure the changelog, decide the id format and the changelog's size) is done in section 7: the id is the bare page slug, and the changelog stays searchable as one 1,090,205 B intro unit (USER decision 2026-10-23).
 
 ## 2. Corpus facts (2026-10-23, 228 cached pages, 4526 units)
 
@@ -17,7 +17,7 @@ Increment 7 lands as three commits, in this order:
 - The largest top-level list item (with its continuation and nested lines) is NOT yet measured; the 7b corpus check script must measure and report it.
 - Largest single line outside atomic blocks: 2,966 B. Largest blank-line-free run outside atomic blocks: 18,817 B (changelog.md:561-691, 131 bullets); 5 such runs exceed 12 KiB, all in the changelog.
 - Breadcrumb max 173 B. UTF-8 to UTF-16 size ratio max 1.2343. 153 pages contain non-ASCII text.
-- 26 pages have ZERO units because all their content precedes the first level-2 heading: changelog.md (1,090,205 B stripped) and 25 whats-new weekly pages.
+- 26 pages have ZERO units because all their content precedes the first level-2 heading: changelog.md (1,090,205 B stripped) and 25 whats-new weekly pages. The 25 whats-new pages are excluded by the live index; only the changelog is retained (section 7).
 - 897 tables by the second (stricter, column-0 opener) heuristic, all column-0 pipe-led runs with a delimiter row (0 irregular); the first report's 890 used a looser `|`-led line counter. Both are heuristics.
 - This codebase applies no byte, character or payload cap to Jev requests (constants.ts:87-99 counts only; postBatch in jev-select.ts:178-193 sends JSON with no size check); the provider's own limit is unmeasured. The 12 KiB row cap is the card's own conservative choice, not a measured provider limit.
 
@@ -90,7 +90,41 @@ Corpus check script in scripts_dev/: for all 228 pages, every window within budg
 ## 6. Open for increment 8 (do not build in 7)
 
 - Returning env-vars--variables whole is 158 KB: a response byte budget is needed.
-- The total pass payload cap must budget for about 13 windows on env-vars alone, and about 90 or more on the changelog once 7c lands.
+- The total pass payload cap must budget for about 13 windows on env-vars alone, and about 109 on the changelog intro (7b windows; the changelog stays searchable, section 7).
 - Whether the Jev provider accepts a request of about 196 KiB (16 rows of 12 KiB) is UNMEASURED.
 - The window to JevRow mapping (title = breadcrumb plus "window N/M", summary = parent lead, url = canonical plus fragment, topics, evidence = window text) is what the real measureRow must serialise. JevRow is at src/utils/jev-select.ts:16-22; the builder liveIndexPageToJevRow is at cc-docs-search.ts:50.
 - The label template `window N/M` and its 9999 windowCount cap are a contract that increment 8 relies on: the real measureRow must serialise exactly that label template, and the module throws AppError beyond 9999 windows.
+
+## 7. 7c design: the intro unit
+
+USER DECISION (2026-10-23), verbatim answer to the question "Should the Claude Code changelog page (/docs/en/changelog.md, ~1 MB, version-by-version release notes) be searchable?": "Keep it searchable". So /docs/en/changelog.md stays in the corpus, and the card's Exclusions phrase "What's New/changelog content" means the What's New section (/docs/en/whats-new/**) only, as Requirements and the acceptance criteria already say.
+
+Facts (measured 2026-10-23 on the cached corpus with the module's own primitives, so replication, not an independent check):
+
+- parseLiveIndex on the cached llms.txt retains 203 pages: the changelog is among them, no whats-new page is. 202 are cached and 201 resolve (claude-tag.md has an empty body).
+- Every retained page other than the changelog has at least one unit and non-blank text before its first unit. Intro size: max 14,659 B (tools-reference.md, 3 windows), p50 1,083 B, p90 2,041 B; 203 intro windows in total; 0 throws.
+- The changelog has zero units, so its intro is its whole stripped text: 1,090,205 B, 109 windows under 7b, 0 throws.
+- The 25 whats-new pages never reach the section code (the live index excludes them) and need nothing.
+
+Rules, each with its reason:
+
+1. The intro is built in resolvePageSections (src/tools/cc-docs/page-sections.ts), not in buildSectionTree. Reason: resolvePageSections is the one resolver that direct read uses and increment 8 must use, so the intro reaches both; the tree stays a pure level-2/level-3 tree and its tests do not move.
+2. Range: from 0 to the byteRange.start of the tree's first unit, or to text.length when the tree has no unit. The end is read from the tree, never from a fresh heading scan. Reason: one source of truth, exact adjacency with the first unit, and the tree's own rules come along for free (a `## ` line inside a fence or HTML block before the first heading stays inside the intro; a level-3 heading before any level-2 heading is not a unit, so it stays inside the intro too; an anchor line above the first heading belongs to that heading's unit, so the intro ends at the anchor line).
+3. The intro is emitted only when its range contains a non-whitespace character. Reason: an empty intro would be an id with no content.
+4. Fields: headingPath [], level 1, body = the range text, byteRange as in rule 2, no anchor. The `level` documentation becomes: 1 for the page intro (content before the first section, the page's level-1 title line included), 2 for a level-2 unit, 3 for a level-3 unit. The intro is units[0], and ids[0] is the bare page slug, which deriveSectionIds already returns for an empty heading path (section-id.ts, format line 15 and deriveSectionId). A page has one intro, so no ordinal can arise.
+5. The intro holds the page's level-1 title and its description, so it is the only unit that carries the page title. Increment 8 decides whether every window's breadcrumb carries the page title, so that title words do not favour the intro alone.
+6. The changelog intro is one 1,090,205 B unit of 109 scoring windows. Direct read of section "changelog" returns that whole unit, as reading the page without a section already does today. Increment 8 must budget pass-2 payload for it (obligations k and l) and the response byte budget (obligation j) covers it as well as env-vars.
+7. Before coding, sweep every consumer of SectionUnit, headingPath, level and resolvePageSections (`tldr references`, `tldr impact`, plus grep over src/ and tests/), and list each one with how it handles an empty headingPath and level 1.
+
+Tests (tests/tools/cc-docs/page-sections.test.ts and tests/tools/cc-docs/direct-read.test.ts):
+
+- The hooks sample fixture now yields 'hooks' as ids[0], and text.slice of units[0].byteRange is exactly the text before the first unit; update the pinned id list (page-sections.test.ts:17-23) and the shifted index (page-sections.test.ts:36).
+- A `## ` line inside a fence before the first real level-2 heading stays inside the intro. Mutation: computing the end with a fresh line scan for `## ` must fail this test.
+- A level-3 heading before the first level-2 heading stays inside the intro, which ends at the level-2 unit's start.
+- An anchor line above the first heading: the intro ends at the anchor line, adjacent to the first unit.
+- A page with no unit: the intro covers the whole text.
+- A page whose first unit starts at offset 0: no intro, ids unchanged.
+- A page whose text before the first unit is only whitespace: no intro. Mutation: dropping the whitespace check must fail this test.
+- Direct read test 15 flips: section 'hooks' on hooks.md returns the intro text, and the test loses its PINS KNOWN GAP label.
+
+Corpus check script scripts_dev/inc7c-corpus-check.mjs: take only the pages parseLiveIndex retains from the cached llms.txt (not every cached file). Expected: 202 intro units (201 + the changelog), 312 intro windows (203 + 109), 0 throws, every intro adjacent to its page's next unit, every intro id equal to its page slug, no id collision on any page. Report total units and windows for the retained pages.
