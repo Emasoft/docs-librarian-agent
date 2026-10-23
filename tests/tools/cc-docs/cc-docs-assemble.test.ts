@@ -1,0 +1,461 @@
+/**
+ * TRDD-WXJTXCAY increment 8b — assembly of the search response (work order
+ * design/tasks/WXJTXCAY-inc8-work-order.md D5 to D8, slice 8b).
+ *
+ * Contract under test: collapse of windows to units, the user cap on UNITS, context leads attached through the
+ * structural parent link only, best-first budget fill with an overflow listing (never truncation), display order,
+ * counts, the two-pass output blocks, and the character-limit bound derived from the rendered output.
+ *
+ * No network: pass 2 results are built from markdown through the REAL resolvePageSections, with a score map.
+ */
+
+import { assembleCcDocsSearch, type AssembleInput } from '../../../src/tools/cc-docs/cc-docs-assemble.js';
+import type { Pass2Result, Pass2Unit, Pass2Window } from '../../../src/tools/cc-docs/cc-docs-pass2.js';
+import type { FetchedSelectedPage } from '../../../src/tools/cc-docs/cc-docs-fetch.js';
+import { resolvePageSections } from '../../../src/tools/cc-docs/page-sections.js';
+import { CC_DOCS_RESPONSE_CHAR_LIMIT } from '../../../src/utils/constants.js';
+import { AppError, ErrorType } from '../../../src/types/error.js';
+import type { JevResult } from '../../../src/utils/jev-select.js';
+
+interface PageSpec {
+  slug: string;
+  title: string;
+  md: string;
+}
+
+/** sectionId -> score of its window, or an array: one window per entry. Units absent from the map get one unselected window. */
+type ScoreMap = Record<string, number | number[]>;
+
+const urlOf = (slug: string): string => `https://code.claude.com/docs/en/${slug}.md`;
+
+function fetchedPages(pages: PageSpec[]): FetchedSelectedPage[] {
+  return pages.map((p, i) => ({
+    index: i + 10, // deliberately not the array position: rank must come from the position, not .index
+    score: 0.9,
+    text: p.md,
+    page: { url: urlOf(p.slug), title: p.title, topic: 'T', topicPaths: ['T'], summary: 'syn' },
+  }));
+}
+
+/** A Pass2Result built through the real resolvePageSections; `selected` is in score order, ties in reverse pool order. */
+function buildPass2(
+  fetched: FetchedSelectedPage[],
+  scores: ScoreMap,
+  flags: { noStrongMatch?: boolean; weakMatch?: boolean } = {},
+): Pass2Result {
+  const windows: Pass2Window[] = [];
+  for (const f of fetched) {
+    const { text, units, ids, parentIds } = resolvePageSections(f.page.url, f.text);
+    units.forEach((u, i) => {
+      const unit: Pass2Unit = {
+        id: ids[i],
+        parentId: parentIds[i],
+        headingPath: u.headingPath,
+        level: u.level,
+        byteRange: u.byteRange,
+        body: u.body,
+        text: text.slice(u.byteRange.start, u.byteRange.end),
+        page: f,
+      };
+      const entry = scores[ids[i]];
+      const list = entry === undefined ? [0.01] : Array.isArray(entry) ? entry : [entry];
+      list.forEach((score, w) => {
+        windows.push({ unit, windowIndex: w, windowCount: list.length, label: `window ${w + 1}/${list.length}`, score });
+      });
+    });
+  }
+  const selected = windows
+    .map((w, index) => ({ index, score: w.score, wanted: scores[w.unit.id] !== undefined }))
+    .filter((w) => w.wanted)
+    .sort((a, b) => b.score - a.score || b.index - a.index)
+    .map(({ index, score }) => ({ index, score }));
+  const jev: JevResult = {
+    selected,
+    noStrongMatch: flags.noStrongMatch ?? false,
+    weakMatch: flags.weakMatch ?? false,
+    scored: windows.length,
+    scores: windows.map((w) => w.score),
+    requests: 2,
+    inputTokens: 12_345,
+    costUsd: 0.0021,
+    costEstimated: false,
+  };
+  return { windows, jev, usage: 'Jev: 2 requests, 12,345 input tokens, $0.0021' };
+}
+
+function input(pages: PageSpec[], scores: ScoreMap, over: Partial<AssembleInput> = {}, flags: { noStrongMatch?: boolean } = {}): AssembleInput {
+  const fetched = fetchedPages(pages);
+  return {
+    query: 'how do hooks work',
+    pass1: {
+      candidatePages: 50,
+      selectedPages: pages.length,
+      fetchedPages: pages.length,
+      weakMatch: false,
+      noStrongMatch: false,
+      usage: 'Jev: 1 request, 9,000 input tokens, $0.0010',
+    },
+    fetched,
+    pass2: buildPass2(fetched, scores, flags),
+    maxResults: 20,
+    diagnostics: '',
+    ...over,
+  };
+}
+
+const fill = (token: string, size: number): string => `${token} ${'x'.repeat(Math.max(0, size - token.length - 1))}`;
+const count = (haystack: string, needle: string): number => haystack.split(needle).length - 1;
+const page = (slug: string, md: string, title = `Title ${slug}`): PageSpec => ({ slug, title, md });
+const ID = (slug: string, ...rest: string[]): string => [slug, ...rest].join('--');
+const run = (i: AssembleInput, charLimit?: number): string => assembleCcDocsSearch(i, charLimit === undefined ? undefined : { charLimit });
+
+describe('TRDD-WXJTXCAY increment 8b — assembleCcDocsSearch', () => {
+  it('collapse: two windows of one unit yield one unit with the better score', () => {
+    const p = page('c', '# C\n\nintro\n\n## A\n\nalpha-body\n\n## B\n\nbeta-body\n');
+    const out = run(input([p], { [ID('c', 'a')]: [0.7, 0.9], [ID('c', 'b')]: 0.5 }));
+    expect(count(out, 'alpha-body')).toBe(1);
+    expect(out).toContain('score 0.900');
+    expect(out).toMatch(/2 units selected/);
+    expect(out).toMatch(/3 selected; 2 units selected of 2 matched/);
+  });
+
+  it('user-cap: maxResults counts UNITS, cut by score then page rank then byteRange.start', () => {
+    const p1 = page('p1', '# P1\n\nintro\n\n## Y\n\ny-body\n\n## Z\n\nz-body\n');
+    const p2 = page('p2', '# P2\n\nintro\n\n## X\n\nx-body\n');
+    const scores = { [ID('p1', 'y')]: 0.9, [ID('p1', 'z')]: 0.9, [ID('p2', 'x')]: 0.9 };
+    const two = run(input([p1, p2], scores, { maxResults: 2 }));
+    expect(two).toMatch(/2 units selected of 3 matched/);
+    expect(two).toContain('y-body');
+    expect(two).toContain('z-body');
+    expect(two).not.toContain('x-body');
+    const one = run(input([p1, p2], scores, { maxResults: 1 }));
+    expect(one).toContain('y-body');
+    expect(one).not.toContain('z-body');
+  });
+
+  it('user-cap: the cut is by units, not by windows (a unit with many selected windows takes one slot)', () => {
+    const p = page('w', '# W\n\nintro\n\n## A\n\na-body\n\n## B\n\nb-body\n\n## C\n\nc-body\n');
+    const out = run(input([p], { [ID('w', 'a')]: [0.9, 0.8], [ID('w', 'b')]: 0.7, [ID('w', 'c')]: 0.6 }, { maxResults: 2 }));
+    expect(out).toContain('a-body');
+    expect(out).toContain('b-body');
+    expect(out).toMatch(/2 units selected of 3 matched/);
+    expect(out).not.toContain('c-body');
+  });
+
+  it('user-cap: a maxResults above the available units returns all of them and the counts line shows the numbers', () => {
+    const p = page('v', '# V\n\nintro\n\n## A\n\na-body\n\n## B\n\nb-body\n\n## C\n\nc-body\n');
+    const out = run(input([p], { [ID('v', 'a')]: 0.9, [ID('v', 'b')]: 0.8, [ID('v', 'c')]: 0.7 }, { maxResults: 50 }));
+    expect(out).toMatch(/4 windows scored, 3 selected; 3 units selected of 3 matched, 3 visible/);
+    expect(out).toContain('c-body');
+  });
+
+  const LEAD_PAGE = page('l', '# L\n\nintro\n\n## Parent\n\nparent-lead-text\n\n### Child\n\nchild-text\n\n### Other\n\nother-text\n');
+
+  it('lead-attached: a selected level-3 shows its unselected nonempty lead, which consumes no maxResults slot', () => {
+    const out = run(input([LEAD_PAGE], { [ID('l', 'parent', 'child')]: 0.9 }, { maxResults: 1 }));
+    expect(out).toContain('child-text');
+    expect(out).toContain('parent-lead-text');
+    expect(out).toMatch(/1 units selected of 1 matched, 2 visible/);
+  });
+
+  it('no-sibling: unselected siblings are absent', () => {
+    const out = run(input([LEAD_PAGE], { [ID('l', 'parent', 'child')]: 0.9 }));
+    expect(out).not.toContain('other-text');
+  });
+
+  it('lead-selected-consumes-slot: a selected lead that beats its child takes the slot and is not free context', () => {
+    const scores = { [ID('l', 'parent')]: 0.9, [ID('l', 'parent', 'child')]: 0.8 };
+    const out = run(input([LEAD_PAGE], scores, { maxResults: 1 }));
+    expect(out).toContain('parent-lead-text');
+    expect(out).not.toContain('child-text');
+    expect(out).not.toContain('[context lead');
+    expect(out).toMatch(/1 units selected of 2 matched, 1 visible/);
+  });
+
+  it('lead-selected-consumes-slot (mirror): a child that beats the lead wins the slot and the lead returns as free context', () => {
+    const scores = { [ID('l', 'parent')]: 0.8, [ID('l', 'parent', 'child')]: 0.9 };
+    const out = run(input([LEAD_PAGE], scores, { maxResults: 1 }));
+    expect(out).toContain('child-text');
+    expect(out).toContain('parent-lead-text');
+    expect(out).toContain('[context lead');
+  });
+
+  it('empty-lead-parent-adds-no-parent: a promoted level-3 attaches nothing, and the intro is never a parent', () => {
+    const p = page('e', '# E\n\nintro-text\n\n## Empty\n\n### Kid\n\nkid-body\n');
+    const out = run(input([p], { [ID('e', 'empty', 'kid')]: 0.9 }));
+    expect(out).toContain('kid-body');
+    expect(out).not.toContain('intro-text');
+    expect(out).not.toContain('## Empty');
+  });
+
+  it('duplicate-h2-empty-lead: the promoted ### Y under the second ## Setup attaches NO parent (null link), through real resolvePageSections', () => {
+    const md = '# Title\n\nIntro text here.\n\n## Setup\n\nLead of first setup.\n\n### X\n\nBody of X.\n\n## Setup\n\n### Y\n\nBody of Y.\n';
+    const p = page('p', md);
+    const resolved = resolvePageSections(urlOf('p'), md);
+    expect(resolved.ids).toEqual(['p', 'p--setup', 'p--setup--x', 'p--setup--y']);
+    const outY = run(input([p], { 'p--setup--y': 0.9 }));
+    expect(outY).toContain('Body of Y.');
+    expect(outY).not.toContain('Lead of first setup.');
+    const outX = run(input([p], { 'p--setup--x': 0.9 }));
+    expect(outX).toContain('Lead of first setup.');
+  });
+
+  it('no-duplicate: a lead whose two level-3 children are both selected appears once', () => {
+    const scores = { [ID('l', 'parent', 'child')]: 0.9, [ID('l', 'parent', 'other')]: 0.8 };
+    const out = run(input([LEAD_PAGE], scores));
+    expect(count(out, 'parent-lead-text')).toBe(1);
+    expect(out).toMatch(/2 units selected of 2 matched, 3 visible/);
+  });
+
+  it('lead of a unit with no scored window for its parent fails with the UNKNOWN invariant', () => {
+    const i = input([LEAD_PAGE], { [ID('l', 'parent', 'child')]: 0.9 });
+    const pass2 = i.pass2 as Pass2Result;
+    pass2.windows = pass2.windows.filter((w) => w.unit.id !== ID('l', 'parent'));
+    pass2.jev.selected = [];
+    pass2.windows.forEach((w, index) => {
+      if (w.unit.id === ID('l', 'parent', 'child')) {
+        pass2.jev.selected.push({ index, score: 0.9 });
+      }
+    });
+    expect(() => run(i)).toThrow(expect.objectContaining({ type: ErrorType.UNKNOWN }));
+  });
+
+  it('ordering: pages in pass-1 order and parts by byteRange.start, not score order', () => {
+    const p1 = page('o1', '# O1\n\nintro\n\n## A\n\nfirst-a\n\n## B\n\nsecond-b\n');
+    const p2 = page('o2', '# O2\n\nintro\n\n## C\n\nthird-c\n');
+    const out = run(input([p1, p2], { [ID('o1', 'a')]: 0.5, [ID('o1', 'b')]: 0.9, [ID('o2', 'c')]: 0.7 }));
+    expect(out.indexOf('first-a')).toBeGreaterThan(-1);
+    expect(out.indexOf('first-a')).toBeLessThan(out.indexOf('second-b'));
+    expect(out.indexOf('second-b')).toBeLessThan(out.indexOf('third-c'));
+  });
+
+  it('counts: windows scored/selected and units selected/visible/omitted are exact, visible counting leads', () => {
+    const big = fill('big-body', 30_000);
+    const p = page('k', `# K\n\nintro\n\n## Parent\n\nparent-lead-text\n\n### Child\n\nchild-text\n\n## Big\n\n${big}\n`);
+    const scores = { [ID('k', 'parent', 'child')]: 0.9, [ID('k', 'big')]: 0.8 };
+    const out = run(input([p], scores), 20_000);
+    // 4 windows scored: intro, parent lead, child, big.
+    expect(out).toMatch(/4 windows scored, 2 selected; 2 units selected of 2 matched, 2 visible \(context leads included\), 1 omitted/);
+    expect(out).toContain('child-text');
+    expect(out).not.toContain('big-body');
+  });
+
+  it('budget-fill: best-first fill, not stop-at-first-miss; the unit that does not fit is listed with its direct-read instruction', () => {
+    const p = page('b', `# B\n\nintro\n\n## One\n\n${fill('one-body', 1_000)}\n\n## Two\n\n${fill('two-body', 20_000)}\n\n## Three\n\n${fill('three-body', 1_000)}\n`);
+    const scores = { [ID('b', 'one')]: 0.9, [ID('b', 'two')]: 0.8, [ID('b', 'three')]: 0.7 };
+    const out = run(input([p], scores), 12_000);
+    expect(out).toContain('one-body');
+    expect(out).toContain(fill('one-body', 1_000));
+    expect(out).toContain(fill('three-body', 1_000));
+    expect(out).not.toContain('two-body');
+    const line = out.split('\n').find((l) => l.startsWith('- ') && l.includes(ID('b', 'two')));
+    expect(line).toBeDefined();
+    expect(line).toContain('Title b > Two');
+    expect(line).toContain(urlOf('b'));
+    expect(line).toContain(`get_claude_code_doc_content {"url": "${urlOf('b')}", "sectionId": "${ID('b', 'two')}"}`);
+  });
+
+  it('lead-counts-and-needs-child: a lead that pushes its child over budget drops both together; the lead is never shown alone', () => {
+    const p = page('n', `# N\n\nintro\n\n## Parent\n\n${fill('lead-body', 6_000)}\n\n### Child\n\n${fill('child-body', 3_000)}\n`);
+    const scores = { [ID('n', 'parent', 'child')]: 0.9 };
+    const tight = run(input([p], scores), 8_000);
+    expect(tight).not.toContain('lead-body');
+    expect(tight).not.toContain('child-body');
+    expect(tight).toContain(`"sectionId": "${ID('n', 'parent', 'child')}"`);
+    const roomy = run(input([p], scores));
+    expect(roomy).toContain('lead-body');
+    expect(roomy).toContain('child-body');
+  });
+
+  // No second pass could ever show the best child: A + lead > R implies A cannot fit after B has paid the lead, so single-pass vs two-pass is not a real choice.
+  it('shared lead is charged once and shown once: the best child cannot afford the lead, a later cheaper child shows it, the best stays listed', () => {
+    const p = page(
+      's',
+      `# S\n\nintro\n\n## Parent\n\n${fill('lead-body', 3_000)}\n\n### A\n\n${fill('a-body', 4_000)}\n\n### B\n\n${fill('b-body', 400)}\n\n### C\n\n${fill('c-body', 400)}\n`,
+    );
+    const scores = { [ID('s', 'parent', 'a')]: 0.9, [ID('s', 'parent', 'b')]: 0.8, [ID('s', 'parent', 'c')]: 0.7 };
+    const out = run(input([p], scores), 6_600);
+    expect(out).not.toContain('a-body');
+    expect(out).toContain('b-body');
+    expect(out).toContain('c-body');
+    expect(count(out, 'lead-body')).toBe(1);
+    expect(out.split('\n').some((l) => l.startsWith('- ') && l.includes(`"sectionId": "${ID('s', 'parent', 'a')}"`))).toBe(true);
+  });
+
+  it('oversize-unit: a unit larger than the whole limit is listed, never truncated', () => {
+    const p = page('z', `# Z\n\nintro\n\n## Huge\n\n${fill('huge-body', 60_000)}\n`);
+    const out = run(input([p], { [ID('z', 'huge')]: 0.9 }));
+    expect(out).not.toContain('huge-body');
+    expect(out).toContain(`"sectionId": "${ID('z', 'huge')}"`);
+    expect(out.length).toBeLessThanOrEqual(CC_DOCS_RESPONSE_CHAR_LIMIT);
+  });
+
+  it('all-omitted-valid: every selected unit exceeds the budget, zero are shown and all are listed; no error', () => {
+    const p = page('q', `# Q\n\nintro\n\n## A\n\n${fill('a-body', 60_000)}\n\n## B\n\n${fill('b-body', 60_000)}\n`);
+    const out = run(input([p], { [ID('q', 'a')]: 0.9, [ID('q', 'b')]: 0.8 }));
+    expect(out).not.toContain('a-body');
+    expect(out).not.toContain('b-body');
+    expect(out).toMatch(/2 units selected of 2 matched, 0 visible/);
+    expect(out).toContain(`"sectionId": "${ID('q', 'a')}"`);
+    expect(out).toContain(`"sectionId": "${ID('q', 'b')}"`);
+  });
+
+  describe('exact budget boundary', () => {
+    const mk = (n: number): AssembleInput => {
+      const p = page('x', `# X\n\nintro\n\n## Only\n\n${fill('only-body', n)}\n`);
+      return input([p], { [ID('x', 'only')]: 0.9 });
+    };
+    it('budget-fill-exact-boundary: the exact remaining budget shows the unit, one character less lists it', () => {
+      const i = mk(2_000);
+      const allOmitted = run(i, 1_500); // the unit (2,000) cannot fit under 1,500: fixed parts + listing only
+      // The shown output ends with the unit block, which starts at the first "\n\n## ".
+      const shownOut = run(i);
+      const blockLen = shownOut.length - (shownOut.indexOf('\n\n## ') + 2);
+      // Widths of the counts are equal in both renderings (one unit), so bound = omitted output + one separator.
+      const exact = allOmitted.length + 2 + blockLen + 2;
+      expect(run(i, exact)).toContain('only-body');
+      expect(run(i, exact - 1)).not.toContain('only-body');
+    });
+  });
+
+  it('twenty-long-id-all-omitted: 20 selected units with long ids all omitted never throws and stays within the limit', () => {
+    const { pages, scores } = twenty(41_000, false);
+    const out = run(input(pages, scores));
+    expect(out.length).toBeLessThanOrEqual(CC_DOCS_RESPONSE_CHAR_LIMIT);
+    expect(out).toMatch(/20 units selected of 20 matched, 0 visible/);
+  });
+
+  it('twenty-long-id-omitted (MIX): one candidate lead+child sized to fit a fixed 10,000-character reserve is listed instead, within the limit', () => {
+    const { pages, scores, candidateChildId, leadText, childText } = twenty(41_000, true);
+    const out = run(input(pages, scores));
+    // The test asserts its own discriminating preconditions from the rendered output.
+    const O = out.length;
+    const lineC = out.split('\n').find((l) => l.startsWith('- ') && l.includes(`"sectionId": "${candidateChildId}"`));
+    expect(lineC).toBeDefined();
+    const C_lo = leadText.length + childText.length;
+    expect(O - (lineC as string).length + C_lo).toBeGreaterThan(CC_DOCS_RESPONSE_CHAR_LIMIT);
+    // The candidate's MEASURED rendered cost (lead block + child block, each plus the 3-character '## ' removed by the split and the 2-character separator), from an unconstrained rendering.
+    const everything = run(input(pages, scores), 10_000_000);
+    const candidateBlocks = everything.split('\n\n## ').filter((b) => b.includes('lead-token') || b.includes('child-token'));
+    expect(candidateBlocks).toHaveLength(2);
+    const candidateCost = candidateBlocks.reduce((sum, b) => sum + b.length + 3 + 2, 0);
+    expect(candidateCost).toBeLessThanOrEqual(40_000);
+    // Each of the 19 others renders to more than 40,000 characters (same rendering).
+    const leafBlocks = everything.split('\n\n## ').filter((b) => b.includes('leaf-token-'));
+    expect(leafBlocks).toHaveLength(19);
+    for (const b of leafBlocks) {
+      expect(b.length).toBeGreaterThan(40_000);
+    }
+    expect(O).toBeLessThanOrEqual(CC_DOCS_RESPONSE_CHAR_LIMIT);
+    expect(out).not.toContain('lead-token');
+    expect(out).not.toContain('child-token');
+  });
+
+  describe('two-pass output', () => {
+    const p = page('t', '# T\n\nintro\n\n## A\n\na-body\n');
+    it('prints both pass blocks with their own flags and usage, and the changelog pointer with its score and instruction', () => {
+      const i = input([p], { [ID('t', 'a')]: 0.9 }, {
+        changelog: { url: 'https://code.claude.com/docs/en/changelog.md', score: 0.87 },
+        diagnostics: 'Diagnostics: none',
+      });
+      const out = run(i);
+      expect(out).toContain('Pass 1 (pages): 50 candidate pages, 1 selected, 1 fetched. Weak match: no. No strong match: no.');
+      expect(out).toContain('Jev: 1 request, 9,000 input tokens, $0.0010');
+      expect(out).toContain('Pass 2 (sections):');
+      expect(out).toContain('Jev: 2 requests, 12,345 input tokens, $0.0021');
+      expect(out).toContain('score 0.870');
+      expect(out).toContain('get_claude_code_doc_content {"url": "https://code.claude.com/docs/en/changelog.md"}');
+      expect(out).toContain('Diagnostics: none');
+    });
+    it('pass 1 and pass 2 noStrongMatch together: one labelled unit and both flags set', () => {
+      const i = input([p], { [ID('t', 'a')]: 0.2 }, { pass1: { candidatePages: 5, selectedPages: 1, fetchedPages: 1, weakMatch: false, noStrongMatch: true, usage: 'Jev: u1' } }, { noStrongMatch: true });
+      const out = run(i);
+      expect(count(out, 'No strong match: yes')).toBe(2);
+      expect(out).toContain('[no strong match: the single best section]');
+      expect(out).toMatch(/1 units selected of 1 matched, 1 visible/);
+    });
+    it('Pass 2 not run: names the reason and prints no pass-2 Jev line or counts', () => {
+      const i: AssembleInput = {
+        ...input([p], {}),
+        pass2: { notRun: 'only the changelog was selected' },
+        fetched: [],
+        changelog: { url: 'https://code.claude.com/docs/en/changelog.md', score: 0.9 },
+      };
+      const out = run(i);
+      expect(out).toContain('Pass 2: not run — only the changelog was selected');
+      expect(count(out, 'Jev:')).toBe(1);
+      expect(out).not.toContain('Pass 2 (sections)');
+      expect(out).not.toContain('Sections omitted');
+    });
+  });
+
+  const invalid = (queryLength: number, pages: PageSpec[], scores: ScoreMap): AppError => {
+    try {
+      run(input(pages, scores, { query: 'q'.repeat(queryLength) }));
+    } catch (error) {
+      if (error instanceof AppError) {
+        return error;
+      }
+      throw error;
+    }
+    throw new Error('expected a throw');
+  };
+
+  it('length-assertion (a): a query so long the fixed parts alone exceed the limit is INVALID_INPUT naming the query length', () => {
+    const p = page('u', '# U\n\nintro\n\n## A\n\na-body\n');
+    const error = invalid(60_000, [p], { [ID('u', 'a')]: 0.9 });
+    expect(error.type).toBe(ErrorType.INVALID_INPUT);
+    expect(error.message).toContain('60000 characters');
+  });
+
+  it('length-assertion (b): fixed parts fit but fixed parts plus the listing do not is INVALID_INPUT from the gate, not UNKNOWN', () => {
+    const { pages, scores } = twenty(41_000, false);
+    const error = invalid(40_000, pages, scores);
+    expect(error.type).toBe(ErrorType.INVALID_INPUT);
+    expect(error.message).toContain('plus the listing');
+    expect(error.message).toContain('40000 characters');
+  });
+
+  it('length-assertion (c): the response never exceeds the limit over the big fixtures', () => {
+    for (const withCandidate of [false, true]) {
+      const { pages, scores } = twenty(41_000, withCandidate);
+      for (const limit of [20_000, 30_000, CC_DOCS_RESPONSE_CHAR_LIMIT]) {
+        expect(run(input(pages, scores), limit).length).toBeLessThanOrEqual(limit);
+      }
+    }
+  });
+});
+
+/**
+ * 19 leaf units of `size` characters plus a candidate lead+child (about 38,500 characters of text in all), all with
+ * long headings so ids reach about 110 characters and breadcrumbs about 160. `withCandidate` false makes the
+ * candidate a 20th leaf of `size` characters too.
+ */
+function twenty(size: number, withCandidate: boolean): {
+  pages: PageSpec[];
+  scores: ScoreMap;
+  candidateChildId: string;
+  leadText: string;
+  childText: string;
+} {
+  const pages: PageSpec[] = [];
+  const scores: ScoreMap = {};
+  const longTitle = (n: number): string => `Claude Code reference documentation page number ${String(n).padStart(2, '0')}`;
+  const h2 = (n: number): string => `Configuration of the extremely detailed section number ${String(n).padStart(2, '0')}`;
+  const slug = (n: number): string => `a-rather-long-page-slug-used-for-the-budget-mix-${String(n).padStart(2, '0')}`;
+  const leadText = fill('lead-token', 19_000);
+  const childText = fill('child-token', 19_500);
+  let candidateChildId = '';
+  for (let n = 0; n < 20; n++) {
+    if (n === 0 && withCandidate) {
+      const md = `# C\n\nintro\n\n## ${h2(n)}\n\n${leadText}\n\n### Detailed child heading of the candidate section\n\n${childText}\n`;
+      pages.push({ slug: slug(n), title: longTitle(n), md });
+      candidateChildId = ID(slug(n), 'configuration-of-the-extremely-detailed-section-number-00', 'detailed-child-heading-of-the-candidate-section');
+      scores[candidateChildId] = 0.99;
+    } else {
+      pages.push({ slug: slug(n), title: longTitle(n), md: `# L\n\nintro\n\n## ${h2(n)}\n\n${fill(`leaf-token-${n}`, size)}\n` });
+      scores[ID(slug(n), `configuration-of-the-extremely-detailed-section-number-${String(n).padStart(2, '0')}`)] = 0.5 - n / 100;
+    }
+  }
+  return { pages, scores, candidateChildId, leadText, childText };
+}
