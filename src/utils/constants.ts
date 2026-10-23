@@ -139,6 +139,11 @@ export const PASS2_PAYLOAD_CAP_BYTES = 4 * 1024 * 1024;
 // assembler derives the unit budget from this limit minus the rendered fixed parts and the listing of all units.
 export const CC_DOCS_RESPONSE_CHAR_LIMIT = 50_000;
 
+// WHY here and not in cc-docs-fetch.ts: definitions.ts renders this number into the tool description, and must not import
+// runtime fetch code for one value; test mocks of cc-docs-fetch also cannot replace it here.
+/** How many selected Claude Code doc pages may be in flight at once. */
+export const CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES = 4;
+
 // Claude Code changelog page (work order design/tasks/WXJTXCAY-inc8-work-order.md D4). WHY a constant: the search
 // handler never fetches or scores it in pass 2 (it is huge and has its own planned tool, TRDD-WVPL9C17); when pass 1
 // selects it, the response carries only a pointer line with its pass-1 score.

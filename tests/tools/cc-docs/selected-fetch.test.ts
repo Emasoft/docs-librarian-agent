@@ -17,7 +17,8 @@
 import { describe, it, expect, beforeEach } from '@jest/globals';
 import { AppError, ErrorType } from '../../../src/types/error.js';
 import type { LiveIndexPage, FetchedDocPage } from '../../../src/tools/cc-docs/live-index.js';
-import { fetchSelectedPages, CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES } from '../../../src/tools/cc-docs/cc-docs-fetch.js';
+import { fetchSelectedPages } from '../../../src/tools/cc-docs/cc-docs-fetch.js';
+import { CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES } from '../../../src/utils/constants.js';
 
 const makePages = (n: number): LiveIndexPage[] =>
   Array.from({ length: n }, (_, i) => ({

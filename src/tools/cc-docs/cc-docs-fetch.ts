@@ -23,9 +23,7 @@
 import { AppError, ErrorType } from '../../types/error.js';
 import { fetchClaudeCodeDocPage, type FetchedDocPage } from './live-index.js';
 import type { SelectedPage } from './cc-docs-search.js';
-
-/** How many selected pages may be in flight at once. */
-export const CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES = 4;
+import { CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES } from '../../utils/constants.js';
 
 /** One selected page with its fetched RAW text. */
 export interface FetchedSelectedPage {

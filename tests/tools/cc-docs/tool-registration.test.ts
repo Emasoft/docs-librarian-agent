@@ -55,7 +55,6 @@ jest.mock('../../../src/tools/cc-docs/cc-docs-search.js', () => ({
 
 jest.mock('../../../src/tools/cc-docs/cc-docs-fetch.js', () => ({
   fetchSelectedPages: jest.fn(),
-  CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES: 4,
 }));
 
 jest.mock('../../../src/tools/cc-docs/cc-docs-pass2.js', () => ({
@@ -76,8 +75,11 @@ import { scoreIndexPagesWithJev } from '../../../src/tools/cc-docs/cc-docs-searc
 import { fetchSelectedPages } from '../../../src/tools/cc-docs/cc-docs-fetch.js';
 import { scorePass2Windows } from '../../../src/tools/cc-docs/cc-docs-pass2.js';
 import { assembleCcDocsSearch } from '../../../src/tools/cc-docs/cc-docs-assemble.js';
-import { CC_DOCS_RESPONSE_CHAR_LIMIT, WIDE_RECALL_CONFIG } from '../../../src/utils/constants.js';
-import { CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES } from '../../../src/tools/cc-docs/cc-docs-fetch.js';
+import {
+  CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES,
+  CC_DOCS_RESPONSE_CHAR_LIMIT,
+  WIDE_RECALL_CONFIG,
+} from '../../../src/utils/constants.js';
 
 const mockedFetchLiveIndex = jest.mocked(fetchLiveIndex);
 const mockedFetchClaudeCodeDocPage = jest.mocked(fetchClaudeCodeDocPage);
@@ -176,6 +178,8 @@ describe('cc-docs tool definitions (TRDD-WXJTXCAY increment 2)', () => {
     expect(text).toContain('Jev');
     expect(text).toContain(`${WIDE_RECALL_CONFIG.DEADLINE_MS / 1000} s deadline`);
     expect(text).toContain(`${CC_DOCS_RESPONSE_CHAR_LIMIT.toLocaleString('en-US')}-character response limit`);
+    expect(typeof CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES).toBe('number');
+    expect(CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES).toBeGreaterThan(0);
     expect(text).toContain(`at most ${CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES} in flight`);
   });
 });
