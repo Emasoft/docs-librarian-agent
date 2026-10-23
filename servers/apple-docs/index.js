@@ -7209,7 +7209,7 @@ var require_dist = __commonJS({
 });
 
 // src/utils/constants.ts
-var API_LIMITS, SEARCH_DEPTH_LIMITS, CACHE_TTL, CACHE_SIZE, JEV_CONFIG, RANKING_CONFIG, WIDE_RECALL_CONFIG, WWDC_RANK_CONFIG, SAFARI_USER_AGENTS, SAFARI_USER_AGENT_CATEGORIES, REQUEST_CONFIG, STDIN_EOF_BACKSTOP_MS, RATE_LIMIT, PROCESSING_LIMITS, ASSET_REFERENCE_TYPES, APPLE_URLS, WWDC_CONFIG, WWDC_DATA, ERROR_MESSAGES;
+var API_LIMITS, SEARCH_DEPTH_LIMITS, CACHE_TTL, CACHE_SIZE, JEV_CONFIG, RANKING_CONFIG, WIDE_RECALL_CONFIG, PASS2_PAYLOAD_CAP_BYTES, WWDC_RANK_CONFIG, SAFARI_USER_AGENTS, SAFARI_USER_AGENT_CATEGORIES, REQUEST_CONFIG, STDIN_EOF_BACKSTOP_MS, RATE_LIMIT, PROCESSING_LIMITS, ASSET_REFERENCE_TYPES, APPLE_URLS, WWDC_CONFIG, WWDC_DATA, ERROR_MESSAGES;
 var init_constants = __esm({
   "src/utils/constants.ts"() {
     "use strict";
@@ -7342,6 +7342,7 @@ var init_constants = __esm({
       // Words that carry no API meaning in a natural-language request; "ios"/"macos" are filters Apple cannot apply.
       FILLER: "a an the and or of to in on for with how what is are be my your using use into from at by about all apple docs documentation show me find get do automatically ios macos app apps api apis"
     };
+    PASS2_PAYLOAD_CAP_BYTES = 4 * 1024 * 1024;
     WWDC_RANK_CONFIG = {
       WEIGHTS: { title: 6, topics: 2, code: 1.5, transcript: 1 },
       // field weights: a title hit outranks a transcript hit
@@ -35384,7 +35385,7 @@ init_constants();
 init_cache();
 init_error();
 import { createHash } from "node:crypto";
-var matchStatement = (query, source = "docs") => source === "wwdc" ? `This WWDC session is what a developer looking for ${JSON.stringify(query)} should watch.` : source === "cc-docs" ? `This Claude Code documentation page is what a developer looking for ${JSON.stringify(query)} should read. Its "topics" value is a list of the topic paths the page is filed under, separated by " | " (the first one is the primary path).` : `This is the result a developer searching Apple developer documentation for ${JSON.stringify(query)} wants.`;
+var matchStatement = (query, source = "docs") => source === "wwdc" ? `This WWDC session is what a developer looking for ${JSON.stringify(query)} should watch.` : source === "cc-docs-section" ? `This section of a Claude Code documentation page is what a developer looking for ${JSON.stringify(query)} should read. Its "title" is a breadcrumb ending in "window N/M", its "evidence" is part of that section's text, and its "topics" value is a list of the page's topic paths, separated by " | " (the first one is the primary path).` : source === "cc-docs" ? `This Claude Code documentation page is what a developer looking for ${JSON.stringify(query)} should read. Its "topics" value is a list of the topic paths the page is filed under, separated by " | " (the first one is the primary path).` : `This is the result a developer searching Apple developer documentation for ${JSON.stringify(query)} wants.`;
 var RETRYABLE = /* @__PURE__ */ new Set([408, 429, 500, 502, 503, 504, 529]);
 var NO_ESCAPE = "Retry with select: false to get the unfiltered results.";
 function isJevEnabled(env = process.env) {

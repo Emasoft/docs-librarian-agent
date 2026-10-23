@@ -126,6 +126,12 @@ export const WIDE_RECALL_CONFIG = {
     'documentation show me find get do automatically ios macos app apps api apis',
 } as const;
 
+// Claude Code docs search, pass 2: cap on the summed serialised row bytes of one pass-2 pool, checked before any
+// request so an unexpectedly huge selection is an explicit error, never a silent slice. A picked round number, not
+// a provider limit: 4 MiB is 2.02x the worst measured 5-page selection (2,072,555 B, 8a re-measurement with the final row); see
+// design/tasks/WXJTXCAY-inc8-work-order.md D3. Tunable.
+export const PASS2_PAYLOAD_CAP_BYTES = 4 * 1024 * 1024;
+
 // WWDC relevance ranking (src/tools/wwdc/wwdc-rank.ts); values come from the measured prototype v4 in
 // reports/advisor/20261002_001347+0200-search-quality-advice.md (Appendix A).
 export const WWDC_RANK_CONFIG = {

@@ -62,15 +62,17 @@ interface BatchOutcome { scores: number[]; inputTokens: number; costUsd: number;
 
 // One constant, measured on real rows (see TRDD-UM1PQWDB). postBatch adds jgrep's per-row
 // "Look only at the row with id" prefix verbatim.
-export type JevSource = 'docs' | 'wwdc' | 'cc-docs';
+export type JevSource = 'docs' | 'wwdc' | 'cc-docs' | 'cc-docs-section';
 
 // JSON.stringify quotes the query so a `"` inside it cannot break the instruction.
 export const matchStatement = (query: string, source: JevSource = 'docs'): string =>
   source === 'wwdc'
     ? `This WWDC session is what a developer looking for ${JSON.stringify(query)} should watch.`
-    : source === 'cc-docs'
-      ? `This Claude Code documentation page is what a developer looking for ${JSON.stringify(query)} should read. Its "topics" value is a list of the topic paths the page is filed under, separated by " | " (the first one is the primary path).`
-      : `This is the result a developer searching Apple developer documentation for ${JSON.stringify(query)} wants.`;
+    : source === 'cc-docs-section'
+      ? `This section of a Claude Code documentation page is what a developer looking for ${JSON.stringify(query)} should read. Its "title" is a breadcrumb ending in "window N/M", its "evidence" is part of that section's text, and its "topics" value is a list of the page's topic paths, separated by " | " (the first one is the primary path).`
+      : source === 'cc-docs'
+        ? `This Claude Code documentation page is what a developer looking for ${JSON.stringify(query)} should read. Its "topics" value is a list of the topic paths the page is filed under, separated by " | " (the first one is the primary path).`
+        : `This is the result a developer searching Apple developer documentation for ${JSON.stringify(query)} wants.`;
 
 const RETRYABLE = new Set([408, 429, 500, 502, 503, 504, 529]);
 const NO_ESCAPE = 'Retry with select: false to get the unfiltered results.';
