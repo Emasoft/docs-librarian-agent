@@ -4,7 +4,7 @@ title: Cancel in-flight Jev requests on caller abort or deadline
 column: backburner
 status: tasked
 created: 2026-10-23T14:54:08+0200
-updated: 2026-10-23T14:54:08+0200
+updated: 2026-10-23T14:57:38+0200
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: bugfix
@@ -24,3 +24,8 @@ src/utils/jev-select.ts gives each attempt only AbortSignal.timeout (~line 222) 
 ## Approval log
 
 - 2026-10-23T14:54:08+0200 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+
+## Done when
+
+Done when: a test aborts the caller signal while a Jev request is pending and asserts that request's init.signal is aborted (the current suite cannot assert this).
+Trap: once the caller signal is combined in, jev-select's retry and error classification must rethrow the caller's or deadline's reason, never wrap it as a provider failure or retry it (same bug class as the page-fetch abort wrapping fixed in TRDD-WXJTXCAY 8c, a415721).
