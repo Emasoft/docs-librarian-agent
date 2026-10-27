@@ -1,10 +1,10 @@
 ---
 trdd-id: SJW3ALXF
 title: Turn Jev selection on by default with provider auto-detection
-column: dev
+column: human_review
 status: tasked
 created: 2026-10-27T15:51:21+0100
-updated: 2026-10-27T16:21:35+0100
+updated: 2026-10-27T16:24:18+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -15,7 +15,7 @@ mandated-by: none
 approved: true
 approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-10-27T15:51:21+0100
-implementation-commits: [7f12c1f]
+implementation-commits: [7f12c1f, dcdab69]
 ---
 
 # Turn Jev selection on by default with provider auto-detection
@@ -35,9 +35,9 @@ One resolver decides Jev for every tool (Apple search, WWDC search, Claude Code 
 - Docs state the cost consequence: any OpenRouter or Typesafe key in the environment makes searches spend money; APPLE_DOCS_MCP_JEV_RERANK=0 is the off switch.
 
 ## Acceptance criteria
-- [ ] One resolver, one test per rule above, tests hermetic against the developer's real keys.
-- [ ] Tool descriptions, both skills and the four READMEs describe the new default.
-- [ ] Built bundle smoke-tested under three env shapes: nothing set, key only, RERANK=0 plus key.
+- [x] One resolver, one test per rule above, tests hermetic against the developer's real keys.
+- [x] Tool descriptions, both skills and the four READMEs describe the new default.
+- [x] Built bundle smoke-tested under three env shapes: nothing set, key only, RERANK=0 plus key.
 
 ## Relations
 Blocks TRDD-WXJTXCAY increment 10 (its docs must describe this behaviour). TRDD-8LL4DKX5 (no-go card owning the Jev route) was checked: its file contains no opt-in or RERANK statement.

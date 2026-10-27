@@ -1,10 +1,10 @@
 ---
 trdd-id: WXJTXCAY
 title: Add cc-docs-search from the live Claude Code documentation index
-column: dev
+column: human_review
 status: tasked
 created: 2026-10-18T23:37:04+0200
-updated: 2026-10-27T16:17:23+0100
+updated: 2026-10-27T16:24:16+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -15,13 +15,15 @@ mandated-by: none
 approved: true
 approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-10-18T23:37:04+0200
-implementation-commits: [d6c2d28, 0e6b4a4, a385f6e, 812d94c, 69651da, 6e31549, 522f7b9, 256dd5b, 3b703de, df50575, ca3988f, 26517c3, 271fae7, feb5557, 5ca7fb5, 5adda11, ed1e5be, 546c5bd, 527603c, 9969657, b8797c4, 18b45ba, a415721, a77a14b, 0dd00af, 2ae37ab, 4e7a704, 110eb28, 769008e, 8fd5e42, 965e0d4, 09fcd08, 1830459]
+implementation-commits: [d6c2d28, 0e6b4a4, a385f6e, 812d94c, 69651da, 6e31549, 522f7b9, 256dd5b, 3b703de, df50575, ca3988f, 26517c3, 271fae7, feb5557, 5ca7fb5, 5adda11, ed1e5be, 546c5bd, 527603c, 9969657, b8797c4, 18b45ba, a415721, a77a14b, 0dd00af, 2ae37ab, 4e7a704, 110eb28, 769008e, 8fd5e42, 965e0d4, 09fcd08, 1830459, c8a0d1e, 99f2991, dcdab69]
 eht: [WVPL9C17]
 ---
 
 # Add cc-docs-search from the live Claude Code documentation index
 
 ## ⏵ STATE — READ THIS FIRST ON RESUME (authoritative; supersedes the body) — 2026-10-27
+
+INCREMENT 10 LANDED 2026-10-27: 10a cost measured (c8a0d1e); 10b skills/cc-docs-search (99f2991); 10c tool description and README plus ja/ko/zh-CN (dcdab69, with the Jev default-on rule of TRDD-SJW3ALXF, 7f12c1f, which superseded the same-day Require-it decision); 10d checks on 7f12c1f: jest 1057 passed, 14 skipped, 0 failed, tsc (both configs), eslint and build clean, bundle smoke under three Jev env shapes passed. COMPLETION REVIEW CHECKLIST: G1 PASS (published maxResults text is 'Maximum number of SECTIONS (units) returned' in src/schemas/cc-docs.schema.ts:19 and in the built bundle; pinned by test def-maxresults-says-units); G2 PASS (the Apple figure 'well under a cent' occurs 0 times in skills/cc-docs-search/SKILL.md, the search_claude_code_docs description and the README Claude Code docs subsection; pinned by test def-cost-measured). COST FIGURE CHANGE-TOGETHER LIST: src/tools/definitions.ts (search_claude_code_docs description), skills/cc-docs-search/SKILL.md, README.md, README.ja.md, README.ko.md, README.zh-CN.md. NEXT ACTION = the user reviews the card (column human_review); open follow-ups: TRDD-3MEZ7S9S (cancel in-flight Jev requests), the list-style zero-result card created 2026-10-27, TRDD-WVPL9C17 (changelog version blocks, EHT).
 
 COST-MEASURED=2026-10-27 (slice 10a; closes the T16 measurement obligation): search_claude_code_docs through the built bundle servers/apple-docs/index.js (behaviour equals HEAD a6f0195; the newer src commit f1116e3 is comment-only), live Jev via APPLE_DOCS_MCP_JEV_PROVIDER=openrouter, one run per query, cost as printed by the tool (no cost estimated; OpenRouter billing not cross-checked). Queries (9): PreToolUse hook; CLAUDE_CODE_AUTO_COMPACT_WINDOW; plugin.json; how do I make a hook block a Bash command and show the user why; what is the difference between project and user scoped settings and which one wins; how can a subagent be restricted to a subset of tools; list every hook event; all slash commands; every environment variable that changes the model. DEFAULTS (one server process; each query new, so both passes scored fresh): per search $0.0022 min, $0.0062 median, $0.0132 max; pass 2 is 75 percent of the cost; pass 1 is always 13 requests, about 37,000 input tokens, about $0.0016; latency median 1.9 s, max 4.2 s. maxPages 20 and maxResults 20, COLD (fresh server per call, every call made 13 pass-1 requests): $0.0023 min, $0.0076 median, $0.0132 max; pass 2 is 76 percent; median 181,000 input tokens; call latency median 2.9 s, max 4.5 s. 0 errors, 0 moved pages, 0 estimated costs. Docs wording: a search costs about a cent or less (measured 2026-10-27: median $0.006 to $0.008, maximum $0.013) and takes about 2 to 5 seconds. Raw reports (gitignored): reports/cc-docs/20261027_152913+0100-inc10-cost-measure.md and reports/cc-docs/20261027_152954+0100-inc10-cold-20x20-cost-measure.md; scripts scripts_dev/inc10-cost-measure.mjs and scripts_dev/inc10-cold-20x20-measure.mjs. QUALITY FINDING, not fixed in increment 10: all slash commands returned 0 sections and every environment variable that changes the model returned 1, at both settings; to be filed as a follow-up card. NEXT ACTION = increment 10 slices 10b (skill), 10c (definitions.ts and READMEs), 10d (build, checks, completion review naming G1 and G2); plan copy docs_dev/trdd-wxjtxcay-inc10-plan.md.
 
@@ -90,16 +92,16 @@ Wiring/docs: register definitions, schemas, handlers, server index, source-speci
 
 ## Acceptance criteria
 
-- [ ] Both tools appear in real MCP tools/list with validated defaults and dispatch correctly; standalone bundle is fresh.
-- [ ] Every call uses a fresh cache-busted live index; each canonical URL is fetched once per call and no stale fallback exists.
-- [ ] Only retained English Markdown pages are candidates; What's New is excluded, Resources remains searchable, structural drift fails loudly, and counts stay diagnostic.
-- [ ] Pass 1 scores all in-cap candidates and fetches only selected pages; any selected-page failure fails the search (except a page that redirects off code.claude.com, reported as moved per User decisions item 4).
-- [ ] H2/H3 parsing handles intros, empty/nonempty parents, H4 retention, fences, indentation, raw HTML, anchors, duplicate headings, and inert MDX.
-- [ ] Safe bounded windows cover every unit through its tail; selecting any window returns one complete unit.
-- [ ] Parent/child assembly follows the recorded semantics; contextual leads consume no maxResults slot, irrelevant siblings are absent, and ordering/counts are deterministic.
-- [ ] Direct read requires current membership and exact stable sectionId, including duplicates; citation fallback is valid.
-- [ ] Cap overflow, URL/redirect/MIME/size, cancellation/deadline, Jev config/provider, weak-match, and response overflow paths are explicit/actionable.
-- [ ] Existing Apple behavior and golden outputs remain unchanged; skill/public docs accurately cover freshness, Jev flow, exclusions, citations, and recovery.
+- [x] Both tools appear in real MCP tools/list with validated defaults and dispatch correctly; standalone bundle is fresh.
+- [x] Every call uses a fresh cache-busted live index; each canonical URL is fetched once per call and no stale fallback exists.
+- [x] Only retained English Markdown pages are candidates; What's New is excluded, Resources remains searchable, structural drift fails loudly, and counts stay diagnostic.
+- [x] Pass 1 scores all in-cap candidates and fetches only selected pages; any selected-page failure fails the search (except a page that redirects off code.claude.com, reported as moved per User decisions item 4).
+- [x] H2/H3 parsing handles intros, empty/nonempty parents, H4 retention, fences, indentation, raw HTML, anchors, duplicate headings, and inert MDX.
+- [x] Safe bounded windows cover every unit through its tail; selecting any window returns one complete unit.
+- [x] Parent/child assembly follows the recorded semantics; contextual leads consume no maxResults slot, irrelevant siblings are absent, and ordering/counts are deterministic.
+- [x] Direct read requires current membership and exact stable sectionId, including duplicates; citation fallback is valid.
+- [x] Cap overflow, URL/redirect/MIME/size, cancellation/deadline, Jev config/provider, weak-match, and response overflow paths are explicit/actionable.
+- [x] Existing Apple behavior and golden outputs remain unchanged; skill/public docs accurately cover freshness, Jev flow, exclusions, citations, and recovery.
 
 ## Test plan
 
@@ -114,3 +116,4 @@ Localized indexes; pages absent from the live index; body-link crawling; What's 
 ## Risks and controls
 
 Bound latency/cost with page/result limits, bounded concurrency, one deadline, row/payload caps, complete-row score caching, and separate usage. Validate mutable upstream structure rather than counts. Cover section tails with safe windows. Use stable IDs and only verified/fallback citations. Fail selected-page and Jev work all-or-nothing. Keep source inert and isolate Apple behavior with golden tests.
+2026-10-27: cost measured, under 1.5 cents per search (median 0.6 to 0.8 cents), call 1.5 to 4.5 s, one run of 9 queries; see STATE COST-MEASURED.
