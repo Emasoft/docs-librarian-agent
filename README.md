@@ -238,6 +238,7 @@ Ask Claude in plain language; it chooses the right tool. Examples:
 | `list_wwdc_years` | List all available WWDC years | Conference years with video counts and statistics |
 | `search_claude_code_docs` | Search the Claude Code documentation | Live index of code.claude.com/docs, returns sections with sectionIds, requires Jev |
 | `get_claude_code_doc_content` | Read a Claude Code docs page or section | Page URL or one section by its sectionId |
+| `get_claude_code_changelog` | Read specific Claude Code versions from the changelog | Exactly one of `latest`, `version` (X.Y.Z) or `fromVersion`/`toVersion`; returns only those version blocks, no Jev |
 
 ## Technical Architecture
 
@@ -342,7 +343,7 @@ The selection design is ported from [jgrep](https://github.com/kyu1204/jgrep) (M
 
 ### Claude Code docs search (requires Jev)
 
-`search_claude_code_docs` searches the live Claude Code docs index https://code.claude.com/docs/llms.txt (re-read on every call, pages fetched live) and returns sections with sectionIds. `get_claude_code_doc_content` reads a page URL (https://code.claude.com/docs/en/....md) or one section by its sectionId.
+`search_claude_code_docs` searches the live Claude Code docs index https://code.claude.com/docs/llms.txt (re-read on every call, pages fetched live) and returns sections with sectionIds. `get_claude_code_doc_content` reads a page URL (https://code.claude.com/docs/en/....md) or one section by its sectionId. `get_claude_code_changelog` reads the live changelog and returns only the requested version blocks (`latest` N, one `version`, or a `fromVersion`/`toVersion` range); reading the changelog page with `get_claude_code_doc_content` (whole page or any sectionId) is refused.
 
 - `maxResults` counts sections, `maxPages` counts pages. Both are whole numbers from 1 to 20, default 5; a larger value is an error. The query is limited to 2,000 characters after JSON encoding.
 - The search requires Jev, which is on by default when `OPENROUTER_API_KEY` or `TYPESAFE_API_KEY` (or `APPLE_DOCS_MCP_JEV_PROVIDER` and its key) is set (see the Jev section above). With `APPLE_DOCS_MCP_JEV_RERANK=0` or no key, the search fails at once, before any request. There is no fallback without Jev.

@@ -5,14 +5,14 @@ description: Looks up the official Claude Code documentation (https://code.claud
 
 # Claude Code documentation search
 
-Verify Claude Code behaviour with the two `apple-docs` MCP tools rather than from memory, and cite the page URL plus breadcrumb (page title and heading path) of every section you rely on. In Claude Code the tools are named `mcp__plugin_emasoft-apple-documentation-plugin_apple-docs__<tool>`.
+Verify Claude Code behaviour with the three `apple-docs` MCP tools rather than from memory, and cite the page URL plus breadcrumb (page title and heading path) of every section you rely on. In Claude Code the tools are named `mcp__plugin_emasoft-apple-documentation-plugin_apple-docs__<tool>`.
 
 The docs are always read live: every search re-reads https://code.claude.com/docs/llms.txt and fetches every selected page live. Never describe the index as cached, static or obtained once, and never answer from a remembered copy of it; search again instead. Only the Jev relevance scores are reused: an identical search in the same server session is answered from cached scores, so read the results you have rather than repeating a search.
 
 ## Decision flow
 
 1. Question about a Claude Code feature, setting, hook, plugin, skill, subagent, MCP, CLI flag or environment variable: `search_claude_code_docs` with a specific term.
-2. Read the best result: call `get_claude_code_doc_content` with the page URL and, to read one section, its `sectionId`. Without `sectionId` it returns the whole page.
+2. Read the best result: call `get_claude_code_doc_content` with the page URL and, to read one section, its `sectionId`. Without `sectionId` it returns the whole page, except for the changelog, which it refuses with or without `sectionId` (see Changelog).
 3. Empty result: search again with a more specific identifier or the page name (see Writing queries).
 4. A page listed as moved: see Failure behaviour.
 5. A Jev error: see Error recovery.
@@ -23,16 +23,21 @@ The docs are always read live: every search re-reads https://code.claude.com/doc
 |---|---|---|
 | Find sections of the Claude Code docs | `search_claude_code_docs` | `query`, `maxPages` (default 5), `maxResults` (default 5) |
 | Read a page or one section | `get_claude_code_doc_content` | `url` (required), `sectionId` |
+| Read specific Claude Code versions from the changelog | `get_claude_code_changelog` | exactly one of `latest` (1 to 20), `version` (X.Y.Z), or `fromVersion` / `toVersion` (inclusive X.Y.Z range) |
 
 - `maxResults` counts SECTIONS (units) returned; `maxPages` counts PAGES fetched and searched. Both take whole numbers from 1 to 20. Any other value is an error, not silently cut.
 - The query is limited to 2,000 characters counted after JSON encoding (a quote, backslash, newline or tab counts twice, other control characters six times). A longer query is rejected before any request is made.
 - Results are sections with sectionIds. Copy a sectionId verbatim from a result; never construct one. A context lead (the parent section intro) may precede a subsection and does not count toward `maxResults`. Sections that do not fit the 50,000-character response limit are listed with a ready `get_claude_code_doc_content` instruction instead of being truncated.
-- `get_claude_code_doc_content` needs a URL that starts with `https://code.claude.com/docs/en/` and ends in `.md`, as returned by the search. The bare page slug as `sectionId` (for example `hooks` or `agent-sdk/typescript`) reads the page intro, the text before the first section.
-- The changelog is never searched by section. When it matches, the response carries a pointer line saying how to read it.
+- `get_claude_code_doc_content` needs a URL that starts with `https://code.claude.com/docs/en/` and ends in `.md`, as returned by the search. The bare page slug as `sectionId` (for example `hooks` or `agent-sdk/typescript`) reads the page intro, the text before the first section, except on the changelog, which this tool refuses.
+- The changelog is never searched by section. When it matches, the response carries a pointer line naming `get_claude_code_changelog`.
 
 ## Requirements: Jev is mandatory
 
-`search_claude_code_docs` REQUIRES Jev, which is on by default when a key is found: `OPENROUTER_API_KEY` is used if set, else `TYPESAFE_API_KEY`; or set `APPLE_DOCS_MCP_JEV_PROVIDER` to `typesafe`, `openrouter` or `gateway` plus that provider's key (`TYPESAFE_API_KEY`, `OPENROUTER_API_KEY` or `JEV_GATEWAY_API_KEY`; `gateway` is used only when set explicitly and also needs `JEV_GATEWAY_URL`). `APPLE_DOCS_MCP_JEV_RERANK=0` turns Jev off whatever keys exist; with no key found, Jev is off too. When Jev is off, the search fails at once, before any request. There is NO unranked fallback: when a Jev call fails, the whole search fails. Any key in the environment means each search spends Jev credit (see Cost and latency). `get_claude_code_doc_content` does not use Jev.
+`search_claude_code_docs` REQUIRES Jev, which is on by default when a key is found: `OPENROUTER_API_KEY` is used if set, else `TYPESAFE_API_KEY`; or set `APPLE_DOCS_MCP_JEV_PROVIDER` to `typesafe`, `openrouter` or `gateway` plus that provider's key (`TYPESAFE_API_KEY`, `OPENROUTER_API_KEY` or `JEV_GATEWAY_API_KEY`; `gateway` is used only when set explicitly and also needs `JEV_GATEWAY_URL`). `APPLE_DOCS_MCP_JEV_RERANK=0` turns Jev off whatever keys exist; with no key found, Jev is off too. When Jev is off, the search fails at once, before any request. There is NO unranked fallback: when a Jev call fails, the whole search fails. Any key in the environment means each search spends Jev credit (see Cost and latency). `get_claude_code_doc_content` and `get_claude_code_changelog` do not use Jev.
+
+## Changelog
+
+The changelog page is about 1.1 MB, so `get_claude_code_changelog` returns only the version blocks you ask for, verbatim and newest first. It is a deterministic read of the live page: no Jev, no cost, nothing cached. Use exactly one mode: `latest` N (the newest N versions), `version` (one exact X.Y.Z), or `fromVersion` / `toVersion` (an inclusive range; either bound may be left out). Partial versions such as "2.1" are not supported. Versions that do not fit the 50,000-character response limit are named in a closing line with a ready `get_claude_code_changelog` call for the rest. Any `get_claude_code_doc_content` read of the changelog URL, with or without `sectionId`, is refused with a pointer to this tool. Like every docs tool it re-reads the live index first, so it fails when the index cannot be fetched (retry later).
 
 ## Writing queries
 

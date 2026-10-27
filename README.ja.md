@@ -224,6 +224,7 @@ Claude Code はプラグインの MCP サーバーのツールに名前空間を
 | `list_wwdc_years` | 利用可能なすべての WWDC 年度をリスト | ビデオ数と統計付きの年度情報 |
 | `search_claude_code_docs` | Claude Code ドキュメントを検索 | code.claude.com/docs のライブインデックス、sectionId 付きでセクションを返す、Jev が必要 |
 | `get_claude_code_doc_content` | Claude Code ドキュメントのページまたはセクションを取得 | ページ URL、または sectionId で 1 セクション |
+| `get_claude_code_changelog` | Claude Code の変更履歴から指定したバージョンだけを取得 | `latest`、`version` (X.Y.Z)、`fromVersion`/`toVersion` のいずれか 1 つ、該当バージョンのブロックのみ返す、Jev 不要 |
 
 ## 技術アーキテクチャ
 
@@ -328,7 +329,7 @@ export APPLE_DOCS_MCP_WWDC_DATA_DIR=/path/to/wwdc-data
 
 ### Claude Code ドキュメント検索 (Jev が必要)
 
-`search_claude_code_docs` は Claude Code ドキュメントのライブインデックス https://code.claude.com/docs/llms.txt (呼び出しのたびに再取得し、ページもライブで取得) を検索し、sectionId 付きでセクションを返します。`get_claude_code_doc_content` はページ URL (https://code.claude.com/docs/en/....md) または sectionId で指定した 1 セクションを読み取ります。
+`search_claude_code_docs` は Claude Code ドキュメントのライブインデックス https://code.claude.com/docs/llms.txt (呼び出しのたびに再取得し、ページもライブで取得) を検索し、sectionId 付きでセクションを返します。`get_claude_code_doc_content` はページ URL (https://code.claude.com/docs/en/....md) または sectionId で指定した 1 セクションを読み取ります。 `get_claude_code_changelog` はライブの変更履歴を読み取り、指定したバージョンのブロックだけ (`latest` N、`version` 1 つ、または `fromVersion`/`toVersion` の範囲) を返します。`get_claude_code_doc_content` で変更履歴ページを読むこと (ページ全体も sectionId 指定も) は拒否されます。
 
 - `maxResults` はセクション数、`maxPages` はページ数を数えます。どちらも 1 から 20 の整数で、デフォルトは 5 です。これを超える値はエラーになります。クエリは JSON エンコード後 2,000 文字までです。
 - この検索には Jev が必要です。`OPENROUTER_API_KEY` または `TYPESAFE_API_KEY` (または `APPLE_DOCS_MCP_JEV_PROVIDER` とそのキー) が設定されていれば Jev はデフォルトで有効です (上の Jev セクション参照)。`APPLE_DOCS_MCP_JEV_RERANK=0` を設定した場合、またはキーがない場合、検索はリクエストの前に直ちに失敗します。Jev なしのフォールバックはありません。
