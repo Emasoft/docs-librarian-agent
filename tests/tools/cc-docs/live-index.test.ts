@@ -172,6 +172,34 @@ describe('TRDD-WXJTXCAY increment 1 — live-index fetch safety', () => {
       expect(page.text).toContain('Content');
     });
 
+    it('fails fast with NETWORK_ERROR after 5 same-host redirects instead of returning an empty page', async () => {
+      fetchMock.mockImplementation(() => {
+        const response = makeResponse({ status: 302 });
+        response.headers.set('Location', 'https://code.claude.com/docs/en/loop.md');
+        return Promise.resolve(response);
+      });
+      const error = await fetchClaudeCodeDocPage('https://code.claude.com/docs/en/loop.md', { fetchImpl: fetchMock as unknown as typeof fetch }).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(AppError);
+      expect((error as AppError).type).toBe(ErrorType.NETWORK_ERROR);
+      expect((error as AppError).message).toContain('redirect loop');
+      expect(fetchMock).toHaveBeenCalledTimes(5);
+    });
+
+    it('resolves when the 5th request settles after 4 same-host redirects', async () => {
+      let calls = 0;
+      fetchMock.mockImplementation(() => {
+        calls += 1;
+        if (calls <= 4) {
+          const response = makeResponse({ status: 302 });
+          response.headers.set('Location', `https://code.claude.com/docs/en/hop${calls}.md`);
+          return Promise.resolve(response);
+        }
+        return Promise.resolve(makeResponse({ url: 'https://code.claude.com/docs/en/hop4.md', body: '# Settled\n\nFinal body' }));
+      });
+      const page = await fetchClaudeCodeDocPage('https://code.claude.com/docs/en/start.md', { fetchImpl: fetchMock as unknown as typeof fetch });
+      expect(page.text).toContain('Final body');
+      expect(fetchMock).toHaveBeenCalledTimes(5);
+    });
     it('rejects a redirect that escapes the allowlist', async () => {
       fetchMock
         .mockResolvedValueOnce(makeResponse({

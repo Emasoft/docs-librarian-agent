@@ -528,7 +528,17 @@ export async function fetchClaudeCodeDocPage(
       text = bodyText;
       break;
     }
-    return { url: canonical, text: text ?? '' };
+    // WHY: fail fast. Falling out of the loop with no body means every hop was a
+    // same-host redirect; returning '' would hand an empty page to scoring or
+    // to the caller as if it were content (later a misleading PARSE_ERROR).
+    if (text === undefined) {
+      throw new AppError({
+        type: ErrorType.NETWORK_ERROR,
+        message: `Claude Code docs page ${canonical} redirected 5 times on the docs host without settling (last target ${currentUrl}); a redirect loop, not retried.`,
+        suggestions: ['Retry later; the docs host is redirecting in a loop.', 'Check the URL with the cc-docs index for the page current location.'],
+      });
+    }
+    return { url: canonical, text };
   })();
   options.inflight?.set(canonical, promise);
   try {

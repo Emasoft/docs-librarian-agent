@@ -39001,7 +39001,14 @@ async function fetchClaudeCodeDocPage(rawUrl, options = {}) {
       text3 = bodyText;
       break;
     }
-    return { url: canonical, text: text3 ?? "" };
+    if (text3 === void 0) {
+      throw new AppError({
+        type: "NETWORK_ERROR" /* NETWORK_ERROR */,
+        message: `Claude Code docs page ${canonical} redirected 5 times on the docs host without settling (last target ${currentUrl}); a redirect loop, not retried.`,
+        suggestions: ["Retry later; the docs host is redirecting in a loop.", "Check the URL with the cc-docs index for the page current location."]
+      });
+    }
+    return { url: canonical, text: text3 };
   })();
   options.inflight?.set(canonical, promise2);
   try {
