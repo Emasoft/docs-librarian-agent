@@ -1,5 +1,5 @@
 import https from 'node:https';
-import { selectWithJev, pickTop, isJevEnabled, formatJevUsage, type JevRow } from '../../src/utils/jev-select';
+import { selectWithJev, pickTop, resolveJevBackend, resolveSelect, formatJevUsage, jevStartupLine, type JevRow } from '../../src/utils/jev-select';
 import { jevScoreCache } from '../../src/utils/cache';
 import { AppError } from '../../src/types/error';
 import fixture from '../fixtures/jev-apple-navigationstack.json';
@@ -226,8 +226,10 @@ describe('selectWithJev failures', () => {
 describe('selectWithJev configuration', () => {
   const fetchImpl = fakeFetch(answerWith(() => 0.9));
 
-  it('names the provider variable when none is chosen', async () => {
-    await expect(selectWithJev('q', rows(1), { env: { OPENROUTER_API_KEY: 'k' }, fetchImpl })).rejects.toThrow(/APPLE_DOCS_MCP_JEV_PROVIDER/);
+  it('names the provider and both key variables when RERANK=1 finds nothing to use', async () => {
+    const err = selectWithJev('q', rows(1), { env: { APPLE_DOCS_MCP_JEV_RERANK: '1' }, fetchImpl });
+    await expect(err).rejects.toThrow(/APPLE_DOCS_MCP_JEV_PROVIDER.*OPENROUTER_API_KEY.*TYPESAFE_API_KEY/);
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 
   it('names the key variable when the chosen provider has no key', async () => {
@@ -239,14 +241,97 @@ describe('selectWithJev configuration', () => {
     await expect(selectWithJev('q', rows(1), { env, fetchImpl })).rejects.toThrow(/JEV_GATEWAY_URL/);
   });
 
-  it('never auto-picks a provider from a key that happens to be set', async () => {
-    await expect(selectWithJev('q', rows(1), { env: { TYPESAFE_API_KEY: 'k', OPENROUTER_API_KEY: 'k' }, fetchImpl })).rejects.toThrow(/APPLE_DOCS_MCP_JEV_PROVIDER/);
+  it('selectWithJev with Jev off throws and sends no request', async () => {
+    await expect(selectWithJev('q', rows(1), { env: {}, fetchImpl })).rejects.toThrow(/Jev is off/);
+    await expect(selectWithJev('q', rows(1), { env: { ...OPENROUTER_ENV, APPLE_DOCS_MCP_JEV_RERANK: '0' }, fetchImpl })).rejects.toThrow(/Jev is off/);
     expect(fetchImpl).not.toHaveBeenCalled();
   });
+});
 
-  it('is enabled only by APPLE_DOCS_MCP_JEV_RERANK=1', () => {
-    expect(isJevEnabled({ OPENROUTER_API_KEY: 'k' })).toBe(false);
-    expect(isJevEnabled({ APPLE_DOCS_MCP_JEV_RERANK: '1' })).toBe(true);
+describe('resolveJevBackend (one resolver, user decision 2026-10-27: on by default when a key is found)', () => {
+  it('RERANK=0 is off whatever keys exist, explicit provider included', () => {
+    expect(resolveJevBackend({ APPLE_DOCS_MCP_JEV_RERANK: '0', OPENROUTER_API_KEY: 'k', TYPESAFE_API_KEY: 'k' })).toBeUndefined();
+    expect(resolveJevBackend({ APPLE_DOCS_MCP_JEV_RERANK: ' 0 ', APPLE_DOCS_MCP_JEV_PROVIDER: 'typesafe', TYPESAFE_API_KEY: 'k' })).toBeUndefined();
+  });
+
+  it('an explicit provider wins over auto-detection and uses its own key', () => {
+    const b = resolveJevBackend({ APPLE_DOCS_MCP_JEV_PROVIDER: 'typesafe', TYPESAFE_API_KEY: 'tk', OPENROUTER_API_KEY: 'ok' });
+    expect(b?.name).toBe('typesafe');
+    expect(b?.apiKey).toBe('tk');
+  });
+
+  it('an explicit provider without its key is an error naming the key variable, even when another key exists', () => {
+    expect(() => resolveJevBackend({ APPLE_DOCS_MCP_JEV_PROVIDER: 'typesafe', OPENROUTER_API_KEY: 'ok' })).toThrow(/TYPESAFE_API_KEY/);
+    expect(() => resolveJevBackend({ APPLE_DOCS_MCP_JEV_PROVIDER: 'openrouter', OPENROUTER_API_KEY: '  ' })).toThrow(/OPENROUTER_API_KEY/);
+  });
+
+  it('an unknown explicit provider is an error listing the choices', () => {
+    expect(() => resolveJevBackend({ APPLE_DOCS_MCP_JEV_PROVIDER: 'nope', OPENROUTER_API_KEY: 'k' })).toThrow(/typesafe\|openrouter\|gateway.*"nope"/);
+  });
+
+  it('gateway is only ever explicit: its key alone does not enable Jev', () => {
+    expect(resolveJevBackend({ JEV_GATEWAY_API_KEY: 'k', JEV_GATEWAY_URL: 'https://gw.example/systemone' })).toBeUndefined();
+    expect(resolveJevBackend({ APPLE_DOCS_MCP_JEV_PROVIDER: 'gateway', JEV_GATEWAY_API_KEY: 'k', JEV_GATEWAY_URL: 'https://gw.example/systemone' })?.url).toBe('https://gw.example/systemone');
+  });
+
+  it('with no provider set it auto-detects openrouter first, then typesafe, by trimmed non-empty key', () => {
+    expect(resolveJevBackend({ OPENROUTER_API_KEY: 'o', TYPESAFE_API_KEY: 't' })?.name).toBe('openrouter');
+    expect(resolveJevBackend({ TYPESAFE_API_KEY: 't' })?.name).toBe('typesafe');
+    expect(resolveJevBackend({ OPENROUTER_API_KEY: '   ', TYPESAFE_API_KEY: 't' })?.name).toBe('typesafe');
+  });
+
+  it('RERANK=1 with nothing resolvable is an error naming the provider and both keys', () => {
+    expect(() => resolveJevBackend({ APPLE_DOCS_MCP_JEV_RERANK: '1' })).toThrow(/APPLE_DOCS_MCP_JEV_PROVIDER.*OPENROUTER_API_KEY.*TYPESAFE_API_KEY/);
+    expect(resolveJevBackend({ APPLE_DOCS_MCP_JEV_RERANK: '1', OPENROUTER_API_KEY: 'k' })?.name).toBe('openrouter');
+  });
+
+  it('RERANK set to anything but 0 or 1 is an error', () => {
+    expect(() => resolveJevBackend({ APPLE_DOCS_MCP_JEV_RERANK: 'true', OPENROUTER_API_KEY: 'k' })).toThrow(/must be 0 or 1.*"true"/);
+  });
+
+  it('nothing resolvable and RERANK unset is off, not an error', () => {
+    expect(resolveJevBackend({})).toBeUndefined();
+    expect(resolveJevBackend({ APPLE_DOCS_MCP_JEV_RERANK: '' })).toBeUndefined();
+  });
+
+  it('an empty RERANK string is treated as unset: a key alone still turns Jev on', () => {
+    expect(resolveJevBackend({ APPLE_DOCS_MCP_JEV_RERANK: '', OPENROUTER_API_KEY: 'k' })?.name).toBe('openrouter');
+  });
+});
+
+describe('resolveSelect', () => {
+  it('follows the resolver when select is omitted', () => {
+    expect(resolveSelect(undefined, { OPENROUTER_API_KEY: 'k' })).toBe(true);
+    expect(resolveSelect(undefined, {})).toBe(false);
+    expect(resolveSelect(undefined, { OPENROUTER_API_KEY: 'k', APPLE_DOCS_MCP_JEV_RERANK: '0' })).toBe(false);
+  });
+
+  it('explicit false stays false even with a key; explicit true while off is an error naming the new rule', () => {
+    expect(resolveSelect(false, { OPENROUTER_API_KEY: 'k' })).toBe(false);
+    expect(() => resolveSelect(true, {})).toThrow(/APPLE_DOCS_MCP_JEV_RERANK=0.*OPENROUTER_API_KEY.*TYPESAFE_API_KEY/);
+    expect(resolveSelect(true, { TYPESAFE_API_KEY: 'k' })).toBe(true);
+  });
+
+  it('explicit false never reaches the resolver: a misconfigured environment does not make it throw', () => {
+    expect(resolveSelect(false, { APPLE_DOCS_MCP_JEV_RERANK: 'true' })).toBe(false);
+    expect(resolveSelect(false, { APPLE_DOCS_MCP_JEV_PROVIDER: 'openrouter' })).toBe(false);
+    expect(() => resolveSelect(undefined, { APPLE_DOCS_MCP_JEV_PROVIDER: 'openrouter' })).toThrow(/OPENROUTER_API_KEY/);
+  });
+
+  it('the startup line names the provider and where it came from, never a key value', () => {
+    const detected = jevStartupLine({ OPENROUTER_API_KEY: 'secret-or-key' });
+    expect(detected).toBe('Jev selection on: provider openrouter (detected from OPENROUTER_API_KEY); searches spend Jev credit; set APPLE_DOCS_MCP_JEV_RERANK=0 to turn it off.');
+    expect(jevStartupLine({ TYPESAFE_API_KEY: 'secret-ts-key' })).toContain('provider typesafe (detected from TYPESAFE_API_KEY)');
+    const explicit = jevStartupLine({ APPLE_DOCS_MCP_JEV_PROVIDER: 'typesafe', TYPESAFE_API_KEY: 'secret-ts-key' });
+    expect(explicit).toContain('provider typesafe (set by APPLE_DOCS_MCP_JEV_PROVIDER)');
+    expect(explicit).not.toContain('secret');
+    expect(detected).not.toContain('secret');
+  });
+
+  it('the startup line is absent when Jev is off and throws the resolver error when misconfigured', () => {
+    expect(jevStartupLine({})).toBeUndefined();
+    expect(jevStartupLine({ OPENROUTER_API_KEY: 'k', APPLE_DOCS_MCP_JEV_RERANK: '0' })).toBeUndefined();
+    expect(() => jevStartupLine({ APPLE_DOCS_MCP_JEV_RERANK: 'true' })).toThrow(/must be 0 or 1/);
   });
 });
 
@@ -299,7 +384,9 @@ const httpsFetch = ((url: string, init: RequestInit) =>
   })) as unknown as typeof fetch;
 
 (process.env.APPLE_DOCS_MCP_JEV_LIVE === '1' ? it : it.skip)('live smoke: the real provider ranks NavigationStack first', async () => {
-  const env = { ...process.env, APPLE_DOCS_MCP_JEV_PROVIDER: process.env.APPLE_DOCS_MCP_JEV_PROVIDER ?? 'openrouter' };
+  // tests/setup.ts scrubs the Jev variables from process.env for every test; the by-hand run reads the frozen snapshot of the original values.
+  const live = globalThis.__JEV_LIVE_ENV__;
+  const env: NodeJS.ProcessEnv = { ...live, APPLE_DOCS_MCP_JEV_PROVIDER: live.APPLE_DOCS_MCP_JEV_PROVIDER ?? 'openrouter' };
   const res = await selectWithJev(fixture.query, fixture.rows, { env, fetchImpl: httpsFetch });
   expect(fixture.rows[res.selected[0].index].title).toBe('NavigationStack');
   expect(res.inputTokens).toBeGreaterThan(0);

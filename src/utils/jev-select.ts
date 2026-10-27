@@ -57,7 +57,7 @@ export interface JevOptions {
 }
 
 type ProviderName = keyof typeof JEV_CONFIG.PROVIDERS;
-interface Backend { name: ProviderName; url: string; model: string; apiKey: string }
+interface Backend { name: ProviderName; url: string; model: string; apiKey: string; /** Why this provider was chosen, for the startup line; never holds a key value. */ from: string }
 interface BatchOutcome { scores: number[]; inputTokens: number; costUsd: number; costEstimated: boolean }
 
 // One constant, measured on real rows (see TRDD-UM1PQWDB). postBatch adds jgrep's per-row
@@ -77,20 +77,21 @@ export const matchStatement = (query: string, source: JevSource = 'docs'): strin
 const RETRYABLE = new Set([408, 429, 500, 502, 503, 504, 529]);
 const NO_ESCAPE = 'Retry with select: false to get the unfiltered results.';
 
-export function isJevEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env[JEV_CONFIG.ENABLE_ENV] === '1';
-}
-
 /**
- * Resolves a tool's `select` argument: explicit true while Jev is not enabled is an error
- * (never a silent unranked result); undefined follows the env switch.
+ * Resolves a tool's `select` argument: explicit true while Jev is off is an error
+ * (never a silent unranked result); undefined follows the resolver (on when a backend is found).
  */
 export function resolveSelect(select: boolean | undefined, env: NodeJS.ProcessEnv = process.env): boolean {
-  const enabled = isJevEnabled(env);
+  // WHY first: select:false is the escape hatch every error message points to, so it must work on a misconfigured
+  // environment (e.g. RERANK=true) and must never reach the resolver or Jev.
+  if (select === false) {
+    return false;
+  }
+  const enabled = resolveJevBackend(env) !== undefined;
   if (select === true && !enabled) {
     throw jevError(
       ErrorType.INVALID_INPUT,
-      `select: true requires ${JEV_CONFIG.ENABLE_ENV}=1 and ${JEV_CONFIG.PROVIDER_ENV} to be set.`,
+      `select: true needs Jev, which is off: ${JEV_OFF_REASON}.`,
       ['Omit select, or set select: false.'],
     );
   }
@@ -101,17 +102,63 @@ function jevError(type: ErrorType, message: string, suggestions: string[] = [NO_
   return new AppError({ type, message: `Jev selection failed: ${message}`, suggestions });
 }
 
-function resolveBackend(env: NodeJS.ProcessEnv): Backend {
-  const name = env[JEV_CONFIG.PROVIDER_ENV]?.trim();
-  if (!name || !(name in JEV_CONFIG.PROVIDERS)) {
-    const choices = Object.keys(JEV_CONFIG.PROVIDERS).join('|');
-    throw jevError(
-      ErrorType.INVALID_INPUT,
-      `${JEV_CONFIG.ENABLE_ENV}=1 requires ${JEV_CONFIG.PROVIDER_ENV} to be one of ${choices} ` +
-        `(got ${name ? `"${name}"` : 'nothing'}).`,
-    );
+// Why the resolver says "off": shared by every error that reports it, so each message stays true for the paths that raise it.
+export const JEV_OFF_REASON =
+  `${JEV_CONFIG.ENABLE_ENV}=0 turns it off, or no provider key was found ` +
+  `(set ${JEV_CONFIG.PROVIDER_ENV} and its key, or ${JEV_CONFIG.PROVIDERS.openrouter.keyEnv} or ${JEV_CONFIG.PROVIDERS.typesafe.keyEnv})`;
+
+
+/**
+ * One-line startup notice (key values are never printed), or undefined when Jev is off.
+ * Built from the resolver so the notice cannot disagree with what a search will actually do; throws what the resolver throws.
+ */
+export function jevStartupLine(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const backend = resolveJevBackend(env);
+  return backend === undefined
+    ? undefined
+    : `Jev selection on: provider ${backend.name} (${backend.from}); searches spend Jev credit; set ${JEV_CONFIG.ENABLE_ENV}=0 to turn it off.`;
+}
+
+/**
+ * THE one Jev resolver, used by every caller (resolveSelect, selectWithJev, Claude Code docs search).
+ * Returns the backend to use, or undefined when Jev is off; throws on a misconfiguration.
+ * WHY: user decision 2026-10-27: Jev is on by default when a key is found; APPLE_DOCS_MCP_JEV_RERANK=0 is the off switch.
+ * Order: RERANK (0 = off, 1 = require a backend, other = error) -> explicit PROVIDER (gateway is only ever explicit)
+ * -> auto-detect openrouter, then typesafe, by their key.
+ */
+export function resolveJevBackend(env: NodeJS.ProcessEnv = process.env): Backend | undefined {
+  const rerank = env[JEV_CONFIG.ENABLE_ENV]?.trim() || undefined;
+  if (rerank !== undefined && rerank !== '0' && rerank !== '1') {
+    throw jevError(ErrorType.INVALID_INPUT, `${JEV_CONFIG.ENABLE_ENV} must be 0 or 1 (got "${rerank}").`);
   }
-  const provider = JEV_CONFIG.PROVIDERS[name as ProviderName];
+  if (rerank === '0') {
+    return undefined;
+  }
+  const explicit = env[JEV_CONFIG.PROVIDER_ENV]?.trim();
+  let name: ProviderName | undefined;
+  let from: string;
+  if (explicit) {
+    if (!(explicit in JEV_CONFIG.PROVIDERS)) {
+      const choices = Object.keys(JEV_CONFIG.PROVIDERS).join('|');
+      throw jevError(ErrorType.INVALID_INPUT, `${JEV_CONFIG.PROVIDER_ENV} must be one of ${choices} (got "${explicit}").`);
+    }
+    name = explicit as ProviderName;
+    from = `set by ${JEV_CONFIG.PROVIDER_ENV}`;
+  } else {
+    name = (['openrouter', 'typesafe'] as const).find(n => env[JEV_CONFIG.PROVIDERS[n].keyEnv]?.trim());
+    from = name === undefined ? '' : `detected from ${JEV_CONFIG.PROVIDERS[name].keyEnv}`;
+  }
+  if (name === undefined) {
+    if (rerank === '1') {
+      throw jevError(
+        ErrorType.INVALID_INPUT,
+        `${JEV_CONFIG.ENABLE_ENV}=1 needs a provider: set ${JEV_CONFIG.PROVIDER_ENV} and its key, ` +
+          `or ${JEV_CONFIG.PROVIDERS.openrouter.keyEnv} or ${JEV_CONFIG.PROVIDERS.typesafe.keyEnv}.`,
+      );
+    }
+    return undefined;
+  }
+  const provider = JEV_CONFIG.PROVIDERS[name];
   const apiKey = env[provider.keyEnv]?.trim();
   if (!apiKey) {
     throw jevError(ErrorType.INVALID_INPUT, `provider "${name}" needs ${provider.keyEnv} to be set.`);
@@ -126,7 +173,7 @@ function resolveBackend(env: NodeJS.ProcessEnv): Backend {
       );
     }
   }
-  return { name: name as ProviderName, url, model: provider.model, apiKey };
+  return { name, url, model: provider.model, apiKey, from };
 }
 
 const cacheKey = (model: string, statement: string, row: JevRow): string =>
@@ -293,7 +340,10 @@ export function pinDirectTop(jev: JevResult, maxResults?: number): JevSelection[
 
 export async function selectWithJev(query: string, candidates: JevRow[], opts: JevOptions = {}): Promise<JevResult> {
   const maxResults = Math.min(Math.max(opts.maxResults ?? JEV_CONFIG.DEFAULT_MAX_RESULTS, 1), JEV_CONFIG.MAX_RESULTS);
-  const backend = resolveBackend(opts.env ?? process.env);
+  const backend = resolveJevBackend(opts.env ?? process.env);
+  if (backend === undefined) {
+    throw jevError(ErrorType.INVALID_INPUT, `Jev is off: ${JEV_OFF_REASON}.`, ['Set select: false to skip Jev.']);
+  }
   const fetchImpl = opts.fetchImpl ?? globalThis.fetch; // resolved per call: tests replace global.fetch
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms)));
   const statement = matchStatement(query, opts.source);

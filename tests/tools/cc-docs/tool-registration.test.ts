@@ -165,6 +165,7 @@ describe('cc-docs tool definitions (TRDD-WXJTXCAY increment 2)', () => {
   it('def-maxresults-says-units: maxResults describes sections/units, not the old "results returned"', () => {
     const text = searchProps().maxResults.description;
     expect(text).toMatch(/section|unit/i);
+    expect(text).toContain('SECTIONS');
     expect(text).not.toContain('Maximum number of results returned');
     expect(text).toMatch(/not pages/i);
   });
@@ -175,11 +176,15 @@ describe('cc-docs tool definitions (TRDD-WXJTXCAY increment 2)', () => {
     expect(text).toMatch(/not sections/i);
   });
 
-  it('def-cost-not-characterised: the search description says cost is not characterised and quotes no figure', () => {
+  it('def-cost-measured: the search description states the Jev requirement and the measured cost in cents', () => {
     const text = findDefinition(SEARCH_TOOL)!.description!;
-    expect(text).toContain('not yet characterised');
-    expect(text).not.toContain('$');
-    expect(text).not.toMatch(/\bcents?\b/i);
+    expect(text).toContain('Requires Jev');
+    expect(text).not.toContain('not yet characterised');
+    expect(text).toMatch(/\bcents?\b/i);
+    expect(text).toContain('median 0.6 to 0.8 cents');
+    expect(text).not.toContain('well under a cent');
+    expect(text).toContain('on by default when OPENROUTER_API_KEY or TYPESAFE_API_KEY');
+    expect(text).toContain('APPLE_DOCS_MCP_JEV_RERANK=0 turns it off');
   });
 
   it('def-maxima-published: maxPages and maxResults publish minimum 1, maximum JEV_CONFIG.MAX_RESULTS and say so in the text', () => {
@@ -221,6 +226,12 @@ describe('cc-docs handler registration and dispatch (TRDD-WXJTXCAY increment 2)'
   beforeEach(() => {
     jest.clearAllMocks();
     mockServer = {};
+    // Jev is on by default once a key is found; the handler is mocked below it, so a placeholder key is enough.
+    process.env.OPENROUTER_API_KEY = 'test-key';
+  });
+
+  afterEach(() => {
+    delete process.env.OPENROUTER_API_KEY;
   });
 
   it('registers both handlers in the toolHandlers map', () => {

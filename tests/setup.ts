@@ -8,6 +8,29 @@ import path from 'node:path';
 // Set test environment
 process.env.NODE_ENV = 'test';
 
+// Hermetic Jev: selection is on by default when a provider key is in the environment (src/utils/jev-select.ts resolveJevBackend),
+// so a developer shell with OPENROUTER_API_KEY would send tests to a live backend. Tests that need Jev set these variables
+// themselves, per test or per call (explicit env objects).
+// WHY always scrub, even with APPLE_DOCS_MCP_JEV_LIVE=1: a developer who exports the LIVE flag must not send the whole suite
+// to the real key. The original values are kept in a frozen snapshot that only the by-hand live smoke
+// (tests/utils/jev-select.test.ts) reads, and only when the flag is set.
+declare global {
+  // eslint-disable-next-line no-var
+  var __JEV_LIVE_ENV__: Readonly<Record<string, string | undefined>>;
+}
+const JEV_ENV_NAMES = [
+  'APPLE_DOCS_MCP_JEV_RERANK',
+  'APPLE_DOCS_MCP_JEV_PROVIDER',
+  'OPENROUTER_API_KEY',
+  'TYPESAFE_API_KEY',
+  'JEV_GATEWAY_API_KEY',
+  'JEV_GATEWAY_URL',
+];
+globalThis.__JEV_LIVE_ENV__ = Object.freeze(Object.fromEntries(JEV_ENV_NAMES.map(name => [name, process.env[name]])));
+for (const name of JEV_ENV_NAMES) {
+  delete process.env[name];
+}
+
 // Mock console.error to avoid noise in tests
 const originalConsoleError = console.error;
 

@@ -35398,15 +35398,15 @@ import { createHash } from "node:crypto";
 var matchStatement = (query, source = "docs") => source === "wwdc" ? `This WWDC session is what a developer looking for ${JSON.stringify(query)} should watch.` : source === "cc-docs-section" ? `This section of a Claude Code documentation page is what a developer looking for ${JSON.stringify(query)} should read. Its "title" is a breadcrumb ending in "window N/M", its "evidence" is part of that section's text, and its "topics" value is a list of the page's topic paths, separated by " | " (the first one is the primary path).` : source === "cc-docs" ? `This Claude Code documentation page is what a developer looking for ${JSON.stringify(query)} should read. Its "topics" value is a list of the topic paths the page is filed under, separated by " | " (the first one is the primary path).` : `This is the result a developer searching Apple developer documentation for ${JSON.stringify(query)} wants.`;
 var RETRYABLE = /* @__PURE__ */ new Set([408, 429, 500, 502, 503, 504, 529]);
 var NO_ESCAPE = "Retry with select: false to get the unfiltered results.";
-function isJevEnabled(env = process.env) {
-  return env[JEV_CONFIG.ENABLE_ENV] === "1";
-}
 function resolveSelect(select2, env = process.env) {
-  const enabled = isJevEnabled(env);
+  if (select2 === false) {
+    return false;
+  }
+  const enabled = resolveJevBackend(env) !== void 0;
   if (select2 === true && !enabled) {
     throw jevError(
       "INVALID_INPUT" /* INVALID_INPUT */,
-      `select: true requires ${JEV_CONFIG.ENABLE_ENV}=1 and ${JEV_CONFIG.PROVIDER_ENV} to be set.`,
+      `select: true needs Jev, which is off: ${JEV_OFF_REASON}.`,
       ["Omit select, or set select: false."]
     );
   }
@@ -35415,14 +35415,41 @@ function resolveSelect(select2, env = process.env) {
 function jevError(type, message, suggestions = [NO_ESCAPE]) {
   return new AppError({ type, message: `Jev selection failed: ${message}`, suggestions });
 }
-function resolveBackend(env) {
-  const name = env[JEV_CONFIG.PROVIDER_ENV]?.trim();
-  if (!name || !(name in JEV_CONFIG.PROVIDERS)) {
-    const choices = Object.keys(JEV_CONFIG.PROVIDERS).join("|");
-    throw jevError(
-      "INVALID_INPUT" /* INVALID_INPUT */,
-      `${JEV_CONFIG.ENABLE_ENV}=1 requires ${JEV_CONFIG.PROVIDER_ENV} to be one of ${choices} (got ${name ? `"${name}"` : "nothing"}).`
-    );
+var JEV_OFF_REASON = `${JEV_CONFIG.ENABLE_ENV}=0 turns it off, or no provider key was found (set ${JEV_CONFIG.PROVIDER_ENV} and its key, or ${JEV_CONFIG.PROVIDERS.openrouter.keyEnv} or ${JEV_CONFIG.PROVIDERS.typesafe.keyEnv})`;
+function jevStartupLine(env = process.env) {
+  const backend = resolveJevBackend(env);
+  return backend === void 0 ? void 0 : `Jev selection on: provider ${backend.name} (${backend.from}); searches spend Jev credit; set ${JEV_CONFIG.ENABLE_ENV}=0 to turn it off.`;
+}
+function resolveJevBackend(env = process.env) {
+  const rerank = env[JEV_CONFIG.ENABLE_ENV]?.trim() || void 0;
+  if (rerank !== void 0 && rerank !== "0" && rerank !== "1") {
+    throw jevError("INVALID_INPUT" /* INVALID_INPUT */, `${JEV_CONFIG.ENABLE_ENV} must be 0 or 1 (got "${rerank}").`);
+  }
+  if (rerank === "0") {
+    return void 0;
+  }
+  const explicit = env[JEV_CONFIG.PROVIDER_ENV]?.trim();
+  let name;
+  let from;
+  if (explicit) {
+    if (!(explicit in JEV_CONFIG.PROVIDERS)) {
+      const choices = Object.keys(JEV_CONFIG.PROVIDERS).join("|");
+      throw jevError("INVALID_INPUT" /* INVALID_INPUT */, `${JEV_CONFIG.PROVIDER_ENV} must be one of ${choices} (got "${explicit}").`);
+    }
+    name = explicit;
+    from = `set by ${JEV_CONFIG.PROVIDER_ENV}`;
+  } else {
+    name = ["openrouter", "typesafe"].find((n) => env[JEV_CONFIG.PROVIDERS[n].keyEnv]?.trim());
+    from = name === void 0 ? "" : `detected from ${JEV_CONFIG.PROVIDERS[name].keyEnv}`;
+  }
+  if (name === void 0) {
+    if (rerank === "1") {
+      throw jevError(
+        "INVALID_INPUT" /* INVALID_INPUT */,
+        `${JEV_CONFIG.ENABLE_ENV}=1 needs a provider: set ${JEV_CONFIG.PROVIDER_ENV} and its key, or ${JEV_CONFIG.PROVIDERS.openrouter.keyEnv} or ${JEV_CONFIG.PROVIDERS.typesafe.keyEnv}.`
+      );
+    }
+    return void 0;
   }
   const provider = JEV_CONFIG.PROVIDERS[name];
   const apiKey = env[provider.keyEnv]?.trim();
@@ -35439,7 +35466,7 @@ function resolveBackend(env) {
       );
     }
   }
-  return { name, url: url2, model: provider.model, apiKey };
+  return { name, url: url2, model: provider.model, apiKey, from };
 }
 var cacheKey = (model, statement, row) => createHash("sha256").update(`${model}\0${statement}\0${JSON.stringify(row)}`).digest("hex");
 function parseRetryAfter(raw) {
@@ -35570,7 +35597,10 @@ function pinDirectTop(jev, maxResults) {
 }
 async function selectWithJev(query, candidates, opts = {}) {
   const maxResults = Math.min(Math.max(opts.maxResults ?? JEV_CONFIG.DEFAULT_MAX_RESULTS, 1), JEV_CONFIG.MAX_RESULTS);
-  const backend = resolveBackend(opts.env ?? process.env);
+  const backend = resolveJevBackend(opts.env ?? process.env);
+  if (backend === void 0) {
+    throw jevError("INVALID_INPUT" /* INVALID_INPUT */, `Jev is off: ${JEV_OFF_REASON}.`, ["Set select: false to skip Jev."]);
+  }
   const fetchImpl = opts.fetchImpl ?? globalThis.fetch;
   const sleep = opts.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   const statement = matchStatement(query, opts.source);
@@ -36327,7 +36357,7 @@ var toolDefinitions = [
         },
         select: {
           type: "boolean",
-          description: "Jev semantic selection: score the results against the query and return only the best results (1-20), each with a relevance score. Default: on when APPLE_DOCS_MCP_JEV_RERANK=1 is set, otherwise off. select: true while it is not enabled is an error. Adds a Jev provider call (up to about 15 s on the classic route; relevance route with select: up to about 2 minutes)."
+          description: "Jev semantic selection: score the results against the query and return only the best results (1-20), each with a relevance score. Default: on when OPENROUTER_API_KEY or TYPESAFE_API_KEY (or APPLE_DOCS_MCP_JEV_PROVIDER and its key) is set, off otherwise; APPLE_DOCS_MCP_JEV_RERANK=0 forces it off. select: true while it is off is an error. Adds a Jev provider call (up to about 15 s on the classic route; relevance route with select: up to about 2 minutes)."
         },
         maxResults: {
           type: "number",
@@ -36840,7 +36870,7 @@ var toolDefinitions = [
         },
         select: {
           type: "boolean",
-          description: "Jev semantic selection: score the candidate videos against the query and return only the best videos (1-20), each with a relevance score. Without limit it scores every candidate (up to 256 on the classic route). Default: on when APPLE_DOCS_MCP_JEV_RERANK=1 is set, otherwise off. select: true while it is not enabled is an error. Adds a Jev provider call (up to about 15 s on the classic route; relevance route with select: up to about 2 minutes)."
+          description: "Jev semantic selection: score the candidate videos against the query and return only the best videos (1-20), each with a relevance score. Without limit it scores every candidate (up to 256 on the classic route). Default: on when OPENROUTER_API_KEY or TYPESAFE_API_KEY (or APPLE_DOCS_MCP_JEV_PROVIDER and its key) is set, off otherwise; APPLE_DOCS_MCP_JEV_RERANK=0 forces it off. select: true while it is off is an error. Adds a Jev provider call (up to about 15 s on the classic route; relevance route with select: up to about 2 minutes)."
         },
         maxResults: {
           type: "number",
@@ -37006,7 +37036,7 @@ var toolDefinitions = [
   },
   {
     name: "search_claude_code_docs",
-    description: `Search the live Claude Code documentation index (https://code.claude.com/docs/llms.txt) for sections of Claude Code docs pages. Best for finding Claude Code CLI, hooks, settings, and usage documentation. Returns sections, not pages; a context lead (the parent section intro) may precede a subsection. The sectionIds can be used as-is with get_claude_code_doc_content. Sections that do not fit the ${CC_DOCS_RESPONSE_CHAR_LIMIT.toLocaleString("en-US")}-character response limit are listed with a ready get_claude_code_doc_content instruction instead of being truncated. The changelog is never searched by section; when it matches, the response carries a pointer line saying how to read it. Latency: one live index fetch, one live page fetch per selected page (at most maxPages, at most ${CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES} in flight), and two Jev passes (pages, then sections); the whole call has a ${WIDE_RECALL_CONFIG.DEADLINE_MS / 1e3} s deadline and fails as a whole with TIMEOUT, never partially. Failure: any other selected-page fetch failure, any Jev failure, or the deadline fails the whole search; there is no unranked fallback. A selected page that redirects off code.claude.com is reported as moved (with its target) and not searched, and the search continues. Cost is not yet characterised: each search makes two Jev passes plus page fetches; do not assume the single-pass cost quoted for the Apple search tools.`,
+    description: `Search the live Claude Code documentation index (https://code.claude.com/docs/llms.txt) for sections of Claude Code docs pages. Best for finding Claude Code CLI, hooks, settings, and usage documentation. Returns sections, not pages; a context lead (the parent section intro) may precede a subsection. The sectionIds can be used as-is with get_claude_code_doc_content. Sections that do not fit the ${CC_DOCS_RESPONSE_CHAR_LIMIT.toLocaleString("en-US")}-character response limit are listed with a ready get_claude_code_doc_content instruction instead of being truncated. The changelog is never searched by section; when it matches, the response carries a pointer line saying how to read it. Latency: one live index fetch, one live page fetch per selected page (at most maxPages, at most ${CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES} in flight), and two Jev passes (pages, then sections); the whole call has a ${WIDE_RECALL_CONFIG.DEADLINE_MS / 1e3} s deadline and fails as a whole with TIMEOUT, never partially. Failure: any other selected-page fetch failure, any Jev failure, or the deadline fails the whole search; there is no unranked fallback. A selected page that redirects off code.claude.com is reported as moved (with its target) and not searched, and the search continues. Requires Jev, which is on by default when OPENROUTER_API_KEY or TYPESAFE_API_KEY (or APPLE_DOCS_MCP_JEV_PROVIDER and its key) is set; APPLE_DOCS_MCP_JEV_RERANK=0 turns it off, and then this search fails before any request. Cost, measured 2026-10-27 over 9 queries: under 1.5 cents per search (median 0.6 to 0.8 cents), most of it the second Jev pass; the single-pass cost quoted for the Apple search tools does not apply.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -37205,7 +37235,7 @@ init_constants();
 var searchAppleDocsSchema = external_exports.object({
   query: external_exports.string().describe("Search query for Apple Developer Documentation"),
   type: external_exports.enum(["all", "documentation", "sample"]).default("all").describe("Type of content to search for (documentation=API reference, sample=code samples)"),
-  select: external_exports.boolean().optional().describe("Jev semantic selection: keep only the best-matching results. Default follows APPLE_DOCS_MCP_JEV_RERANK; true while it is not enabled is an error"),
+  select: external_exports.boolean().optional().describe("Jev semantic selection: keep only the best-matching results. Default: on when a Jev key is found (see APPLE_DOCS_MCP_JEV_RERANK=0 to turn off); true while it is off is an error"),
   maxResults: external_exports.number().int().min(1).max(JEV_CONFIG.MAX_RESULTS).default(JEV_CONFIG.DEFAULT_MAX_RESULTS).describe(`With select on: how many results to return at most (1-${JEV_CONFIG.MAX_RESULTS}, default ${JEV_CONFIG.DEFAULT_MAX_RESULTS})`),
   ranking: external_exports.enum(RANKINGS).optional().describe("Ranking route: classic = the original search and grouping; relevance = wide recall (expanded queries and related pages) then Jev. Default follows APPLE_DOCS_MCP_RANKING, else relevance")
 });
@@ -37346,7 +37376,7 @@ var searchWWDCContentSchema = external_exports.object({
   limit: external_exports.number().min(1).max(JEV_CONFIG.MAX_CANDIDATES).optional().describe(
     `Maximum number of results (default ${API_LIMITS.WWDC_SEARCH_DEFAULT_LIMIT}, max ${API_LIMITS.WWDC_SEARCH_MAX_LIMIT}). With select on: the recall width scored by Jev (max ${JEV_CONFIG.MAX_CANDIDATES}); omitted = every candidate up to ${JEV_CONFIG.MAX_CANDIDATES}`
   ),
-  select: external_exports.boolean().optional().describe("Jev semantic selection: keep only the best-matching videos. Default follows APPLE_DOCS_MCP_JEV_RERANK; true while it is not enabled is an error"),
+  select: external_exports.boolean().optional().describe("Jev semantic selection: keep only the best-matching videos. Default: on when a Jev key is found (see APPLE_DOCS_MCP_JEV_RERANK=0 to turn off); true while it is off is an error"),
   maxResults: external_exports.number().int().min(1).max(JEV_CONFIG.MAX_RESULTS).default(JEV_CONFIG.DEFAULT_MAX_RESULTS).describe(`With select on: how many videos to return at most (1-${JEV_CONFIG.MAX_RESULTS}, default ${JEV_CONFIG.DEFAULT_MAX_RESULTS})`),
   ranking: external_exports.enum(RANKINGS).optional().describe("Ranking route: classic = the original substring match; relevance = relaxed matching (any query word, prefixes, typos) ranked by coverage, then Jev. Default follows APPLE_DOCS_MCP_RANKING, else relevance")
 });
@@ -40643,6 +40673,13 @@ function assembleCcDocsSearch(input2, opts = {}) {
 
 // src/tools/cc-docs/cc-docs-handlers.ts
 async function handleSearchClaudeCodeDocs(query, maxPages, maxResults, opts = {}) {
+  if (resolveJevBackend(opts.env) === void 0) {
+    throw new AppError({
+      type: "INVALID_INPUT" /* INVALID_INPUT */,
+      message: `Claude Code docs search requires Jev, which is off: ${JEV_OFF_REASON}.`,
+      suggestions: ["Set a Jev provider key and unset APPLE_DOCS_MCP_JEV_RERANK=0, then retry."]
+    });
+  }
   assertCcDocsQueryFits(query);
   const deadlineMs = opts.deadlineMs ?? WIDE_RECALL_CONFIG.DEADLINE_MS;
   const controller = new AbortController();
@@ -58579,6 +58616,14 @@ var AppleDeveloperDocsMCPServer = class {
     logger.info("WWDC Data: downloaded on first use of a WWDC tool (see APPLE_DOCS_MCP_WWDC_DATA_DIR)");
     logger.info("Cache system initialized with TTL: API(30m), Index(1h), Technologies(2h)");
     logger.info("Note: Search results are not cached to ensure real-time accuracy");
+    try {
+      const jevLine = jevStartupLine(process.env);
+      if (jevLine !== void 0) {
+        process.stderr.write(`${jevLine}
+`);
+      }
+    } catch {
+    }
     Promise.all([
       preloadPopularFrameworks(),
       warmUpCaches()

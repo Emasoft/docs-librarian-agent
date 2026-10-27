@@ -18,6 +18,7 @@ import { handleSearchClaudeCodeDocs } from '../../../src/tools/cc-docs/cc-docs-h
 import { readClaudeCodeDoc } from '../../../src/tools/cc-docs/cc-docs-direct-read.js';
 import { resolvePageSections } from '../../../src/tools/cc-docs/page-sections.js';
 import { jevScoreCache } from '../../../src/utils/cache.js';
+import { JEV_OFF_REASON } from '../../../src/utils/jev-select.js';
 import { CC_DOCS_CHANGELOG_URL, CC_DOCS_QUERY_COST_CAP_CHARS } from '../../../src/utils/constants.js';
 
 const BASE = 'https://code.claude.com/docs/en/';
@@ -418,6 +419,46 @@ describe('handler failures', () => {
     expect(world.stageCalls('pass2')).toHaveLength(0);
   });
 
+  it('handler-requires-jev: with Jev off (no key, or RERANK=0 beside a key) the search is INVALID_INPUT and makes zero requests', async () => {
+    for (const env of [{}, { ...ENV, APPLE_DOCS_MCP_JEV_RERANK: '0' }]) {
+      const world = makeWorld({ slugs: ['alpha'], pages: { alpha: HIT_PAGE('Alpha') }, pass1: { alpha: 0.9 } });
+      const err = await failure(
+        handleSearchClaudeCodeDocs('hooks', 3, 5, { env, fetchImpl: world.fetchImpl, sleep: noSleep }),
+      );
+      expect(err).toBeInstanceOf(AppError);
+      expect((err as AppError).type).toBe(ErrorType.INVALID_INPUT);
+      expect((err as AppError).message).toBe(
+        `Claude Code docs search requires Jev, which is off: ${JEV_OFF_REASON}.`,
+      );
+      expect(world.calls).toHaveLength(0);
+    }
+  });
+
+  it('handler-explicit-provider-without-key: PROVIDER=openrouter with no key rejects with the resolver error and makes zero fetches', async () => {
+    const world = makeWorld({ slugs: ['alpha'], pages: { alpha: HIT_PAGE('Alpha') }, pass1: { alpha: 0.9 } });
+    const err = await failure(
+      handleSearchClaudeCodeDocs('hooks', 3, 5, {
+        env: { APPLE_DOCS_MCP_JEV_PROVIDER: 'openrouter' },
+        fetchImpl: world.fetchImpl,
+        sleep: noSleep,
+      }),
+    );
+    expect(err).toBeInstanceOf(AppError);
+    expect((err as AppError).type).toBe(ErrorType.INVALID_INPUT);
+    expect((err as AppError).message).toMatch(/needs OPENROUTER_API_KEY/);
+    expect(world.calls).toHaveLength(0);
+  });
+
+  it('handler-jev-default-on: a key alone (no RERANK, no PROVIDER) lets the search run', async () => {
+    const world = makeWorld({ slugs: ['alpha'], pages: { alpha: HIT_PAGE('Alpha') }, pass1: { alpha: 0.9 } });
+    const text = await handleSearchClaudeCodeDocs('hooks', 3, 5, {
+      env: { OPENROUTER_API_KEY: 'test-key' },
+      fetchImpl: world.fetchImpl,
+      sleep: noSleep,
+    });
+    expect(text.length).toBeGreaterThan(0);
+    expect(world.calls.length).toBeGreaterThan(0);
+  });
   it('handler-overlong-query-fails-early: an over-long query is INVALID_INPUT before any request, index fetch included', async () => {
     const world = makeWorld({ slugs: ['alpha'], pages: { alpha: HIT_PAGE('Alpha') }, pass1: { alpha: 0.9 } });
     const err = await failure(run(world, 3, 5, { query: 'q'.repeat(60_000) }));

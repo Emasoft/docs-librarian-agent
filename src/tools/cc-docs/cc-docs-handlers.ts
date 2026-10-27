@@ -16,6 +16,7 @@
 
 import { AppError, ErrorType } from '../../types/error.js';
 import { CC_DOCS_CHANGELOG_URL, WIDE_RECALL_CONFIG } from '../../utils/constants.js';
+import { JEV_OFF_REASON, resolveJevBackend } from '../../utils/jev-select.js';
 import { fetchLiveIndex } from './live-index.js';
 import { readClaudeCodeDoc } from './cc-docs-direct-read.js';
 import { scoreIndexPagesWithJev } from './cc-docs-search.js';
@@ -48,6 +49,15 @@ export async function handleSearchClaudeCodeDocs(
   maxResults: number,
   opts: SearchClaudeCodeDocsOptions = {},
 ): Promise<string> {
+  // WHY: the search is useless without Jev (no unranked fallback), so a Jev-off configuration must fail before any request;
+  // the same resolver as selectWithJev decides, so a misconfiguration also surfaces here instead of after the index fetch.
+  if (resolveJevBackend(opts.env) === undefined) {
+    throw new AppError({
+      type: ErrorType.INVALID_INPUT,
+      message: `Claude Code docs search requires Jev, which is off: ${JEV_OFF_REASON}.`,
+      suggestions: ['Set a Jev provider key and unset APPLE_DOCS_MCP_JEV_RERANK=0, then retry.'],
+    });
+  }
   // WHY first, before the deadline timer and the controller: a rejected query must arm nothing and make no request
   // (no index fetch, no Jev call); the late gate in the assembler would only fire after paid pass-1 and pass-2 calls.
   assertCcDocsQueryFits(query);

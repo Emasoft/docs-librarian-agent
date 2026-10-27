@@ -44,6 +44,7 @@ import { warmUpCaches, schedulePeriodicCacheRefresh, abortWarmUp } from './utils
 import { logger } from './utils/logger.js';
 import { API_LIMITS, STDIN_EOF_BACKSTOP_MS } from './utils/constants.js';
 import { getPluginVersion } from './utils/plugin-version.js';
+import { jevStartupLine } from './utils/jev-select.js';
 
 function isAppError(error: unknown): error is AppError {
   return (
@@ -519,6 +520,18 @@ export default class AppleDeveloperDocsMCPServer {
     logger.info('WWDC Data: downloaded on first use of a WWDC tool (see APPLE_DOCS_MCP_WWDC_DATA_DIR)');
     logger.info('Cache system initialized with TTL: API(30m), Index(1h), Technologies(2h)');
     logger.info('Note: Search results are not cached to ensure real-time accuracy');
+
+    // Visibility only: Jev is on by default when a key is found and spends credit, so say so once. stderr, because
+    // stdout carries the MCP protocol. A misconfiguration must not crash the server: it surfaces, with the same
+    // message, on the first tool call that resolves Jev (the resolver is the one source of truth).
+    try {
+      const jevLine = jevStartupLine(process.env);
+      if (jevLine !== undefined) {
+        process.stderr.write(`${jevLine}\n`);
+      }
+    } catch {
+      // intentionally empty: see the comment above
+    }
 
     // Start framework preloading and cache warming in background
     Promise.all([
