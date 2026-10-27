@@ -9,6 +9,8 @@
  * No network: pass 2 results are built from markdown through the REAL resolvePageSections, with a score map.
  */
 
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import {
   assembleCcDocsSearch,
   assertCcDocsQueryFits,
@@ -16,9 +18,10 @@ import {
   ccDocsSearchHeader,
   type AssembleInput,
 } from '../../../src/tools/cc-docs/cc-docs-assemble.js';
-import type { Pass2Result, Pass2Unit, Pass2Window } from '../../../src/tools/cc-docs/cc-docs-pass2.js';
+import { measureRow, windowToJevRow, type Pass2Result, type Pass2Unit, type Pass2Window } from '../../../src/tools/cc-docs/cc-docs-pass2.js';
 import type { FetchedSelectedPage } from '../../../src/tools/cc-docs/cc-docs-fetch.js';
 import { resolvePageSections } from '../../../src/tools/cc-docs/page-sections.js';
+import { buildScoringWindows, DEFAULT_ROW_CAP_BYTES } from '../../../src/tools/cc-docs/scoring-windows.js';
 import {
   CC_DOCS_CHANGELOG_URL,
   CC_DOCS_MAX_ENCODED_QUERY_CHARS,
@@ -41,7 +44,7 @@ interface PageSpec {
 }
 
 /** sectionId -> score of its window, or an array: one window per entry. Units absent from the map get one unselected window. */
-type ScoreMap = Record<string, number | number[]>;
+type ScoreMap = Record<string, number | number[] | { windows: Record<number, number> }>;
 
 const urlOf = (slug: string): string => `https://code.claude.com/docs/en/${slug}.md`;
 
@@ -53,14 +56,19 @@ function fetchedPages(pages: PageSpec[]): FetchedSelectedPage[] {
     page: { url: urlOf(p.slug), title: p.title, topic: 'T', topicPaths: ['T'], summary: 'syn' },
   }));
 }
-
-/** A Pass2Result built through the real resolvePageSections; `selected` is in score order, ties in reverse pool order. */
+/**
+ * A Pass2Result built through the real resolvePageSections; `selected` is in score order, ties in reverse pool order.
+ * A number or an array gives the unit that many synthetic windows (range = the whole unit, no prefix: fill() text has no
+ * split point, so it cannot go through the real windowing). `{ windows }` gives the unit its REAL windows from
+ * buildScoringWindows (cap `rowCap`), the listed ones (1-based windowIndex) selected with their score, the rest 0.01.
+ */
 function buildPass2(
   fetched: FetchedSelectedPage[],
   scores: ScoreMap,
-  flags: { noStrongMatch?: boolean; weakMatch?: boolean } = {},
+  flags: { noStrongMatch?: boolean; weakMatch?: boolean; rowCap?: number } = {},
 ): Pass2Result {
   const windows: Pass2Window[] = [];
+  const wanted: boolean[] = [];
   for (const f of fetched) {
     const { text, units, ids, parentIds } = resolvePageSections(f.page.url, f.text);
     units.forEach((u, i) => {
@@ -75,14 +83,27 @@ function buildPass2(
         page: f,
       };
       const entry = scores[ids[i]];
+      if (entry !== undefined && !Array.isArray(entry) && typeof entry === 'object') {
+        const real = buildScoringWindows(text, u.byteRange, {
+          measureRow: (evidence, label) => measureRow(windowToJevRow(f.page, u.headingPath, evidence, label)),
+          rowCapBytes: flags.rowCap ?? DEFAULT_ROW_CAP_BYTES,
+        });
+        for (const w of real) {
+          const score = entry.windows[w.windowIndex];
+          windows.push({ unit, windowIndex: w.windowIndex, windowCount: w.windowCount, label: w.label, range: w.range, prefix: w.prefix, score: score ?? 0.01 });
+          wanted.push(score !== undefined);
+        }
+        return;
+      }
       const list = entry === undefined ? [0.01] : Array.isArray(entry) ? entry : [entry];
       list.forEach((score, w) => {
-        windows.push({ unit, windowIndex: w, windowCount: list.length, label: `window ${w + 1}/${list.length}`, score });
+        windows.push({ unit, windowIndex: w + 1, windowCount: list.length, label: `window ${w + 1}/${list.length}`, range: { ...u.byteRange }, prefix: '', score });
+        wanted.push(entry !== undefined);
       });
     });
   }
   const selected = windows
-    .map((w, index) => ({ index, score: w.score, wanted: scores[w.unit.id] !== undefined }))
+    .map((w, index) => ({ index, score: w.score, wanted: wanted[index] }))
     .filter((w) => w.wanted)
     .sort((a, b) => b.score - a.score || b.index - a.index)
     .map(({ index, score }) => ({ index, score }));
@@ -100,7 +121,7 @@ function buildPass2(
   return { windows, jev, usage: 'Jev: 2 requests, 12,345 input tokens, $0.0021' };
 }
 
-function input(pages: PageSpec[], scores: ScoreMap, over: Partial<AssembleInput> = {}, flags: { noStrongMatch?: boolean } = {}): AssembleInput {
+function input(pages: PageSpec[], scores: ScoreMap, over: Partial<AssembleInput> = {}, flags: { noStrongMatch?: boolean; rowCap?: number } = {}): AssembleInput {
   const fetched = fetchedPages(pages);
   return {
     query: 'how do hooks work',
@@ -656,5 +677,221 @@ describe('TRDD-WXJTXCAY increment 9c — moved pages (Q8 option 2)', () => {
     expect(ccDocsMovedLine({ ...moved, target: atBound })).toContain(`now at ${atBound}.`);
     expect(ccDocsMovedLine({ ...moved, target: atBound })).not.toContain('shown truncated');
     expect(ccDocsMovedLine({ ...moved, target: `${atBound}z` })).toContain('shown truncated');
+  });
+});
+
+describe('TRDD-9A2NB0UF increment 2b — partly shown over-budget sections', () => {
+  const COMMANDS_MD = readFileSync(path.join(__dirname, '../../fixtures/cc-docs-commands-all-commands.md'), 'utf8');
+  const CMD_ID = 'commands--all-commands';
+  const SEPARATOR_LEN = CC_DOCS_RESPONSE_SEPARATOR.length;
+  const cmdPage = page('commands', `# Commands\n\nintro\n\n${COMMANDS_MD}`, 'Commands');
+  const cmdUrl = urlOf('commands');
+  // The REAL windows of the live unit, built exactly as pass 2 builds them.
+  const resolved = resolvePageSections(cmdUrl, cmdPage.md);
+  const unitIndex = resolved.ids.indexOf(CMD_ID);
+  const unit = resolved.units[unitIndex];
+  const fetched0 = fetchedPages([cmdPage])[0];
+  const realWindows = buildScoringWindows(resolved.text, unit.byteRange, {
+    measureRow: (evidence, label) => measureRow(windowToJevRow(fetched0.page, unit.headingPath, evidence, label)),
+    rowCapBytes: DEFAULT_ROW_CAP_BYTES,
+  });
+  const M = realWindows.length;
+  const cmdInput = (windows: Record<number, number>): AssembleInput => input([cmdPage], { [CMD_ID]: { windows } });
+  // The smallest limit the gate accepts: the leftover for any window block is then zero, so nothing partial can show.
+  const minLimit = (i: AssembleInput): number => {
+    let lo = 1;
+    let hi = CC_DOCS_RESPONSE_CHAR_LIMIT;
+    while (lo < hi) {
+      const mid = Math.floor((lo + hi) / 2);
+      try {
+        run(i, mid);
+        hi = mid;
+      } catch {
+        lo = mid + 1;
+      }
+    }
+    return lo;
+  };
+  const blockOf = (w: (typeof realWindows)[number], score: string): string => `### window ${w.windowIndex}/${M} (score ${score})\n${w.prefix}${resolved.text.slice(w.range.start, w.range.end)}`;
+  const headerOf = (indexes: number[], more: number): string =>
+    `## Commands > All commands [partly shown: windows ${indexes.join(', ')} of ${M}${more > 0 ? `; ${more} more selected ${more === 1 ? 'window' : 'windows'} did not fit` : ''}; the whole section is ${COMMANDS_MD.length.toLocaleString('en-US')} characters, listed below]`;
+  const partialText = (picks: Array<{ w: (typeof realWindows)[number]; score: string }>, more: number, best: string): string =>
+    [headerOf(picks.map((p) => p.w.windowIndex), more), `sectionId: ${CMD_ID} | ${cmdUrl} | best window score ${best}`, ...picks.flatMap((p) => ['', blockOf(p.w, p.score)])].join('\n');
+
+  it('fixture: the live unit is over the whole budget and has several real windows', () => {
+    expect(resolved.units[unitIndex].byteRange.end - unit.byteRange.start).toBe(COMMANDS_MD.length);
+    expect(resolved.text.slice(unit.byteRange.start, unit.byteRange.end)).toBe(COMMANDS_MD);
+    expect(COMMANDS_MD.length).toBeGreaterThan(CC_DOCS_RESPONSE_CHAR_LIMIT);
+    expect(M).toBeGreaterThanOrEqual(5);
+  });
+
+  it('partial: the best-scoring windows that fit are shown in window order with exact header and score lines, the rest skipped; the unit stays listed', () => {
+    // A = best score, medium size; B = second score, the LARGEST window (cannot fit after A); C = third, the smallest; D = fourth.
+    const bySize = [...realWindows].sort((x, y) => x.text.length - y.text.length);
+    const B = bySize[bySize.length - 1];
+    const C = bySize[0];
+    const A = bySize[Math.floor(bySize.length / 2)];
+    const D = bySize[1];
+    expect(new Set([A, B, C, D]).size).toBe(4);
+    const scoreOf = new Map([[A, 0.9], [B, 0.8], [C, 0.7], [D, 0.6]]);
+    const windows = Object.fromEntries([...scoreOf].map(([w, s]) => [w.windowIndex, s]));
+    // Scores are NOT in window order, so a score-order and a window-order rendering differ.
+    const byScore = [A, B, C, D].map((w) => w.windowIndex);
+    expect(byScore).not.toEqual([...byScore].sort((x, y) => x - y));
+    expect(B.text.length).toBeGreaterThan(C.text.length + 500);
+    const i = cmdInput(windows);
+    const nothingFits = run(i, minLimit(i));
+    expect(nothingFits).not.toContain('partly shown');
+    const picks = [A, C].sort((x, y) => x.windowIndex - y.windowIndex).map((w) => ({ w, score: (scoreOf.get(w) as number).toFixed(3) }));
+    const block = partialText(picks, 2, '0.900');
+    // The budget counts every chunk WITH its separator while the join has one separator fewer, hence two separators: the block's own and that one.
+    const limit = nothingFits.length + 2 * SEPARATOR_LEN + block.length;
+    const out = run(i, limit);
+    expect(out).toContain(`\n\n${block}\n\n`);
+    expect(out.length).toBe(limit - SEPARATOR_LEN);
+    expect(out.indexOf(`### window ${picks[0].w.windowIndex}/`)).toBeLessThan(out.indexOf(`### window ${picks[1].w.windowIndex}/`));
+    expect(out).not.toContain(`### window ${B.windowIndex}/${M}`);
+    expect(out).not.toContain(`### window ${D.windowIndex}/${M}`);
+    // Listed for a full read as before, and counted both visible and omitted.
+    expect(out).toContain(`"sectionId": "${CMD_ID}"`);
+    expect(out).toMatch(/1 units selected of 1 matched, 1 visible \(context leads included\), 1 omitted by the size budget/);
+    // One character less: the best window A alone is what fits? No: A plus C no longer fits, so fewer windows are shown.
+    const less = run(i, limit - 1);
+    expect(less).not.toContain(block);
+    expect(less.length).toBeLessThanOrEqual(limit - 1);
+  });
+
+  it('partial: all selected windows fitting drops the "more selected windows" clause', () => {
+    const a = realWindows[0];
+    const b = realWindows[1];
+    const i = cmdInput({ [a.windowIndex]: 0.5, [b.windowIndex]: 0.9 });
+    const nothingFits = run(i, minLimit(i));
+    const block = partialText([{ w: a, score: '0.500' }, { w: b, score: '0.900' }], 0, '0.900');
+    const out = run(i, nothingFits.length + 2 * SEPARATOR_LEN + block.length);
+    expect(out).toContain(`\n\n${block}\n\n`);
+    expect(out).not.toContain('more selected windows did not fit');
+  });
+
+  it('no-window-fits: the unit stays omitted exactly as before (listing only, no window block)', () => {
+    const i = cmdInput({ 3: 0.9, 5: 0.8 });
+    const out = run(i, minLimit(i));
+    expect(out).not.toContain('partly shown');
+    expect(out).not.toContain('### window');
+    expect(out).toMatch(/1 units selected of 1 matched, 0 visible \(context leads included\), 1 omitted by the size budget/);
+    expect(out).toContain(`"sectionId": "${CMD_ID}"`);
+  });
+
+  it('non-ASCII: prefix + the unit slice is the scored window text for every real window of the live unit, and the response shows it', () => {
+    expect(realWindows.some((w) => /[\u0080-\uFFFF]/.test(w.text))).toBe(true);
+    expect(realWindows.some((w) => w.prefix !== '')).toBe(true);
+    for (const w of realWindows) {
+      expect(w.prefix + COMMANDS_MD.slice(w.range.start - unit.byteRange.start, w.range.end - unit.byteRange.start)).toBe(w.text);
+    }
+    const windows = Object.fromEntries(realWindows.map((w) => [w.windowIndex, 0.5 + w.windowIndex / 100]));
+    const out = run(cmdInput(windows), 45_000);
+    const shownIndexes = [...out.matchAll(/^### window (\d+)\/\d+ \(score/gm)].map((m) => Number(m[1]));
+    expect(shownIndexes.length).toBeGreaterThan(1);
+    for (const n of shownIndexes) {
+      const w = realWindows[n - 1];
+      expect(out).toContain(`### window ${n}/${M} (score ${(0.5 + n / 100).toFixed(3)})\n${w.text}`);
+    }
+    expect(out.length).toBeLessThanOrEqual(45_000);
+  });
+
+  it('a unit that fits alone but not with its lead stays omitted and is not partial (the lead defect is out of scope)', () => {
+    const p = page('n2', `# N\n\nintro\n\n## Parent\n\n${fill('lead-body', 6_000)}\n\n### Child\n\n${fill('child-body', 3_000)}\n`);
+    const out = run(input([p], { [ID('n2', 'parent', 'child')]: 0.9 }), 8_000);
+    expect(out).not.toContain('partly shown');
+    expect(out).not.toContain('child-body');
+    expect(out).not.toContain('lead-body');
+    expect(out).toContain(`"sectionId": "${ID('n2', 'parent', 'child')}"`);
+  });
+
+  it('pinned strings: the omitted header, the pass-2 counts line and the listing line are byte-for-byte what the query reserve was measured with', () => {
+    const p = page('pin', `# Pin\n\nintro\n\n## A\n\na-body\n\n## B\n\n${fill('b-body', 60_000)}\n`);
+    const out = run(input([p], { [ID('pin', 'a')]: 0.9, [ID('pin', 'b')]: 0.8 }));
+    const lines = out.split('\n');
+    expect(lines).toContain('Sections omitted by the size budget (read each one with the instruction on its line):');
+    expect(lines).toContain(
+      'Pass 2 (sections): 3 windows scored, 2 selected; 2 units selected of 2 matched, 1 visible (context leads included), 1 omitted by the size budget. Weak match: no. No strong match: no.',
+    );
+    expect(lines).toContain(
+      '- Title pin > B | https://code.claude.com/docs/en/pin.md | sectionId pin--b | read it with get_claude_code_doc_content {"url": "https://code.claude.com/docs/en/pin.md", "sectionId": "pin--b"}',
+    );
+  });
+
+  it('partial header literals: singular "1 more selected window", thousands separator, and the no-strong-match note', () => {
+    const a = realWindows[0];
+    const b = realWindows[1];
+    const i = input([cmdPage], { [CMD_ID]: { windows: { [a.windowIndex]: 0.9, [b.windowIndex]: 0.5 } } }, {}, { noStrongMatch: true });
+    const nothingFits = run(i, minLimit(i));
+    const onlyA = partialText([{ w: a, score: '0.900' }], 1, '0.900').replace('All commands [partly', 'All commands [no strong match: the single best section] [partly');
+    const out = run(i, nothingFits.length + 2 * SEPARATOR_LEN + onlyA.length);
+    const header = out.split('\n').find((l) => l.startsWith('## Commands > All commands [no strong match')) as string;
+    expect(header).toMatch(
+      /^## Commands > All commands \[no strong match: the single best section\] \[partly shown: windows 1 of \d+; 1 more selected window did not fit; the whole section is \d{1,3}(,\d{3})+ characters, listed below\]$/,
+    );
+    expect(out).toContain(`\n\n${onlyA}\n\n`);
+  });
+
+  it('partial: two over-budget units compete for one leftover budget, the second gets only what is left', () => {
+    const lines = (token: string, n: number): string => Array.from({ length: n }, (_, k) => `${token}-${k} ${'x'.repeat(90)}`).join('\n');
+    const md = `# H\n\nintro\n\n## One\n\n${lines('one-body', 300)}\n\n## Two\n\n${lines('two-body', 300)}\n`;
+    const h = page('h', md);
+    const scores: ScoreMap = {
+      'h--one': { windows: { 2: 0.95, 5: 0.9, 7: 0.85 } },
+      'h--two': { windows: { 3: 0.8, 6: 0.75, 8: 0.7 } },
+    };
+    const limit = 13_000;
+    const out = run(input([h], scores, {}, { rowCap: 3000 }), limit);
+    const oneHeader = out.split('\n').find((l) => l.startsWith('## Title h > One [partly shown')) as string;
+    expect(oneHeader).toBeDefined();
+    const windowsIn = (text: string): number => [...text.matchAll(/^### window (\d+)\//gm)].length;
+    expect(windowsIn(out)).toBeGreaterThan(0);
+    const twoAt = out.indexOf('## Title h > Two [partly shown');
+    const oneBlock = out.slice(out.indexOf(oneHeader), twoAt === -1 ? out.indexOf('\n\nSections omitted') : twoAt);
+    expect(windowsIn(oneBlock)).toBe(3);
+    expect(windowsIn(out)).toBe(4);
+    // The second unit only ever receives what the first left: together they never exceed the budget, and the second shows strictly fewer windows than selected.
+    expect(out.length).toBeLessThanOrEqual(limit);
+    expect(out).toContain('## Title h > Two [partly shown: windows 3 of 12; 2 more selected windows did not fit;');
+    // Both stay listed for a full read.
+    expect(out).toContain('"sectionId": "h--one"');
+    expect(out).toContain('"sectionId": "h--two"');
+    expect(out).toContain('2 units selected of 2 matched, 2 visible (context leads included), 2 omitted by the size budget');
+  });
+  describe('mixed golden', () => {
+    // The golden was generated by the assembler BEFORE the partial pass existed (oversized top-scored unit Big plus two small units that fit).
+    const GOLDEN = readFileSync(path.join(__dirname, '../../fixtures/cc-docs-assemble-mixed-golden.txt'), 'utf8');
+    const lines = (token: string, n: number): string => Array.from({ length: n }, (_, k) => `${token}-${k} ${'x'.repeat(90)}`).join('\n');
+    const md = `# G\n\nintro\n\n## Big\n\n${lines('big-body', 300)}\n\n## SmallA\n\n${lines('smalla-body', 15)}\n\n## SmallB\n\n${lines('smallb-body', 15)}\n`;
+    const g = page('g', md);
+    const scores: ScoreMap = {
+      'g--big': { windows: { 2: 0.95, 5: 0.6, 7: 0.8, 3: 0.7 } },
+      'g--smalla': { windows: { 1: 0.8 } },
+      'g--smallb': { windows: { 1: 0.7 } },
+    };
+    const out = run(input([g], scores, {}, { rowCap: 3000 }), 10_600);
+
+    it('the small units appear exactly as in the golden; the only differences are the visible count and the added partial block', () => {
+      const smallStart = '\n\n## Title g > SmallA';
+      const at = out.indexOf('\n\n## Title g > Big [partly shown');
+      expect(at).toBeGreaterThan(-1);
+      const end = out.indexOf(smallStart);
+      const block = out.slice(at + 2, end);
+      const expected = GOLDEN.replace(', 2 visible', ', 3 visible').replace(smallStart, `\n\n${block}${smallStart}`);
+      expect(out).toBe(expected);
+    });
+
+    it('the partial block uses only the budget the golden left over, whole windows only, and Big is still listed', () => {
+      const header = out.split('\n').find((l) => l.startsWith('## Title g > Big [partly shown')) as string;
+      expect(header).toMatch(/windows \d+(, \d+)* of 12(; \d+ more selected windows? did not fit)?; the whole section is \d{1,3}(,\d{3})* characters, listed below\]$/);
+      const block = out.slice(out.indexOf(header), out.indexOf('\n\n## Title g > SmallA'));
+      expect(out.length).toBe(GOLDEN.length + 2 + block.length);
+      expect(out.length).toBeLessThanOrEqual(10_600);
+      expect(out).toContain('"sectionId": "g--big"');
+      // Not every selected window fitted (4 selected, the leftover is about two windows).
+      expect(block).toContain('more selected windows did not fit');
+    });
   });
 });

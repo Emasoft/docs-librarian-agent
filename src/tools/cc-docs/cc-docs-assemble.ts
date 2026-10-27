@@ -7,9 +7,13 @@
  *   1. selected windows collapse to units keyed (page url, sectionId), keeping the best score;
  *   2. units sort by score desc, pass-1 page rank asc, byteRange.start asc, and are cut to maxResults (UNITS);
  *   3. only THEN context leads attach (a lead consumes no slot; a lead that is itself a surviving unit is not context);
- *   4. units fill the budget best first in ONE pass; a unit that does not fit is LISTED with its direct-read
- *      instruction, never truncated, and the pass does not stop at the first miss;
- *   5. shown parts display in (page rank, byteRange.start) order.
+ *   4. units fill the budget best first in ONE pass (pass A); a unit that does not fit is LISTED with its direct-read
+ *      instruction, and the pass does not stop at the first miss;
+ *   4b. pass B, over the budget pass A left: a unit that did not fit and whose block ALONE exceeds that budget is shown
+ *      partly, by whole selected windows (best score first, whichever fit), labelled, and STILL listed for a full read. It
+ *      runs second so it can never displace a whole unit that fits; a unit that fits alone but not with its lead is not
+ *      partial and stays omitted. No unit text is ever cut mid-window;
+ *   5. shown parts (whole and partial) display in (page rank, byteRange.start) order.
  *
  * BUDGET: the output is built from explicit chunks joined by SEPARATOR, and a chunk costs its length plus the
  * separator. budget = limit - fixed parts - listing of ALL selected units (an upper bound: a shown unit replaces its
@@ -28,7 +32,7 @@ import {
   JEV_CONFIG,
 } from '../../utils/constants.js';
 import type { FetchedSelectedPage } from './cc-docs-fetch.js';
-import type { Pass2Result, Pass2Unit } from './cc-docs-pass2.js';
+import type { Pass2Result, Pass2Unit, Pass2Window } from './cc-docs-pass2.js';
 
 const SEPARATOR = CC_DOCS_RESPONSE_SEPARATOR;
 
@@ -100,6 +104,8 @@ interface Candidate {
   rank: number;
   /** The context lead to attach, or null. */
   lead: Pass2Unit | null;
+  /** The unit's own selected windows (never a lead's), in selection order. */
+  windows: Pass2Window[];
 }
 
 const pageUrl = (u: Pass2Unit): string => u.page.page.url;
@@ -113,7 +119,9 @@ function internal(message: string): AppError {
 /** Steps 1 to 3: collapse, rank, cut to maxResults, then attach leads. */
 function selectCandidates(input: AssembleInput, pass2: Pass2Result): { survivors: Candidate[]; matched: number } {
   const rankByUrl = new Map(input.fetched.map((f, i) => [f.page.url, i]));
-  const best = new Map<string, { unit: Pass2Unit; score: number }>();
+  // WHY each unit also keeps ITS OWN selected windows (key = page url + sectionId, never a lead's): the partial pass
+  // shows whole windows of an over-budget unit and needs every one of them with its score.
+  const best = new Map<string, { unit: Pass2Unit; score: number; windows: Pass2Window[] }>();
   for (const sel of pass2.jev.selected) {
     const w = pass2.windows[sel.index];
     if (w === undefined) {
@@ -121,8 +129,11 @@ function selectCandidates(input: AssembleInput, pass2: Pass2Result): { survivors
     }
     const key = unitKey(pageUrl(w.unit), w.unit.id);
     const prev = best.get(key);
-    if (prev === undefined || w.score > prev.score) {
-      best.set(key, { unit: w.unit, score: w.score });
+    if (prev === undefined) {
+      best.set(key, { unit: w.unit, score: w.score, windows: [w] });
+    } else {
+      prev.windows.push(w);
+      prev.score = Math.max(prev.score, w.score);
     }
   }
   const ranked = [...best.values()].map((b) => {
@@ -130,7 +141,7 @@ function selectCandidates(input: AssembleInput, pass2: Pass2Result): { survivors
     if (rank === undefined) {
       throw internal(`the selected unit ${b.unit.id} belongs to ${pageUrl(b.unit)}, which is not among the fetched pages.`);
     }
-    return { unit: b.unit, score: b.score, rank, lead: null as Pass2Unit | null };
+    return { unit: b.unit, score: b.score, rank, lead: null as Pass2Unit | null, windows: b.windows };
   });
   ranked.sort((a, b) => b.score - a.score || a.rank - b.rank || a.unit.byteRange.start - b.unit.byteRange.start);
   const survivors = ranked.slice(0, input.maxResults);
@@ -163,6 +174,28 @@ function selectCandidates(input: AssembleInput, pass2: Pass2Result): { survivors
 
 function unitBlock(u: Pass2Unit, note: string, scoreText: string): string {
   return [`## ${breadcrumb(u)}${note}`, `sectionId: ${u.id} | ${pageUrl(u)} | ${scoreText}`, '', u.text].join('\n');
+}
+
+/**
+ * The block of an over-budget unit shown by some of its selected windows. WHY the window text is rebuilt from the unit text
+ * and not from the page: Pass2Unit.text is the page slice at byteRange, and a window range lies inside it, so
+ * prefix + the unit slice is exactly the evidence Jev scored (also for non-ASCII text, both sides are UTF-16 indices).
+ */
+function partialBlock(s: Candidate, shownWindows: Pass2Window[], notShown: number, note: string): string {
+  const u = s.unit;
+  const M = shownWindows[0].windowCount;
+  const more = notShown > 0 ? `; ${notShown} more selected ${notShown === 1 ? 'window' : 'windows'} did not fit` : '';
+  const lines = [
+    `## ${breadcrumb(u)}${note} [partly shown: windows ${shownWindows.map((w) => w.windowIndex).join(', ')} of ${M}${more}; the whole section is ${u.text.length.toLocaleString('en-US')} characters, listed below]`,
+    `sectionId: ${u.id} | ${pageUrl(u)} | best window score ${s.score.toFixed(3)}`,
+  ];
+  for (const w of shownWindows) {
+    if (w.range.start < u.byteRange.start || w.range.end > u.byteRange.end || w.range.start > w.range.end) {
+      throw internal(`the window ${w.windowIndex} of ${u.id} has the range ${w.range.start}..${w.range.end}, outside the unit ${u.byteRange.start}..${u.byteRange.end}.`);
+    }
+    lines.push('', `### window ${w.windowIndex}/${M} (score ${w.score.toFixed(3)})`, w.prefix + u.text.slice(w.range.start - u.byteRange.start, w.range.end - u.byteRange.start));
+  }
+  return lines.join('\n');
 }
 
 function listingLine(u: Pass2Unit): string {
@@ -305,6 +338,32 @@ export function assembleCcDocsSearch(input: AssembleInput, opts: AssembleOptions
     }
   }
 
+  // Step 4b: partial pass over the budget pass A left. WHY it runs second and only over what is left: a whole unit that fits
+  // always beats a slice of an oversized one, so it can never displace one. A candidate is partial only when its block ALONE
+  // (no lead) exceeds the budget left at that point: a unit that fits alone but not with its lead stays omitted as before
+  // (that is a separate defect, out of scope). Whole windows only, best score first (ties: lower windowIndex), a window that
+  // does not fit is skipped and the next one tried; the header grows with the list, so fit is re-checked on the final text.
+  const partials: Array<{ s: Candidate; block: string }> = [];
+  for (const s of survivors) {
+    if (shown.has(s) || cost(blockOf(s)) <= remaining) {
+      continue;
+    }
+    const order = [...s.windows].sort((a, b) => b.score - a.score || a.windowIndex - b.windowIndex);
+    let chosen: Pass2Window[] = [];
+    let chosenBlock = '';
+    for (const w of order) {
+      const trial = [...chosen, w].sort((a, b) => a.windowIndex - b.windowIndex);
+      const block = partialBlock(s, trial, order.length - trial.length, noStrongNote);
+      if (cost(block) <= remaining) {
+        chosen = trial;
+        chosenBlock = block;
+      }
+    }
+    if (chosen.length > 0) {
+      remaining -= cost(chosenBlock);
+      partials.push({ s, block: chosenBlock });
+    }
+  }
   // Step 5: display parts by (rank, byteRange.start); leads sit before their children by construction.
   const parts: Array<{ rank: number; start: number; block: string }> = [];
   const emittedLeads = new Set<string>();
@@ -318,11 +377,15 @@ export function assembleCcDocsSearch(input: AssembleInput, opts: AssembleOptions
       }
     }
   }
+  for (const p of partials) {
+    parts.push({ rank: p.s.rank, start: p.s.unit.byteRange.start, block: p.block });
+  }
   parts.sort((a, b) => a.rank - b.rank || a.start - b.start);
   const omitted = survivors.filter((s) => !shown.has(s)).sort((a, b) => a.rank - b.rank || a.unit.byteRange.start - b.unit.byteRange.start);
 
   const chunks = [
-    ...fixedChunks(pass2 === null ? null : counts(shown.size + emittedLeads.size, omitted.length)),
+    // A partly shown unit counts as visible AND stays omitted (it keeps its listing line): the omitted header and counts wording are inside the measured query reserve, so they are not reworded for it.
+    ...fixedChunks(pass2 === null ? null : counts(shown.size + emittedLeads.size + partials.length, omitted.length)),
     ...parts.map((p) => p.block),
     ...(omitted.length > 0 ? [omittedHeader, ...omitted.map((s) => listingLine(s.unit))] : []),
   ];

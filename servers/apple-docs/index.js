@@ -37046,7 +37046,7 @@ var toolDefinitions = [
   },
   {
     name: "search_claude_code_docs",
-    description: `Search the live Claude Code documentation index (https://code.claude.com/docs/llms.txt) for sections of Claude Code docs pages. Best for finding Claude Code CLI, hooks, settings, and usage documentation. Returns sections, not pages; a context lead (the parent section intro) may precede a subsection. The sectionIds can be used as-is with get_claude_code_doc_content. Sections that do not fit the ${CC_DOCS_RESPONSE_CHAR_LIMIT.toLocaleString("en-US")}-character response limit are listed with a ready get_claude_code_doc_content instruction instead of being truncated. The changelog is never searched by section; when it matches, the response carries a pointer line saying how to read it. Latency: one live index fetch, one live page fetch per selected page (at most maxPages, at most ${CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES} in flight), and two Jev passes (pages, then sections); the whole call has a ${WIDE_RECALL_CONFIG.DEADLINE_MS / 1e3} s deadline and fails as a whole with TIMEOUT, never partially. Failure: any other selected-page fetch failure, any Jev failure, or the deadline fails the whole search; there is no unranked fallback. A selected page that redirects off code.claude.com is reported as moved (with its target) and not searched, and the search continues. Requires Jev, which is on by default when OPENROUTER_API_KEY or TYPESAFE_API_KEY (or APPLE_DOCS_MCP_JEV_PROVIDER and its key) is set; APPLE_DOCS_MCP_JEV_RERANK=0 turns it off, and then this search fails before any request. Cost, measured 2026-10-27 over 9 queries: under 1.5 cents per search (median 0.6 to 0.8 cents), most of it the second Jev pass; the single-pass cost quoted for the Apple search tools does not apply.`,
+    description: `Search the live Claude Code documentation index (https://code.claude.com/docs/llms.txt) for sections of Claude Code docs pages. Best for finding Claude Code CLI, hooks, settings, and usage documentation. Returns sections, not pages; a context lead (the parent section intro) may precede a subsection. The sectionIds can be used as-is with get_claude_code_doc_content. Sections that do not fit the ${CC_DOCS_RESPONSE_CHAR_LIMIT.toLocaleString("en-US")}-character response limit are listed with a ready get_claude_code_doc_content instruction. An over-budget section whose selected windows fit is partly shown: whole windows only, each labelled with its window number and score, and the section is still listed for a full read. That partial view is a SAMPLE of Jev's picks, not the complete list; for the full list read the listed section (Claude Code saves results over 50,000 characters to a file). The pass-2 counts line counts a partly shown section as both visible and omitted. The changelog is never searched by section; when it matches, the response carries a pointer line saying how to read it. Latency: one live index fetch, one live page fetch per selected page (at most maxPages, at most ${CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES} in flight), and two Jev passes (pages, then sections); the whole call has a ${WIDE_RECALL_CONFIG.DEADLINE_MS / 1e3} s deadline and fails as a whole with TIMEOUT, never partially. Failure: any other selected-page fetch failure, any Jev failure, or the deadline fails the whole search; there is no unranked fallback. A selected page that redirects off code.claude.com is reported as moved (with its target) and not searched, and the search continues. Requires Jev, which is on by default when OPENROUTER_API_KEY or TYPESAFE_API_KEY (or APPLE_DOCS_MCP_JEV_PROVIDER and its key) is set; APPLE_DOCS_MCP_JEV_RERANK=0 turns it off, and then this search fails before any request. Cost, measured 2026-10-27 over 9 queries: under 1.5 cents per search (median 0.6 to 0.8 cents), most of it the second Jev pass; the single-pass cost quoted for the Apple search tools does not apply.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -40662,7 +40662,7 @@ async function scorePass2Windows(query, fetched, opts = {}) {
             message: `Claude Code docs pass 2: internal invariant: the scoring row of ${fetchedPage.page.url} > ${u.headingPath.join(" > ")} (${w.label}) is ${rowBytes} B, above the row cap (${DEFAULT_ROW_CAP_BYTES} B).`
           });
         }
-        pool.push({ unit, windowIndex: w.windowIndex, windowCount: w.windowCount, label: w.label, row, rowBytes });
+        pool.push({ unit, windowIndex: w.windowIndex, windowCount: w.windowCount, label: w.label, range: w.range, prefix: w.prefix, row, rowBytes });
       }
     });
   }
@@ -40708,6 +40708,8 @@ async function scorePass2Windows(query, fetched, opts = {}) {
     windowIndex: entry.windowIndex,
     windowCount: entry.windowCount,
     label: entry.label,
+    range: entry.range,
+    prefix: entry.prefix,
     score: jev.scores[i]
   }));
   return { windows, jev, usage: formatJevUsage(jev) };
@@ -40746,8 +40748,11 @@ function selectCandidates(input2, pass2) {
     }
     const key = unitKey(pageUrl(w.unit), w.unit.id);
     const prev2 = best.get(key);
-    if (prev2 === void 0 || w.score > prev2.score) {
-      best.set(key, { unit: w.unit, score: w.score });
+    if (prev2 === void 0) {
+      best.set(key, { unit: w.unit, score: w.score, windows: [w] });
+    } else {
+      prev2.windows.push(w);
+      prev2.score = Math.max(prev2.score, w.score);
     }
   }
   const ranked = [...best.values()].map((b) => {
@@ -40755,7 +40760,7 @@ function selectCandidates(input2, pass2) {
     if (rank === void 0) {
       throw internal(`the selected unit ${b.unit.id} belongs to ${pageUrl(b.unit)}, which is not among the fetched pages.`);
     }
-    return { unit: b.unit, score: b.score, rank, lead: null };
+    return { unit: b.unit, score: b.score, rank, lead: null, windows: b.windows };
   });
   ranked.sort((a, b) => b.score - a.score || a.rank - b.rank || a.unit.byteRange.start - b.unit.byteRange.start);
   const survivors = ranked.slice(0, input2.maxResults);
@@ -40782,6 +40787,22 @@ function selectCandidates(input2, pass2) {
 }
 function unitBlock(u, note, scoreText) {
   return [`## ${breadcrumb(u)}${note}`, `sectionId: ${u.id} | ${pageUrl(u)} | ${scoreText}`, "", u.text].join("\n");
+}
+function partialBlock(s, shownWindows, notShown, note) {
+  const u = s.unit;
+  const M = shownWindows[0].windowCount;
+  const more = notShown > 0 ? `; ${notShown} more selected ${notShown === 1 ? "window" : "windows"} did not fit` : "";
+  const lines = [
+    `## ${breadcrumb(u)}${note} [partly shown: windows ${shownWindows.map((w) => w.windowIndex).join(", ")} of ${M}${more}; the whole section is ${u.text.length.toLocaleString("en-US")} characters, listed below]`,
+    `sectionId: ${u.id} | ${pageUrl(u)} | best window score ${s.score.toFixed(3)}`
+  ];
+  for (const w of shownWindows) {
+    if (w.range.start < u.byteRange.start || w.range.end > u.byteRange.end || w.range.start > w.range.end) {
+      throw internal(`the window ${w.windowIndex} of ${u.id} has the range ${w.range.start}..${w.range.end}, outside the unit ${u.byteRange.start}..${u.byteRange.end}.`);
+    }
+    lines.push("", `### window ${w.windowIndex}/${M} (score ${w.score.toFixed(3)})`, w.prefix + u.text.slice(w.range.start - u.byteRange.start, w.range.end - u.byteRange.start));
+  }
+  return lines.join("\n");
 }
 function listingLine(u) {
   const url2 = pageUrl(u);
@@ -40880,6 +40901,27 @@ function assembleCcDocsSearch(input2, opts = {}) {
       }
     }
   }
+  const partials = [];
+  for (const s of survivors) {
+    if (shown.has(s) || cost(blockOf(s)) <= remaining) {
+      continue;
+    }
+    const order = [...s.windows].sort((a, b) => b.score - a.score || a.windowIndex - b.windowIndex);
+    let chosen = [];
+    let chosenBlock = "";
+    for (const w of order) {
+      const trial = [...chosen, w].sort((a, b) => a.windowIndex - b.windowIndex);
+      const block = partialBlock(s, trial, order.length - trial.length, noStrongNote);
+      if (cost(block) <= remaining) {
+        chosen = trial;
+        chosenBlock = block;
+      }
+    }
+    if (chosen.length > 0) {
+      remaining -= cost(chosenBlock);
+      partials.push({ s, block: chosenBlock });
+    }
+  }
   const parts = [];
   const emittedLeads = /* @__PURE__ */ new Set();
   for (const s of shown) {
@@ -40892,10 +40934,14 @@ function assembleCcDocsSearch(input2, opts = {}) {
       }
     }
   }
+  for (const p of partials) {
+    parts.push({ rank: p.s.rank, start: p.s.unit.byteRange.start, block: p.block });
+  }
   parts.sort((a, b) => a.rank - b.rank || a.start - b.start);
   const omitted = survivors.filter((s) => !shown.has(s)).sort((a, b) => a.rank - b.rank || a.unit.byteRange.start - b.unit.byteRange.start);
   const chunks = [
-    ...fixedChunks(pass2 === null ? null : counts(shown.size + emittedLeads.size, omitted.length)),
+    // A partly shown unit counts as visible AND stays omitted (it keeps its listing line): the omitted header and counts wording are inside the measured query reserve, so they are not reworded for it.
+    ...fixedChunks(pass2 === null ? null : counts(shown.size + emittedLeads.size + partials.length, omitted.length)),
     ...parts.map((p) => p.block),
     ...omitted.length > 0 ? [omittedHeader, ...omitted.map((s) => listingLine(s.unit))] : []
   ];

@@ -27,7 +27,7 @@ The docs are always read live: every search re-reads https://code.claude.com/doc
 
 - `maxResults` counts SECTIONS (units) returned; `maxPages` counts PAGES fetched and searched. Both take whole numbers from 1 to 20. Any other value is an error, not silently cut.
 - The query is limited to 2,000 characters counted after JSON encoding (a quote, backslash, newline or tab counts twice, other control characters six times). A longer query is rejected before any request is made.
-- Results are sections with sectionIds. Copy a sectionId verbatim from a result; never construct one. A context lead (the parent section intro) may precede a subsection and does not count toward `maxResults`. Sections that do not fit the 50,000-character response limit are listed with a ready `get_claude_code_doc_content` instruction instead of being truncated.
+- Results are sections with sectionIds. Copy a sectionId verbatim from a result; never construct one. A context lead (the parent section intro) may precede a subsection and does not count toward `maxResults`. Sections that do not fit the 50,000-character response limit are listed with a ready `get_claude_code_doc_content` instruction. An over-budget section whose selected windows fit is partly shown: whole windows only, each labelled with its window number and score, and the section is still listed for a full read. That partial view is a SAMPLE of Jev's picks, not the complete list; for the full list read the listed section. The counts line counts a partly shown section as both visible and omitted. A list query's response can be close to 50,000 characters, and Claude Code saves a result over 50,000 characters to a file.
 - `get_claude_code_doc_content` needs a URL that starts with `https://code.claude.com/docs/en/` and ends in `.md`, as returned by the search. The bare page slug as `sectionId` (for example `hooks` or `agent-sdk/typescript`) reads the page intro, the text before the first section, except on the changelog, which this tool refuses.
 - The changelog is never searched by section. When it matches, the response carries a pointer line naming `get_claude_code_changelog`.
 
@@ -42,7 +42,7 @@ The changelog page is about 1.1 MB, so `get_claude_code_changelog` returns only 
 ## Writing queries
 
 - Specific identifiers and plain questions about one feature work: in the 2026-10-27 measurement, `PreToolUse hook`, `plugin.json`, `CLAUDE_CODE_AUTO_COMPACT_WINDOW` and "how can a subagent be restricted to a subset of tools" each returned matching sections. The tool's own examples are `hooks`, `subagents`, `settings` and `MCP configuration`.
-- List-style queries such as "all slash commands" returned no sections. Search for a specific term or page instead, then read the page with `get_claude_code_doc_content`.
+- List-style queries such as "all slash commands" show the selected windows of a big reference table, labelled `[partly shown: windows ...]` with each window's number and score. That is a SAMPLE of Jev's picks, not the whole list. For the complete list read the section with the instruction listed under the omitted sections (`get_claude_code_doc_content` with the page URL and `sectionId`). Such a response can be close to 50,000 characters, and Claude Code saves a result over 50,000 characters to a file.
 - Raise `maxResults` or `maxPages` (up to 20) only when the first search missed; the defaults of 5 are enough for a single-feature question.
 
 ## Cost and latency

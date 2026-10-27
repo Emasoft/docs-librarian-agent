@@ -119,6 +119,7 @@ describe('cc-docs tool definitions (TRDD-WXJTXCAY increment 2)', () => {
     expect(def).toBeDefined();
     expect(def!.description).toContain('Claude Code');
     expect(def!.description).toContain('code.claude.com/docs');
+    expect(def!.description).toContain("are listed with a ready get_claude_code_doc_content instruction. An over-budget section whose selected windows fit is partly shown: whole windows only, each labelled with its window number and score, and the section is still listed for a full read. That partial view is a SAMPLE of Jev's picks, not the complete list; for the full list read the listed section (Claude Code saves results over 50,000 characters to a file). The pass-2 counts line counts a partly shown section as both visible and omitted.");
     expect(def!.annotations?.readOnlyHint).toBe(true);
     expect(def!.annotations?.title).toBe('Search Claude Code Docs');
   });

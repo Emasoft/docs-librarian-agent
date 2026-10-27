@@ -51,6 +51,10 @@ export interface Pass2Window {
   windowCount: number;
   /** `window N/M`. */
   label: string;
+  /** UTF-16 range of the window content in the STRIPPED page text (inside unit.byteRange); WHY carried: assembly shows a window of an over-budget unit without re-windowing. */
+  range: { start: number; end: number };
+  /** Repeated table header outside the range, '' otherwise; the shown window text is prefix + the slice at range. */
+  prefix: string;
   /** The Jev score of this window. */
   score: number;
 }
@@ -107,6 +111,8 @@ interface PoolEntry {
   windowIndex: number;
   windowCount: number;
   label: string;
+  range: { start: number; end: number };
+  prefix: string;
   row: JevRow;
   rowBytes: number;
 }
@@ -158,7 +164,7 @@ export async function scorePass2Windows(
             message: `Claude Code docs pass 2: internal invariant: the scoring row of ${fetchedPage.page.url} > ${u.headingPath.join(' > ')} (${w.label}) is ${rowBytes} B, above the row cap (${DEFAULT_ROW_CAP_BYTES} B).`,
           });
         }
-        pool.push({ unit, windowIndex: w.windowIndex, windowCount: w.windowCount, label: w.label, row, rowBytes });
+        pool.push({ unit, windowIndex: w.windowIndex, windowCount: w.windowCount, label: w.label, range: w.range, prefix: w.prefix, row, rowBytes });
       }
     });
   }
@@ -211,6 +217,8 @@ export async function scorePass2Windows(
     windowIndex: entry.windowIndex,
     windowCount: entry.windowCount,
     label: entry.label,
+    range: entry.range,
+    prefix: entry.prefix,
     score: jev.scores[i],
   }));
   return { windows, jev, usage: formatJevUsage(jev) };
