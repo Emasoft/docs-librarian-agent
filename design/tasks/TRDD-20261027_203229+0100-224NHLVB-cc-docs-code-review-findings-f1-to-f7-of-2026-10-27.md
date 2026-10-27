@@ -1,0 +1,35 @@
+---
+trdd-id: 224NHLVB
+title: cc-docs code review findings F1 to F7 of 2026-10-27
+column: dev
+status: tasked
+created: 2026-10-27T20:32:29+0100
+updated: 2026-10-27T20:33:08+0100
+current-owner: main-agent@apple-docs-mcp
+created-by: main-agent@apple-docs-mcp
+task-type: bugfix
+min-approval-requirement: none
+assignee: main-agent@apple-docs-mcp
+mandate: true
+mandated-by: none
+approved: true
+approval-judge: main-agent@apple-docs-mcp
+approval-datetime: 2026-10-27T20:32:29+0100
+---
+
+# cc-docs code review findings F1 to F7 of 2026-10-27
+
+## Approval log
+
+- 2026-10-27T20:32:29+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+
+## Findings
+
+- F1: pass-2 window cap 1,024 fails maxPages >= 6 (6 largest pages = 1,070 windows). Awaiting user decision (options: cut lowest-ranked pages with a report line / raise cap to 2,048 / keep failing and fix skill guidance).
+- F2: large context lead hides a child that fits. WON'T FIX: deliberate tested rule (tests cc-docs-assemble.test.ts :309 :322) because a level-3 section shown without its level-2 intro can mislead; the child stays listed with a ready read call.
+- F3: redirect loop returned an empty page. FIXED (this change): fetchClaudeCodeDocPage now throws NETWORK_ERROR after 5 same-host redirects.
+- F4: widget stripper fence tracking differs from markdown-blocks (no live effect). Open.
+- F5: one unsplittable element over the row cap fails the whole search (0 live today). Open, user decision.
+- F6: SKILL/description gaps (sectionId of a level-2 with children returns only the lead; bare-slug intro NOT_FOUND when intro is whitespace). Open.
+- F7: minor (response.text before the 4 MiB check without Content-Length; whitespace-only query passes; setext/tab headings). Open.
+- Source: reports/cc-docs-review/20261027_193153+0100-cc-docs-code-review.md (gitignored; facts copied here).
