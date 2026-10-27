@@ -15,6 +15,7 @@
  */
 
 import { AppError, ErrorType } from '../../types/error.js';
+import { closesFence, opensFence, type FenceState } from './markdown-blocks.js';
 
 /**
  * The exact injected blockquote, byte-verified against the live pages
@@ -109,26 +110,34 @@ export function stripTopLevelWidgetSources(body: string): string {
   let searchFrom = 0;
   for (;;) {
     // Only openers outside fenced code count as top-level MDX sources: walk
-    // lines from searchFrom, tracking fence state, until an opener line or EOF.
+    // lines from the top, tracking fence state, until an opener line or EOF.
+    // WHY opensFence/closesFence (the section parser's own rules): the stripper
+    // must agree with section-tree on what is inside a fence (MDX rule: any
+    // indentation, closer run >= opener run, nothing after the closer). When a
+    // fence is misread, the stripper and the section parser misread it the same
+    // way; in the common case (a widget read as inside a fence) its source is
+    // kept rather than a code example deleted. An unclosed fence runs to the
+    // end of the page so later widgets are kept, as section-tree treats them
+    // (this unclosed-fence behaviour is unchanged from before, not new). Fence
+    // state only gates which openers are accepted; once an opener is accepted,
+    // findBalancedWidgetSource alone decides the widget body.
     let openerStart = -1;
-    let inFence = false;
-    let fenceMarker = '';
+    let fence: FenceState | null = null;
     for (let lineStart = 0; lineStart < result.length; ) {
       const lineEnd = result.indexOf('\n', lineStart);
       const line = (lineEnd === -1 ? result : result.slice(lineStart, lineEnd)).trimEnd();
-      const fenceMatch = line.startsWith('```') || line.startsWith('~~~')
-        ? line.slice(0, 3)
-        : null;
-      if (fenceMatch) {
-        if (!inFence) {
-          inFence = true;
-          fenceMarker = fenceMatch;
-        } else if (fenceMatch === fenceMarker) {
-          inFence = false;
+      if (fence !== null) {
+        if (closesFence(line, fence)) {
+          fence = null;
         }
-      } else if (!inFence && lineStart >= searchFrom && /^export const [A-Za-z_$][\w$]* = /.test(line)) {
-        openerStart = lineStart;
-        break;
+      } else {
+        const opened = opensFence(line);
+        if (opened !== null) {
+          fence = opened;
+        } else if (lineStart >= searchFrom && /^export const [A-Za-z_$][\w$]* = /.test(line)) {
+          openerStart = lineStart;
+          break;
+        }
       }
       lineStart = lineEnd === -1 ? result.length : lineEnd + 1;
     }

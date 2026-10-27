@@ -151,6 +151,86 @@ Prose after the fence.
     expect(stripTopLevelWidgetSources(fenced)).toBe(fenced);
   });
 
+  // TRDD-224NHLVB F4: the stripper uses the section parser's fence rules
+  // (opensFence/closesFence). Every 'kept' case puts a balanced column-0 widget
+  // AFTER the inner line named, so the previous column-0, first-3-chars scan
+  // (which misjudged the fence) would have deleted it.
+  const FENCE = '```';
+  const FENCE4 = '````';
+  const WIDGET = ['export const Example = () => {', '  return <div>x</div>;', '};'].join('\n');
+
+  it('retains an export const inside an indented (4-space) backtick fence', () => {
+    const body = ['# T', '', `    ${FENCE}js`, WIDGET, `    ${FENCE}`, '', 'Prose.', ''].join('\n');
+    expect(stripTopLevelWidgetSources(body)).toBe(body);
+  });
+
+  it('retains an export const inside a ~~~~ fence after an inner shorter ~~~ line', () => {
+    const body = ['# T', '', '~~~~md', '~~~', WIDGET, '~~~~', '', 'Prose.', ''].join('\n');
+    expect(stripTopLevelWidgetSources(body)).toBe(body);
+  });
+
+  it('retains an export const inside a four-backtick fence after an inner three-backtick line', () => {
+    const body = ['# T', '', `${FENCE4}md`, FENCE, WIDGET, FENCE4, '', 'Prose.', ''].join('\n');
+    expect(stripTopLevelWidgetSources(body)).toBe(body);
+  });
+
+  it('retains an export const inside a fence after an inner line with an info string (not a closer)', () => {
+    const body = ['# T', '', FENCE, `${FENCE}js`, WIDGET, FENCE, '', 'Prose.', ''].join('\n');
+    expect(stripTopLevelWidgetSources(body)).toBe(body);
+  });
+
+  it('strips a widget whose own body contains fence-looking lines, and keeps the text after its closing line', () => {
+    const body = [
+      '# T',
+      '',
+      'export const Tricky = () => {',
+      FENCE,
+      `${FENCE}js`,
+      '  return <div>x</div>;',
+      '};',
+      '',
+      'Kept after the widget.',
+      '',
+    ].join('\n');
+    const stripped = stripTopLevelWidgetSources(body);
+    expect(stripped).not.toContain('export const Tricky');
+    expect(stripped).not.toContain('return <div>');
+    expect(stripped).toContain('Kept after the widget.');
+  });
+
+  it('retains an export const after an unclosed fence (deliberate: the fence runs to the end of the page)', () => {
+    const body = ['# T', '', FENCE, 'never closed', WIDGET, ''].join('\n');
+    expect(stripTopLevelWidgetSources(body)).toBe(body);
+  });
+
+  // Pins a KNOWN LIMITATION (TRDD-224NHLVB F4), not a desired behaviour: a
+  // rejected (unbalanced, no `};`) opener's body still feeds fence tracking, so
+  // the fence-looking line inside it opens a fence and the later balanced real
+  // widget is read as inside that fence. No live page has an unbalanced opener.
+  it('known limitation: a rejected unbalanced opener with an indented fence line in its body hides a later balanced widget', () => {
+    const body = [
+      '# T',
+      '',
+      'export const A = {',
+      `  ${FENCE}js`,
+      '',
+      'Prose between.',
+      '',
+      'export const B = () => {',
+      '  return <div>b</div>;',
+      '};',
+      '',
+    ].join('\n');
+    expect(stripTopLevelWidgetSources(body)).toBe(body);
+  });
+  it('control: strips a widget that follows a properly closed fence', () => {
+    const body = ['# T', '', FENCE, 'code', FENCE, '', WIDGET, '', 'Prose.', ''].join('\n');
+    const stripped = stripTopLevelWidgetSources(body);
+    expect(stripped).not.toContain('export const Example');
+    expect(stripped).toContain('code');
+    expect(stripped).toContain('Prose.');
+  });
+
   it('retains ordinary MDX component bodies like <Tabs> and <Tip> with prose inside', () => {
     const mdx = `# Hooks
 
