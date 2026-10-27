@@ -60,6 +60,9 @@ function makeResponse(init: {
     headers,
     url,
     redirected,
+    // WHY: production (undici) responses always carry a body stream, so the
+    // shared double carries one too and every test exercises the streamed branch.
+    body: new Response(body).body,
     text: () => Promise.resolve(body),
   } as unknown as Response;
 }
@@ -101,7 +104,7 @@ describe('TRDD-WXJTXCAY increment 1 — live-index fetch safety', () => {
     });
 
     it('uses a different cache-buster on each call (no cross-call reuse)', async () => {
-      fetchMock.mockResolvedValue(makeResponse({}));
+      fetchMock.mockImplementation(() => Promise.resolve(makeResponse({})));
       await fetchLiveIndex({ fetchImpl: fetchMock as unknown as typeof fetch });
       await fetchLiveIndex({ fetchImpl: fetchMock as unknown as typeof fetch });
       expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -241,6 +244,14 @@ describe('TRDD-WXJTXCAY increment 1 — live-index fetch safety', () => {
         fetchLiveIndex({ fetchImpl: fetchMock as unknown as typeof fetch }),
       ).rejects.toBeInstanceOf(AppError);
     });
+
+    it('rejects an oversized text()-only response (no body stream) via the post-hoc size check', async () => {
+      const textOnly = { ...makeResponse({ body: 'a'.repeat(2048) }), body: null } as unknown as Response;
+      fetchMock.mockResolvedValueOnce(textOnly);
+      await expect(
+        fetchLiveIndex({ fetchImpl: fetchMock as unknown as typeof fetch, maxBytes: 1024 }),
+      ).rejects.toBeInstanceOf(AppError);
+    });
   });
 
   describe('failure semantics (no stale fallback)', () => {
@@ -268,7 +279,7 @@ describe('TRDD-WXJTXCAY increment 1 — live-index fetch safety', () => {
 
   describe('no cross-call cache, coalescing within one call', () => {
     it('re-fetches the index on every call (no cache across calls)', async () => {
-      fetchMock.mockResolvedValue(makeResponse({}));
+      fetchMock.mockImplementation(() => Promise.resolve(makeResponse({})));
       await fetchLiveIndex({ fetchImpl: fetchMock as unknown as typeof fetch });
       await fetchLiveIndex({ fetchImpl: fetchMock as unknown as typeof fetch });
       expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -316,10 +327,11 @@ describe('TRDD-WXJTXCAY increment 1 — live-index fetch safety', () => {
     });
 
     it('does not coalesce different canonical URLs', async () => {
-      fetchMock.mockResolvedValue(makeResponse({
+      // WHY: a body stream is single-use, so each call needs a fresh response.
+      fetchMock.mockImplementation(() => Promise.resolve(makeResponse({
         url: 'https://code.claude.com/docs/en/x.md',
         body: '# X\n\nBody',
-      }));
+      })));
       await Promise.all([
         fetchClaudeCodeDocPage('https://code.claude.com/docs/en/overview.md', { fetchImpl: fetchMock as unknown as typeof fetch }),
         fetchClaudeCodeDocPage('https://code.claude.com/docs/en/quickstart.md', { fetchImpl: fetchMock as unknown as typeof fetch }),
@@ -613,6 +625,91 @@ describe('TRDD-WXJTXCAY increment 1 — live-index fetch safety', () => {
       await expect(
         fetchClaudeCodeDocPage('https://code.claude.com/docs/en/overview.md', { fetchImpl: fetchMock as unknown as typeof fetch }),
       ).rejects.toBeInstanceOf(AppError);
+    });
+  });
+
+  describe('TRDD-224NHLVB F7a — streamed body read with a running raw-byte count', () => {
+    const PAGE = 'https://code.claude.com/docs/en/overview.md';
+    const streamResponse = (stream: ReadableStream<Uint8Array>): Response =>
+      new Response(stream, { status: 200, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+    const bytesResponse = (bytes: Uint8Array): Response =>
+      new Response(bytes, { status: 200, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+    /** Stream delivering the given chunks one per pull. */
+    const chunkedStream = (chunks: Uint8Array[], onPull?: () => void): ReadableStream<Uint8Array> => {
+      let next = 0;
+      return new ReadableStream<Uint8Array>(
+        {
+          pull(controller) {
+            onPull?.();
+            if (next < chunks.length) {
+              controller.enqueue(chunks[next++]);
+            } else {
+              controller.close();
+            }
+          },
+        },
+        { highWaterMark: 1 },
+      );
+    };
+    const fetchOf = (response: Response): typeof fetch => () => Promise.resolve(response);
+
+    it('stops reading soon after maxBytes when there is no Content-Length', async () => {
+      const chunk = new Uint8Array(64 * 1024).fill(97);
+      const chunks = Array.from({ length: 200 }, () => chunk);
+      let pulls = 0;
+      const maxBytes = 256 * 1024;
+      const onPull = (): void => {
+        pulls++;
+      };
+      const response = streamResponse(chunkedStream(chunks, onPull));
+      expect(response.headers.get('Content-Length')).toBeNull();
+      const error = await fetchClaudeCodeDocPage(PAGE, { fetchImpl: fetchOf(response), maxBytes }).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(AppError);
+      expect((error as AppError).message).toContain('exceeds the 262144 byte limit');
+      // 5 chunks (320 KiB) are needed to pass 256 KiB; one extra pull is the stream's own read-ahead.
+      expect(pulls).toBeLessThanOrEqual(5 + 1);
+    });
+
+    it('accepts a body of exactly maxBytes raw bytes and rejects maxBytes + 1', async () => {
+      const maxBytes = 1000;
+      const ok = await fetchClaudeCodeDocPage(PAGE, {
+        fetchImpl: fetchOf(streamResponse(chunkedStream([new Uint8Array(400).fill(98), new Uint8Array(600).fill(98)]))),
+        maxBytes,
+      });
+      expect(ok.text).toBe('b'.repeat(1000));
+      await expect(
+        fetchClaudeCodeDocPage(PAGE, {
+          fetchImpl: fetchOf(streamResponse(chunkedStream([new Uint8Array(400).fill(98), new Uint8Array(601).fill(98)]))),
+          maxBytes,
+        }),
+      ).rejects.toBeInstanceOf(AppError);
+    });
+
+    it('decodes a multi-byte character split across two chunks exactly', async () => {
+      const bytes = new TextEncoder().encode('a€b'); // € is 3 bytes: E2 82 AC
+      const page = await fetchClaudeCodeDocPage(PAGE, {
+        fetchImpl: fetchOf(streamResponse(chunkedStream([bytes.slice(0, 2), bytes.slice(2)]))),
+      });
+      expect(page.text).toBe('a€b');
+    });
+
+    it('decodes a UTF-8 BOM and invalid UTF-8 bytes identically to Response.text()', async () => {
+      const bom = new Uint8Array([0xef, 0xbb, 0xbf, 0x68, 0x69]);
+      const invalid = new Uint8Array([0x61, 0xff, 0x62, 0xc3, 0x28, 0x63]);
+      for (const bytes of [bom, invalid]) {
+        const expected = await new Response(bytes).text();
+        const page = await fetchClaudeCodeDocPage(PAGE, {
+          fetchImpl: fetchOf(streamResponse(chunkedStream([bytes.slice(0, 2), bytes.slice(2)]))),
+        });
+        expect(page.text).toBe(expected);
+      }
+      // Response.text() strips the BOM (TextDecoder ignoreBOM=false); pin that the helper does too.
+      expect(await new Response(bom).text()).toBe('hi');
+    });
+
+    it('serves a real Response with a plain bytes body through the same path', async () => {
+      const page = await fetchClaudeCodeDocPage(PAGE, { fetchImpl: fetchOf(bytesResponse(new TextEncoder().encode('# Hi'))) });
+      expect(page.text).toBe('# Hi');
     });
   });
 });

@@ -38895,6 +38895,40 @@ function parseLiveIndex(body) {
     }
   };
 }
+async function readBoundedText(body, maxBytes, url2) {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  const parts = [];
+  let total = 0;
+  let completed = false;
+  try {
+    for (; ; ) {
+      const { done, value } = await reader.read();
+      if (done) {
+        completed = true;
+        break;
+      }
+      total += value.byteLength;
+      if (total > maxBytes) {
+        throw new AppError({
+          type: "NETWORK_ERROR" /* NETWORK_ERROR */,
+          message: `Claude Code docs response exceeds the ${maxBytes} byte limit (more than ${maxBytes} bytes received) for ${url2}`
+        });
+      }
+      parts.push(decoder.decode(value, { stream: true }));
+    }
+    parts.push(decoder.decode());
+    return parts.join("");
+  } finally {
+    if (!completed) {
+      try {
+        await reader.cancel();
+      } catch {
+      }
+    }
+    reader.releaseLock();
+  }
+}
 async function fetchTextWithLimits(url2, init, maxBytes, fetchImpl) {
   const response = await fetchImpl(url2, init);
   if (!response.ok) {
@@ -38921,13 +38955,18 @@ async function fetchTextWithLimits(url2, init, maxBytes, fetchImpl) {
       });
     }
   }
-  const text3 = await response.text();
-  const bodyBytes = Buffer.byteLength(text3, "utf8");
-  if (bodyBytes > maxBytes) {
-    throw new AppError({
-      type: "NETWORK_ERROR" /* NETWORK_ERROR */,
-      message: `Claude Code docs response exceeds the ${maxBytes} byte limit (${bodyBytes} bytes) for ${url2}`
-    });
+  let text3;
+  if (response.body === null || response.body === void 0) {
+    text3 = await response.text();
+    const bodyBytes = Buffer.byteLength(text3, "utf8");
+    if (bodyBytes > maxBytes) {
+      throw new AppError({
+        type: "NETWORK_ERROR" /* NETWORK_ERROR */,
+        message: `Claude Code docs response exceeds the ${maxBytes} byte limit (${bodyBytes} bytes) for ${url2}`
+      });
+    }
+  } else {
+    text3 = await readBoundedText(response.body, maxBytes, url2);
   }
   const finalUrl = response.url || url2;
   if (new URL(finalUrl).protocol !== "https:") {

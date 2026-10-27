@@ -382,6 +382,53 @@ export interface FetchOptions {
   signal?: AbortSignal;
 }
 
+/**
+ * Read a streamed body with a running raw-byte count and stop at maxBytes.
+ * WHY: response.text() buffers the whole body before any size check, so a
+ * response without Content-Length could be read unbounded into memory. The
+ * limit is counted in raw bytes on the wire (stricter than the old re-encoded
+ * count by 3 bytes for a BOM and up to 2 per invalid byte). One TextDecoder with
+ * Response.text() defaults (utf-8, non-fatal, leading BOM stripped) decodes in streaming
+ * mode so multi-byte characters split across chunks decode exactly.
+ */
+async function readBoundedText(body: ReadableStream<Uint8Array>, maxBytes: number, url: string): Promise<string> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  const parts: string[] = [];
+  let total = 0;
+  let completed = false;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) {
+        completed = true;
+        break;
+      }
+      total += value.byteLength;
+      if (total > maxBytes) {
+        throw new AppError({
+          type: ErrorType.NETWORK_ERROR,
+          message: `Claude Code docs response exceeds the ${maxBytes} byte limit (more than ${maxBytes} bytes received) for ${url}`,
+        });
+      }
+      parts.push(decoder.decode(value, { stream: true }));
+    }
+    parts.push(decoder.decode());
+    return parts.join('');
+  } finally {
+    if (!completed) {
+      // WHY: cancel on the size error or any read error to stop the download;
+      // a cancel failure must never replace the error being thrown.
+      try {
+        await reader.cancel();
+      } catch {
+        // intentionally swallowed: see WHY above
+      }
+    }
+    reader.releaseLock();
+  }
+}
+
 /** Shared response-safety gate: status, MIME, byte limits, final URL. */
 async function fetchTextWithLimits(
   url: string,
@@ -414,13 +461,21 @@ async function fetchTextWithLimits(
       });
     }
   }
-  const text = await response.text();
-  const bodyBytes = Buffer.byteLength(text, 'utf8');
-  if (bodyBytes > maxBytes) {
-    throw new AppError({
-      type: ErrorType.NETWORK_ERROR,
-      message: `Claude Code docs response exceeds the ${maxBytes} byte limit (${bodyBytes} bytes) for ${url}`,
-    });
+  let text: string;
+  if (response.body === null || response.body === undefined) {
+    // WHY: real undici responses always carry a body stream, so this branch is
+    // reached only by test doubles that expose only text(); it keeps the old
+    // post-hoc re-encoded size check.
+    text = await response.text();
+    const bodyBytes = Buffer.byteLength(text, 'utf8');
+    if (bodyBytes > maxBytes) {
+      throw new AppError({
+        type: ErrorType.NETWORK_ERROR,
+        message: `Claude Code docs response exceeds the ${maxBytes} byte limit (${bodyBytes} bytes) for ${url}`,
+      });
+    }
+  } else {
+    text = await readBoundedText(response.body, maxBytes, url);
   }
   const finalUrl = response.url || url;
   if (new URL(finalUrl).protocol !== 'https:') {
