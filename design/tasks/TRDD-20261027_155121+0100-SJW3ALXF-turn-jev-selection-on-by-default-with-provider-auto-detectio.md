@@ -1,0 +1,46 @@
+---
+trdd-id: SJW3ALXF
+title: Turn Jev selection on by default with provider auto-detection
+column: dev
+status: tasked
+created: 2026-10-27T15:51:21+0100
+updated: 2026-10-27T15:51:21+0100
+current-owner: main-agent@apple-docs-mcp
+created-by: main-agent@apple-docs-mcp
+task-type: feature
+min-approval-requirement: none
+assignee: main-agent@apple-docs-mcp
+mandate: true
+mandated-by: none
+approved: true
+approval-judge: main-agent@apple-docs-mcp
+approval-datetime: 2026-10-27T15:51:21+0100
+---
+
+# Turn Jev selection on by default with provider auto-detection
+
+## User decisions
+2026-10-27, message 1, verbatim: "but by default the jev rerank should be on"
+2026-10-27, message 2, answering "With the switch on by default, what should happen when no Jev provider is set?", verbatim: "by default if APPLE_DOCS_MCP_JEV_PROVIDER is undefined, it should detect OPENROUTER_API_KEY or TYPESAFE_KEY anyway and use them to run jev. only if both the first and both those 2 are missing or  invalid/empty, it should  disable jev."
+Interpretation recorded by the agent: the code's existing key name is TYPESAFE_API_KEY (no alias added); "invalid" cannot be detected without a call, so a rejected key surfaces as the existing provider 401/403 error, not as a silent disable; empty or whitespace-only counts as missing. This supersedes the same day's TRDD-WXJTXCAY decision "Require it" (cc-docs gated on APPLE_DOCS_MCP_JEV_RERANK=1).
+
+## Requirements
+One resolver decides Jev for every tool (Apple search, WWDC search, Claude Code docs search):
+- APPLE_DOCS_MCP_JEV_RERANK=0: Jev off, whatever keys exist.
+- APPLE_DOCS_MCP_JEV_PROVIDER set: that provider; its key missing is an error (unchanged fail-fast); gateway only ever explicit.
+- Provider unset: OPENROUTER_API_KEY if non-empty, else TYPESAFE_API_KEY if non-empty.
+- APPLE_DOCS_MCP_JEV_RERANK=1 with nothing resolvable: error. Any other RERANK value: error.
+- Nothing set: Jev off. Apple and WWDC search run without selection as today; select true is an error; search_claude_code_docs fails before any request with a configuration error naming the variables.
+- Docs state the cost consequence: any OpenRouter or Typesafe key in the environment makes searches spend money; APPLE_DOCS_MCP_JEV_RERANK=0 is the off switch.
+
+## Acceptance criteria
+- [ ] One resolver, one test per rule above, tests hermetic against the developer's real keys.
+- [ ] Tool descriptions, both skills and the four READMEs describe the new default.
+- [ ] Built bundle smoke-tested under three env shapes: nothing set, key only, RERANK=0 plus key.
+
+## Relations
+Blocks TRDD-WXJTXCAY increment 10 (its docs must describe this behaviour). TRDD-8LL4DKX5 (no-go card owning the Jev route) was checked: its file contains no opt-in or RERANK statement.
+
+## Approval log
+
+- 2026-10-27T15:51:21+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
