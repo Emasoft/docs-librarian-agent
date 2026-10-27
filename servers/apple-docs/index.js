@@ -36339,9 +36339,9 @@ var getClaudeCodeDocContentSchema = external_exports.object({
   sectionId: external_exports.string().optional().describe(CC_DOCS_SECTION_ID_TEXT)
 });
 var CC_DOCS_CHANGELOG_LATEST_TEXT = `Mode 1: the newest N versions (1 to ${JEV_CONFIG.MAX_RESULTS}); a larger value is rejected with an error, never clamped. Use exactly one mode.`;
-var CC_DOCS_CHANGELOG_VERSION_TEXT = 'Mode 2: one exact version in X.Y.Z form, e.g. "2.1.311". Partial versions such as "2.1" are not supported. Use exactly one mode.';
-var CC_DOCS_CHANGELOG_FROM_TEXT = "Mode 3: oldest version of an inclusive range, X.Y.Z; omit it to start at the oldest version on the page. Must be <= toVersion. Use exactly one mode.";
-var CC_DOCS_CHANGELOG_TO_TEXT = "Mode 3: newest version of an inclusive range, X.Y.Z; omit it to end at the newest version on the page. Use exactly one mode.";
+var CC_DOCS_CHANGELOG_VERSION_TEXT = 'Mode 2: one exact version in X.Y.Z form, e.g. "2.1.311". For a whole minor series use fromVersion and toVersion with X.Y. Use exactly one mode.';
+var CC_DOCS_CHANGELOG_FROM_TEXT = "Mode 3: oldest version of an inclusive range, X.Y.Z or X.Y; a partial X.Y covers every X.Y.z (from X.Y means X.Y.0). Omit it to start at the oldest version on the page. Must be <= toVersion. Use exactly one mode.";
+var CC_DOCS_CHANGELOG_TO_TEXT = "Mode 3: newest version of an inclusive range, X.Y.Z or X.Y; a partial X.Y covers every X.Y.z (to X.Y means the last X.Y.z). Omit it to end at the newest version on the page. Use exactly one mode.";
 var getClaudeCodeChangelogSchema = external_exports.object({
   latest: external_exports.number().int().min(1).max(JEV_CONFIG.MAX_RESULTS).optional().describe(CC_DOCS_CHANGELOG_LATEST_TEXT),
   version: external_exports.string().optional().describe(CC_DOCS_CHANGELOG_VERSION_TEXT),
@@ -36351,9 +36351,9 @@ var getClaudeCodeChangelogSchema = external_exports.object({
 var CC_DOCS_CHANGELOG_SEARCH_QUERY_TEXT = `Search query for the Claude Code changelog (release notes). Examples: "ultrathink", "VSCode extension", "hooks". The query must contain non-whitespace text; a blank query is rejected with an error. Limit: ${CC_DOCS_MAX_ENCODED_QUERY_CHARS.toLocaleString("en-US")} characters of JSON-encoded length: escaped characters (quotes, backslashes, newlines, tabs) count twice, other control characters six times. A longer query is rejected with an error before any request is made.`;
 var CC_DOCS_CHANGELOG_SEARCH_LATEST_TEXT = `Mode 1: search the newest N versions (an integer of at least 1; a value above the number of versions on the page means all of them). Default when no mode is given: the newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} versions. Use at most one mode.`;
 var CC_DOCS_CHANGELOG_SEARCH_MODE_TAIL = "Use at most one mode; with none, the newest " + CC_CHANGELOG_SEARCH_DEFAULT_LATEST + " versions are searched.";
-var CC_DOCS_CHANGELOG_SEARCH_VERSION_TEXT = 'Mode 2: search one exact version in X.Y.Z form, e.g. "2.1.311". Partial versions such as "2.1" are not supported. ' + CC_DOCS_CHANGELOG_SEARCH_MODE_TAIL;
-var CC_DOCS_CHANGELOG_SEARCH_FROM_TEXT = "Mode 3: oldest version of an inclusive range to search, X.Y.Z; omit it to start at the oldest version on the page. Must be <= toVersion. " + CC_DOCS_CHANGELOG_SEARCH_MODE_TAIL;
-var CC_DOCS_CHANGELOG_SEARCH_TO_TEXT = "Mode 3: newest version of an inclusive range to search, X.Y.Z; omit it to end at the newest version on the page. " + CC_DOCS_CHANGELOG_SEARCH_MODE_TAIL;
+var CC_DOCS_CHANGELOG_SEARCH_VERSION_TEXT = 'Mode 2: search one exact version in X.Y.Z form, e.g. "2.1.311". For a whole minor series use fromVersion and toVersion with X.Y. ' + CC_DOCS_CHANGELOG_SEARCH_MODE_TAIL;
+var CC_DOCS_CHANGELOG_SEARCH_FROM_TEXT = "Mode 3: oldest version of an inclusive range to search, X.Y.Z or X.Y; a partial X.Y covers every X.Y.z (from X.Y means X.Y.0). Omit it to start at the oldest version on the page. Must be <= toVersion. " + CC_DOCS_CHANGELOG_SEARCH_MODE_TAIL;
+var CC_DOCS_CHANGELOG_SEARCH_TO_TEXT = "Mode 3: newest version of an inclusive range to search, X.Y.Z or X.Y; a partial X.Y covers every X.Y.z (to X.Y means the last X.Y.z). Omit it to end at the newest version on the page. " + CC_DOCS_CHANGELOG_SEARCH_MODE_TAIL;
 var CC_DOCS_CHANGELOG_SEARCH_ALL_TEXT = "Mode 4: true searches every version on the page (about 1.3 to 1.5 cents per search against about 0.6 cents for the default, measured 2026-10-27). Use at most one mode.";
 var CC_DOCS_CHANGELOG_SEARCH_MAX_RESULTS_TEXT = `Maximum number of VERSIONS returned (1 to ${JEV_CONFIG.MAX_RESULTS}, default ${JEV_CONFIG.DEFAULT_MAX_RESULTS}); a larger value is rejected with an error. Counts versions, not windows: a version with several selected windows counts once, and fewer versions can come back when Jev's selected windows cover fewer distinct versions.`;
 var searchClaudeCodeChangelogSchema = external_exports.object({
@@ -37117,7 +37117,7 @@ var toolDefinitions = [
   },
   {
     name: "get_claude_code_changelog",
-    description: `Read the live Claude Code changelog (https://code.claude.com/docs/en/changelog.md) and return ONLY the version blocks you choose, verbatim, newest first. No Jev and no cost: a deterministic read. Use exactly one mode: latest N (the newest N versions, 1 to ${JEV_CONFIG.MAX_RESULTS}), version (one exact X.Y.Z), or fromVersion/toVersion (an inclusive X.Y.Z range; either bound may be omitted). The response is limited to ${CC_DOCS_RESPONSE_CHAR_LIMIT.toLocaleString("en-US")} characters and a version block is never truncated: versions that do not fit are named in a closing line with a ready get_claude_code_changelog {"fromVersion", "toVersion"} call, so a large latest value is paged through that call. The page is fetched in full on every call (about 1.1 MB; the server does the split). Any read of the changelog page with get_claude_code_doc_content is refused; use this tool.`,
+    description: `Read the live Claude Code changelog (https://code.claude.com/docs/en/changelog.md) and return ONLY the version blocks you choose, verbatim, newest first. No Jev and no cost: a deterministic read. Use exactly one mode: latest N (the newest N versions, 1 to ${JEV_CONFIG.MAX_RESULTS}), version (one exact X.Y.Z), or fromVersion/toVersion (an inclusive range of X.Y.Z or X.Y bounds; a partial X.Y covers every X.Y.z; either bound may be omitted). The response is limited to ${CC_DOCS_RESPONSE_CHAR_LIMIT.toLocaleString("en-US")} characters and a version block is never truncated: versions that do not fit are named in a closing line with a ready get_claude_code_changelog {"fromVersion", "toVersion"} call, so a large latest value is paged through that call. The page is fetched in full on every call (about 1.1 MB; the server does the split). Any read of the changelog page with get_claude_code_doc_content is refused; use this tool.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -37148,7 +37148,7 @@ var toolDefinitions = [
   },
   {
     name: "search_claude_code_changelog",
-    description: `Search the live Claude Code changelog (https://code.claude.com/docs/en/changelog.md) by meaning and return the best matching VERSIONS with their release notes verbatim. By default only the newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} versions are searched; the first line of the response says which versions were searched, and to search older ones pass allVersions: true or a fromVersion/toVersion range (use at most one of latest, version, fromVersion/toVersion, allVersions). maxResults counts VERSIONS (1 to ${JEV_CONFIG.MAX_RESULTS}, default ${JEV_CONFIG.DEFAULT_MAX_RESULTS}): Jev scores windows of each version and the best windows are grouped per version, so fewer versions can come back when Jev's selected windows cover fewer distinct versions. A version that fits the remaining response budget is shown whole; an over-budget version is shown by its selected windows, whole windows only, each labelled with its window number and score; every version not shown whole is listed with a ready get_claude_code_changelog {"version": "X.Y.Z"} call. To read specific versions without searching use get_claude_code_changelog. Latency: one live page fetch (about 1.1 MB) and one Jev pass; the whole call has a ${WIDE_RECALL_CONFIG.DEADLINE_MS / 1e3} s deadline and fails as a whole with TIMEOUT, never partially. There is no unranked fallback. Requires Jev, which is on by default when OPENROUTER_API_KEY or TYPESAFE_API_KEY (or APPLE_DOCS_MCP_JEV_PROVIDER and its key) is set; APPLE_DOCS_MCP_JEV_RERANK=0 turns it off, and then this search fails before any request. Cost, measured 2026-10-27: about 0.6 cents per search with the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} versions, about 1.3 to 1.5 cents with allVersions: true.`,
+    description: `Search the live Claude Code changelog (https://code.claude.com/docs/en/changelog.md) by meaning and return the best matching VERSIONS with their release notes verbatim. By default only the newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} versions are searched; the first line of the response says which versions were searched, and to search older ones pass allVersions: true or a fromVersion/toVersion range of X.Y.Z or X.Y bounds, where a partial X.Y covers every X.Y.z (use at most one of latest, version, fromVersion/toVersion, allVersions). maxResults counts VERSIONS (1 to ${JEV_CONFIG.MAX_RESULTS}, default ${JEV_CONFIG.DEFAULT_MAX_RESULTS}): Jev scores windows of each version and the best windows are grouped per version, so fewer versions can come back when Jev's selected windows cover fewer distinct versions. A version that fits the remaining response budget is shown whole; an over-budget version is shown by its selected windows, whole windows only, each labelled with its window number and score; every version not shown whole is listed with a ready get_claude_code_changelog {"version": "X.Y.Z"} call. To read specific versions without searching use get_claude_code_changelog. Latency: one live page fetch (about 1.1 MB) and one Jev pass; the whole call has a ${WIDE_RECALL_CONFIG.DEADLINE_MS / 1e3} s deadline and fails as a whole with TIMEOUT, never partially. There is no unranked fallback. Requires Jev, which is on by default when OPENROUTER_API_KEY or TYPESAFE_API_KEY (or APPLE_DOCS_MCP_JEV_PROVIDER and its key) is set; APPLE_DOCS_MCP_JEV_RERANK=0 turns it off, and then this search fails before any request. Cost, measured 2026-10-27: about 0.6 cents per search with the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} versions, about 1.3 to 1.5 cents with allVersions: true.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -40054,12 +40054,26 @@ init_constants();
 var VERSION_LINE = /^\*\*(\d+)\.(\d+)\.(\d+)\*\*$/gm;
 var LOOSE_VERSION_LINE = /^\s*\*\*\s*\d+\.\d+\.\d+\s*\*\*\s*$/gm;
 var VERSION_ARG = /^\d+\.\d+\.\d+$/;
+var PARTIAL_ARG = /^\d+\.\d+$/;
 function compareBlocks(a, b) {
   return a.major - b.major || a.minor - b.minor || a.patch - b.patch;
 }
 function parseVersion(version2) {
   const [major, minor, patch] = version2.split(".").map(Number);
   return { major, minor, patch };
+}
+function parseBound(value) {
+  const parts = value.split(".").map(Number);
+  return { major: parts[0], minor: parts[1], patch: parts.length === 3 ? parts[2] : null };
+}
+function fromEdge(from) {
+  return { major: from.major, minor: from.minor, patch: from.patch ?? 0 };
+}
+function isAboveTo(version2, to) {
+  if (to.patch === null) {
+    return version2.major - to.major > 0 || version2.major === to.major && version2.minor > to.minor;
+  }
+  return compareBlocks(version2, { major: to.major, minor: to.minor, patch: to.patch }) > 0;
 }
 function splitChangelog(text3) {
   const starts = [...text3.matchAll(VERSION_LINE)].map((m) => ({
@@ -40114,8 +40128,19 @@ function invalidInput(message, suggestions) {
   return new AppError({ type: "INVALID_INPUT" /* INVALID_INPUT */, message, suggestions });
 }
 function assertVersionArg(name, value) {
-  if (!VERSION_ARG.test(value)) {
-    throw invalidInput(`${name} "${value}" is not a version: use an exact X.Y.Z version, e.g. 2.1.311.`, ['Partial versions such as "2.1" are not supported.']);
+  if (VERSION_ARG.test(value)) {
+    return;
+  }
+  if (name === "version") {
+    if (PARTIAL_ARG.test(value)) {
+      throw invalidInput(`version must be an exact X.Y.Z version; for every ${value}.x pass {"fromVersion": "${value}", "toVersion": "${value}"}.`, [
+        `Pass {"fromVersion": "${value}", "toVersion": "${value}"} for every ${value}.x, or {"latest": N} for the newest versions.`
+      ]);
+    }
+    throw invalidInput(`version "${value}" is not a version: use an exact X.Y.Z version, e.g. 2.1.311.`, ['Pass {"latest": N} for the newest versions, or a fromVersion/toVersion range.']);
+  }
+  if (!PARTIAL_ARG.test(value)) {
+    throw invalidInput(`${name} "${value}" is not a version: use X.Y.Z or X.Y, e.g. 2.1.311 or 2.1.`, ['A partial X.Y covers every X.Y.z; "2", "2.1." and "2.1.x" are not accepted.']);
   }
 }
 function assertVersionArgs(request) {
@@ -40129,7 +40154,7 @@ function assertVersionArgs(request) {
   if (toVersion !== void 0) {
     assertVersionArg("toVersion", toVersion);
   }
-  if (fromVersion !== void 0 && toVersion !== void 0 && compareBlocks(parseVersion(fromVersion), parseVersion(toVersion)) > 0) {
+  if (fromVersion !== void 0 && toVersion !== void 0 && isAboveTo(fromEdge(parseBound(fromVersion)), parseBound(toVersion))) {
     throw invalidInput("fromVersion must be <= toVersion.", ["Swap the two bounds; both are inclusive and the older version goes in fromVersion."]);
   }
 }
@@ -40166,13 +40191,14 @@ function select(blocks, request) {
     }
     return [found];
   }
-  const from = fromVersion === void 0 ? void 0 : parseVersion(fromVersion);
-  const to = toVersion === void 0 ? void 0 : parseVersion(toVersion);
-  const matched = blocks.filter((b) => (from === void 0 || compareBlocks(b, from) >= 0) && (to === void 0 || compareBlocks(b, to) <= 0));
+  const from = fromVersion === void 0 ? void 0 : fromEdge(parseBound(fromVersion));
+  const to = toVersion === void 0 ? void 0 : parseBound(toVersion);
+  const matched = blocks.filter((b) => (from === void 0 || compareBlocks(b, from) >= 0) && (to === void 0 || !isAboveTo(b, to)));
   if (matched.length === 0) {
+    const partialNote = [fromVersion, toVersion].some((bound) => bound !== void 0 && PARTIAL_ARG.test(bound)) ? " (a partial X.Y covers every X.Y.z)" : "";
     throw new AppError({
       type: "NOT_FOUND" /* NOT_FOUND */,
-      message: `No version on the Claude Code changelog page is in the range ${fromVersion ?? "oldest"} to ${toVersion ?? "newest"}. ${pageSpan}`,
+      message: `No version on the Claude Code changelog page is in the range ${fromVersion ?? "oldest"} to ${toVersion ?? "newest"}${partialNote}. ${pageSpan}`,
       suggestions: ['Pass {"latest": N} to cover the newest versions.']
     });
   }

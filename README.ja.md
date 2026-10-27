@@ -224,7 +224,7 @@ Claude Code はプラグインの MCP サーバーのツールに名前空間を
 | `list_wwdc_years` | 利用可能なすべての WWDC 年度をリスト | ビデオ数と統計付きの年度情報 |
 | `search_claude_code_docs` | Claude Code ドキュメントを検索 | code.claude.com/docs のライブインデックス、sectionId 付きでセクションを返す、Jev が必要 |
 | `get_claude_code_doc_content` | Claude Code ドキュメントのページまたはセクションを取得 | ページ URL、または sectionId で 1 セクション |
-| `get_claude_code_changelog` | Claude Code の変更履歴から指定したバージョンだけを取得 | `latest`、`version` (X.Y.Z)、`fromVersion`/`toVersion` のいずれか 1 つ、該当バージョンのブロックのみ返す、Jev 不要 |
+| `get_claude_code_changelog` | Claude Code の変更履歴から指定したバージョンだけを取得 | `latest`、`version` (X.Y.Z)、`fromVersion`/`toVersion` (X.Y.Z または X.Y。X.Y はその X.Y.z すべてを含む) のいずれか 1 つ、該当バージョンのブロックのみ返す、Jev 不要 |
 | `search_claude_code_changelog` | Claude Code の変更履歴を意味検索し、最も一致するバージョンを返す | `query`、任意で `latest`、`version`、`fromVersion`/`toVersion`、`allVersions` のいずれか (既定は最新 50 バージョン)、`maxResults` はバージョン数 (1 から 20、既定 5)、Jev が必要 |
 
 ## 技術アーキテクチャ

@@ -44,6 +44,8 @@ const VERSION_LINE = /^\*\*(\d+)\.(\d+)\.(\d+)\*\*$/gm;
 // Loose twin of VERSION_LINE (tolerates surrounding whitespace and a trailing CR); used only to detect version lines the strict one misses.
 const LOOSE_VERSION_LINE = /^\s*\*\*\s*\d+\.\d+\.\d+\s*\*\*\s*$/gm;
 const VERSION_ARG = /^\d+\.\d+\.\d+$/;
+// A partial range bound; anchored, so "2", "2.1." and "2.1.x" never match.
+const PARTIAL_ARG = /^\d+\.\d+$/;
 
 export function compareBlocks(a: Pick<ChangelogBlock, 'major' | 'minor' | 'patch'>, b: Pick<ChangelogBlock, 'major' | 'minor' | 'patch'>): number {
   return a.major - b.major || a.minor - b.minor || a.patch - b.patch;
@@ -52,6 +54,31 @@ export function compareBlocks(a: Pick<ChangelogBlock, 'major' | 'minor' | 'patch
 function parseVersion(version: string): Pick<ChangelogBlock, 'major' | 'minor' | 'patch'> {
   const [major, minor, patch] = version.split('.').map(Number);
   return { major, minor, patch };
+}
+
+/** patch null = a partial X.Y range bound, which covers every X.Y.z (card decision E2). */
+interface VersionBound {
+  major: number;
+  minor: number;
+  patch: number | null;
+}
+
+function parseBound(value: string): VersionBound {
+  const parts = value.split('.').map(Number);
+  return { major: parts[0], minor: parts[1], patch: parts.length === 3 ? parts[2] : null };
+}
+
+/** The lowest version a from-bound admits: X.Y.0 for a partial X.Y. */
+function fromEdge(from: VersionBound): Pick<ChangelogBlock, 'major' | 'minor' | 'patch'> {
+  return { major: from.major, minor: from.minor, patch: from.patch ?? 0 };
+}
+
+// WHY (major, minor) only for a partial to-bound: "2.1" must admit 2.1.0 up to the last 2.1.z, whatever z is on the page.
+function isAboveTo(version: Pick<ChangelogBlock, 'major' | 'minor' | 'patch'>, to: VersionBound): boolean {
+  if (to.patch === null) {
+    return version.major - to.major > 0 || (version.major === to.major && version.minor > to.minor);
+  }
+  return compareBlocks(version, { major: to.major, minor: to.minor, patch: to.patch }) > 0;
 }
 
 export function splitChangelog(text: string): SplitChangelog {
@@ -112,12 +139,25 @@ export function invalidInput(message: string, suggestions: string[]): AppError {
 }
 
 function assertVersionArg(name: string, value: string): void {
-  if (!VERSION_ARG.test(value)) {
-    throw invalidInput(`${name} "${value}" is not a version: use an exact X.Y.Z version, e.g. 2.1.311.`, ['Partial versions such as "2.1" are not supported.']);
+  if (VERSION_ARG.test(value)) {
+    return;
+  }
+  if (name === 'version') {
+    if (PARTIAL_ARG.test(value)) {
+      // WHY a dedicated message: a caller who passes "2.1" as version almost always wants the whole 2.1.x series, which is a range.
+      throw invalidInput(`version must be an exact X.Y.Z version; for every ${value}.x pass {"fromVersion": "${value}", "toVersion": "${value}"}.`, [
+        `Pass {"fromVersion": "${value}", "toVersion": "${value}"} for every ${value}.x, or {"latest": N} for the newest versions.`,
+      ]);
+    }
+    throw invalidInput(`version "${value}" is not a version: use an exact X.Y.Z version, e.g. 2.1.311.`, ['Pass {"latest": N} for the newest versions, or a fromVersion/toVersion range.']);
+  }
+  if (!PARTIAL_ARG.test(value)) {
+    throw invalidInput(`${name} "${value}" is not a version: use X.Y.Z or X.Y, e.g. 2.1.311 or 2.1.`, ['A partial X.Y covers every X.Y.z; "2", "2.1." and "2.1.x" are not accepted.']);
   }
 }
 
 /** The shared X.Y.Z checks of version, fromVersion and toVersion (also used by the changelog search). */
+/** The shared X.Y.Z / X.Y checks of version, fromVersion and toVersion (also used by the changelog search). */
 export function assertVersionArgs(request: Pick<ChangelogRequest, 'version' | 'fromVersion' | 'toVersion'>): void {
   const { version, fromVersion, toVersion } = request;
   if (version !== undefined) {
@@ -129,7 +169,9 @@ export function assertVersionArgs(request: Pick<ChangelogRequest, 'version' | 'f
   if (toVersion !== undefined) {
     assertVersionArg('toVersion', toVersion);
   }
-  if (fromVersion !== undefined && toVersion !== undefined && compareBlocks(parseVersion(fromVersion), parseVersion(toVersion)) > 0) {
+  // WHY the lowest version of the from-edge against the highest of the to-edge: "2.1.5" to "2.1" and "2.1" to "2.1.5" are
+  // valid ranges, while "2.2" to "2.1.5" is empty by construction.
+  if (fromVersion !== undefined && toVersion !== undefined && isAboveTo(fromEdge(parseBound(fromVersion)), parseBound(toVersion))) {
     throw invalidInput('fromVersion must be <= toVersion.', ['Swap the two bounds; both are inclusive and the older version goes in fromVersion.']);
   }
 }
@@ -171,13 +213,14 @@ export function select(blocks: ChangelogBlock[], request: ChangelogRequest): Cha
     }
     return [found];
   }
-  const from = fromVersion === undefined ? undefined : parseVersion(fromVersion);
-  const to = toVersion === undefined ? undefined : parseVersion(toVersion);
-  const matched = blocks.filter(b => (from === undefined || compareBlocks(b, from) >= 0) && (to === undefined || compareBlocks(b, to) <= 0));
+  const from = fromVersion === undefined ? undefined : fromEdge(parseBound(fromVersion));
+  const to = toVersion === undefined ? undefined : parseBound(toVersion);
+  const matched = blocks.filter(b => (from === undefined || compareBlocks(b, from) >= 0) && (to === undefined || !isAboveTo(b, to)));
   if (matched.length === 0) {
+    const partialNote = [fromVersion, toVersion].some(bound => bound !== undefined && PARTIAL_ARG.test(bound)) ? ' (a partial X.Y covers every X.Y.z)' : '';
     throw new AppError({
       type: ErrorType.NOT_FOUND,
-      message: `No version on the Claude Code changelog page is in the range ${fromVersion ?? 'oldest'} to ${toVersion ?? 'newest'}. ${pageSpan}`,
+      message: `No version on the Claude Code changelog page is in the range ${fromVersion ?? 'oldest'} to ${toVersion ?? 'newest'}${partialNote}. ${pageSpan}`,
       suggestions: ['Pass {"latest": N} to cover the newest versions.'],
     });
   }

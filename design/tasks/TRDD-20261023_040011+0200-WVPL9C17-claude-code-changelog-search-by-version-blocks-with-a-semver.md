@@ -4,7 +4,7 @@ title: Claude Code changelog search by version blocks with a semver range and a 
 column: dev
 status: tasked
 created: 2026-10-23T04:00:11+0200
-updated: 2026-10-27T22:23:42+0100
+updated: 2026-10-27T22:43:38+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -21,7 +21,7 @@ approval-datetime: 2026-10-23T04:00:11+0200
 
 ## ⏵ STATE — READ THIS FIRST ON RESUME (authoritative; supersedes the body) — 2026-10-23
 
-NEXT ACTION: increments 1 (f29137e), 2a (c4fed69), 2b (ef126a2, search_claude_code_changelog, default newest 50 pending the user's confirmation) and 2d (docs-search pointer) are done. Next: 2c partial versions in both tools (contract change of get_claude_code_changelog), then increment 3 (tag/category/date filters), then increment 4 (cache, after E7). Directives 2 and 3 stay deferred until E7. Decisions D1-D4 are REPLACED by E1-E7 as amended by R1-R7 (below).
+NEXT ACTION: increments 1 (f29137e), 2a (c4fed69), 2b (ef126a2; default newest 50 pending the user), 2d (b760e1d) and 2c (partial X.Y range bounds) are done. Next: increment 3 (tag/category/date filters, R4/R5), then increment 4 (cache, after E7). Directives 2 and 3 stay deferred until E7. Decisions D1-D4 are REPLACED by E1-E7 as amended by R1-R7 (below).
 
 ## User directives (verbatim, 2026-10-23)
 
@@ -99,4 +99,4 @@ MET (increment 2d): the docs-search changelog pointer now names search_claude_co
 Increment 1 ships get_claude_code_changelog, a deterministic reader (latest N, one version, or a fromVersion/toVersion range): no Jev, no cost, no cache. Pending commit.
 Any direct read of the changelog (get_claude_code_doc_content on the changelog URL, with or without sectionId) is refused with a pointer to it, because the page has no headings so its only section is the whole page; the search pointer line names it.
 Tool name chosen as a get_ sibling of a future search_claude_code_changelog (same get_/search_ pairing as the docs tools).
-DEFERRED, not met: per-version files and the newest-4 cache rule (directives 2 and 3); no cache exists, so directive 3 holds only vacuously. E7 (GitHub source) stays open. Partial versions like "2.1" are deferred.
+DEFERRED, not met: per-version files and the newest-4 cache rule (directives 2 and 3); no cache exists, so directive 3 holds only vacuously. E7 (GitHub source) stays open. Partial versions like "2.1" as range bounds: done in increment 2c; on today's page nearly every version is 2.1.x, so a "2.1" bound covers almost the whole page.

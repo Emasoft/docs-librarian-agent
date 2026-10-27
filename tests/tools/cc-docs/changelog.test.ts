@@ -175,7 +175,7 @@ describe('readClaudeCodeChangelog selection', () => {
     expect(calls).toHaveLength(0);
   });
 
-  it.each([['2.1'], ['v2.1.3'], ['2.1.3-beta'], ['']])('the version string %j is INVALID_INPUT with the X.Y.Z hint', async bad => {
+  it.each([['2'], ['v2.1.3'], ['2.1.3-beta'], ['']])('the version string %j is INVALID_INPUT with the X.Y.Z hint', async bad => {
     const error = await failure(read({ version: bad }));
     expect(error.type).toBe(ErrorType.INVALID_INPUT);
     expect(error.message).toContain('use an exact X.Y.Z version, e.g. 2.1.311');
@@ -271,5 +271,82 @@ describe('changelog pointer line in the search response', () => {
     expect(line.indexOf('search_claude_code_changelog')).toBeLessThan(line.indexOf('read with get_claude_code_changelog'));
     expect(line.length).toBeLessThanOrEqual(217);
     expect(line).not.toContain('get_claude_code_doc_content');
+  });
+});
+
+describe('partial X.Y range bounds (card decision E2)', () => {
+  // Three minors: 2.2.x, 2.1.x, 2.0.x. 2.1.5 to 2.1.7 are the whole 2.1.x set on this page.
+  const MINORS = `# Claude Code changelog\n\n${['2.2.1', '2.1.7', '2.1.6', '2.1.5', '2.0.5', '2.0.4'].map(v => block(v)).join('\n')}`;
+  const read = (request: Parameters<typeof readClaudeCodeChangelog>[0], opts: { charLimit?: number } = {}) =>
+    readClaudeCodeChangelog(request, { fetchImpl: makeFetch(MINORS).fetchImpl, ...opts });
+  const versionsOf = (out: string): string[] => [...out.matchAll(/^\*\*(\d+\.\d+\.\d+)\*\*$/gm)].map(m => m[1]);
+
+  it('fromVersion "2.1" alone starts at 2.1.0 and excludes 2.0.x', async () => {
+    expect(versionsOf(await read({ fromVersion: '2.1' }))).toEqual(['2.2.1', '2.1.7', '2.1.6', '2.1.5']);
+  });
+
+  it('toVersion "2.1" alone ends at the last 2.1.z and excludes 2.2.x', async () => {
+    expect(versionsOf(await read({ toVersion: '2.1' }))).toEqual(['2.1.7', '2.1.6', '2.1.5', '2.0.5', '2.0.4']);
+  });
+
+  it('both bounds "2.1" give exactly the 2.1.x set', async () => {
+    expect(versionsOf(await read({ fromVersion: '2.1', toVersion: '2.1' }))).toEqual(['2.1.7', '2.1.6', '2.1.5']);
+  });
+
+  it('an exact bound mixed with a partial one keeps the exact edge', async () => {
+    expect(versionsOf(await read({ fromVersion: '2.1.6', toVersion: '2.1' }))).toEqual(['2.1.7', '2.1.6']);
+    expect(versionsOf(await read({ fromVersion: '2.1', toVersion: '2.1.6' }))).toEqual(['2.1.6', '2.1.5']);
+  });
+
+  it('a from bound above the whole X.Y series with to X.Y is a valid order, then NOT_FOUND', async () => {
+    const error = await failure(read({ fromVersion: '2.1.900', toVersion: '2.1' }));
+    expect(error.type).toBe(ErrorType.NOT_FOUND);
+  });
+
+  it('from "2.2" to "2.1.5" is the existing order error', async () => {
+    const error = await failure(read({ fromVersion: '2.2', toVersion: '2.1.5' }));
+    expect(error.type).toBe(ErrorType.INVALID_INPUT);
+    expect(error.message).toBe('fromVersion must be <= toVersion.');
+  });
+
+  it.each([['2'], ['2.1.'], ['2.1.x']])('the bound %j is INVALID_INPUT', async bad => {
+    for (const request of [{ fromVersion: bad }, { toVersion: bad }]) {
+      const error = await failure(read(request));
+      expect(error.type).toBe(ErrorType.INVALID_INPUT);
+      expect(error.message).toContain('use X.Y.Z or X.Y');
+    }
+  });
+
+  it('a partial version is rejected with the range hint using the caller X.Y', async () => {
+    const error = await failure(read({ version: '2.1' }));
+    expect(error.type).toBe(ErrorType.INVALID_INPUT);
+    expect(error.message).toBe('version must be an exact X.Y.Z version; for every 2.1.x pass {"fromVersion": "2.1", "toVersion": "2.1"}.');
+    expect((error.suggestions ?? []).join(' ')).toContain('{"latest": N}');
+  });
+
+  it('an empty range with a partial bound is NOT_FOUND, keeps the bounds as written and notes the partial form', async () => {
+    const error = await failure(read({ fromVersion: '1.9', toVersion: '1.9' }));
+    expect(error.type).toBe(ErrorType.NOT_FOUND);
+    expect(error.message).toContain('in the range 1.9 to 1.9 (a partial X.Y covers every X.Y.z).');
+  });
+
+  it('an empty range with exact bounds carries no partial note', async () => {
+    const error = await failure(read({ fromVersion: '9.9.1', toVersion: '9.9.2' }));
+    expect(error.type).toBe(ErrorType.NOT_FOUND);
+    expect(error.message).not.toContain('partial');
+  });
+
+  it('the not-shown line keeps exact X.Y.Z versions when the bound is partial', async () => {
+    const full = await read({ toVersion: '2.1' });
+    const out = await read({ toVersion: '2.1' }, { charLimit: full.length - 1 });
+    const lines = out.split('\n');
+    const match = /^Not shown \(size limit\): \d+ versions, (\d+\.\d+\.\d+) to (\d+\.\d+\.\d+)\. Read them with get_claude_code_changelog \{"fromVersion": "(\d+\.\d+\.\d+)", "toVersion": "(\d+\.\d+\.\d+)"\}\.$/.exec(
+      lines[lines.length - 1],
+    );
+    expect(match).not.toBeNull();
+    // The oldest selected version is 2.0.4; the oldest not-shown version must be exactly it, and from/to repeat the shown pair.
+    expect(match?.[2]).toBe('2.0.4');
+    expect(match?.[3]).toBe(match?.[2]);
+    expect(match?.[4]).toBe(match?.[1]);
   });
 });

@@ -40,9 +40,9 @@ export const getClaudeCodeDocContentSchema = z.object({
  * so the JSON schema and the zod .describe cannot drift.
  */
 export const CC_DOCS_CHANGELOG_LATEST_TEXT = `Mode 1: the newest N versions (1 to ${JEV_CONFIG.MAX_RESULTS}); a larger value is rejected with an error, never clamped. Use exactly one mode.`;
-export const CC_DOCS_CHANGELOG_VERSION_TEXT = 'Mode 2: one exact version in X.Y.Z form, e.g. "2.1.311". Partial versions such as "2.1" are not supported. Use exactly one mode.';
-export const CC_DOCS_CHANGELOG_FROM_TEXT = 'Mode 3: oldest version of an inclusive range, X.Y.Z; omit it to start at the oldest version on the page. Must be <= toVersion. Use exactly one mode.';
-export const CC_DOCS_CHANGELOG_TO_TEXT = 'Mode 3: newest version of an inclusive range, X.Y.Z; omit it to end at the newest version on the page. Use exactly one mode.';
+export const CC_DOCS_CHANGELOG_VERSION_TEXT = 'Mode 2: one exact version in X.Y.Z form, e.g. "2.1.311". For a whole minor series use fromVersion and toVersion with X.Y. Use exactly one mode.';
+export const CC_DOCS_CHANGELOG_FROM_TEXT = 'Mode 3: oldest version of an inclusive range, X.Y.Z or X.Y; a partial X.Y covers every X.Y.z (from X.Y means X.Y.0). Omit it to start at the oldest version on the page. Must be <= toVersion. Use exactly one mode.';
+export const CC_DOCS_CHANGELOG_TO_TEXT = 'Mode 3: newest version of an inclusive range, X.Y.Z or X.Y; a partial X.Y covers every X.Y.z (to X.Y means the last X.Y.z). Omit it to end at the newest version on the page. Use exactly one mode.';
 
 /**
  * Schema for get_claude_code_changelog. Only types are checked here; the mode rules (exactly one of latest, version,
@@ -64,9 +64,9 @@ export const getClaudeCodeChangelogSchema = z.object({
 export const CC_DOCS_CHANGELOG_SEARCH_QUERY_TEXT = `Search query for the Claude Code changelog (release notes). Examples: "ultrathink", "VSCode extension", "hooks". The query must contain non-whitespace text; a blank query is rejected with an error. Limit: ${CC_DOCS_MAX_ENCODED_QUERY_CHARS.toLocaleString('en-US')} characters of JSON-encoded length: escaped characters (quotes, backslashes, newlines, tabs) count twice, other control characters six times. A longer query is rejected with an error before any request is made.`;
 export const CC_DOCS_CHANGELOG_SEARCH_LATEST_TEXT = `Mode 1: search the newest N versions (an integer of at least 1; a value above the number of versions on the page means all of them). Default when no mode is given: the newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} versions. Use at most one mode.`;
 const CC_DOCS_CHANGELOG_SEARCH_MODE_TAIL = 'Use at most one mode; with none, the newest ' + CC_CHANGELOG_SEARCH_DEFAULT_LATEST + ' versions are searched.';
-export const CC_DOCS_CHANGELOG_SEARCH_VERSION_TEXT = 'Mode 2: search one exact version in X.Y.Z form, e.g. "2.1.311". Partial versions such as "2.1" are not supported. ' + CC_DOCS_CHANGELOG_SEARCH_MODE_TAIL;
-export const CC_DOCS_CHANGELOG_SEARCH_FROM_TEXT = 'Mode 3: oldest version of an inclusive range to search, X.Y.Z; omit it to start at the oldest version on the page. Must be <= toVersion. ' + CC_DOCS_CHANGELOG_SEARCH_MODE_TAIL;
-export const CC_DOCS_CHANGELOG_SEARCH_TO_TEXT = 'Mode 3: newest version of an inclusive range to search, X.Y.Z; omit it to end at the newest version on the page. ' + CC_DOCS_CHANGELOG_SEARCH_MODE_TAIL;
+export const CC_DOCS_CHANGELOG_SEARCH_VERSION_TEXT = 'Mode 2: search one exact version in X.Y.Z form, e.g. "2.1.311". For a whole minor series use fromVersion and toVersion with X.Y. ' + CC_DOCS_CHANGELOG_SEARCH_MODE_TAIL;
+export const CC_DOCS_CHANGELOG_SEARCH_FROM_TEXT = 'Mode 3: oldest version of an inclusive range to search, X.Y.Z or X.Y; a partial X.Y covers every X.Y.z (from X.Y means X.Y.0). Omit it to start at the oldest version on the page. Must be <= toVersion. ' + CC_DOCS_CHANGELOG_SEARCH_MODE_TAIL;
+export const CC_DOCS_CHANGELOG_SEARCH_TO_TEXT = 'Mode 3: newest version of an inclusive range to search, X.Y.Z or X.Y; a partial X.Y covers every X.Y.z (to X.Y means the last X.Y.z). Omit it to end at the newest version on the page. ' + CC_DOCS_CHANGELOG_SEARCH_MODE_TAIL;
 export const CC_DOCS_CHANGELOG_SEARCH_ALL_TEXT = 'Mode 4: true searches every version on the page (about 1.3 to 1.5 cents per search against about 0.6 cents for the default, measured 2026-10-27). Use at most one mode.';
 export const CC_DOCS_CHANGELOG_SEARCH_MAX_RESULTS_TEXT = `Maximum number of VERSIONS returned (1 to ${JEV_CONFIG.MAX_RESULTS}, default ${JEV_CONFIG.DEFAULT_MAX_RESULTS}); a larger value is rejected with an error. Counts versions, not windows: a version with several selected windows counts once, and fewer versions can come back when Jev's selected windows cover fewer distinct versions.`;
 

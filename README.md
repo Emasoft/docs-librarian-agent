@@ -238,7 +238,7 @@ Ask Claude in plain language; it chooses the right tool. Examples:
 | `list_wwdc_years` | List all available WWDC years | Conference years with video counts and statistics |
 | `search_claude_code_docs` | Search the Claude Code documentation | Live index of code.claude.com/docs, returns sections with sectionIds, requires Jev |
 | `get_claude_code_doc_content` | Read a Claude Code docs page or section | Page URL or one section by its sectionId |
-| `get_claude_code_changelog` | Read specific Claude Code versions from the changelog | Exactly one of `latest`, `version` (X.Y.Z) or `fromVersion`/`toVersion`; returns only those version blocks, no Jev |
+| `get_claude_code_changelog` | Read specific Claude Code versions from the changelog | Exactly one of `latest`, `version` (X.Y.Z) or `fromVersion`/`toVersion` (X.Y.Z or X.Y; a partial X.Y covers every X.Y.z); returns only those version blocks, no Jev |
 | `search_claude_code_changelog` | Search the Claude Code changelog by meaning and return the best matching versions | `query`; optional `latest`, `version`, `fromVersion`/`toVersion` or `allVersions` (default: newest 50 versions); `maxResults` counts versions (1 to 20, default 5); needs Jev |
 
 ## Technical Architecture

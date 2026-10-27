@@ -234,7 +234,7 @@ Claude Code 会为插件 MCP 服务器的工具添加命名空间，因此工具
 | `list_wwdc_years` | 列出所有可用的 WWDC 年份 | 会议年份及视频数量和统计信息 |
 | `search_claude_code_docs` | 搜索 Claude Code 文档 | code.claude.com/docs 实时索引，返回带 sectionId 的章节，需要 Jev |
 | `get_claude_code_doc_content` | 读取 Claude Code 文档页面或章节 | 页面 URL，或按 sectionId 读取单个章节 |
-| `get_claude_code_changelog` | 读取 Claude Code 更新日志中指定的版本 | `latest`、`version`（X.Y.Z）、`fromVersion`/`toVersion` 三种方式中选一种，只返回对应版本块，无需 Jev |
+| `get_claude_code_changelog` | 读取 Claude Code 更新日志中指定的版本 | `latest`、`version`（X.Y.Z）、`fromVersion`/`toVersion`（X.Y.Z 或 X.Y；X.Y 涵盖该小版本的所有 X.Y.z）三种方式中选一种，只返回对应版本块，无需 Jev |
 | `search_claude_code_changelog` | 按语义搜索 Claude Code 更新日志，返回最匹配的版本 | `query`，可选 `latest`、`version`、`fromVersion`/`toVersion`、`allVersions` 之一（默认搜索最新 50 个版本），`maxResults` 按版本数计数（1 到 20，默认 5），需要 Jev |
 
 ## 技术架构

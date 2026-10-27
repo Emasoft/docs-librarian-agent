@@ -190,7 +190,7 @@ describe('request errors are raised before any request', () => {
   });
 
   it.each<[string, Request, RegExp]>([
-    ['a partial version', { version: '2.1' }, /not a version/],
+    ['a partial version', { version: '2.1' }, /version must be an exact X\.Y\.Z version; for every 2\.1\.x pass/],
     ['an inverted range', { fromVersion: '2.1.308', toVersion: '2.1.307' }, /fromVersion must be <= toVersion/],
     ['latest 0', { latest: 0 }, /latest must be an integer of at least 1/],
     ['a fractional latest', { latest: 1.5 }, /latest must be an integer of at least 1/],
@@ -483,5 +483,45 @@ describe('window evidence and the response budget', () => {
     expect(shape(tighter)).toEqual(baseShape);
     expect(tighter).toContain('[partly shown: windows 2 of 2;');
     expect(tighter).not.toContain('windows 1 of 2');
+  });
+});
+
+describe('partial X.Y range bounds (card decision E2)', () => {
+  const MINORS = `# Claude Code changelog\n\n${['2.2.1', '2.1.7', '2.1.6', '2.1.5', '2.0.5', '2.0.4'].map(v => block(v)).join('\n')}`;
+
+  it('a range from "2.1" to "2.1" sends exactly the 2.1.x row titles to Jev', async () => {
+    const world = makeWorld(MINORS);
+    const out = await search(world, { fromVersion: '2.1', toVersion: '2.1' });
+    expect(world.titles()).toEqual([title('2.1.5'), title('2.1.6'), title('2.1.7')].sort());
+    expect(out.split('\n')[0]).toBe('Searched versions 2.1.7 to 2.1.5 (3 of 6, fromVersion 2.1 to toVersion 2.1).');
+  });
+
+  it('only fromVersion "2.1" excludes 2.0.x and the scope sentence names the open end, never "undefined"', async () => {
+    const world = makeWorld(MINORS);
+    const out = await search(world, { fromVersion: '2.1' });
+    expect(world.titles()).toEqual([title('2.1.5'), title('2.1.6'), title('2.1.7'), title('2.2.1')].sort());
+    expect(out.split('\n')[0]).toBe('Searched versions 2.2.1 to 2.1.5 (4 of 6, fromVersion 2.1 to toVersion newest).');
+    expect(out).not.toContain('undefined');
+  });
+
+  it('only toVersion "2.1" excludes 2.2.x', async () => {
+    const world = makeWorld(MINORS);
+    await search(world, { toVersion: '2.1' });
+    expect(world.titles()).toEqual([title('2.0.4'), title('2.0.5'), title('2.1.5'), title('2.1.6'), title('2.1.7')].sort());
+  });
+
+  it('an empty partial range is NOT_FOUND with the partial note and no Jev call', async () => {
+    const world = makeWorld(MINORS);
+    const error = await failure(search(world, { fromVersion: '1.9', toVersion: '1.9' }));
+    expect(error.type).toBe(ErrorType.NOT_FOUND);
+    expect(error.message).toContain('(a partial X.Y covers every X.Y.z)');
+    expect(world.rows).toEqual([]);
+  });
+
+  it('from "2.2" to "2.1.5" is INVALID_INPUT before any request', async () => {
+    const world = makeWorld(MINORS);
+    const error = await failure(search(world, { fromVersion: '2.2', toVersion: '2.1.5' }));
+    expect(error.message).toBe('fromVersion must be <= toVersion.');
+    expect(world.calls).toEqual([]);
   });
 });
