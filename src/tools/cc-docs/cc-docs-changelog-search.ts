@@ -21,14 +21,19 @@ import {
 } from '../../utils/constants.js';
 import type { JevResult, JevRow } from '../../utils/jev-select.js';
 import {
+  applyBulletFilters,
+  hasBulletFilter,
+  assertBulletFilterArgs,
   assertDateArgs,
   assertVersionArgs,
   compareBlocks,
   datesClause,
+  filtersClause,
   hasDateBound,
   invalidInput,
   select,
   splitChangelog,
+  type BulletFilters,
   type ChangelogBlock,
   type ChangelogRequest,
 } from './cc-docs-changelog.js';
@@ -79,6 +84,8 @@ export interface ChangelogSearchAssembleInput {
   jev: Pick<JevResult, 'selected' | 'weakMatch' | 'noStrongMatch'>;
   usage: string;
   maxResults: number;
+  /** The active bullet filters: the shown text is already filtered, so the follow-up read must carry them to return the same bullets. */
+  filters?: BulletFilters;
 }
 
 // The caller-worded Jev pool errors of this search (the pool logic is shared with the docs search).
@@ -108,6 +115,7 @@ export function validateSearchRequest(request: ChangelogSearchRequest): void {
   }
   assertVersionArgs({ version, fromVersion, toVersion });
   assertDateArgs(request);
+  assertBulletFilterArgs(request);
   if (maxResults !== undefined && (!Number.isInteger(maxResults) || maxResults < 1 || maxResults > JEV_CONFIG.MAX_RESULTS)) {
     throw invalidInput(`maxResults must be an integer from 1 to ${JEV_CONFIG.MAX_RESULTS}.`, ['Lower maxResults.']);
   }
@@ -132,34 +140,36 @@ function selectionOf(request: ChangelogSearchRequest): ChangelogRequest {
 
 /** Line 1 of the response: which versions were searched, and how to widen the scope when the default cut it. */
 export function scopeSentence(request: ChangelogSearchRequest, selected: ChangelogBlock[], total: number): string {
-  // WHY the dates replace the final full stop: they narrow every mode, so each sentence carries them in the same place.
-  const withDates = (sentence: string): string => (hasDateBound(request) ? `${sentence.slice(0, -1)}; ${datesClause(request)}.` : sentence);
+  // WHY the dates and the bullet filters replace the final full stop: they narrow every mode, so each sentence carries them in the same place.
+  const clauses = `${hasDateBound(request) ? `; ${datesClause(request)}` : ''}${filtersClause(request)}`;
+  const withClauses = (sentence: string): string => (clauses === '' ? sentence : `${sentence.slice(0, -1)}${clauses}.`);
   const newest = selected[0].version;
   const oldest = selected[selected.length - 1].version;
   const span = `${newest} to ${oldest}`;
   if (request.version !== undefined) {
-    return withDates(`Searched version ${newest}.`);
+    return withClauses(`Searched version ${newest}.`);
   }
   const isRange = request.fromVersion !== undefined || request.toVersion !== undefined;
   if (isRange) {
-    return withDates(`Searched versions ${span} (${selected.length} of ${total}, fromVersion ${request.fromVersion ?? 'oldest'} to toVersion ${request.toVersion ?? 'newest'}).`);
+    return withClauses(`Searched versions ${span} (${selected.length} of ${total}, fromVersion ${request.fromVersion ?? 'oldest'} to toVersion ${request.toVersion ?? 'newest'}).`);
   }
   // WHY: "latest 50 of 4" would be wrong and its widen advice false; a latest value covering the whole page is all versions.
   // WHY allVersions only counts as "all" without a date bound: allVersions with dates searches the in-date versions, not every one.
   if ((request.allVersions === true && !hasDateBound(request)) || selected.length === total) {
-    return withDates(`Searched all ${total} versions, ${span}.`);
+    return withClauses(`Searched all ${total} versions, ${span}.`);
   }
   if (request.latest !== undefined) {
     // WHY: with dates, fewer than N versions may be in scope; "latest 5 of 432" would claim 5 were searched.
     if (hasDateBound(request) && selected.length < request.latest) {
-      return withDates(`Searched versions ${span} (${selected.length} in the dates, latest ${request.latest} requested, of ${total}).`);
+      return withClauses(`Searched versions ${span} (${selected.length} in the dates, latest ${request.latest} requested, of ${total}).`);
     }
-    return withDates(`Searched versions ${span} (latest ${request.latest} of ${total}).`);
+    return withClauses(`Searched versions ${span} (latest ${request.latest} of ${total}).`);
   }
   if (hasDateBound(request)) {
-    return withDates(`Searched versions ${span} (${selected.length} of ${total}).`);
+    return withClauses(`Searched versions ${span} (${selected.length} of ${total}).`);
   }
-  return `Searched versions ${span} (latest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} of ${total}); pass allVersions: true or a range to search older versions.`;
+  // WHY the filters sit before the widen hint: the newest 50 are cut first (card R8), so with filters a caller must know older versions were not looked at.
+  return `Searched versions ${span} (latest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} of ${total})${clauses}; pass allVersions: true or a range to search older versions.`;
 }
 
 interface VersionGroup {
@@ -196,8 +206,20 @@ function internal(message: string): AppError {
 const yesNo = (flag: boolean): string => (flag ? 'yes' : 'no');
 const listHeader = 'Versions not shown whole (read each one with the instruction on its line):';
 
-const listingLine = (g: VersionGroup): string =>
-  `- ${g.block.version} (${g.block.dateLine}) | score ${g.score.toFixed(3)} | get_claude_code_changelog {"version": "${g.block.version}"}`;
+/** WHY the filters ride on the call: the search showed the filtered block, so an unfiltered read would return more text than any size stated here. */
+function readCall(version: string, filters: BulletFilters | undefined): string {
+  const parts = [`"version": ${JSON.stringify(version)}`];
+  if (filters?.tags !== undefined && filters.tags.length > 0) {
+    parts.push(`"tags": ${JSON.stringify(filters.tags)}`);
+  }
+  if (filters?.categories !== undefined && filters.categories.length > 0) {
+    parts.push(`"categories": ${JSON.stringify(filters.categories)}`);
+  }
+  return `get_claude_code_changelog {${parts.join(', ')}}`;
+}
+
+const listingLine = (g: VersionGroup, filters: BulletFilters | undefined): string =>
+  `- ${g.block.version} (${g.block.dateLine}) | score ${g.score.toFixed(3)} | ${readCall(g.block.version, filters)}`;
 
 const windowText = (w: ScoredWindow): string => w.payload.prefix + w.payload.block.text.slice(w.payload.range.start, w.payload.range.end);
 
@@ -205,10 +227,10 @@ const windowText = (w: ScoredWindow): string => w.payload.prefix + w.payload.blo
  * The block of an over-budget version shown by some of its selected windows. WHY whole windows only: a window is the unit Jev
  * scored, and a text cut mid-window would show something Jev never saw.
  */
-function partialBlock(g: VersionGroup, shown: ScoredWindow[], note: string): string {
+function partialBlock(g: VersionGroup, shown: ScoredWindow[], note: string, filtered: boolean): string {
   const M = shown[0].payload.windowCount;
   const lines = [
-    `## ${g.block.version}${note} [partly shown: windows ${shown.map((w) => w.payload.windowIndex).join(', ')} of ${M}; the whole version is ${g.block.text.length.toLocaleString('en-US')} characters, listed below]`,
+    `## ${g.block.version}${note} [partly shown: windows ${shown.map((w) => w.payload.windowIndex).join(', ')} of ${M}; the ${filtered ? 'filtered' : 'whole'} version is ${g.block.text.length.toLocaleString('en-US')} characters, listed below]`,
   ];
   for (const w of shown) {
     const { range } = w.payload;
@@ -249,7 +271,8 @@ export function assembleChangelogSearch(input: ChangelogSearchAssembleInput, opt
   const worst = countsChunk(survivors.length, survivors.length, survivors.length, input.jev.selected.length);
   // Every chunk is charged its separator, but join() places one fewer separator than there are chunks: the last chunk's is given back, so a limit equal to an output's own length reproduces that output.
   const fixedCost = cost(input.scope) + cost(worst) + cost(listHeader) - SEPARATOR.length;
-  const listAllCost = survivors.reduce((sum, g) => sum + 1 + listingLine(g).length, 0);
+  const filtered = input.filters !== undefined && hasBulletFilter(input.filters);
+  const listAllCost = survivors.reduce((sum, g) => sum + 1 + listingLine(g, input.filters).length, 0);
   if (fixedCost + listAllCost > charLimit) {
     throw new AppError({
       type: ErrorType.INVALID_INPUT,
@@ -270,7 +293,7 @@ export function assembleChangelogSearch(input: ChangelogSearchAssembleInput, opt
   }
   // A version shown whole has no listing line, so give back the listing cost reserved for it before pass B.
   for (const g of whole) {
-    remaining += 1 + listingLine(g).length;
+    remaining += 1 + listingLine(g, input.filters).length;
   }
   // Pass B: over what pass A left. Whole windows only, best score first (ties: lower windowIndex); a window that does not
   // fit is skipped and the next one tried; the header grows with the list, so fit is re-checked on the final text.
@@ -284,7 +307,7 @@ export function assembleChangelogSearch(input: ChangelogSearchAssembleInput, opt
     let chosenBlock = '';
     for (const w of order) {
       const trial = [...chosen, w].sort((a, b) => a.payload.windowIndex - b.payload.windowIndex);
-      const block = partialBlock(g, trial, noStrongNote);
+      const block = partialBlock(g, trial, noStrongNote, filtered);
       if (cost(block) <= remaining) {
         chosen = trial;
         chosenBlock = block;
@@ -300,7 +323,7 @@ export function assembleChangelogSearch(input: ChangelogSearchAssembleInput, opt
     input.scope,
     countsChunk(whole.size, partials.size, listed.length, matched.length),
     ...survivors.flatMap((g) => (whole.has(g) ? [wholeBlock(g)] : partials.has(g) ? [partials.get(g) as string] : [])),
-    ...(listed.length > 0 ? [[listHeader, ...listed.map(listingLine)].join('\n')] : []),
+    ...(listed.length > 0 ? [[listHeader, ...listed.map((g) => listingLine(g, input.filters))].join('\n')] : []),
   ];
   const output = chunks.join(SEPARATOR);
   // Unreachable backstop for valid input (the gate above bounds fixed + listing, the fill bounds the rest): it fires only if cost accounting is wrong.
@@ -327,9 +350,11 @@ export async function searchClaudeCodeChangelog(
   const { blocks } = splitChangelog(resolved.text);
   // A version, range or empty-range error is raised here, before any Jev call.
   const selected = select(blocks, selectionOf(request));
+  // Card R8 step 3: the bullet filters run on the chosen versions only, so the rows below are built from kept text and Jev never sees a dropped bullet.
+  const { kept, notes } = applyBulletFilters(selected, request);
 
   const pool: { payload: ChangelogWindowPayload; row: JevRow; rowBytes: number }[] = [];
-  for (const block of selected) {
+  for (const block of kept) {
     // One page object per block, so measureRow sees exactly the title, summary and url the final row carries.
     const page = { title: 'Claude Code changelog', url: CC_DOCS_CHANGELOG_URL, summary: `Released ${block.dateLine}`, topicPaths: [] };
     const measure = (evidence: string, label: string): number => measureRow(windowToJevRow(page, [block.version], evidence, label));
@@ -354,7 +379,7 @@ export async function searchClaudeCodeChangelog(
     messages: CHANGELOG_POOL_MESSAGES,
   });
   return assembleChangelogSearch(
-    { scope: scopeSentence(request, selected, blocks.length), versionsSearched: selected.length, scored, jev, usage, maxResults },
+    { scope: [scopeSentence(request, selected, blocks.length), ...notes].join('\n'), versionsSearched: kept.length, scored, jev, usage, maxResults, filters: { tags: request.tags, categories: request.categories } },
     { charLimit: opts.charLimit },
   );
 }

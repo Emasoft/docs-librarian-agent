@@ -224,8 +224,8 @@ Claude Code는 플러그인 MCP 서버의 도구에 네임스페이스를 붙이
 | `list_wwdc_years` | 사용 가능한 모든 WWDC 연도 나열 | 비디오 개수 및 통계와 함께 연도 정보 |
 | `search_claude_code_docs` | Claude Code 문서 검색 | code.claude.com/docs 라이브 인덱스, sectionId가 있는 섹션 반환, Jev 필요 |
 | `get_claude_code_doc_content` | Claude Code 문서 페이지 또는 섹션 읽기 | 페이지 URL 또는 sectionId로 지정한 섹션 하나 |
-| `get_claude_code_changelog` | Claude Code 변경 이력에서 지정한 버전만 읽기 | `latest`, `version`(X.Y.Z), `fromVersion`/`toVersion`(X.Y.Z 또는 X.Y, X.Y는 모든 X.Y.z 포함) 중 하나(선택적으로 `fromDate`/`toDate`: YYYY-MM-DD, 양 끝 포함, 단독 사용 가능하며 다른 지정과는 AND), 해당 버전 블록만 반환, Jev 불필요 |
-| `search_claude_code_changelog` | Claude Code 변경 이력을 의미 기반으로 검색하여 가장 잘 맞는 버전 반환 | `query`, 선택적으로 `latest`, `version`, `fromVersion`/`toVersion`, `allVersions` 중 하나(기본값은 최신 50개 버전), 선택적으로 `fromDate`/`toDate`(YYYY-MM-DD, 양 끝 포함, 날짜를 주면 기본 최신 50개 제한이 적용되지 않고 버전 지정과는 AND), `maxResults`는 버전 수(1~20, 기본 5), Jev 필요 |
+| `get_claude_code_changelog` | Claude Code 변경 이력에서 지정한 버전만 읽기 | `latest`, `version`(X.Y.Z), `fromVersion`/`toVersion`(X.Y.Z 또는 X.Y, X.Y는 모든 X.Y.z 포함) 중 하나(선택적으로 `fromDate`/`toDate`: YYYY-MM-DD, 양 끝 포함, 단독 사용 가능하며 다른 지정과는 AND), 선택적으로 `tags`(VSCode 같은 괄호 태그, 대소문자 무시, 단어 전체 일치)와 `categories`(Added, Changed, Improved, Fixed; Fixed는 "N bug fixes", Improved는 "N improvements"도 포함)로 해당 버전의 일치하는 항목만 남김, 해당 버전 블록만 반환, Jev 불필요 |
+| `search_claude_code_changelog` | Claude Code 변경 이력을 의미 기반으로 검색하여 가장 잘 맞는 버전 반환 | `query`, 선택적으로 `latest`, `version`, `fromVersion`/`toVersion`, `allVersions` 중 하나(기본값은 최신 50개 버전), 선택적으로 `fromDate`/`toDate`(YYYY-MM-DD, 양 끝 포함, 날짜를 주면 기본 최신 50개 제한이 적용되지 않고 버전 지정과는 AND), 선택적으로 `tags`/`categories`(위와 동일, 범위 지정 후 적용되며 Jev는 남은 항목만 평가), `maxResults`는 버전 수(1~20, 기본 5), Jev 필요 |
 
 ## 기술 아키텍처
 

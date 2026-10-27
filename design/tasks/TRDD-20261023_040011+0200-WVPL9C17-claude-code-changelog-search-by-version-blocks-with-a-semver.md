@@ -4,7 +4,7 @@ title: Claude Code changelog search by version blocks with a semver range and a 
 column: dev
 status: tasked
 created: 2026-10-23T04:00:11+0200
-updated: 2026-10-27T23:01:36+0100
+updated: 2026-10-27T23:16:57+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -21,7 +21,7 @@ approval-datetime: 2026-10-23T04:00:11+0200
 
 ## ⏵ STATE — READ THIS FIRST ON RESUME (authoritative; supersedes the body) — 2026-10-23
 
-NEXT ACTION: increments 1, 2a, 2b, 2c, 2d done (f29137e, c4fed69, ef126a2, fdb189b, b760e1d) and 3a (date filter) done. Next: 3b tag and category bullet filters (latest N is cut before the bullet filters, per R8; Improved is a measured category; categories drop the 253 uncategorised old versions with a plain message), then increment 4 (cache, after E7). Directives 2 and 3 stay deferred until E7. Decisions D1-D4 are REPLACED by E1-E7 as amended by R1-R7 (below).
+NEXT ACTION: increments 1, 2a-2d, 3a (b69775c) and 3b (tag and category filters) are done. Next: increment 4 (per-version cache, directives 2 and 3), which waits on the user's E7 source decision. Default range of the search (newest 50) awaits the user's confirmation. Decisions D1-D4 are REPLACED by E1-E7 as amended by R1-R8 (below).
 
 ## User directives (verbatim, 2026-10-23)
 

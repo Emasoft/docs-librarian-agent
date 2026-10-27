@@ -12,11 +12,15 @@ import {
   CC_DOCS_CHANGELOG_SEARCH_LATEST_TEXT,
   CC_DOCS_CHANGELOG_SEARCH_FROM_DATE_TEXT,
   CC_DOCS_CHANGELOG_SEARCH_FROM_TEXT,
+  CC_DOCS_CHANGELOG_SEARCH_CATEGORIES_TEXT,
+  CC_DOCS_CHANGELOG_SEARCH_TAGS_TEXT,
   CC_DOCS_CHANGELOG_SEARCH_TO_DATE_TEXT,
   CC_DOCS_CHANGELOG_SEARCH_TO_TEXT,
   CC_DOCS_CHANGELOG_SEARCH_VERSION_TEXT,
   CC_DOCS_CHANGELOG_SEARCH_MAX_RESULTS_TEXT,
   CC_DOCS_CHANGELOG_SEARCH_QUERY_TEXT,
+  CC_DOCS_CHANGELOG_CATEGORIES_TEXT,
+  CC_DOCS_CHANGELOG_TAGS_TEXT,
   CC_DOCS_CHANGELOG_TO_DATE_TEXT,
   CC_DOCS_CHANGELOG_TO_TEXT,
   CC_DOCS_CHANGELOG_VERSION_TEXT,
@@ -785,7 +789,7 @@ export const toolDefinitions: Tool[] = [
   },
   {
     name: 'get_claude_code_changelog',
-    description: `Read the live Claude Code changelog (https://code.claude.com/docs/en/changelog.md) and return ONLY the version blocks you choose, verbatim, newest first. No Jev and no cost: a deterministic read. Use exactly one mode (or a date bound): latest N (the newest N versions, 1 to ${JEV_CONFIG.MAX_RESULTS}), version (one exact X.Y.Z), or fromVersion/toVersion (an inclusive range of X.Y.Z or X.Y bounds; a partial X.Y covers every X.Y.z; either bound may be omitted). fromDate/toDate (YYYY-MM-DD, inclusive, release dates as printed on the changelog) are a scope on their own or narrow any one mode as an AND (latest then counts inside the dates: the newest N versions released in them); a call with only dates returns every version released in them. The response is limited to ${CC_DOCS_RESPONSE_CHAR_LIMIT.toLocaleString('en-US')} characters and a version block is never truncated: versions that do not fit are named in a closing line with a ready get_claude_code_changelog {"fromVersion", "toVersion"} call, so a large latest value is paged through that call. The page is fetched in full on every call (about 1.1 MB; the server does the split). Any read of the changelog page with get_claude_code_doc_content is refused; use this tool.`,
+    description: `Read the live Claude Code changelog (https://code.claude.com/docs/en/changelog.md) and return ONLY the version blocks you choose, verbatim, newest first. No Jev and no cost: a deterministic read. Use exactly one mode (or a date bound): latest N (the newest N versions, 1 to ${JEV_CONFIG.MAX_RESULTS}), version (one exact X.Y.Z), or fromVersion/toVersion (an inclusive range of X.Y.Z or X.Y bounds; a partial X.Y covers every X.Y.z; either bound may be omitted). fromDate/toDate (YYYY-MM-DD, inclusive, release dates as printed on the changelog) are a scope on their own or narrow any one mode as an AND (latest then counts inside the dates: the newest N versions released in them); a call with only dates returns every version released in them. tags and categories keep only the matching bullets of the chosen versions: a tag is the bracketed word at the start of a bullet (VSCode, Claude Tag, Cloud sessions, Code Review, Claude Code on the web, Remote Control, SDK, IDE, Windows as of 2026-10-27), matched as a whole word ignoring case; a category is Added, Changed, Improved or Fixed, where Fixed also covers the page headings "N bug fixes" and Improved covers "N improvements". They are not modes and need one: they run after the scope and the latest cut, so latest 10 with tags is the matching bullets of the newest 10 versions (versions with none are dropped), and a version without category headings, which is most older versions and a few recent ones (253 of 432 on 2026-10-27), never matches a category filter (the response says how many such versions were in scope). The response is limited to ${CC_DOCS_RESPONSE_CHAR_LIMIT.toLocaleString('en-US')} characters and a version block is never truncated: versions that do not fit are named in a closing line with a ready get_claude_code_changelog {"fromVersion", "toVersion"} call that also carries any dates, tags and categories, so a large latest value is paged through that call. The page is fetched in full on every call (about 1.1 MB; the server does the split). Any read of the changelog page with get_claude_code_doc_content is refused; use this tool.`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -815,6 +819,20 @@ export const toolDefinitions: Tool[] = [
           type: 'string',
           description: CC_DOCS_CHANGELOG_TO_DATE_TEXT,
         },
+        tags: {
+          type: 'array',
+          items: { type: 'string', minLength: 1 },
+          minItems: 1,
+          maxItems: 20,
+          description: CC_DOCS_CHANGELOG_TAGS_TEXT,
+        },
+        categories: {
+          type: 'array',
+          items: { type: 'string', minLength: 1 },
+          minItems: 1,
+          maxItems: 20,
+          description: CC_DOCS_CHANGELOG_CATEGORIES_TEXT,
+        },
       },
     },
     annotations: {
@@ -824,7 +842,7 @@ export const toolDefinitions: Tool[] = [
   },
   {
     name: 'search_claude_code_changelog',
-    description: `Search the live Claude Code changelog (https://code.claude.com/docs/en/changelog.md) by meaning and return the best matching VERSIONS with their release notes verbatim. By default only the newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} versions are searched; the first line of the response says which versions were searched, and to search older ones pass allVersions: true or a fromVersion/toVersion range of X.Y.Z or X.Y bounds, where a partial X.Y covers every X.Y.z (use at most one of latest, version, fromVersion/toVersion, allVersions). fromDate/toDate (YYYY-MM-DD, inclusive) restrict the search to versions released in those dates: a date bound is a scope on its own, so it replaces the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} cut, and it narrows any one version mode as an AND. maxResults counts VERSIONS (1 to ${JEV_CONFIG.MAX_RESULTS}, default ${JEV_CONFIG.DEFAULT_MAX_RESULTS}): Jev scores windows of each version and the best windows are grouped per version, so fewer versions can come back when Jev's selected windows cover fewer distinct versions. A version that fits the remaining response budget is shown whole; an over-budget version is shown by its selected windows, whole windows only, each labelled with its window number and score; every version not shown whole is listed with a ready get_claude_code_changelog {"version": "X.Y.Z"} call. To read specific versions without searching use get_claude_code_changelog. Latency: one live page fetch (about 1.1 MB) and one Jev pass; the whole call has a ${WIDE_RECALL_CONFIG.DEADLINE_MS / 1000} s deadline and fails as a whole with TIMEOUT, never partially. There is no unranked fallback. Requires Jev, which is on by default when OPENROUTER_API_KEY or TYPESAFE_API_KEY (or APPLE_DOCS_MCP_JEV_PROVIDER and its key) is set; APPLE_DOCS_MCP_JEV_RERANK=0 turns it off, and then this search fails before any request. Cost, measured 2026-10-27: about 0.6 cents per search with the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} versions, about 1.3 to 1.5 cents with allVersions: true.`,
+    description: `Search the live Claude Code changelog (https://code.claude.com/docs/en/changelog.md) by meaning and return the best matching VERSIONS with their release notes verbatim. By default only the newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} versions are searched; the first line of the response says which versions were searched, and to search older ones pass allVersions: true or a fromVersion/toVersion range of X.Y.Z or X.Y bounds, where a partial X.Y covers every X.Y.z (use at most one of latest, version, fromVersion/toVersion, allVersions). fromDate/toDate (YYYY-MM-DD, inclusive) restrict the search to versions released in those dates: a date bound is a scope on its own, so it replaces the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} cut, and it narrows any one version mode as an AND. tags and categories narrow the search to the matching bullets: a tag is the bracketed word at the start of a bullet (VSCode, Claude Tag, Cloud sessions, Code Review, Claude Code on the web, Remote Control, SDK, IDE, Windows as of 2026-10-27), matched as a whole word ignoring case; a category is Added, Changed, Improved or Fixed, where Fixed also covers the page headings "N bug fixes" and Improved covers "N improvements". They are not modes: they run after the scope, so with the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} only those versions are filtered (the response says how many matched; pass allVersions or a range for older ones), Jev scores only the kept bullets, and a version without category headings, which is most older versions and a few recent ones (253 of 432 on 2026-10-27), never matches a category filter (the response says how many such versions were in scope; search them without categories). maxResults counts VERSIONS (1 to ${JEV_CONFIG.MAX_RESULTS}, default ${JEV_CONFIG.DEFAULT_MAX_RESULTS}): Jev scores windows of each version and the best windows are grouped per version, so fewer versions can come back when Jev's selected windows cover fewer distinct versions. A version that fits the remaining response budget is shown whole; an over-budget version is shown by its selected windows, whole windows only, each labelled with its window number and score; every version not shown whole is listed with a ready get_claude_code_changelog {"version": "X.Y.Z"} call. To read specific versions without searching use get_claude_code_changelog. Latency: one live page fetch (about 1.1 MB) and one Jev pass; the whole call has a ${WIDE_RECALL_CONFIG.DEADLINE_MS / 1000} s deadline and fails as a whole with TIMEOUT, never partially. There is no unranked fallback. Requires Jev, which is on by default when OPENROUTER_API_KEY or TYPESAFE_API_KEY (or APPLE_DOCS_MCP_JEV_PROVIDER and its key) is set; APPLE_DOCS_MCP_JEV_RERANK=0 turns it off, and then this search fails before any request. Cost, measured 2026-10-27: about 0.6 cents per search with the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} versions, about 1.3 to 1.5 cents with allVersions: true.`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -856,6 +874,20 @@ export const toolDefinitions: Tool[] = [
         toDate: {
           type: 'string',
           description: CC_DOCS_CHANGELOG_SEARCH_TO_DATE_TEXT,
+        },
+        tags: {
+          type: 'array',
+          items: { type: 'string', minLength: 1 },
+          minItems: 1,
+          maxItems: 20,
+          description: CC_DOCS_CHANGELOG_SEARCH_TAGS_TEXT,
+        },
+        categories: {
+          type: 'array',
+          items: { type: 'string', minLength: 1 },
+          minItems: 1,
+          maxItems: 20,
+          description: CC_DOCS_CHANGELOG_SEARCH_CATEGORIES_TEXT,
         },
         allVersions: {
           type: 'boolean',

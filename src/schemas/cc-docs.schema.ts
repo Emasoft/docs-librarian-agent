@@ -49,6 +49,13 @@ const CC_DOCS_CHANGELOG_DATE_TEXT = 'YYYY-MM-DD, inclusive; release dates as pri
 export const CC_DOCS_CHANGELOG_FROM_DATE_TEXT = `Earliest release date to include. ${CC_DOCS_CHANGELOG_DATE_TEXT} Must be <= toDate. Alone it is enough (every version released from that date on); with latest, version or fromVersion/toVersion it narrows them as an AND (latest then means the newest N versions inside the dates).`;
 export const CC_DOCS_CHANGELOG_TO_DATE_TEXT = `Latest release date to include. ${CC_DOCS_CHANGELOG_DATE_TEXT} Alone it is enough (every version released up to that date); with latest, version or fromVersion/toVersion it narrows them as an AND.`;
 
+
+// Bullet filters (card R8): not modes, they keep only matching bullets of the versions the scope and the latest cut already chose. Shared by both changelog tools.
+const CC_DOCS_CHANGELOG_TAGS_BASE = 'Keep only the bullets whose leading bracketed tag matches one of these, given without brackets, e.g. ["VSCode"]. A tag is the bracketed word right after a bullet marker, as printed on the changelog ([VSCode]); it is matched as a whole tag, ignoring case ("Code" does not match [Code Review]); a multi-word tag is given whole ("Claude Tag"); an unbracketed prefix such as "VSCode:" is not a tag. Tags on the page as of 2026-10-27: VSCode, Claude Tag, Cloud sessions, Code Review, Claude Code on the web, Remote Control, SDK, IDE, Windows; an unknown tag is accepted (the list can grow) and simply matches nothing. 1 to 20 tags. A version left with no matching bullet is dropped; if nothing matches, the error lists the tags present in the versions in scope. With categories, a bullet must match both.';
+const CC_DOCS_CHANGELOG_CATEGORIES_BASE = 'Keep only the bullets under one of these category headings: Added, Changed, Improved, Fixed (case-insensitive; any other value is rejected). Fixed also matches the page headings "N bug fixes" and Improved matches "N improvements". A bullet\'s category is the nearest heading above it; a bullet before any heading has no category. A version with no category heading at all (most older versions and a few recent ones; 253 of 432 on 2026-10-27) is excluded by any category filter, and the response says how many such versions were in scope. 1 to 20 values. A version left with no matching bullet is dropped. With tags, a bullet must match both.';
+export const CC_DOCS_CHANGELOG_TAGS_TEXT = `${CC_DOCS_CHANGELOG_TAGS_BASE} Applied after the version scope and the latest cut: latest 10 with tags returns the matching bullets of the newest 10 versions, which can be fewer than 10 versions.`;
+export const CC_DOCS_CHANGELOG_CATEGORIES_TEXT = `${CC_DOCS_CHANGELOG_CATEGORIES_BASE} Applied after the version scope and the latest cut: latest 10 with categories returns the matching bullets of the newest 10 versions, which can be fewer than 10 versions.`;
+
 /**
  * Schema for get_claude_code_changelog. Only types are checked here; the mode rules (exactly one of latest, version,
  * fromVersion/toVersion) and the X.Y.Z format raise AppError with suggestions in cc-docs-changelog.ts.
@@ -60,6 +67,8 @@ export const getClaudeCodeChangelogSchema = z.object({
   toVersion: z.string().optional().describe(CC_DOCS_CHANGELOG_TO_TEXT),
   fromDate: z.string().optional().describe(CC_DOCS_CHANGELOG_FROM_DATE_TEXT),
   toDate: z.string().optional().describe(CC_DOCS_CHANGELOG_TO_DATE_TEXT),
+  tags: z.array(z.string().min(1)).min(1).max(20).optional().describe(CC_DOCS_CHANGELOG_TAGS_TEXT),
+  categories: z.array(z.string().min(1)).min(1).max(20).optional().describe(CC_DOCS_CHANGELOG_CATEGORIES_TEXT),
 });
 
 
@@ -77,6 +86,10 @@ export const CC_DOCS_CHANGELOG_SEARCH_TO_TEXT = 'Mode 3: newest version of an in
 export const CC_DOCS_CHANGELOG_SEARCH_ALL_TEXT = 'Mode 4: true searches every version on the page (about 1.3 to 1.5 cents per search against about 0.6 cents for the default, measured 2026-10-27). Use at most one mode.';
 export const CC_DOCS_CHANGELOG_SEARCH_FROM_DATE_TEXT = `Earliest release date to search. ${CC_DOCS_CHANGELOG_DATE_TEXT} Must be <= toDate. A date bound is a scope on its own: with no mode it replaces the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST}, and with any one mode it narrows that mode as an AND.`;
 export const CC_DOCS_CHANGELOG_SEARCH_TO_DATE_TEXT = `Latest release date to search. ${CC_DOCS_CHANGELOG_DATE_TEXT} A date bound is a scope on its own: with no mode it replaces the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST}, and with any one mode it narrows that mode as an AND.`;
+
+export const CC_DOCS_CHANGELOG_SEARCH_TAGS_TEXT = `${CC_DOCS_CHANGELOG_TAGS_BASE} Applied after the version scope and the latest cut: with the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST}, only those versions are filtered (pass allVersions or a range for older ones), and Jev scores only the kept bullets.`;
+export const CC_DOCS_CHANGELOG_SEARCH_CATEGORIES_TEXT = `${CC_DOCS_CHANGELOG_CATEGORIES_BASE} Applied after the version scope and the latest cut: with the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST}, only those versions are filtered (pass allVersions or a range for older ones), and Jev scores only the kept bullets.`;
+
 export const CC_DOCS_CHANGELOG_SEARCH_MAX_RESULTS_TEXT = `Maximum number of VERSIONS returned (1 to ${JEV_CONFIG.MAX_RESULTS}, default ${JEV_CONFIG.DEFAULT_MAX_RESULTS}); a larger value is rejected with an error. Counts versions, not windows: a version with several selected windows counts once, and fewer versions can come back when Jev's selected windows cover fewer distinct versions.`;
 
 /** Schema for search_claude_code_changelog. Only types are checked here; the mode rules and the X.Y.Z format raise AppError with suggestions in cc-docs-changelog-search.ts. */
@@ -88,6 +101,8 @@ export const searchClaudeCodeChangelogSchema = z.object({
   toVersion: z.string().optional().describe(CC_DOCS_CHANGELOG_SEARCH_TO_TEXT),
   fromDate: z.string().optional().describe(CC_DOCS_CHANGELOG_SEARCH_FROM_DATE_TEXT),
   toDate: z.string().optional().describe(CC_DOCS_CHANGELOG_SEARCH_TO_DATE_TEXT),
+  tags: z.array(z.string().min(1)).min(1).max(20).optional().describe(CC_DOCS_CHANGELOG_SEARCH_TAGS_TEXT),
+  categories: z.array(z.string().min(1)).min(1).max(20).optional().describe(CC_DOCS_CHANGELOG_SEARCH_CATEGORIES_TEXT),
   allVersions: z.boolean().optional().describe(CC_DOCS_CHANGELOG_SEARCH_ALL_TEXT),
   maxResults: z.number().int().min(1).max(JEV_CONFIG.MAX_RESULTS).default(JEV_CONFIG.DEFAULT_MAX_RESULTS).describe(CC_DOCS_CHANGELOG_SEARCH_MAX_RESULTS_TEXT),
 });

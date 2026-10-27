@@ -36345,13 +36345,19 @@ var CC_DOCS_CHANGELOG_TO_TEXT = "Mode 3: newest version of an inclusive range, X
 var CC_DOCS_CHANGELOG_DATE_TEXT = "YYYY-MM-DD, inclusive; release dates as printed on the changelog, compared as calendar dates.";
 var CC_DOCS_CHANGELOG_FROM_DATE_TEXT = `Earliest release date to include. ${CC_DOCS_CHANGELOG_DATE_TEXT} Must be <= toDate. Alone it is enough (every version released from that date on); with latest, version or fromVersion/toVersion it narrows them as an AND (latest then means the newest N versions inside the dates).`;
 var CC_DOCS_CHANGELOG_TO_DATE_TEXT = `Latest release date to include. ${CC_DOCS_CHANGELOG_DATE_TEXT} Alone it is enough (every version released up to that date); with latest, version or fromVersion/toVersion it narrows them as an AND.`;
+var CC_DOCS_CHANGELOG_TAGS_BASE = 'Keep only the bullets whose leading bracketed tag matches one of these, given without brackets, e.g. ["VSCode"]. A tag is the bracketed word right after a bullet marker, as printed on the changelog ([VSCode]); it is matched as a whole tag, ignoring case ("Code" does not match [Code Review]); a multi-word tag is given whole ("Claude Tag"); an unbracketed prefix such as "VSCode:" is not a tag. Tags on the page as of 2026-10-27: VSCode, Claude Tag, Cloud sessions, Code Review, Claude Code on the web, Remote Control, SDK, IDE, Windows; an unknown tag is accepted (the list can grow) and simply matches nothing. 1 to 20 tags. A version left with no matching bullet is dropped; if nothing matches, the error lists the tags present in the versions in scope. With categories, a bullet must match both.';
+var CC_DOCS_CHANGELOG_CATEGORIES_BASE = `Keep only the bullets under one of these category headings: Added, Changed, Improved, Fixed (case-insensitive; any other value is rejected). Fixed also matches the page headings "N bug fixes" and Improved matches "N improvements". A bullet's category is the nearest heading above it; a bullet before any heading has no category. A version with no category heading at all (most older versions and a few recent ones; 253 of 432 on 2026-10-27) is excluded by any category filter, and the response says how many such versions were in scope. 1 to 20 values. A version left with no matching bullet is dropped. With tags, a bullet must match both.`;
+var CC_DOCS_CHANGELOG_TAGS_TEXT = `${CC_DOCS_CHANGELOG_TAGS_BASE} Applied after the version scope and the latest cut: latest 10 with tags returns the matching bullets of the newest 10 versions, which can be fewer than 10 versions.`;
+var CC_DOCS_CHANGELOG_CATEGORIES_TEXT = `${CC_DOCS_CHANGELOG_CATEGORIES_BASE} Applied after the version scope and the latest cut: latest 10 with categories returns the matching bullets of the newest 10 versions, which can be fewer than 10 versions.`;
 var getClaudeCodeChangelogSchema = external_exports.object({
   latest: external_exports.number().int().min(1).max(JEV_CONFIG.MAX_RESULTS).optional().describe(CC_DOCS_CHANGELOG_LATEST_TEXT),
   version: external_exports.string().optional().describe(CC_DOCS_CHANGELOG_VERSION_TEXT),
   fromVersion: external_exports.string().optional().describe(CC_DOCS_CHANGELOG_FROM_TEXT),
   toVersion: external_exports.string().optional().describe(CC_DOCS_CHANGELOG_TO_TEXT),
   fromDate: external_exports.string().optional().describe(CC_DOCS_CHANGELOG_FROM_DATE_TEXT),
-  toDate: external_exports.string().optional().describe(CC_DOCS_CHANGELOG_TO_DATE_TEXT)
+  toDate: external_exports.string().optional().describe(CC_DOCS_CHANGELOG_TO_DATE_TEXT),
+  tags: external_exports.array(external_exports.string().min(1)).min(1).max(20).optional().describe(CC_DOCS_CHANGELOG_TAGS_TEXT),
+  categories: external_exports.array(external_exports.string().min(1)).min(1).max(20).optional().describe(CC_DOCS_CHANGELOG_CATEGORIES_TEXT)
 });
 var CC_DOCS_CHANGELOG_SEARCH_QUERY_TEXT = `Search query for the Claude Code changelog (release notes). Examples: "ultrathink", "VSCode extension", "hooks". The query must contain non-whitespace text; a blank query is rejected with an error. Limit: ${CC_DOCS_MAX_ENCODED_QUERY_CHARS.toLocaleString("en-US")} characters of JSON-encoded length: escaped characters (quotes, backslashes, newlines, tabs) count twice, other control characters six times. A longer query is rejected with an error before any request is made.`;
 var CC_DOCS_CHANGELOG_SEARCH_LATEST_TEXT = `Mode 1: search the newest N versions (an integer of at least 1; a value above the number of versions on the page means all of them). With fromDate/toDate, latest counts inside the dates (the newest N versions released in them). Default when neither a mode nor a date bound is given: the newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} versions. Use at most one mode.`;
@@ -36362,6 +36368,8 @@ var CC_DOCS_CHANGELOG_SEARCH_TO_TEXT = "Mode 3: newest version of an inclusive r
 var CC_DOCS_CHANGELOG_SEARCH_ALL_TEXT = "Mode 4: true searches every version on the page (about 1.3 to 1.5 cents per search against about 0.6 cents for the default, measured 2026-10-27). Use at most one mode.";
 var CC_DOCS_CHANGELOG_SEARCH_FROM_DATE_TEXT = `Earliest release date to search. ${CC_DOCS_CHANGELOG_DATE_TEXT} Must be <= toDate. A date bound is a scope on its own: with no mode it replaces the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST}, and with any one mode it narrows that mode as an AND.`;
 var CC_DOCS_CHANGELOG_SEARCH_TO_DATE_TEXT = `Latest release date to search. ${CC_DOCS_CHANGELOG_DATE_TEXT} A date bound is a scope on its own: with no mode it replaces the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST}, and with any one mode it narrows that mode as an AND.`;
+var CC_DOCS_CHANGELOG_SEARCH_TAGS_TEXT = `${CC_DOCS_CHANGELOG_TAGS_BASE} Applied after the version scope and the latest cut: with the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST}, only those versions are filtered (pass allVersions or a range for older ones), and Jev scores only the kept bullets.`;
+var CC_DOCS_CHANGELOG_SEARCH_CATEGORIES_TEXT = `${CC_DOCS_CHANGELOG_CATEGORIES_BASE} Applied after the version scope and the latest cut: with the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST}, only those versions are filtered (pass allVersions or a range for older ones), and Jev scores only the kept bullets.`;
 var CC_DOCS_CHANGELOG_SEARCH_MAX_RESULTS_TEXT = `Maximum number of VERSIONS returned (1 to ${JEV_CONFIG.MAX_RESULTS}, default ${JEV_CONFIG.DEFAULT_MAX_RESULTS}); a larger value is rejected with an error. Counts versions, not windows: a version with several selected windows counts once, and fewer versions can come back when Jev's selected windows cover fewer distinct versions.`;
 var searchClaudeCodeChangelogSchema = external_exports.object({
   query: external_exports.string().min(1).describe(CC_DOCS_CHANGELOG_SEARCH_QUERY_TEXT),
@@ -36371,6 +36379,8 @@ var searchClaudeCodeChangelogSchema = external_exports.object({
   toVersion: external_exports.string().optional().describe(CC_DOCS_CHANGELOG_SEARCH_TO_TEXT),
   fromDate: external_exports.string().optional().describe(CC_DOCS_CHANGELOG_SEARCH_FROM_DATE_TEXT),
   toDate: external_exports.string().optional().describe(CC_DOCS_CHANGELOG_SEARCH_TO_DATE_TEXT),
+  tags: external_exports.array(external_exports.string().min(1)).min(1).max(20).optional().describe(CC_DOCS_CHANGELOG_SEARCH_TAGS_TEXT),
+  categories: external_exports.array(external_exports.string().min(1)).min(1).max(20).optional().describe(CC_DOCS_CHANGELOG_SEARCH_CATEGORIES_TEXT),
   allVersions: external_exports.boolean().optional().describe(CC_DOCS_CHANGELOG_SEARCH_ALL_TEXT),
   maxResults: external_exports.number().int().min(1).max(JEV_CONFIG.MAX_RESULTS).default(JEV_CONFIG.DEFAULT_MAX_RESULTS).describe(CC_DOCS_CHANGELOG_SEARCH_MAX_RESULTS_TEXT)
 });
@@ -37126,7 +37136,7 @@ var toolDefinitions = [
   },
   {
     name: "get_claude_code_changelog",
-    description: `Read the live Claude Code changelog (https://code.claude.com/docs/en/changelog.md) and return ONLY the version blocks you choose, verbatim, newest first. No Jev and no cost: a deterministic read. Use exactly one mode (or a date bound): latest N (the newest N versions, 1 to ${JEV_CONFIG.MAX_RESULTS}), version (one exact X.Y.Z), or fromVersion/toVersion (an inclusive range of X.Y.Z or X.Y bounds; a partial X.Y covers every X.Y.z; either bound may be omitted). fromDate/toDate (YYYY-MM-DD, inclusive, release dates as printed on the changelog) are a scope on their own or narrow any one mode as an AND (latest then counts inside the dates: the newest N versions released in them); a call with only dates returns every version released in them. The response is limited to ${CC_DOCS_RESPONSE_CHAR_LIMIT.toLocaleString("en-US")} characters and a version block is never truncated: versions that do not fit are named in a closing line with a ready get_claude_code_changelog {"fromVersion", "toVersion"} call, so a large latest value is paged through that call. The page is fetched in full on every call (about 1.1 MB; the server does the split). Any read of the changelog page with get_claude_code_doc_content is refused; use this tool.`,
+    description: `Read the live Claude Code changelog (https://code.claude.com/docs/en/changelog.md) and return ONLY the version blocks you choose, verbatim, newest first. No Jev and no cost: a deterministic read. Use exactly one mode (or a date bound): latest N (the newest N versions, 1 to ${JEV_CONFIG.MAX_RESULTS}), version (one exact X.Y.Z), or fromVersion/toVersion (an inclusive range of X.Y.Z or X.Y bounds; a partial X.Y covers every X.Y.z; either bound may be omitted). fromDate/toDate (YYYY-MM-DD, inclusive, release dates as printed on the changelog) are a scope on their own or narrow any one mode as an AND (latest then counts inside the dates: the newest N versions released in them); a call with only dates returns every version released in them. tags and categories keep only the matching bullets of the chosen versions: a tag is the bracketed word at the start of a bullet (VSCode, Claude Tag, Cloud sessions, Code Review, Claude Code on the web, Remote Control, SDK, IDE, Windows as of 2026-10-27), matched as a whole word ignoring case; a category is Added, Changed, Improved or Fixed, where Fixed also covers the page headings "N bug fixes" and Improved covers "N improvements". They are not modes and need one: they run after the scope and the latest cut, so latest 10 with tags is the matching bullets of the newest 10 versions (versions with none are dropped), and a version without category headings, which is most older versions and a few recent ones (253 of 432 on 2026-10-27), never matches a category filter (the response says how many such versions were in scope). The response is limited to ${CC_DOCS_RESPONSE_CHAR_LIMIT.toLocaleString("en-US")} characters and a version block is never truncated: versions that do not fit are named in a closing line with a ready get_claude_code_changelog {"fromVersion", "toVersion"} call that also carries any dates, tags and categories, so a large latest value is paged through that call. The page is fetched in full on every call (about 1.1 MB; the server does the split). Any read of the changelog page with get_claude_code_doc_content is refused; use this tool.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -37155,6 +37165,20 @@ var toolDefinitions = [
         toDate: {
           type: "string",
           description: CC_DOCS_CHANGELOG_TO_DATE_TEXT
+        },
+        tags: {
+          type: "array",
+          items: { type: "string", minLength: 1 },
+          minItems: 1,
+          maxItems: 20,
+          description: CC_DOCS_CHANGELOG_TAGS_TEXT
+        },
+        categories: {
+          type: "array",
+          items: { type: "string", minLength: 1 },
+          minItems: 1,
+          maxItems: 20,
+          description: CC_DOCS_CHANGELOG_CATEGORIES_TEXT
         }
       }
     },
@@ -37165,7 +37189,7 @@ var toolDefinitions = [
   },
   {
     name: "search_claude_code_changelog",
-    description: `Search the live Claude Code changelog (https://code.claude.com/docs/en/changelog.md) by meaning and return the best matching VERSIONS with their release notes verbatim. By default only the newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} versions are searched; the first line of the response says which versions were searched, and to search older ones pass allVersions: true or a fromVersion/toVersion range of X.Y.Z or X.Y bounds, where a partial X.Y covers every X.Y.z (use at most one of latest, version, fromVersion/toVersion, allVersions). fromDate/toDate (YYYY-MM-DD, inclusive) restrict the search to versions released in those dates: a date bound is a scope on its own, so it replaces the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} cut, and it narrows any one version mode as an AND. maxResults counts VERSIONS (1 to ${JEV_CONFIG.MAX_RESULTS}, default ${JEV_CONFIG.DEFAULT_MAX_RESULTS}): Jev scores windows of each version and the best windows are grouped per version, so fewer versions can come back when Jev's selected windows cover fewer distinct versions. A version that fits the remaining response budget is shown whole; an over-budget version is shown by its selected windows, whole windows only, each labelled with its window number and score; every version not shown whole is listed with a ready get_claude_code_changelog {"version": "X.Y.Z"} call. To read specific versions without searching use get_claude_code_changelog. Latency: one live page fetch (about 1.1 MB) and one Jev pass; the whole call has a ${WIDE_RECALL_CONFIG.DEADLINE_MS / 1e3} s deadline and fails as a whole with TIMEOUT, never partially. There is no unranked fallback. Requires Jev, which is on by default when OPENROUTER_API_KEY or TYPESAFE_API_KEY (or APPLE_DOCS_MCP_JEV_PROVIDER and its key) is set; APPLE_DOCS_MCP_JEV_RERANK=0 turns it off, and then this search fails before any request. Cost, measured 2026-10-27: about 0.6 cents per search with the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} versions, about 1.3 to 1.5 cents with allVersions: true.`,
+    description: `Search the live Claude Code changelog (https://code.claude.com/docs/en/changelog.md) by meaning and return the best matching VERSIONS with their release notes verbatim. By default only the newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} versions are searched; the first line of the response says which versions were searched, and to search older ones pass allVersions: true or a fromVersion/toVersion range of X.Y.Z or X.Y bounds, where a partial X.Y covers every X.Y.z (use at most one of latest, version, fromVersion/toVersion, allVersions). fromDate/toDate (YYYY-MM-DD, inclusive) restrict the search to versions released in those dates: a date bound is a scope on its own, so it replaces the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} cut, and it narrows any one version mode as an AND. tags and categories narrow the search to the matching bullets: a tag is the bracketed word at the start of a bullet (VSCode, Claude Tag, Cloud sessions, Code Review, Claude Code on the web, Remote Control, SDK, IDE, Windows as of 2026-10-27), matched as a whole word ignoring case; a category is Added, Changed, Improved or Fixed, where Fixed also covers the page headings "N bug fixes" and Improved covers "N improvements". They are not modes: they run after the scope, so with the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} only those versions are filtered (the response says how many matched; pass allVersions or a range for older ones), Jev scores only the kept bullets, and a version without category headings, which is most older versions and a few recent ones (253 of 432 on 2026-10-27), never matches a category filter (the response says how many such versions were in scope; search them without categories). maxResults counts VERSIONS (1 to ${JEV_CONFIG.MAX_RESULTS}, default ${JEV_CONFIG.DEFAULT_MAX_RESULTS}): Jev scores windows of each version and the best windows are grouped per version, so fewer versions can come back when Jev's selected windows cover fewer distinct versions. A version that fits the remaining response budget is shown whole; an over-budget version is shown by its selected windows, whole windows only, each labelled with its window number and score; every version not shown whole is listed with a ready get_claude_code_changelog {"version": "X.Y.Z"} call. To read specific versions without searching use get_claude_code_changelog. Latency: one live page fetch (about 1.1 MB) and one Jev pass; the whole call has a ${WIDE_RECALL_CONFIG.DEADLINE_MS / 1e3} s deadline and fails as a whole with TIMEOUT, never partially. There is no unranked fallback. Requires Jev, which is on by default when OPENROUTER_API_KEY or TYPESAFE_API_KEY (or APPLE_DOCS_MCP_JEV_PROVIDER and its key) is set; APPLE_DOCS_MCP_JEV_RERANK=0 turns it off, and then this search fails before any request. Cost, measured 2026-10-27: about 0.6 cents per search with the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} versions, about 1.3 to 1.5 cents with allVersions: true.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -37197,6 +37221,20 @@ var toolDefinitions = [
         toDate: {
           type: "string",
           description: CC_DOCS_CHANGELOG_SEARCH_TO_DATE_TEXT
+        },
+        tags: {
+          type: "array",
+          items: { type: "string", minLength: 1 },
+          minItems: 1,
+          maxItems: 20,
+          description: CC_DOCS_CHANGELOG_SEARCH_TAGS_TEXT
+        },
+        categories: {
+          type: "array",
+          items: { type: "string", minLength: 1 },
+          minItems: 1,
+          maxItems: 20,
+          description: CC_DOCS_CHANGELOG_SEARCH_CATEGORIES_TEXT
         },
         allVersions: {
           type: "boolean",
@@ -40149,6 +40187,166 @@ function inDates(block, request) {
   const date5 = blockDate(block);
   return (request.fromDate === void 0 || date5 >= parseDateArg("fromDate", request.fromDate)) && (request.toDate === void 0 || date5 <= parseDateArg("toDate", request.toDate));
 }
+var CATEGORIES = ["Added", "Changed", "Improved", "Fixed"];
+var HEADING_LINE = /^\*\*([^*]+)\*\*$/;
+var BUG_FIXES_HEADING = /^\d+ bug fixes?$/;
+var IMPROVEMENTS_HEADING = /^\d+ improvements?$/;
+var BULLET_TAG = /^\\?\[([^\]\\\n]+)\\?\]/;
+function categoryOf(name) {
+  const lower = name.trim().toLowerCase();
+  const exact = CATEGORIES.find((c) => c.toLowerCase() === lower);
+  if (exact !== void 0) {
+    return exact;
+  }
+  if (BUG_FIXES_HEADING.test(lower)) {
+    return "Fixed";
+  }
+  return IMPROVEMENTS_HEADING.test(lower) ? "Improved" : null;
+}
+function parseBlock(block) {
+  const lines = block.text.split("\n");
+  const header = [lines[0]];
+  const groups = [];
+  let current = null;
+  for (const line of lines.slice(1)) {
+    const heading = HEADING_LINE.exec(line.trimEnd());
+    if (heading !== null) {
+      current = { heading: line.trim(), category: categoryOf(heading[1]), bullets: [] };
+      groups.push(current);
+    } else if (line.startsWith("* ")) {
+      if (current === null) {
+        current = { heading: null, category: null, bullets: [] };
+        groups.push(current);
+      }
+      current.bullets.push(line);
+    } else if (current !== null && current.bullets.length > 0) {
+      current.bullets[current.bullets.length - 1] += `
+${line}`;
+    } else if (current === null) {
+      header.push(line);
+    } else if (line.trim() !== "") {
+      throw new AppError({
+        type: "PARSE_ERROR" /* PARSE_ERROR */,
+        message: `Version ${block.version} on the Claude Code changelog page has text under a category heading that is not a bullet: ${JSON.stringify(line)}; the tag and category filters cannot place it.`,
+        suggestions: ["The page format may have changed; report it. Without tags and categories the page still reads."]
+      });
+    }
+  }
+  return { header: header.join("\n").trimEnd(), groups };
+}
+function renderParsed(header, groups) {
+  const parts = [header];
+  for (const g of groups) {
+    const bullets = g.bullets.map((b) => b.trimEnd()).join("\n");
+    parts.push(g.heading === null ? bullets : `${g.heading}
+
+${bullets}`);
+  }
+  return parts.join("\n\n");
+}
+function bulletTag(bullet) {
+  const m = BULLET_TAG.exec(bullet.slice(2));
+  return m === null ? null : m[1].trim();
+}
+var normalised = (values) => (values ?? []).map((v) => v.trim().toLowerCase());
+function filterBlockBullets(block, filters2) {
+  const tags = normalised(filters2.tags);
+  const categories = normalised(filters2.categories);
+  if (tags.length === 0 && categories.length === 0) {
+    return block;
+  }
+  const { header, groups } = parseBlock(block);
+  const kept = [];
+  for (const g of groups) {
+    if (categories.length > 0 && (g.category === null || !categories.includes(g.category.toLowerCase()))) {
+      continue;
+    }
+    const bullets = tags.length === 0 ? g.bullets : g.bullets.filter((b) => {
+      const tag2 = bulletTag(b);
+      return tag2 !== null && tags.includes(tag2.toLowerCase());
+    });
+    if (bullets.length > 0) {
+      kept.push({ ...g, bullets });
+    }
+  }
+  return kept.length === 0 ? null : { ...block, text: renderParsed(header, kept) };
+}
+function assertBulletFilterArgs(request) {
+  const { tags, categories } = request;
+  if (tags !== void 0 && (tags.length === 0 || tags.some((t) => t.trim() === ""))) {
+    throw invalidInput("tags must be a non-empty list of non-blank tag names.", ['Pass {"tags": ["VSCode"]}; a tag is the bracketed word at the start of a bullet, e.g. [VSCode], given without brackets.']);
+  }
+  if (categories !== void 0) {
+    const unknown2 = categories.filter((c) => !CATEGORIES.some((k) => k.toLowerCase() === c.trim().toLowerCase()));
+    if (categories.length === 0 || unknown2.length > 0) {
+      throw invalidInput(`categories ${JSON.stringify(unknown2.length > 0 ? unknown2 : categories)} not accepted: use ${CATEGORIES.join(", ")} (case-insensitive).`, ['Fixed also matches the page headings "N bug fixes" and Improved matches "N improvements".']);
+    }
+  }
+}
+function hasBulletFilter(request) {
+  return (request.tags?.length ?? 0) > 0 || (request.categories?.length ?? 0) > 0;
+}
+function filtersClause(request) {
+  const clauses = [];
+  if (request.tags !== void 0 && request.tags.length > 0) {
+    clauses.push(`tags ${request.tags.join(", ")}`);
+  }
+  if (request.categories !== void 0 && request.categories.length > 0) {
+    clauses.push(`categories ${request.categories.join(", ")}`);
+  }
+  return clauses.map((c) => `; ${c}`).join("");
+}
+var versionsOf = (n) => `${n} version${n === 1 ? "" : "s"}`;
+function tagsPresent(blocks) {
+  const counts = /* @__PURE__ */ new Map();
+  for (const b of blocks) {
+    for (const g of parseBlock(b).groups) {
+      for (const bullet of g.bullets) {
+        const tag2 = bulletTag(bullet);
+        if (tag2 !== null) {
+          const entry = counts.get(tag2.toLowerCase()) ?? { tag: tag2, n: 0 };
+          entry.n++;
+          counts.set(tag2.toLowerCase(), entry);
+        }
+      }
+    }
+  }
+  return [...counts.values()].sort((a, b) => b.n - a.n || a.tag.localeCompare(b.tag)).map(({ tag: tag2, n }) => `${tag2} (${n})`).join(", ");
+}
+function applyBulletFilters(selected, request) {
+  if (!hasBulletFilter(request)) {
+    return { kept: selected, notes: [] };
+  }
+  const kept = selected.flatMap((b) => {
+    const filtered = filterBlockBullets(b, request);
+    return filtered === null ? [] : [filtered];
+  });
+  let noHeadings = "";
+  if ((request.categories?.length ?? 0) > 0) {
+    const bare = selected.filter((b) => !parseBlock(b).groups.some((g) => g.heading !== null));
+    if (bare.length === 1) {
+      noHeadings = `1 version in scope (${bare[0].version}) has no category headings and is excluded by any category filter; search it without categories.`;
+    } else if (bare.length > 1) {
+      noHeadings = `${bare.length} versions in scope have no category headings (newest ${bare[0].version}, oldest ${bare[bare.length - 1].version}) and are excluded by any category filter; search them without categories.`;
+    }
+  }
+  if (kept.length === 0) {
+    const present = (request.tags?.length ?? 0) === 0 ? "" : tagsPresent(selected) === "" ? " No bullet in those versions carries a tag." : ` Tags present in those versions: ${tagsPresent(selected)}.`;
+    throw new AppError({
+      type: "NOT_FOUND" /* NOT_FOUND */,
+      message: `No bullet in the ${versionsOf(selected.length)} in scope (${selected[0].version} to ${selected[selected.length - 1].version}) matches ${filtersClause(request).slice(2)}.${present}${noHeadings === "" ? "" : ` ${noHeadings}`}`,
+      suggestions: ['A tag is matched as a whole word, ignoring case ("Code" does not match [Code Review]); drop a filter, or widen the scope (a larger latest, a range, dates, or allVersions on the search).']
+    });
+  }
+  const notes = [];
+  if (kept.length < selected.length) {
+    notes.push(`${kept.length} of ${selected.length} versions in scope had matching bullets.`);
+  }
+  if (noHeadings !== "") {
+    notes.push(noHeadings);
+  }
+  return { kept, notes };
+}
 function splitChangelog(text3) {
   const starts = [...text3.matchAll(VERSION_LINE)].map((m) => ({
     index: m.index,
@@ -40237,7 +40435,10 @@ function validateRequest(request) {
   const range = fromVersion !== void 0 || toVersion !== void 0;
   const modes = [latest !== void 0, version2 !== void 0, range].filter(Boolean).length;
   if (modes === 0 && !hasDateBound(request)) {
-    throw invalidInput("No mode given: pass latest, version, fromVersion/toVersion, or fromDate/toDate.", [MODE_SUGGESTION]);
+    throw invalidInput(
+      hasBulletFilter(request) ? "No mode given: tags and categories only filter bullets inside a scope; also pass latest, version, fromVersion/toVersion, or fromDate/toDate." : "No mode given: pass latest, version, fromVersion/toVersion, or fromDate/toDate.",
+      [MODE_SUGGESTION]
+    );
   }
   if (modes > 1) {
     throw invalidInput("More than one mode given: latest, version and fromVersion/toVersion are mutually exclusive.", [MODE_SUGGESTION]);
@@ -40247,6 +40448,7 @@ function validateRequest(request) {
   }
   assertVersionArgs({ version: version2, fromVersion, toVersion });
   assertDateArgs(request);
+  assertBulletFilterArgs(request);
 }
 function select(blocks, request) {
   const { latest, version: version2, fromVersion, toVersion } = request;
@@ -40310,20 +40512,22 @@ function select(blocks, request) {
   }
   return inScope;
 }
-function renderHeader(returned, total, newestOnPage, request) {
+function renderHeader(returned, total, newestOnPage, request, notes) {
   const base = `Claude Code changelog: versions ${returned[0].version} to ${returned[returned.length - 1].version}, ${returned.length} of ${total} versions on the page (newest ${newestOnPage})`;
-  return hasDateBound(request) ? `${base}; ${datesClause(request)}.` : `${base}.`;
+  const clauses = `${hasDateBound(request) ? `; ${datesClause(request)}` : ""}${filtersClause(request)}`;
+  return [`${base}${clauses}.`, ...notes].join("\n");
 }
 function renderNotShown(remaining, request) {
   const newestRemaining = remaining[0].version;
   const oldestRemaining = remaining[remaining.length - 1].version;
   const dateArgs = [request.fromDate === void 0 ? "" : `, "fromDate": "${request.fromDate}"`, request.toDate === void 0 ? "" : `, "toDate": "${request.toDate}"`].join("");
-  return `Not shown (size limit): ${remaining.length} versions, ${newestRemaining} to ${oldestRemaining}. Read them with get_claude_code_changelog {"fromVersion": "${oldestRemaining}", "toVersion": "${newestRemaining}"${dateArgs}}.`;
+  const filterArgs = [request.tags === void 0 ? "" : `, "tags": ${JSON.stringify(request.tags)}`, request.categories === void 0 ? "" : `, "categories": ${JSON.stringify(request.categories)}`].join("");
+  return `Not shown (size limit): ${remaining.length} versions, ${newestRemaining} to ${oldestRemaining}. Read them with get_claude_code_changelog {"fromVersion": "${oldestRemaining}", "toVersion": "${newestRemaining}"${dateArgs}${filterArgs}}.`;
 }
-function render(selected, total, newestOnPage, charLimit, request) {
+function render(selected, total, newestOnPage, charLimit, request, notes) {
   const build = (k2) => {
     const returned = selected.slice(0, k2);
-    const parts = [renderHeader(returned, total, newestOnPage, request), ...returned.map((b) => b.text)];
+    const parts = [renderHeader(returned, total, newestOnPage, request, notes), ...returned.map((b) => b.text)];
     let out = parts.join("\n\n");
     if (k2 < selected.length) {
       out += `
@@ -40337,7 +40541,7 @@ ${renderNotShown(selected.slice(k2), request)}`;
     return build(k);
   }
   const reserve = selected.length > 1 ? renderNotShown(selected.slice(1), request).length + 2 : 0;
-  let used = renderHeader(selected, total, newestOnPage, request).length + reserve;
+  let used = renderHeader(selected, total, newestOnPage, request, notes).length + reserve;
   k = 0;
   while (k < selected.length && used + 2 + selected[k].text.length <= charLimit) {
     used += 2 + selected[k].text.length;
@@ -40361,8 +40565,8 @@ async function readClaudeCodeChangelog(request, options = {}) {
   const { charLimit = CC_DOCS_RESPONSE_CHAR_LIMIT, ...readOptions } = options;
   const resolved = await fetchResolvedCcDocPage(canonical, readOptions);
   const { blocks } = splitChangelog(resolved.text);
-  const selected = select(blocks, request);
-  return render(selected, blocks.length, blocks[0].version, charLimit, request);
+  const { kept, notes } = applyBulletFilters(select(blocks, request), request);
+  return render(kept, blocks.length, blocks[0].version, charLimit, request, notes);
 }
 
 // src/tools/cc-docs/cc-docs-changelog-search.ts
@@ -40905,6 +41109,7 @@ function validateSearchRequest(request) {
   }
   assertVersionArgs({ version: version2, fromVersion, toVersion });
   assertDateArgs(request);
+  assertBulletFilterArgs(request);
   if (maxResults !== void 0 && (!Number.isInteger(maxResults) || maxResults < 1 || maxResults > JEV_CONFIG.MAX_RESULTS)) {
     throw invalidInput(`maxResults must be an integer from 1 to ${JEV_CONFIG.MAX_RESULTS}.`, ["Lower maxResults."]);
   }
@@ -40923,30 +41128,31 @@ function selectionOf(request) {
   return { latest: latest ?? CC_CHANGELOG_SEARCH_DEFAULT_LATEST, fromDate, toDate };
 }
 function scopeSentence(request, selected, total) {
-  const withDates = (sentence) => hasDateBound(request) ? `${sentence.slice(0, -1)}; ${datesClause(request)}.` : sentence;
+  const clauses = `${hasDateBound(request) ? `; ${datesClause(request)}` : ""}${filtersClause(request)}`;
+  const withClauses = (sentence) => clauses === "" ? sentence : `${sentence.slice(0, -1)}${clauses}.`;
   const newest = selected[0].version;
   const oldest = selected[selected.length - 1].version;
   const span = `${newest} to ${oldest}`;
   if (request.version !== void 0) {
-    return withDates(`Searched version ${newest}.`);
+    return withClauses(`Searched version ${newest}.`);
   }
   const isRange = request.fromVersion !== void 0 || request.toVersion !== void 0;
   if (isRange) {
-    return withDates(`Searched versions ${span} (${selected.length} of ${total}, fromVersion ${request.fromVersion ?? "oldest"} to toVersion ${request.toVersion ?? "newest"}).`);
+    return withClauses(`Searched versions ${span} (${selected.length} of ${total}, fromVersion ${request.fromVersion ?? "oldest"} to toVersion ${request.toVersion ?? "newest"}).`);
   }
   if (request.allVersions === true && !hasDateBound(request) || selected.length === total) {
-    return withDates(`Searched all ${total} versions, ${span}.`);
+    return withClauses(`Searched all ${total} versions, ${span}.`);
   }
   if (request.latest !== void 0) {
     if (hasDateBound(request) && selected.length < request.latest) {
-      return withDates(`Searched versions ${span} (${selected.length} in the dates, latest ${request.latest} requested, of ${total}).`);
+      return withClauses(`Searched versions ${span} (${selected.length} in the dates, latest ${request.latest} requested, of ${total}).`);
     }
-    return withDates(`Searched versions ${span} (latest ${request.latest} of ${total}).`);
+    return withClauses(`Searched versions ${span} (latest ${request.latest} of ${total}).`);
   }
   if (hasDateBound(request)) {
-    return withDates(`Searched versions ${span} (${selected.length} of ${total}).`);
+    return withClauses(`Searched versions ${span} (${selected.length} of ${total}).`);
   }
-  return `Searched versions ${span} (latest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} of ${total}); pass allVersions: true or a range to search older versions.`;
+  return `Searched versions ${span} (latest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} of ${total})${clauses}; pass allVersions: true or a range to search older versions.`;
 }
 function groupByVersion(input2) {
   const groups = /* @__PURE__ */ new Map();
@@ -40970,12 +41176,22 @@ function internal(message) {
 }
 var yesNo = (flag) => flag ? "yes" : "no";
 var listHeader = "Versions not shown whole (read each one with the instruction on its line):";
-var listingLine = (g) => `- ${g.block.version} (${g.block.dateLine}) | score ${g.score.toFixed(3)} | get_claude_code_changelog {"version": "${g.block.version}"}`;
+function readCall(version2, filters2) {
+  const parts = [`"version": ${JSON.stringify(version2)}`];
+  if (filters2?.tags !== void 0 && filters2.tags.length > 0) {
+    parts.push(`"tags": ${JSON.stringify(filters2.tags)}`);
+  }
+  if (filters2?.categories !== void 0 && filters2.categories.length > 0) {
+    parts.push(`"categories": ${JSON.stringify(filters2.categories)}`);
+  }
+  return `get_claude_code_changelog {${parts.join(", ")}}`;
+}
+var listingLine = (g, filters2) => `- ${g.block.version} (${g.block.dateLine}) | score ${g.score.toFixed(3)} | ${readCall(g.block.version, filters2)}`;
 var windowText = (w) => w.payload.prefix + w.payload.block.text.slice(w.payload.range.start, w.payload.range.end);
-function partialBlock(g, shown, note) {
+function partialBlock(g, shown, note, filtered) {
   const M = shown[0].payload.windowCount;
   const lines = [
-    `## ${g.block.version}${note} [partly shown: windows ${shown.map((w) => w.payload.windowIndex).join(", ")} of ${M}; the whole version is ${g.block.text.length.toLocaleString("en-US")} characters, listed below]`
+    `## ${g.block.version}${note} [partly shown: windows ${shown.map((w) => w.payload.windowIndex).join(", ")} of ${M}; the ${filtered ? "filtered" : "whole"} version is ${g.block.text.length.toLocaleString("en-US")} characters, listed below]`
   ];
   for (const w of shown) {
     const { range } = w.payload;
@@ -41002,7 +41218,8 @@ function assembleChangelogSearch(input2, opts = {}) {
   ].join("\n");
   const worst = countsChunk(survivors.length, survivors.length, survivors.length, input2.jev.selected.length);
   const fixedCost = cost(input2.scope) + cost(worst) + cost(listHeader) - SEPARATOR.length;
-  const listAllCost = survivors.reduce((sum, g) => sum + 1 + listingLine(g).length, 0);
+  const filtered = input2.filters !== void 0 && hasBulletFilter(input2.filters);
+  const listAllCost = survivors.reduce((sum, g) => sum + 1 + listingLine(g, input2.filters).length, 0);
   if (fixedCost + listAllCost > charLimit) {
     throw new AppError({
       type: "INVALID_INPUT" /* INVALID_INPUT */,
@@ -41020,7 +41237,7 @@ function assembleChangelogSearch(input2, opts = {}) {
     }
   }
   for (const g of whole) {
-    remaining += 1 + listingLine(g).length;
+    remaining += 1 + listingLine(g, input2.filters).length;
   }
   const partials = /* @__PURE__ */ new Map();
   for (const g of survivors) {
@@ -41032,7 +41249,7 @@ function assembleChangelogSearch(input2, opts = {}) {
     let chosenBlock = "";
     for (const w of order) {
       const trial = [...chosen, w].sort((a, b) => a.payload.windowIndex - b.payload.windowIndex);
-      const block = partialBlock(g, trial, noStrongNote);
+      const block = partialBlock(g, trial, noStrongNote, filtered);
       if (cost(block) <= remaining) {
         chosen = trial;
         chosenBlock = block;
@@ -41048,7 +41265,7 @@ function assembleChangelogSearch(input2, opts = {}) {
     input2.scope,
     countsChunk(whole.size, partials.size, listed.length, matched.length),
     ...survivors.flatMap((g) => whole.has(g) ? [wholeBlock(g)] : partials.has(g) ? [partials.get(g)] : []),
-    ...listed.length > 0 ? [[listHeader, ...listed.map(listingLine)].join("\n")] : []
+    ...listed.length > 0 ? [[listHeader, ...listed.map((g) => listingLine(g, input2.filters))].join("\n")] : []
   ];
   const output2 = chunks.join(SEPARATOR);
   if (output2.length > charLimit) {
@@ -41064,8 +41281,9 @@ async function searchClaudeCodeChangelog(query, request, opts = {}) {
   const resolved = await fetchResolvedCcDocPage(canonical, { fetchImpl: opts.fetchImpl, signal: opts.signal });
   const { blocks } = splitChangelog(resolved.text);
   const selected = select(blocks, selectionOf(request));
+  const { kept, notes } = applyBulletFilters(selected, request);
   const pool = [];
-  for (const block of selected) {
+  for (const block of kept) {
     const page = { title: "Claude Code changelog", url: CC_DOCS_CHANGELOG_URL, summary: `Released ${block.dateLine}`, topicPaths: [] };
     const measure = (evidence, label) => measureRow(windowToJevRow(page, [block.version], evidence, label));
     const windows = buildScoringWindows(block.text, { start: 0, end: block.text.length }, { measureRow: measure, rowCapBytes: DEFAULT_ROW_CAP_BYTES });
@@ -41088,7 +41306,7 @@ async function searchClaudeCodeChangelog(query, request, opts = {}) {
     messages: CHANGELOG_POOL_MESSAGES
   });
   return assembleChangelogSearch(
-    { scope: scopeSentence(request, selected, blocks.length), versionsSearched: selected.length, scored, jev, usage, maxResults },
+    { scope: [scopeSentence(request, selected, blocks.length), ...notes].join("\n"), versionsSearched: kept.length, scored, jev, usage, maxResults, filters: { tags: request.tags, categories: request.categories } },
     { charLimit: opts.charLimit }
   );
 }

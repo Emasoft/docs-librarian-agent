@@ -170,7 +170,11 @@ describe('cc-docs tool definitions (TRDD-WXJTXCAY increment 2)', () => {
     expect(def.annotations?.readOnlyHint).toBe(true);
     expect(def.inputSchema.required).toBeUndefined();
     const props = def.inputSchema.properties as Record<string, { type: string; description: string }>;
-    expect(Object.keys(props).sort()).toEqual(['fromDate', 'fromVersion', 'latest', 'toDate', 'toVersion', 'version']);
+    expect(Object.keys(props).sort()).toEqual(['categories', 'fromDate', 'fromVersion', 'latest', 'tags', 'toDate', 'toVersion', 'version']);
+    expect(props.tags).toMatchObject({ type: 'array', items: { type: 'string', minLength: 1 }, minItems: 1, maxItems: 20 });
+    expect(props.categories).toMatchObject({ type: 'array', items: { type: 'string', minLength: 1 }, minItems: 1, maxItems: 20 });
+    expect(props.tags.description).toContain('VSCode, Claude Tag, Cloud sessions, Code Review, Claude Code on the web, Remote Control, SDK, IDE, Windows');
+    expect(props.categories.description).toContain('Fixed also matches the page headings "N bug fixes"');
     expect(props.latest).toMatchObject({ type: 'number', minimum: 1, maximum: JEV_CONFIG.MAX_RESULTS });
     expect(def.description).toContain('No Jev and no cost');
     expect(typeof toolHandlers[CHANGELOG_TOOL]).toBe('function');
@@ -182,7 +186,9 @@ describe('cc-docs tool definitions (TRDD-WXJTXCAY increment 2)', () => {
     expect(def.annotations?.readOnlyHint).toBe(true);
     expect(def.inputSchema.required).toEqual(['query']);
     const props = def.inputSchema.properties as Record<string, { type: string; description: string }>;
-    expect(Object.keys(props).sort()).toEqual(['allVersions', 'fromDate', 'fromVersion', 'latest', 'maxResults', 'query', 'toDate', 'toVersion', 'version']);
+    expect(Object.keys(props).sort()).toEqual(['allVersions', 'categories', 'fromDate', 'fromVersion', 'latest', 'maxResults', 'query', 'tags', 'toDate', 'toVersion', 'version']);
+    expect(props.tags).toMatchObject({ type: 'array', items: { type: 'string', minLength: 1 }, minItems: 1, maxItems: 20 });
+    expect(props.categories).toMatchObject({ type: 'array', items: { type: 'string', minLength: 1 }, minItems: 1, maxItems: 20 });
     expect(props.latest).toMatchObject({ type: 'number', minimum: 1 });
     expect(props.latest).not.toHaveProperty('maximum');
     expect(props.allVersions).toMatchObject({ type: 'boolean' });
