@@ -23,6 +23,7 @@ import {
   searchClaudeCodeDocsSchema,
   getClaudeCodeDocContentSchema,
   getClaudeCodeChangelogSchema,
+  searchClaudeCodeChangelogSchema,
 } from '../schemas/index.js';
 import {
   listWWDCVideosSchema,
@@ -45,6 +46,7 @@ import {
   handleSearchClaudeCodeDocs,
   handleGetClaudeCodeDocContent,
   handleGetClaudeCodeChangelog,
+  handleSearchClaudeCodeChangelog,
 } from './cc-docs/cc-docs-handlers.js';
 
 /**
@@ -400,6 +402,13 @@ export const toolHandlers: Record<string, ToolHandler> = {
   get_claude_code_changelog: async (args, _server) => {
     const validatedArgs = getClaudeCodeChangelogSchema.parse(args);
     const result = await handleGetClaudeCodeChangelog(validatedArgs);
+    return { content: [{ type: 'text', text: result }] };
+  },
+
+  search_claude_code_changelog: async (args, _server) => {
+    const validatedArgs = searchClaudeCodeChangelogSchema.parse(args);
+    const { query, ...request } = validatedArgs;
+    const result = await handleSearchClaudeCodeChangelog(query, request);
     return { content: [{ type: 'text', text: result }] };
   },
 };

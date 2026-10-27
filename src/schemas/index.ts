@@ -16,4 +16,9 @@ export {
   downloadAppleDesignResourceSchema,
   getAppleDesignExamplesSchema,
 } from './design.schema.js';
-export { searchClaudeCodeDocsSchema, getClaudeCodeDocContentSchema, getClaudeCodeChangelogSchema } from './cc-docs.schema.js';
+export {
+  searchClaudeCodeDocsSchema,
+  getClaudeCodeDocContentSchema,
+  getClaudeCodeChangelogSchema,
+  searchClaudeCodeChangelogSchema,
+} from './cc-docs.schema.js';

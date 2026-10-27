@@ -79,6 +79,7 @@ import { fetchSelectedPages } from '../../../src/tools/cc-docs/cc-docs-fetch.js'
 import { scorePass2Windows } from '../../../src/tools/cc-docs/cc-docs-pass2.js';
 import { assembleCcDocsSearch } from '../../../src/tools/cc-docs/cc-docs-assemble.js';
 import {
+  CC_CHANGELOG_SEARCH_DEFAULT_LATEST,
   CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES,
   CC_DOCS_MAX_ENCODED_QUERY_CHARS,
   CC_DOCS_RESPONSE_CHAR_LIMIT,
@@ -96,21 +97,23 @@ const mockedAssembleCcDocsSearch = jest.mocked(assembleCcDocsSearch);
 const SEARCH_TOOL = 'search_claude_code_docs';
 const CONTENT_TOOL = 'get_claude_code_doc_content';
 const CHANGELOG_TOOL = 'get_claude_code_changelog';
+const CHANGELOG_SEARCH_TOOL = 'search_claude_code_changelog';
 
 function findDefinition(name: string) {
   return toolDefinitions.find(t => t.name === name);
 }
 
 describe('cc-docs tool definitions (TRDD-WXJTXCAY increment 2)', () => {
-  it('registers exactly the three cc-docs tools in toolDefinitions', () => {
+  it('registers exactly the four cc-docs tools in toolDefinitions', () => {
     const names = toolDefinitions.map(t => t.name);
     expect(names).toContain(SEARCH_TOOL);
     expect(names).toContain(CONTENT_TOOL);
-    // Exactly three entries reference the cc-docs surface (get_claude_code_changelog added by TRDD-WVPL9C17 increment 1).
+    // Exactly four entries reference the cc-docs surface (get_claude_code_changelog added by TRDD-WVPL9C17 increment 1, search_claude_code_changelog by increment 2b).
     expect(names.filter(n => n.startsWith('search_claude_code') || n.startsWith('get_claude_code'))).toEqual([
       SEARCH_TOOL,
       CONTENT_TOOL,
       CHANGELOG_TOOL,
+      CHANGELOG_SEARCH_TOOL,
     ]);
   });
 
@@ -171,6 +174,27 @@ describe('cc-docs tool definitions (TRDD-WXJTXCAY increment 2)', () => {
     expect(props.latest).toMatchObject({ type: 'number', minimum: 1, maximum: JEV_CONFIG.MAX_RESULTS });
     expect(def.description).toContain('No Jev and no cost');
     expect(typeof toolHandlers[CHANGELOG_TOOL]).toBe('function');
+  });
+
+  it('defines search_claude_code_changelog (query required; scope modes, maxResults counts versions) with a readOnly annotation and a registered handler', () => {
+    const def = findDefinition(CHANGELOG_SEARCH_TOOL)!;
+    expect(def).toBeDefined();
+    expect(def.annotations?.readOnlyHint).toBe(true);
+    expect(def.inputSchema.required).toEqual(['query']);
+    const props = def.inputSchema.properties as Record<string, { type: string; description: string }>;
+    expect(Object.keys(props).sort()).toEqual(['allVersions', 'fromVersion', 'latest', 'maxResults', 'query', 'toVersion', 'version']);
+    expect(props.latest).toMatchObject({ type: 'number', minimum: 1 });
+    expect(props.latest).not.toHaveProperty('maximum');
+    expect(props.allVersions).toMatchObject({ type: 'boolean' });
+    expect(props.maxResults).toMatchObject({ type: 'number', minimum: 1, maximum: JEV_CONFIG.MAX_RESULTS });
+    expect(props.maxResults.description).toContain('VERSIONS');
+    expect(def.description).toContain(`newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} versions`);
+    expect(def.description).toContain('allVersions: true');
+    expect(def.description).toContain('fewer versions can come back');
+    expect(def.description).toContain('about 0.6 cents');
+    expect(def.description).toContain('about 1.3 to 1.5 cents');
+    expect(def.description).toContain('Requires Jev');
+    expect(typeof toolHandlers[CHANGELOG_SEARCH_TOOL]).toBe('function');
   });
 
   // Increment 9a public-contract text gates (TRDD-WXJTXCAY).

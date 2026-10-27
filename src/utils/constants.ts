@@ -207,6 +207,11 @@ export const CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES = 4;
 // selects it, the response carries only a pointer line with its pass-1 score.
 export const CC_DOCS_CHANGELOG_URL = 'https://code.claude.com/docs/en/changelog.md';
 
+// WHY 50: search_claude_code_changelog searches the newest 50 version blocks unless the caller widens the scope. Measured
+// 2026-10-27: 50 versions are 74 scoring windows, about USD 0.0056 per search; all 432 versions are 458 windows, about USD
+// 0.0128. User directive 4 asks not to check every block every time. The user may change this number.
+export const CC_CHANGELOG_SEARCH_DEFAULT_LATEST = 50;
+
 // WWDC relevance ranking (src/tools/wwdc/wwdc-rank.ts); values come from the measured prototype v4 in
 // reports/advisor/20261002_001347+0200-search-quality-advice.md (Appendix A).
 export const WWDC_RANK_CONFIG = {

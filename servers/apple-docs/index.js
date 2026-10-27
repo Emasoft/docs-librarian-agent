@@ -7209,7 +7209,7 @@ var require_dist = __commonJS({
 });
 
 // src/utils/constants.ts
-var API_LIMITS, SEARCH_DEPTH_LIMITS, CACHE_TTL, CACHE_SIZE, JEV_CONFIG, RANKING_CONFIG, WIDE_RECALL_CONFIG, PASS2_PAYLOAD_CAP_BYTES, CC_DOCS_RESPONSE_CHAR_LIMIT, CC_DOCS_MOVED_TARGET_DISPLAY_CHARS, CC_DOCS_QUERY_RESERVE_CHARS, CC_DOCS_SEARCH_HEADER_PREFIX, CC_DOCS_RESPONSE_SEPARATOR, CC_DOCS_QUERY_RESPONSE_CEILING_CHARS, CC_DOCS_QUERY_COST_CAP_CHARS, CC_DOCS_MAX_ENCODED_QUERY_CHARS, CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES, CC_DOCS_CHANGELOG_URL, WWDC_RANK_CONFIG, SAFARI_USER_AGENTS, SAFARI_USER_AGENT_CATEGORIES, REQUEST_CONFIG, STDIN_EOF_BACKSTOP_MS, RATE_LIMIT, PROCESSING_LIMITS, ASSET_REFERENCE_TYPES, APPLE_URLS, WWDC_CONFIG, WWDC_DATA, ERROR_MESSAGES;
+var API_LIMITS, SEARCH_DEPTH_LIMITS, CACHE_TTL, CACHE_SIZE, JEV_CONFIG, RANKING_CONFIG, WIDE_RECALL_CONFIG, PASS2_PAYLOAD_CAP_BYTES, CC_DOCS_RESPONSE_CHAR_LIMIT, CC_DOCS_MOVED_TARGET_DISPLAY_CHARS, CC_DOCS_QUERY_RESERVE_CHARS, CC_DOCS_SEARCH_HEADER_PREFIX, CC_DOCS_RESPONSE_SEPARATOR, CC_DOCS_QUERY_RESPONSE_CEILING_CHARS, CC_DOCS_QUERY_COST_CAP_CHARS, CC_DOCS_MAX_ENCODED_QUERY_CHARS, CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES, CC_DOCS_CHANGELOG_URL, CC_CHANGELOG_SEARCH_DEFAULT_LATEST, WWDC_RANK_CONFIG, SAFARI_USER_AGENTS, SAFARI_USER_AGENT_CATEGORIES, REQUEST_CONFIG, STDIN_EOF_BACKSTOP_MS, RATE_LIMIT, PROCESSING_LIMITS, ASSET_REFERENCE_TYPES, APPLE_URLS, WWDC_CONFIG, WWDC_DATA, ERROR_MESSAGES;
 var init_constants = __esm({
   "src/utils/constants.ts"() {
     "use strict";
@@ -7353,6 +7353,7 @@ var init_constants = __esm({
     CC_DOCS_MAX_ENCODED_QUERY_CHARS = Math.min(CC_DOCS_QUERY_COST_CAP_CHARS, CC_DOCS_QUERY_RESPONSE_CEILING_CHARS);
     CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES = 4;
     CC_DOCS_CHANGELOG_URL = "https://code.claude.com/docs/en/changelog.md";
+    CC_CHANGELOG_SEARCH_DEFAULT_LATEST = 50;
     WWDC_RANK_CONFIG = {
       WEIGHTS: { title: 6, topics: 2, code: 1.5, transcript: 1 },
       // field weights: a title hit outranks a transcript hit
@@ -35395,7 +35396,7 @@ init_constants();
 init_cache();
 init_error();
 import { createHash } from "node:crypto";
-var matchStatement = (query, source = "docs") => source === "wwdc" ? `This WWDC session is what a developer looking for ${JSON.stringify(query)} should watch.` : source === "cc-docs-section" ? `This section of a Claude Code documentation page is what a developer looking for ${JSON.stringify(query)} should read. Its "title" is a breadcrumb ending in "window N/M", its "evidence" is part of that section's text, and its "topics" value is a list of the page's topic paths, separated by " | " (the first one is the primary path).` : source === "cc-docs" ? `This Claude Code documentation page is what a developer looking for ${JSON.stringify(query)} should read. Its "topics" value is a list of the topic paths the page is filed under, separated by " | " (the first one is the primary path).` : `This is the result a developer searching Apple developer documentation for ${JSON.stringify(query)} wants.`;
+var matchStatement = (query, source = "docs") => source === "wwdc" ? `This WWDC session is what a developer looking for ${JSON.stringify(query)} should watch.` : source === "cc-changelog-block" ? `This version of the Claude Code changelog is what a developer looking for ${JSON.stringify(query)} should read. Its "title" names the version and ends in "window N/M" (a long version is split into windows), its "summary" is the release date, and its "evidence" is part of that version's release notes.` : source === "cc-docs-section" ? `This section of a Claude Code documentation page is what a developer looking for ${JSON.stringify(query)} should read. Its "title" is a breadcrumb ending in "window N/M", its "evidence" is part of that section's text, and its "topics" value is a list of the page's topic paths, separated by " | " (the first one is the primary path).` : source === "cc-docs" ? `This Claude Code documentation page is what a developer looking for ${JSON.stringify(query)} should read. Its "topics" value is a list of the topic paths the page is filed under, separated by " | " (the first one is the primary path).` : `This is the result a developer searching Apple developer documentation for ${JSON.stringify(query)} wants.`;
 var RETRYABLE = /* @__PURE__ */ new Set([408, 429, 500, 502, 503, 504, 529]);
 var NO_ESCAPE = "Retry with select: false to get the unfiltered results.";
 function resolveSelect(select3, env = process.env) {
@@ -36347,6 +36348,23 @@ var getClaudeCodeChangelogSchema = external_exports.object({
   fromVersion: external_exports.string().optional().describe(CC_DOCS_CHANGELOG_FROM_TEXT),
   toVersion: external_exports.string().optional().describe(CC_DOCS_CHANGELOG_TO_TEXT)
 });
+var CC_DOCS_CHANGELOG_SEARCH_QUERY_TEXT = `Search query for the Claude Code changelog (release notes). Examples: "ultrathink", "VSCode extension", "hooks". The query must contain non-whitespace text; a blank query is rejected with an error. Limit: ${CC_DOCS_MAX_ENCODED_QUERY_CHARS.toLocaleString("en-US")} characters of JSON-encoded length: escaped characters (quotes, backslashes, newlines, tabs) count twice, other control characters six times. A longer query is rejected with an error before any request is made.`;
+var CC_DOCS_CHANGELOG_SEARCH_LATEST_TEXT = `Mode 1: search the newest N versions (an integer of at least 1; a value above the number of versions on the page means all of them). Default when no mode is given: the newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} versions. Use at most one mode.`;
+var CC_DOCS_CHANGELOG_SEARCH_MODE_TAIL = "Use at most one mode; with none, the newest " + CC_CHANGELOG_SEARCH_DEFAULT_LATEST + " versions are searched.";
+var CC_DOCS_CHANGELOG_SEARCH_VERSION_TEXT = 'Mode 2: search one exact version in X.Y.Z form, e.g. "2.1.311". Partial versions such as "2.1" are not supported. ' + CC_DOCS_CHANGELOG_SEARCH_MODE_TAIL;
+var CC_DOCS_CHANGELOG_SEARCH_FROM_TEXT = "Mode 3: oldest version of an inclusive range to search, X.Y.Z; omit it to start at the oldest version on the page. Must be <= toVersion. " + CC_DOCS_CHANGELOG_SEARCH_MODE_TAIL;
+var CC_DOCS_CHANGELOG_SEARCH_TO_TEXT = "Mode 3: newest version of an inclusive range to search, X.Y.Z; omit it to end at the newest version on the page. " + CC_DOCS_CHANGELOG_SEARCH_MODE_TAIL;
+var CC_DOCS_CHANGELOG_SEARCH_ALL_TEXT = "Mode 4: true searches every version on the page (about 1.3 to 1.5 cents per search against about 0.6 cents for the default, measured 2026-10-27). Use at most one mode.";
+var CC_DOCS_CHANGELOG_SEARCH_MAX_RESULTS_TEXT = `Maximum number of VERSIONS returned (1 to ${JEV_CONFIG.MAX_RESULTS}, default ${JEV_CONFIG.DEFAULT_MAX_RESULTS}); a larger value is rejected with an error. Counts versions, not windows: a version with several selected windows counts once, and fewer versions can come back when Jev's selected windows cover fewer distinct versions.`;
+var searchClaudeCodeChangelogSchema = external_exports.object({
+  query: external_exports.string().min(1).describe(CC_DOCS_CHANGELOG_SEARCH_QUERY_TEXT),
+  latest: external_exports.number().int().min(1).optional().describe(CC_DOCS_CHANGELOG_SEARCH_LATEST_TEXT),
+  version: external_exports.string().optional().describe(CC_DOCS_CHANGELOG_SEARCH_VERSION_TEXT),
+  fromVersion: external_exports.string().optional().describe(CC_DOCS_CHANGELOG_SEARCH_FROM_TEXT),
+  toVersion: external_exports.string().optional().describe(CC_DOCS_CHANGELOG_SEARCH_TO_TEXT),
+  allVersions: external_exports.boolean().optional().describe(CC_DOCS_CHANGELOG_SEARCH_ALL_TEXT),
+  maxResults: external_exports.number().int().min(1).max(JEV_CONFIG.MAX_RESULTS).default(JEV_CONFIG.DEFAULT_MAX_RESULTS).describe(CC_DOCS_CHANGELOG_SEARCH_MAX_RESULTS_TEXT)
+});
 
 // src/tools/definitions.ts
 init_constants();
@@ -37125,6 +37143,51 @@ var toolDefinitions = [
     },
     annotations: {
       title: "Get Claude Code Changelog",
+      readOnlyHint: true
+    }
+  },
+  {
+    name: "search_claude_code_changelog",
+    description: `Search the live Claude Code changelog (https://code.claude.com/docs/en/changelog.md) by meaning and return the best matching VERSIONS with their release notes verbatim. By default only the newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} versions are searched; the first line of the response says which versions were searched, and to search older ones pass allVersions: true or a fromVersion/toVersion range (use at most one of latest, version, fromVersion/toVersion, allVersions). maxResults counts VERSIONS (1 to ${JEV_CONFIG.MAX_RESULTS}, default ${JEV_CONFIG.DEFAULT_MAX_RESULTS}): Jev scores windows of each version and the best windows are grouped per version, so fewer versions can come back when Jev's selected windows cover fewer distinct versions. A version that fits the remaining response budget is shown whole; an over-budget version is shown by its selected windows, whole windows only, each labelled with its window number and score; every version not shown whole is listed with a ready get_claude_code_changelog {"version": "X.Y.Z"} call. To read specific versions without searching use get_claude_code_changelog. Latency: one live page fetch (about 1.1 MB) and one Jev pass; the whole call has a ${WIDE_RECALL_CONFIG.DEADLINE_MS / 1e3} s deadline and fails as a whole with TIMEOUT, never partially. There is no unranked fallback. Requires Jev, which is on by default when OPENROUTER_API_KEY or TYPESAFE_API_KEY (or APPLE_DOCS_MCP_JEV_PROVIDER and its key) is set; APPLE_DOCS_MCP_JEV_RERANK=0 turns it off, and then this search fails before any request. Cost, measured 2026-10-27: about 0.6 cents per search with the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} versions, about 1.3 to 1.5 cents with allVersions: true.`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        query: {
+          type: "string",
+          description: CC_DOCS_CHANGELOG_SEARCH_QUERY_TEXT
+        },
+        latest: {
+          type: "number",
+          minimum: 1,
+          description: CC_DOCS_CHANGELOG_SEARCH_LATEST_TEXT
+        },
+        version: {
+          type: "string",
+          description: CC_DOCS_CHANGELOG_SEARCH_VERSION_TEXT
+        },
+        fromVersion: {
+          type: "string",
+          description: CC_DOCS_CHANGELOG_SEARCH_FROM_TEXT
+        },
+        toVersion: {
+          type: "string",
+          description: CC_DOCS_CHANGELOG_SEARCH_TO_TEXT
+        },
+        allVersions: {
+          type: "boolean",
+          description: CC_DOCS_CHANGELOG_SEARCH_ALL_TEXT
+        },
+        maxResults: {
+          type: "number",
+          minimum: 1,
+          maximum: JEV_CONFIG.MAX_RESULTS,
+          description: CC_DOCS_CHANGELOG_SEARCH_MAX_RESULTS_TEXT
+        }
+      },
+      required: ["query"]
+    },
+    annotations: {
+      title: "Search Claude Code Changelog",
       readOnlyHint: true
     }
   }
@@ -40055,6 +40118,21 @@ function assertVersionArg(name, value) {
     throw invalidInput(`${name} "${value}" is not a version: use an exact X.Y.Z version, e.g. 2.1.311.`, ['Partial versions such as "2.1" are not supported.']);
   }
 }
+function assertVersionArgs(request) {
+  const { version: version2, fromVersion, toVersion } = request;
+  if (version2 !== void 0) {
+    assertVersionArg("version", version2);
+  }
+  if (fromVersion !== void 0) {
+    assertVersionArg("fromVersion", fromVersion);
+  }
+  if (toVersion !== void 0) {
+    assertVersionArg("toVersion", toVersion);
+  }
+  if (fromVersion !== void 0 && toVersion !== void 0 && compareBlocks(parseVersion(fromVersion), parseVersion(toVersion)) > 0) {
+    throw invalidInput("fromVersion must be <= toVersion.", ["Swap the two bounds; both are inclusive and the older version goes in fromVersion."]);
+  }
+}
 function validateRequest(request) {
   const { latest, version: version2, fromVersion, toVersion } = request;
   const range = fromVersion !== void 0 || toVersion !== void 0;
@@ -40068,18 +40146,7 @@ function validateRequest(request) {
   if (latest !== void 0 && (!Number.isInteger(latest) || latest < 1 || latest > JEV_CONFIG.MAX_RESULTS)) {
     throw invalidInput(`latest must be an integer from 1 to ${JEV_CONFIG.MAX_RESULTS}.`, [MODE_SUGGESTION]);
   }
-  if (version2 !== void 0) {
-    assertVersionArg("version", version2);
-  }
-  if (fromVersion !== void 0) {
-    assertVersionArg("fromVersion", fromVersion);
-  }
-  if (toVersion !== void 0) {
-    assertVersionArg("toVersion", toVersion);
-  }
-  if (fromVersion !== void 0 && toVersion !== void 0 && compareBlocks(parseVersion(fromVersion), parseVersion(toVersion)) > 0) {
-    throw invalidInput("fromVersion must be <= toVersion.", ["Swap the two bounds; both are inclusive and the older version goes in fromVersion."]);
-  }
+  assertVersionArgs({ version: version2, fromVersion, toVersion });
 }
 function select(blocks, request) {
   const { latest, version: version2, fromVersion, toVersion } = request;
@@ -40094,7 +40161,7 @@ function select(blocks, request) {
       throw new AppError({
         type: "NOT_FOUND" /* NOT_FOUND */,
         message: `Version ${version2} is not on the Claude Code changelog page. ${pageSpan}`,
-        suggestions: ['Use {"latest": N} to see the newest versions.']
+        suggestions: ['Pass {"latest": N} to cover the newest versions.']
       });
     }
     return [found];
@@ -40106,7 +40173,7 @@ function select(blocks, request) {
     throw new AppError({
       type: "NOT_FOUND" /* NOT_FOUND */,
       message: `No version on the Claude Code changelog page is in the range ${fromVersion ?? "oldest"} to ${toVersion ?? "newest"}. ${pageSpan}`,
-      suggestions: ['Use {"latest": N} to see the newest versions.']
+      suggestions: ['Pass {"latest": N} to cover the newest versions.']
     });
   }
   return matched;
@@ -40164,113 +40231,9 @@ async function readClaudeCodeChangelog(request, options = {}) {
   return render(selected, blocks.length, blocks[0].version, charLimit);
 }
 
-// src/tools/cc-docs/cc-docs-search.ts
+// src/tools/cc-docs/cc-docs-changelog-search.ts
 init_error();
 init_constants();
-function liveIndexPageToJevRow(page) {
-  const row = { title: page.title, url: page.url };
-  if (page.summary) {
-    row.summary = page.summary;
-  }
-  const topics = page.topicPaths.join(" | ");
-  if (topics) {
-    row.topics = topics;
-  }
-  return row;
-}
-async function scoreIndexPagesWithJev(query, pages, opts = {}) {
-  if (pages.length > WIDE_RECALL_CONFIG.MAX_CANDIDATES) {
-    throw new AppError({
-      type: "INVALID_INPUT" /* INVALID_INPUT */,
-      message: `Claude Code docs index has ${pages.length} candidate pages, above the active Jev candidate cap (${WIDE_RECALL_CONFIG.MAX_CANDIDATES}). Scoring fewer than every candidate would silently drop pages Jev must see.`,
-      suggestions: ["Retry later; if the index keeps growing, the cap needs a documented bump in the source."]
-    });
-  }
-  const rows = pages.map(liveIndexPageToJevRow);
-  const jev = await selectWithJev(query, rows, {
-    maxResults: opts.maxSelectedPages,
-    source: "cc-docs",
-    env: opts.env,
-    fetchImpl: opts.fetchImpl,
-    signal: opts.signal,
-    sleep: opts.sleep
-  });
-  const selected = jev.selected.map((s) => ({ index: s.index, score: s.score, page: pages[s.index] }));
-  return {
-    selected,
-    noStrongMatch: jev.noStrongMatch,
-    weakMatch: jev.weakMatch,
-    jev,
-    usage: formatJevUsage(jev)
-  };
-}
-
-// src/tools/cc-docs/cc-docs-fetch.ts
-init_error();
-init_constants();
-function failSelectedPage(page, cause) {
-  const reason2 = cause instanceof Error ? cause.message : String(cause);
-  return new AppError({
-    type: "NETWORK_ERROR" /* NETWORK_ERROR */,
-    message: `Claude Code docs selected page failed: "${page.page.title}" (${page.page.url}): ${reason2}`,
-    suggestions: ["Retry the search; a selected page must succeed or the whole search fails (no partial results)."]
-  });
-}
-async function fetchSelectedPages(selected, options = {}) {
-  if (selected.length === 0) {
-    throw new AppError({
-      type: "INVALID_INPUT" /* INVALID_INPUT */,
-      message: "Claude Code docs search selected no pages; nothing to fetch."
-    });
-  }
-  options.signal?.throwIfAborted();
-  const inflight = /* @__PURE__ */ new Map();
-  const fetchPageImpl = options.fetchPageImpl ?? ((url2, opts) => fetchClaudeCodeDocPage(url2, { signal: opts?.signal, inflight, fetchImpl: options.fetchImpl }));
-  const local = new AbortController();
-  const fetchSignal = options.signal ? AbortSignal.any([options.signal, local.signal]) : local.signal;
-  try {
-    const results = /* @__PURE__ */ new Map();
-    const movedResults = /* @__PURE__ */ new Map();
-    let next2 = 0;
-    let failure2;
-    const worker = async () => {
-      while (next2 < selected.length && failure2 === void 0) {
-        options.signal?.throwIfAborted();
-        const item = selected[next2++];
-        try {
-          const fetched = await fetchPageImpl(item.page.url, { signal: fetchSignal });
-          results.set(item.index, { index: item.index, score: item.score, page: item.page, text: fetched.text });
-        } catch (error62) {
-          if (options.signal?.aborted) {
-            throw options.signal.reason;
-          }
-          if (error62 instanceof CcDocsOffHostRedirectError) {
-            movedResults.set(item.index, { index: item.index, score: item.score, page: item.page, targetUrl: error62.targetUrl });
-            continue;
-          }
-          if (failure2 === void 0) {
-            failure2 = { item, error: error62 };
-            local.abort();
-          }
-          return;
-        }
-      }
-    };
-    await Promise.all(
-      Array.from({ length: Math.min(CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES, selected.length) }, worker)
-    );
-    if (failure2 !== void 0) {
-      throw failSelectedPage(failure2.item, failure2.error);
-    }
-    options.signal?.throwIfAborted();
-    return {
-      fetched: selected.filter((s) => results.has(s.index)).map((s) => results.get(s.index)),
-      moved: selected.filter((s) => movedResults.has(s.index)).map((s) => movedResults.get(s.index))
-    };
-  } finally {
-    local.abort();
-  }
-}
 
 // src/tools/cc-docs/cc-docs-pass2.ts
 init_error();
@@ -40783,10 +40746,320 @@ async function scorePass2Windows(query, fetched, opts = {}) {
   return { windows, jev, usage };
 }
 
+// src/tools/cc-docs/cc-docs-changelog-search.ts
+var SEPARATOR = CC_DOCS_RESPONSE_SEPARATOR;
+var CHANGELOG_POOL_MESSAGES = {
+  messagePrefix: "Claude Code changelog search",
+  emptyMessage: "Claude Code changelog search found no scoring windows in the selected versions; nothing to score.",
+  poolWhat: "the pool of scoring windows",
+  entryNoun: "windows",
+  payloadWhat: "the pool payload",
+  dropSentence: "Scoring fewer than every window would silently drop versions Jev must see.",
+  suggestion: "Search fewer versions: pass latest N, a fromVersion/toVersion range or one version."
+};
+function validateSearchRequest(request) {
+  const { latest, version: version2, fromVersion, toVersion, allVersions, maxResults } = request;
+  const range = fromVersion !== void 0 || toVersion !== void 0;
+  const modes = [latest !== void 0, version2 !== void 0, range, allVersions === true].filter(Boolean).length;
+  if (modes > 1) {
+    throw invalidInput("More than one version scope given: latest, version, fromVersion/toVersion and allVersions are mutually exclusive.", [
+      'Pass at most one of {"latest": N}, {"version": "X.Y.Z"}, {"fromVersion": "X.Y.Z", "toVersion": "X.Y.Z"} or {"allVersions": true}; with none, the newest versions are searched.'
+    ]);
+  }
+  if (latest !== void 0 && (!Number.isInteger(latest) || latest < 1)) {
+    throw invalidInput("latest must be an integer of at least 1.", ['Pass {"latest": N} with N >= 1, or {"allVersions": true}.']);
+  }
+  assertVersionArgs({ version: version2, fromVersion, toVersion });
+  if (maxResults !== void 0 && (!Number.isInteger(maxResults) || maxResults < 1 || maxResults > JEV_CONFIG.MAX_RESULTS)) {
+    throw invalidInput(`maxResults must be an integer from 1 to ${JEV_CONFIG.MAX_RESULTS}.`, ["Lower maxResults."]);
+  }
+}
+function selectionOf(request) {
+  const { latest, version: version2, fromVersion, toVersion, allVersions } = request;
+  if (allVersions === true) {
+    return {};
+  }
+  if (version2 !== void 0 || fromVersion !== void 0 || toVersion !== void 0) {
+    return { version: version2, fromVersion, toVersion };
+  }
+  return { latest: latest ?? CC_CHANGELOG_SEARCH_DEFAULT_LATEST };
+}
+function scopeSentence(request, selected, total) {
+  const newest = selected[0].version;
+  const oldest = selected[selected.length - 1].version;
+  const span = `${newest} to ${oldest}`;
+  if (request.version !== void 0) {
+    return `Searched version ${newest}.`;
+  }
+  const isRange = request.fromVersion !== void 0 || request.toVersion !== void 0;
+  if (isRange) {
+    return `Searched versions ${span} (${selected.length} of ${total}, fromVersion ${request.fromVersion ?? "oldest"} to toVersion ${request.toVersion ?? "newest"}).`;
+  }
+  if (request.allVersions === true || selected.length === total) {
+    return `Searched all ${total} versions, ${span}.`;
+  }
+  if (request.latest !== void 0) {
+    return `Searched versions ${span} (latest ${request.latest} of ${total}).`;
+  }
+  return `Searched versions ${span} (latest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} of ${total}); pass allVersions: true or a range to search older versions.`;
+}
+function groupByVersion(input2) {
+  const groups = /* @__PURE__ */ new Map();
+  for (const sel of input2.jev.selected) {
+    const w = input2.scored[sel.index];
+    if (w === void 0) {
+      throw internal(`selected window index ${sel.index} is outside the ${input2.scored.length} scored windows.`);
+    }
+    const prev2 = groups.get(w.payload.version);
+    if (prev2 === void 0) {
+      groups.set(w.payload.version, { block: w.payload.block, score: w.score, windows: [w] });
+    } else {
+      prev2.windows.push(w);
+      prev2.score = Math.max(prev2.score, w.score);
+    }
+  }
+  return [...groups.values()].sort((a, b) => b.score - a.score || compareBlocks(b.block, a.block));
+}
+function internal(message) {
+  return new AppError({ type: "UNKNOWN" /* UNKNOWN */, message: `Claude Code changelog search: internal invariant: ${message}` });
+}
+var yesNo = (flag) => flag ? "yes" : "no";
+var listHeader = "Versions not shown whole (read each one with the instruction on its line):";
+var listingLine = (g) => `- ${g.block.version} (${g.block.dateLine}) | score ${g.score.toFixed(3)} | get_claude_code_changelog {"version": "${g.block.version}"}`;
+var windowText = (w) => w.payload.prefix + w.payload.block.text.slice(w.payload.range.start, w.payload.range.end);
+function partialBlock(g, shown, note) {
+  const M = shown[0].payload.windowCount;
+  const lines = [
+    `## ${g.block.version}${note} [partly shown: windows ${shown.map((w) => w.payload.windowIndex).join(", ")} of ${M}; the whole version is ${g.block.text.length.toLocaleString("en-US")} characters, listed below]`
+  ];
+  for (const w of shown) {
+    const { range } = w.payload;
+    if (range.start < 0 || range.end > g.block.text.length || range.start > range.end) {
+      throw internal(`the window ${w.payload.windowIndex} of ${g.block.version} has the range ${range.start}..${range.end}, outside the block (${g.block.text.length} characters).`);
+    }
+    lines.push("", `### window ${w.payload.windowIndex}/${M} (score ${w.score.toFixed(3)})`, windowText(w));
+  }
+  return lines.join("\n");
+}
+function assembleChangelogSearch(input2, opts = {}) {
+  const charLimit = opts.charLimit ?? CC_DOCS_RESPONSE_CHAR_LIMIT;
+  const cost = (chunk) => chunk.length + SEPARATOR.length;
+  const matched = groupByVersion(input2);
+  const survivors = matched.slice(0, input2.maxResults);
+  if (survivors.length > JEV_CONFIG.MAX_RESULTS) {
+    throw internal(`${survivors.length} versions survived the cut, above the selection cap ${JEV_CONFIG.MAX_RESULTS}.`);
+  }
+  const noStrongNote = input2.jev.noStrongMatch ? " [no strong match: the single best version]" : "";
+  const wholeBlock = (g) => [`## ${g.block.version} (${g.block.dateLine}) | score ${g.score.toFixed(3)}${noStrongNote}`, "", g.block.text].join("\n");
+  const countsChunk = (whole2, partly, listed2, matchedCount) => [
+    `Versions searched: ${input2.versionsSearched}. Windows scored: ${input2.scored.length}, selected by Jev: ${input2.jev.selected.length}. Versions matched: ${matchedCount}, selected: ${survivors.length} (maxResults ${input2.maxResults}), shown whole: ${whole2}, shown partly: ${partly}, listed: ${listed2}. Weak match: ${yesNo(input2.jev.weakMatch)}. No strong match: ${yesNo(input2.jev.noStrongMatch)}.`,
+    input2.usage
+  ].join("\n");
+  const worst = countsChunk(survivors.length, survivors.length, survivors.length, input2.jev.selected.length);
+  const fixedCost = cost(input2.scope) + cost(worst) + cost(listHeader) - SEPARATOR.length;
+  const listAllCost = survivors.reduce((sum, g) => sum + 1 + listingLine(g).length, 0);
+  if (fixedCost + listAllCost > charLimit) {
+    throw new AppError({
+      type: "INVALID_INPUT" /* INVALID_INPUT */,
+      message: `Claude Code changelog search: the fixed parts (${fixedCost} characters) plus the listing of the selected versions (${listAllCost} characters) exceed the ${charLimit} limit; lower maxResults.`,
+      suggestions: ["Lower maxResults."]
+    });
+  }
+  let remaining = charLimit - fixedCost - listAllCost;
+  const whole = /* @__PURE__ */ new Set();
+  for (const g of survivors) {
+    const c = cost(wholeBlock(g));
+    if (c <= remaining) {
+      remaining -= c;
+      whole.add(g);
+    }
+  }
+  for (const g of whole) {
+    remaining += 1 + listingLine(g).length;
+  }
+  const partials = /* @__PURE__ */ new Map();
+  for (const g of survivors) {
+    if (whole.has(g)) {
+      continue;
+    }
+    const order = [...g.windows].sort((a, b) => b.score - a.score || a.payload.windowIndex - b.payload.windowIndex);
+    let chosen = [];
+    let chosenBlock = "";
+    for (const w of order) {
+      const trial = [...chosen, w].sort((a, b) => a.payload.windowIndex - b.payload.windowIndex);
+      const block = partialBlock(g, trial, noStrongNote);
+      if (cost(block) <= remaining) {
+        chosen = trial;
+        chosenBlock = block;
+      }
+    }
+    if (chosen.length > 0) {
+      remaining -= cost(chosenBlock);
+      partials.set(g, chosenBlock);
+    }
+  }
+  const listed = survivors.filter((g) => !whole.has(g));
+  const chunks = [
+    input2.scope,
+    countsChunk(whole.size, partials.size, listed.length, matched.length),
+    ...survivors.flatMap((g) => whole.has(g) ? [wholeBlock(g)] : partials.has(g) ? [partials.get(g)] : []),
+    ...listed.length > 0 ? [[listHeader, ...listed.map(listingLine)].join("\n")] : []
+  ];
+  const output2 = chunks.join(SEPARATOR);
+  if (output2.length > charLimit) {
+    throw internal(`the assembled response is ${output2.length} characters, above the ${charLimit} limit.`);
+  }
+  return output2;
+}
+async function searchClaudeCodeChangelog(query, request, opts = {}) {
+  opts.signal?.throwIfAborted();
+  validateSearchRequest(request);
+  const maxResults = request.maxResults ?? JEV_CONFIG.DEFAULT_MAX_RESULTS;
+  const canonical = validateCcDocsUrl(CC_DOCS_CHANGELOG_URL);
+  const resolved = await fetchResolvedCcDocPage(canonical, { fetchImpl: opts.fetchImpl, signal: opts.signal });
+  const { blocks } = splitChangelog(resolved.text);
+  const selected = select(blocks, selectionOf(request));
+  const pool = [];
+  for (const block of selected) {
+    const page = { title: "Claude Code changelog", url: CC_DOCS_CHANGELOG_URL, summary: `Released ${block.dateLine}`, topicPaths: [] };
+    const measure = (evidence, label) => measureRow(windowToJevRow(page, [block.version], evidence, label));
+    const windows = buildScoringWindows(block.text, { start: 0, end: block.text.length }, { measureRow: measure, rowCapBytes: DEFAULT_ROW_CAP_BYTES });
+    for (const w of windows) {
+      const row = windowToJevRow(page, [block.version], w.text, w.label);
+      const rowBytes = measureRow(row);
+      if (rowBytes > DEFAULT_ROW_CAP_BYTES) {
+        throw internal(`the scoring row of ${block.version} (${w.label}) is ${rowBytes} B, above the row cap (${DEFAULT_ROW_CAP_BYTES} B).`);
+      }
+      pool.push({
+        payload: { version: block.version, windowIndex: w.windowIndex, windowCount: w.windowCount, label: w.label, range: w.range, prefix: w.prefix, block },
+        row,
+        rowBytes
+      });
+    }
+  }
+  const { scored, jev, usage } = await scoreJevPool(query, pool, {
+    ...opts,
+    source: "cc-changelog-block",
+    messages: CHANGELOG_POOL_MESSAGES
+  });
+  return assembleChangelogSearch(
+    { scope: scopeSentence(request, selected, blocks.length), versionsSearched: selected.length, scored, jev, usage, maxResults },
+    { charLimit: opts.charLimit }
+  );
+}
+
+// src/tools/cc-docs/cc-docs-search.ts
+init_error();
+init_constants();
+function liveIndexPageToJevRow(page) {
+  const row = { title: page.title, url: page.url };
+  if (page.summary) {
+    row.summary = page.summary;
+  }
+  const topics = page.topicPaths.join(" | ");
+  if (topics) {
+    row.topics = topics;
+  }
+  return row;
+}
+async function scoreIndexPagesWithJev(query, pages, opts = {}) {
+  if (pages.length > WIDE_RECALL_CONFIG.MAX_CANDIDATES) {
+    throw new AppError({
+      type: "INVALID_INPUT" /* INVALID_INPUT */,
+      message: `Claude Code docs index has ${pages.length} candidate pages, above the active Jev candidate cap (${WIDE_RECALL_CONFIG.MAX_CANDIDATES}). Scoring fewer than every candidate would silently drop pages Jev must see.`,
+      suggestions: ["Retry later; if the index keeps growing, the cap needs a documented bump in the source."]
+    });
+  }
+  const rows = pages.map(liveIndexPageToJevRow);
+  const jev = await selectWithJev(query, rows, {
+    maxResults: opts.maxSelectedPages,
+    source: "cc-docs",
+    env: opts.env,
+    fetchImpl: opts.fetchImpl,
+    signal: opts.signal,
+    sleep: opts.sleep
+  });
+  const selected = jev.selected.map((s) => ({ index: s.index, score: s.score, page: pages[s.index] }));
+  return {
+    selected,
+    noStrongMatch: jev.noStrongMatch,
+    weakMatch: jev.weakMatch,
+    jev,
+    usage: formatJevUsage(jev)
+  };
+}
+
+// src/tools/cc-docs/cc-docs-fetch.ts
+init_error();
+init_constants();
+function failSelectedPage(page, cause) {
+  const reason2 = cause instanceof Error ? cause.message : String(cause);
+  return new AppError({
+    type: "NETWORK_ERROR" /* NETWORK_ERROR */,
+    message: `Claude Code docs selected page failed: "${page.page.title}" (${page.page.url}): ${reason2}`,
+    suggestions: ["Retry the search; a selected page must succeed or the whole search fails (no partial results)."]
+  });
+}
+async function fetchSelectedPages(selected, options = {}) {
+  if (selected.length === 0) {
+    throw new AppError({
+      type: "INVALID_INPUT" /* INVALID_INPUT */,
+      message: "Claude Code docs search selected no pages; nothing to fetch."
+    });
+  }
+  options.signal?.throwIfAborted();
+  const inflight = /* @__PURE__ */ new Map();
+  const fetchPageImpl = options.fetchPageImpl ?? ((url2, opts) => fetchClaudeCodeDocPage(url2, { signal: opts?.signal, inflight, fetchImpl: options.fetchImpl }));
+  const local = new AbortController();
+  const fetchSignal = options.signal ? AbortSignal.any([options.signal, local.signal]) : local.signal;
+  try {
+    const results = /* @__PURE__ */ new Map();
+    const movedResults = /* @__PURE__ */ new Map();
+    let next2 = 0;
+    let failure2;
+    const worker = async () => {
+      while (next2 < selected.length && failure2 === void 0) {
+        options.signal?.throwIfAborted();
+        const item = selected[next2++];
+        try {
+          const fetched = await fetchPageImpl(item.page.url, { signal: fetchSignal });
+          results.set(item.index, { index: item.index, score: item.score, page: item.page, text: fetched.text });
+        } catch (error62) {
+          if (options.signal?.aborted) {
+            throw options.signal.reason;
+          }
+          if (error62 instanceof CcDocsOffHostRedirectError) {
+            movedResults.set(item.index, { index: item.index, score: item.score, page: item.page, targetUrl: error62.targetUrl });
+            continue;
+          }
+          if (failure2 === void 0) {
+            failure2 = { item, error: error62 };
+            local.abort();
+          }
+          return;
+        }
+      }
+    };
+    await Promise.all(
+      Array.from({ length: Math.min(CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES, selected.length) }, worker)
+    );
+    if (failure2 !== void 0) {
+      throw failSelectedPage(failure2.item, failure2.error);
+    }
+    options.signal?.throwIfAborted();
+    return {
+      fetched: selected.filter((s) => results.has(s.index)).map((s) => results.get(s.index)),
+      moved: selected.filter((s) => movedResults.has(s.index)).map((s) => movedResults.get(s.index))
+    };
+  } finally {
+    local.abort();
+  }
+}
+
 // src/tools/cc-docs/cc-docs-assemble.ts
 init_error();
 init_constants();
-var SEPARATOR = CC_DOCS_RESPONSE_SEPARATOR;
+var SEPARATOR2 = CC_DOCS_RESPONSE_SEPARATOR;
 function ccDocsSearchHeader(query) {
   return `${CC_DOCS_SEARCH_HEADER_PREFIX}${JSON.stringify(query)}`;
 }
@@ -40810,7 +41083,7 @@ function assertCcDocsQueryFits(query) {
 var pageUrl = (u) => u.page.page.url;
 var unitKey = (url2, id) => `${url2}\0${id}`;
 var breadcrumb = (u) => [u.page.page.title, ...u.headingPath].join(" > ");
-function internal(message) {
+function internal2(message) {
   return new AppError({ type: "UNKNOWN" /* UNKNOWN */, message: `Claude Code docs assembly: internal invariant: ${message}` });
 }
 function selectCandidates(input2, pass2) {
@@ -40819,7 +41092,7 @@ function selectCandidates(input2, pass2) {
   for (const sel of pass2.jev.selected) {
     const w = pass2.windows[sel.index];
     if (w === void 0) {
-      throw internal(`selected window index ${sel.index} is outside the ${pass2.windows.length} scored windows.`);
+      throw internal2(`selected window index ${sel.index} is outside the ${pass2.windows.length} scored windows.`);
     }
     const key = unitKey(pageUrl(w.unit), w.unit.id);
     const prev2 = best.get(key);
@@ -40833,14 +41106,14 @@ function selectCandidates(input2, pass2) {
   const ranked = [...best.values()].map((b) => {
     const rank = rankByUrl.get(pageUrl(b.unit));
     if (rank === void 0) {
-      throw internal(`the selected unit ${b.unit.id} belongs to ${pageUrl(b.unit)}, which is not among the fetched pages.`);
+      throw internal2(`the selected unit ${b.unit.id} belongs to ${pageUrl(b.unit)}, which is not among the fetched pages.`);
     }
     return { unit: b.unit, score: b.score, rank, lead: null, windows: b.windows };
   });
   ranked.sort((a, b) => b.score - a.score || a.rank - b.rank || a.unit.byteRange.start - b.unit.byteRange.start);
   const survivors = ranked.slice(0, input2.maxResults);
   if (survivors.length > JEV_CONFIG.MAX_RESULTS) {
-    throw internal(`${survivors.length} units survived the cut, above the selection cap ${JEV_CONFIG.MAX_RESULTS}.`);
+    throw internal2(`${survivors.length} units survived the cut, above the selection cap ${JEV_CONFIG.MAX_RESULTS}.`);
   }
   const survivorKeys = new Set(survivors.map((s) => unitKey(pageUrl(s.unit), s.unit.id)));
   const unitsByKey = new Map(pass2.windows.map((w) => [unitKey(pageUrl(w.unit), w.unit.id), w.unit]));
@@ -40854,7 +41127,7 @@ function selectCandidates(input2, pass2) {
     }
     const lead = unitsByKey.get(leadKey);
     if (lead === void 0) {
-      throw internal(`the unit ${s.unit.id} of ${pageUrl(s.unit)} names the lead ${s.unit.parentId}, which has no scored window.`);
+      throw internal2(`the unit ${s.unit.id} of ${pageUrl(s.unit)} names the lead ${s.unit.parentId}, which has no scored window.`);
     }
     s.lead = lead;
   }
@@ -40863,7 +41136,7 @@ function selectCandidates(input2, pass2) {
 function unitBlock(u, note, scoreText) {
   return [`## ${breadcrumb(u)}${note}`, `sectionId: ${u.id} | ${pageUrl(u)} | ${scoreText}`, "", u.text].join("\n");
 }
-function partialBlock(s, shownWindows, notShown, note) {
+function partialBlock2(s, shownWindows, notShown, note) {
   const u = s.unit;
   const M = shownWindows[0].windowCount;
   const more = notShown > 0 ? `; ${notShown} more selected ${notShown === 1 ? "window" : "windows"} did not fit` : "";
@@ -40873,13 +41146,13 @@ function partialBlock(s, shownWindows, notShown, note) {
   ];
   for (const w of shownWindows) {
     if (w.range.start < u.byteRange.start || w.range.end > u.byteRange.end || w.range.start > w.range.end) {
-      throw internal(`the window ${w.windowIndex} of ${u.id} has the range ${w.range.start}..${w.range.end}, outside the unit ${u.byteRange.start}..${u.byteRange.end}.`);
+      throw internal2(`the window ${w.windowIndex} of ${u.id} has the range ${w.range.start}..${w.range.end}, outside the unit ${u.byteRange.start}..${u.byteRange.end}.`);
     }
     lines.push("", `### window ${w.windowIndex}/${M} (score ${w.score.toFixed(3)})`, w.prefix + u.text.slice(w.range.start - u.byteRange.start, w.range.end - u.byteRange.start));
   }
   return lines.join("\n");
 }
-function listingLine(u) {
+function listingLine2(u) {
   const url2 = pageUrl(u);
   return `- ${breadcrumb(u)} | ${url2} | sectionId ${u.id} | read it with get_claude_code_doc_content {"url": ${JSON.stringify(url2)}, "sectionId": ${JSON.stringify(u.id)}}`;
 }
@@ -40890,16 +41163,16 @@ function ccDocsMovedLine(m) {
 function ccDocsChangelogPointer(url2, score) {
   return `Changelog: ${url2} matched in pass 1 (score ${score.toFixed(3)}). Read versions with get_claude_code_changelog {"latest": N}, {"version": "X.Y.Z"} or {"fromVersion": ..., "toVersion": ...}.`;
 }
-var yesNo = (flag) => flag ? "yes" : "no";
+var yesNo2 = (flag) => flag ? "yes" : "no";
 function pass1Chunk(p) {
   return [
-    `Pass 1 (pages): ${p.candidatePages} candidate pages, ${p.selectedPages} selected, ${p.fetchedPages} fetched. Weak match: ${yesNo(p.weakMatch)}. No strong match: ${yesNo(p.noStrongMatch)}.`,
+    `Pass 1 (pages): ${p.candidatePages} candidate pages, ${p.selectedPages} selected, ${p.fetchedPages} fetched. Weak match: ${yesNo2(p.weakMatch)}. No strong match: ${yesNo2(p.noStrongMatch)}.`,
     p.usage
   ].join("\n");
 }
 function pass2Chunk(pass2, c) {
   return [
-    `Pass 2 (sections): ${c.windowsScored} windows scored, ${c.windowsSelected} selected; ${c.unitsSelected} units selected of ${c.unitsMatched} matched, ${c.unitsVisible} visible (context leads included), ${c.unitsOmitted} omitted by the size budget. Weak match: ${yesNo(pass2.jev.weakMatch)}. No strong match: ${yesNo(pass2.jev.noStrongMatch)}.`,
+    `Pass 2 (sections): ${c.windowsScored} windows scored, ${c.windowsSelected} selected; ${c.unitsSelected} units selected of ${c.unitsMatched} matched, ${c.unitsVisible} visible (context leads included), ${c.unitsOmitted} omitted by the size budget. Weak match: ${yesNo2(pass2.jev.weakMatch)}. No strong match: ${yesNo2(pass2.jev.noStrongMatch)}.`,
     pass2.usage
   ].join("\n");
 }
@@ -40913,12 +41186,12 @@ function assembleCcDocsSearch(input2, opts = {}) {
   }
   const pass2 = "notRun" in input2.pass2 ? null : input2.pass2;
   const { survivors, matched } = pass2 === null ? { survivors: [], matched: 0 } : selectCandidates(input2, pass2);
-  const cost = (chunk) => chunk.length + SEPARATOR.length;
+  const cost = (chunk) => chunk.length + SEPARATOR2.length;
   const noStrongNote = pass2?.jev.noStrongMatch === true ? " [no strong match: the single best section]" : "";
   const blockOf = (s) => unitBlock(s.unit, noStrongNote, `score ${s.score.toFixed(3)}`);
   const leadBlockOf = (s) => {
     if (s.lead === null) {
-      throw internal("leadBlockOf called for a unit without a lead.");
+      throw internal2("leadBlockOf called for a unit without a lead.");
     }
     return unitBlock(s.lead, " [context lead of the section below]", "context lead, not scored on its own");
   };
@@ -40953,7 +41226,7 @@ function assembleCcDocsSearch(input2, opts = {}) {
   });
   const worstCase = { ...counts(2 * survivors.length, survivors.length), unitsMatched: pass2?.jev.selected.length ?? 0 };
   const fixedCost = [...fixedChunks(worstCase), ...pass2 === null ? [] : [omittedHeader]].reduce((sum, c) => sum + cost(c), 0);
-  const listAllCost = survivors.reduce((sum, s) => sum + cost(listingLine(s.unit)), 0);
+  const listAllCost = survivors.reduce((sum, s) => sum + cost(listingLine2(s.unit)), 0);
   if (fixedCost + listAllCost > charLimit) {
     throw new AppError({
       type: "INVALID_INPUT" /* INVALID_INPUT */,
@@ -40986,7 +41259,7 @@ function assembleCcDocsSearch(input2, opts = {}) {
     let chosenBlock = "";
     for (const w of order) {
       const trial = [...chosen, w].sort((a, b) => a.windowIndex - b.windowIndex);
-      const block = partialBlock(s, trial, order.length - trial.length, noStrongNote);
+      const block = partialBlock2(s, trial, order.length - trial.length, noStrongNote);
       if (cost(block) <= remaining) {
         chosen = trial;
         chosenBlock = block;
@@ -41018,25 +41291,26 @@ function assembleCcDocsSearch(input2, opts = {}) {
     // A partly shown unit counts as visible AND stays omitted (it keeps its listing line): the omitted header and counts wording are inside the measured query reserve, so they are not reworded for it.
     ...fixedChunks(pass2 === null ? null : counts(shown.size + emittedLeads.size + partials.length, omitted.length)),
     ...parts.map((p) => p.block),
-    ...omitted.length > 0 ? [omittedHeader, ...omitted.map((s) => listingLine(s.unit))] : []
+    ...omitted.length > 0 ? [omittedHeader, ...omitted.map((s) => listingLine2(s.unit))] : []
   ];
-  const output2 = chunks.join(SEPARATOR);
+  const output2 = chunks.join(SEPARATOR2);
   if (output2.length > charLimit) {
-    throw internal(`the assembled response is ${output2.length} characters, above the ${charLimit} limit.`);
+    throw internal2(`the assembled response is ${output2.length} characters, above the ${charLimit} limit.`);
   }
   return output2;
 }
 
 // src/tools/cc-docs/cc-docs-handlers.ts
-async function handleSearchClaudeCodeDocs(query, maxPages, maxResults, opts = {}) {
-  assertCcDocsQueryFits(query);
-  if (resolveJevBackend(opts.env) === void 0) {
+function assertJevOn(env, what) {
+  if (resolveJevBackend(env) === void 0) {
     throw new AppError({
       type: "INVALID_INPUT" /* INVALID_INPUT */,
-      message: `Claude Code docs search requires Jev, which is off: ${JEV_OFF_REASON}.`,
+      message: `${what} requires Jev, which is off: ${JEV_OFF_REASON}.`,
       suggestions: ["Set a Jev provider key and unset APPLE_DOCS_MCP_JEV_RERANK=0, then retry."]
     });
   }
+}
+async function runUnderDeadline(opts, what, work) {
   const deadlineMs = opts.deadlineMs ?? WIDE_RECALL_CONFIG.DEADLINE_MS;
   const controller = new AbortController();
   const signal = opts.signal ? AbortSignal.any([opts.signal, controller.signal]) : controller.signal;
@@ -41045,14 +41319,24 @@ async function handleSearchClaudeCodeDocs(query, maxPages, maxResults, opts = {}
     timer = setTimeout(() => {
       const timeout = new AppError({
         type: "TIMEOUT" /* TIMEOUT */,
-        message: `Claude Code docs search exceeded the whole-tool deadline (${deadlineMs} ms)`,
+        message: `${what} exceeded the whole-tool deadline (${deadlineMs} ms)`,
         suggestions: ["Retry the search; the deadline bounds the whole tool call and no partial results are returned."]
       });
       controller.abort(timeout);
       reject(timeout);
     }, deadlineMs);
   });
-  const run = async () => {
+  try {
+    return await Promise.race([work(signal), deadline]);
+  } finally {
+    clearTimeout(timer);
+    controller.abort();
+  }
+}
+async function handleSearchClaudeCodeDocs(query, maxPages, maxResults, opts = {}) {
+  assertCcDocsQueryFits(query);
+  assertJevOn(opts.env, "Claude Code docs search");
+  const run = async (signal) => {
     const index2 = await fetchLiveIndex({ fetchImpl: opts.fetchImpl, signal });
     const pass1 = await scoreIndexPagesWithJev(query, index2.pages, {
       maxSelectedPages: maxPages + 1,
@@ -41086,12 +41370,17 @@ async function handleSearchClaudeCodeDocs(query, maxPages, maxResults, opts = {}
       diagnostics: `Diagnostics: totalEntries=${index2.counts.totalEntries}, retainedPages=${index2.counts.retainedPages}, placements=${index2.counts.placements}, excluded=${index2.counts.excluded}.`
     });
   };
-  try {
-    return await Promise.race([run(), deadline]);
-  } finally {
-    clearTimeout(timer);
-    controller.abort();
-  }
+  return runUnderDeadline(opts, "Claude Code docs search", run);
+}
+async function handleSearchClaudeCodeChangelog(query, request, opts = {}) {
+  assertCcDocsQueryFits(query);
+  validateSearchRequest(request);
+  assertJevOn(opts.env, "Claude Code changelog search");
+  return runUnderDeadline(
+    opts,
+    "Claude Code changelog search",
+    (signal) => searchClaudeCodeChangelog(query, request, { env: opts.env, fetchImpl: opts.fetchImpl, sleep: opts.sleep, signal })
+  );
 }
 async function handleGetClaudeCodeDocContent(url2, sectionId) {
   return readClaudeCodeDoc(url2, sectionId);
@@ -41420,6 +41709,12 @@ var toolHandlers = {
   get_claude_code_changelog: async (args, _server) => {
     const validatedArgs = getClaudeCodeChangelogSchema.parse(args);
     const result = await handleGetClaudeCodeChangelog(validatedArgs);
+    return { content: [{ type: "text", text: result }] };
+  },
+  search_claude_code_changelog: async (args, _server) => {
+    const validatedArgs = searchClaudeCodeChangelogSchema.parse(args);
+    const { query, ...request } = validatedArgs;
+    const result = await handleSearchClaudeCodeChangelog(query, request);
     return { content: [{ type: "text", text: result }] };
   }
 };

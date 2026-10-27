@@ -7,6 +7,13 @@ import { searchFrameworkSymbolsTool } from './search-framework-symbols.js';
 import {
   CC_DOCS_CHANGELOG_FROM_TEXT,
   CC_DOCS_CHANGELOG_LATEST_TEXT,
+  CC_DOCS_CHANGELOG_SEARCH_ALL_TEXT,
+  CC_DOCS_CHANGELOG_SEARCH_LATEST_TEXT,
+  CC_DOCS_CHANGELOG_SEARCH_FROM_TEXT,
+  CC_DOCS_CHANGELOG_SEARCH_TO_TEXT,
+  CC_DOCS_CHANGELOG_SEARCH_VERSION_TEXT,
+  CC_DOCS_CHANGELOG_SEARCH_MAX_RESULTS_TEXT,
+  CC_DOCS_CHANGELOG_SEARCH_QUERY_TEXT,
   CC_DOCS_CHANGELOG_TO_TEXT,
   CC_DOCS_CHANGELOG_VERSION_TEXT,
   CC_DOCS_MAX_PAGES_TEXT,
@@ -15,6 +22,7 @@ import {
   CC_DOCS_SECTION_ID_TEXT,
 } from '../schemas/cc-docs.schema.js';
 import {
+  CC_CHANGELOG_SEARCH_DEFAULT_LATEST,
   CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES,
   CC_DOCS_RESPONSE_CHAR_LIMIT,
   JEV_CONFIG,
@@ -799,6 +807,51 @@ export const toolDefinitions: Tool[] = [
     },
     annotations: {
       title: 'Get Claude Code Changelog',
+      readOnlyHint: true,
+    },
+  },
+  {
+    name: 'search_claude_code_changelog',
+    description: `Search the live Claude Code changelog (https://code.claude.com/docs/en/changelog.md) by meaning and return the best matching VERSIONS with their release notes verbatim. By default only the newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} versions are searched; the first line of the response says which versions were searched, and to search older ones pass allVersions: true or a fromVersion/toVersion range (use at most one of latest, version, fromVersion/toVersion, allVersions). maxResults counts VERSIONS (1 to ${JEV_CONFIG.MAX_RESULTS}, default ${JEV_CONFIG.DEFAULT_MAX_RESULTS}): Jev scores windows of each version and the best windows are grouped per version, so fewer versions can come back when Jev's selected windows cover fewer distinct versions. A version that fits the remaining response budget is shown whole; an over-budget version is shown by its selected windows, whole windows only, each labelled with its window number and score; every version not shown whole is listed with a ready get_claude_code_changelog {"version": "X.Y.Z"} call. To read specific versions without searching use get_claude_code_changelog. Latency: one live page fetch (about 1.1 MB) and one Jev pass; the whole call has a ${WIDE_RECALL_CONFIG.DEADLINE_MS / 1000} s deadline and fails as a whole with TIMEOUT, never partially. There is no unranked fallback. Requires Jev, which is on by default when OPENROUTER_API_KEY or TYPESAFE_API_KEY (or APPLE_DOCS_MCP_JEV_PROVIDER and its key) is set; APPLE_DOCS_MCP_JEV_RERANK=0 turns it off, and then this search fails before any request. Cost, measured 2026-10-27: about 0.6 cents per search with the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} versions, about 1.3 to 1.5 cents with allVersions: true.`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: {
+          type: 'string',
+          description: CC_DOCS_CHANGELOG_SEARCH_QUERY_TEXT,
+        },
+        latest: {
+          type: 'number',
+          minimum: 1,
+          description: CC_DOCS_CHANGELOG_SEARCH_LATEST_TEXT,
+        },
+        version: {
+          type: 'string',
+          description: CC_DOCS_CHANGELOG_SEARCH_VERSION_TEXT,
+        },
+        fromVersion: {
+          type: 'string',
+          description: CC_DOCS_CHANGELOG_SEARCH_FROM_TEXT,
+        },
+        toVersion: {
+          type: 'string',
+          description: CC_DOCS_CHANGELOG_SEARCH_TO_TEXT,
+        },
+        allVersions: {
+          type: 'boolean',
+          description: CC_DOCS_CHANGELOG_SEARCH_ALL_TEXT,
+        },
+        maxResults: {
+          type: 'number',
+          minimum: 1,
+          maximum: JEV_CONFIG.MAX_RESULTS,
+          description: CC_DOCS_CHANGELOG_SEARCH_MAX_RESULTS_TEXT,
+        },
+      },
+      required: ['query'],
+    },
+    annotations: {
+      title: 'Search Claude Code Changelog',
       readOnlyHint: true,
     },
   },

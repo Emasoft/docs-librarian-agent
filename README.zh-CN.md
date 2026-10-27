@@ -235,6 +235,7 @@ Claude Code 会为插件 MCP 服务器的工具添加命名空间，因此工具
 | `search_claude_code_docs` | 搜索 Claude Code 文档 | code.claude.com/docs 实时索引，返回带 sectionId 的章节，需要 Jev |
 | `get_claude_code_doc_content` | 读取 Claude Code 文档页面或章节 | 页面 URL，或按 sectionId 读取单个章节 |
 | `get_claude_code_changelog` | 读取 Claude Code 更新日志中指定的版本 | `latest`、`version`（X.Y.Z）、`fromVersion`/`toVersion` 三种方式中选一种，只返回对应版本块，无需 Jev |
+| `search_claude_code_changelog` | 按语义搜索 Claude Code 更新日志，返回最匹配的版本 | `query`，可选 `latest`、`version`、`fromVersion`/`toVersion`、`allVersions` 之一（默认搜索最新 50 个版本），`maxResults` 按版本数计数（1 到 20，默认 5），需要 Jev |
 
 ## 技术架构
 
@@ -340,6 +341,7 @@ export APPLE_DOCS_MCP_WWDC_DATA_DIR=/path/to/wwdc-data
 ### Claude Code 文档搜索（需要 Jev）
 
 `search_claude_code_docs` 搜索 Claude Code 文档的实时索引 https://code.claude.com/docs/llms.txt（每次调用都重新读取，页面实时获取），并返回带 sectionId 的章节。`get_claude_code_doc_content` 读取页面 URL（https://code.claude.com/docs/en/....md）或按 sectionId 读取单个章节。 `get_claude_code_changelog` 读取实时更新日志，只返回所请求的版本块（`latest` N、单个 `version`，或 `fromVersion`/`toVersion` 范围）；用 `get_claude_code_doc_content` 读取更新日志页面（无论整页还是指定 sectionId）都会被拒绝。
+`search_claude_code_changelog` 通过一次 Jev 评分按语义搜索更新日志，返回最匹配的版本（默认搜索最新的 50 个版本；可用 `allVersions: true` 或 `fromVersion`/`toVersion` 范围扩大，`maxResults` 按版本数计数）。2026-10-27 实测：默认搜索约 0.6 美分，搜索全部版本约 1.3 至 1.5 美分。与 `search_claude_code_docs` 一样需要 Jev。
 
 - `maxResults` 统计章节数，`maxPages` 统计页面数。两者都是 1 到 20 的整数，默认值为 5；更大的值会报错。查询在 JSON 编码后限制为 2,000 个字符。
 - 该搜索需要 Jev：只要设置了 `OPENROUTER_API_KEY` 或 `TYPESAFE_API_KEY`（或 `APPLE_DOCS_MCP_JEV_PROVIDER` 及其密钥），Jev 默认开启（见上方 Jev 部分）。设置 `APPLE_DOCS_MCP_JEV_RERANK=0` 或没有密钥时，搜索会在发出任何请求之前立即失败。没有 Jev 时没有回退方案。

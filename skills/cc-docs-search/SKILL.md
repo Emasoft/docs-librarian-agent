@@ -24,6 +24,7 @@ The docs are always read live: every search re-reads https://code.claude.com/doc
 | Find sections of the Claude Code docs | `search_claude_code_docs` | `query`, `maxPages` (default 5), `maxResults` (default 5) |
 | Read a page or one section | `get_claude_code_doc_content` | `url` (required), `sectionId` |
 | Read specific Claude Code versions from the changelog | `get_claude_code_changelog` | exactly one of `latest` (1 to 20), `version` (X.Y.Z), or `fromVersion` / `toVersion` (inclusive X.Y.Z range) |
+| Find Claude Code versions in the changelog by meaning | `search_claude_code_changelog` | `query` (required), at most one of `latest` (any N >= 1), `version`, `fromVersion` / `toVersion`, `allVersions` (default: newest 50 versions), `maxResults` (1 to 20, default 5, counts versions) |
 
 - `maxResults` counts SECTIONS (units) returned; `maxPages` counts PAGES fetched and searched. Both take whole numbers from 1 to 20. Any other value is an error, not silently cut.
 - The query is limited to 2,000 characters counted after JSON encoding (a quote, backslash, newline or tab counts twice, other control characters six times). A longer query is rejected before any request is made.
@@ -38,6 +39,8 @@ The docs are always read live: every search re-reads https://code.claude.com/doc
 ## Changelog
 
 The changelog page is about 1.1 MB, so `get_claude_code_changelog` returns only the version blocks you ask for, verbatim and newest first. It is a deterministic read of the live page: no Jev, no cost, nothing cached. Use exactly one mode: `latest` N (the newest N versions), `version` (one exact X.Y.Z), or `fromVersion` / `toVersion` (an inclusive range; either bound may be left out). Partial versions such as "2.1" are not supported. Versions that do not fit the 50,000-character response limit are named in a closing line with a ready `get_claude_code_changelog` call for the rest. Any `get_claude_code_doc_content` read of the changelog URL, with or without `sectionId`, is refused with a pointer to this tool. Like every docs tool it re-reads the live index first, so it fails when the index cannot be fetched (retry later).
+
+`search_claude_code_changelog` finds versions by meaning instead of by number: one Jev pass scores the version blocks (a block over the row cap is scored as several windows) and the best VERSIONS come back, each shown whole when it fits the response limit, else by its selected windows, else only as a listing line with a ready `get_claude_code_changelog {"version": "X.Y.Z"}` call. Scope: with no mode it searches the newest 50 versions, and the first line of the response says which versions were searched; pass `allVersions: true`, a `fromVersion` / `toVersion` range, `latest` N or one `version` to change that (at most one of them). `maxResults` (1 to 20, default 5) counts VERSIONS; fewer can come back when Jev selected windows of fewer distinct versions. It requires Jev. Cost, measured 2026-10-27: about 0.6 cents per default search, about 1.3 to 1.5 cents with `allVersions: true`.
 
 ## Writing queries
 

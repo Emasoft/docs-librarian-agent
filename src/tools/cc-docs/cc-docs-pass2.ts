@@ -24,6 +24,7 @@ import { AppError, ErrorType } from '../../types/error.js';
 import { JEV_CONFIG, PASS2_PAYLOAD_CAP_BYTES, WIDE_RECALL_CONFIG } from '../../utils/constants.js';
 import { formatJevUsage, selectWithJev, type JevResult, type JevRow, type JevSource } from '../../utils/jev-select.js';
 import type { FetchedSelectedPage } from './cc-docs-fetch.js';
+import type { LiveIndexPage } from './live-index.js';
 import { resolvePageSections } from './page-sections.js';
 import { buildScoringWindows, DEFAULT_ROW_CAP_BYTES } from './scoring-windows.js';
 
@@ -76,9 +77,12 @@ export interface Pass2Options {
   sleep?: (ms: number) => Promise<void>;
 }
 
-/** The Jev row of one window. Explicit fields only; empty optional fields are omitted, not sent empty. */
+/**
+ * The Jev row of one window. Explicit fields only; empty optional fields are omitted, not sent empty. WHY the narrow page
+ * type: the changelog search builds a per-version page object with just these four fields (it has no index page).
+ */
 export function windowToJevRow(
-  page: FetchedSelectedPage['page'],
+  page: Pick<LiveIndexPage, 'title' | 'url' | 'summary' | 'topicPaths'>,
   headingPath: string[],
   evidence: string,
   label: string,

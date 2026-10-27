@@ -36,7 +36,7 @@ Verify Apple API details with the `apple-docs` MCP tools rather than from memory
 | Design resources | `list_apple_design_resources`, `download_apple_design_resource` | `searchQuery`, `resourceId` |
 | WWDC | `search_wwdc_content`, `list_wwdc_videos`, `get_wwdc_video`, `get_wwdc_code_examples`, `find_related_wwdc_videos`, `browse_wwdc_topics`, `list_wwdc_years` | `query`, `year`, `videoId`, `limit` |
 
-Also available: `resolve_references_batch` (resolve types a page references) and `get_apple_design_examples`. Claude Code documentation is served separately by `search_claude_code_docs`, `get_claude_code_doc_content` and `get_claude_code_changelog`; for those questions use the `cc-docs-search` skill, which covers the live index, limits, the Jev requirement, cost and error recovery.
+Also available: `resolve_references_batch` (resolve types a page references) and `get_apple_design_examples`. Claude Code documentation is served separately by `search_claude_code_docs`, `get_claude_code_doc_content`, `get_claude_code_changelog` and `search_claude_code_changelog`; for those questions use the `cc-docs-search` skill, which covers the live index, limits, the Jev requirement, cost and error recovery.
 
 ## Writing queries
 

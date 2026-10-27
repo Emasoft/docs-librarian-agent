@@ -45,7 +45,7 @@ const VERSION_LINE = /^\*\*(\d+)\.(\d+)\.(\d+)\*\*$/gm;
 const LOOSE_VERSION_LINE = /^\s*\*\*\s*\d+\.\d+\.\d+\s*\*\*\s*$/gm;
 const VERSION_ARG = /^\d+\.\d+\.\d+$/;
 
-function compareBlocks(a: Pick<ChangelogBlock, 'major' | 'minor' | 'patch'>, b: Pick<ChangelogBlock, 'major' | 'minor' | 'patch'>): number {
+export function compareBlocks(a: Pick<ChangelogBlock, 'major' | 'minor' | 'patch'>, b: Pick<ChangelogBlock, 'major' | 'minor' | 'patch'>): number {
   return a.major - b.major || a.minor - b.minor || a.patch - b.patch;
 }
 
@@ -107,13 +107,30 @@ export function splitChangelog(text: string): SplitChangelog {
 
 const MODE_SUGGESTION = 'Use exactly one mode: {"latest": N}, {"version": "X.Y.Z"}, or {"fromVersion": "X.Y.Z", "toVersion": "X.Y.Z"} (either bound may be omitted).';
 
-function invalidInput(message: string, suggestions: string[]): AppError {
+export function invalidInput(message: string, suggestions: string[]): AppError {
   return new AppError({ type: ErrorType.INVALID_INPUT, message, suggestions });
 }
 
 function assertVersionArg(name: string, value: string): void {
   if (!VERSION_ARG.test(value)) {
     throw invalidInput(`${name} "${value}" is not a version: use an exact X.Y.Z version, e.g. 2.1.311.`, ['Partial versions such as "2.1" are not supported.']);
+  }
+}
+
+/** The shared X.Y.Z checks of version, fromVersion and toVersion (also used by the changelog search). */
+export function assertVersionArgs(request: Pick<ChangelogRequest, 'version' | 'fromVersion' | 'toVersion'>): void {
+  const { version, fromVersion, toVersion } = request;
+  if (version !== undefined) {
+    assertVersionArg('version', version);
+  }
+  if (fromVersion !== undefined) {
+    assertVersionArg('fromVersion', fromVersion);
+  }
+  if (toVersion !== undefined) {
+    assertVersionArg('toVersion', toVersion);
+  }
+  if (fromVersion !== undefined && toVersion !== undefined && compareBlocks(parseVersion(fromVersion), parseVersion(toVersion)) > 0) {
+    throw invalidInput('fromVersion must be <= toVersion.', ['Swap the two bounds; both are inclusive and the older version goes in fromVersion.']);
   }
 }
 
@@ -131,21 +148,11 @@ function validateRequest(request: ChangelogRequest): void {
   if (latest !== undefined && (!Number.isInteger(latest) || latest < 1 || latest > JEV_CONFIG.MAX_RESULTS)) {
     throw invalidInput(`latest must be an integer from 1 to ${JEV_CONFIG.MAX_RESULTS}.`, [MODE_SUGGESTION]);
   }
-  if (version !== undefined) {
-    assertVersionArg('version', version);
-  }
-  if (fromVersion !== undefined) {
-    assertVersionArg('fromVersion', fromVersion);
-  }
-  if (toVersion !== undefined) {
-    assertVersionArg('toVersion', toVersion);
-  }
-  if (fromVersion !== undefined && toVersion !== undefined && compareBlocks(parseVersion(fromVersion), parseVersion(toVersion)) > 0) {
-    throw invalidInput('fromVersion must be <= toVersion.', ['Swap the two bounds; both are inclusive and the older version goes in fromVersion.']);
-  }
+  assertVersionArgs({ version, fromVersion, toVersion });
 }
 
-function select(blocks: ChangelogBlock[], request: ChangelogRequest): ChangelogBlock[] {
+/** WHY exported: search_claude_code_changelog selects its blocks with the same rules (an empty request selects every block). */
+export function select(blocks: ChangelogBlock[], request: ChangelogRequest): ChangelogBlock[] {
   const { latest, version, fromVersion, toVersion } = request;
   const pageSpan = `The page lists versions ${blocks[0].version} (newest) to ${blocks[blocks.length - 1].version} (oldest).`;
 
@@ -159,7 +166,7 @@ function select(blocks: ChangelogBlock[], request: ChangelogRequest): ChangelogB
       throw new AppError({
         type: ErrorType.NOT_FOUND,
         message: `Version ${version} is not on the Claude Code changelog page. ${pageSpan}`,
-        suggestions: ['Use {"latest": N} to see the newest versions.'],
+        suggestions: ['Pass {"latest": N} to cover the newest versions.'],
       });
     }
     return [found];
@@ -171,7 +178,7 @@ function select(blocks: ChangelogBlock[], request: ChangelogRequest): ChangelogB
     throw new AppError({
       type: ErrorType.NOT_FOUND,
       message: `No version on the Claude Code changelog page is in the range ${fromVersion ?? 'oldest'} to ${toVersion ?? 'newest'}. ${pageSpan}`,
-      suggestions: ['Use {"latest": N} to see the newest versions.'],
+      suggestions: ['Pass {"latest": N} to cover the newest versions.'],
     });
   }
   return matched;

@@ -20,6 +20,7 @@ import { JEV_OFF_REASON, resolveJevBackend } from '../../utils/jev-select.js';
 import { fetchLiveIndex } from './live-index.js';
 import { readClaudeCodeDoc } from './cc-docs-direct-read.js';
 import { readClaudeCodeChangelog, type ChangelogRequest } from './cc-docs-changelog.js';
+import { searchClaudeCodeChangelog, validateSearchRequest, type ChangelogSearchRequest } from './cc-docs-changelog-search.js';
 import { scoreIndexPagesWithJev } from './cc-docs-search.js';
 import { fetchSelectedPages } from './cc-docs-fetch.js';
 import { scorePass2Windows } from './cc-docs-pass2.js';
@@ -34,6 +35,49 @@ export interface SearchClaudeCodeDocsOptions {
   signal?: AbortSignal;
   /** Whole-tool deadline in ms (defaults to the shared wide-recall deadline). */
   deadlineMs?: number;
+}
+
+
+// WHY: a Jev search is useless without Jev (no unranked fallback), so a Jev-off configuration must fail before any request;
+// the same resolver as selectWithJev decides, so a misconfiguration also surfaces here instead of after the first fetch.
+function assertJevOn(env: NodeJS.ProcessEnv | undefined, what: string): void {
+  if (resolveJevBackend(env) === undefined) {
+    throw new AppError({
+      type: ErrorType.INVALID_INPUT,
+      message: `${what} requires Jev, which is off: ${JEV_OFF_REASON}.`,
+      suggestions: ['Set a Jev provider key and unset APPLE_DOCS_MCP_JEV_RERANK=0, then retry.'],
+    });
+  }
+}
+
+// Same deadline shape as cc-docs-direct-read.ts: one controller whose signal reaches every stage, plus a timer that
+// aborts it with a TIMEOUT reason and releases the caller by rejecting a race against the work.
+async function runUnderDeadline(
+  opts: SearchClaudeCodeDocsOptions,
+  what: string,
+  work: (signal: AbortSignal) => Promise<string>,
+): Promise<string> {
+  const deadlineMs = opts.deadlineMs ?? WIDE_RECALL_CONFIG.DEADLINE_MS;
+  const controller = new AbortController();
+  const signal = opts.signal ? AbortSignal.any([opts.signal, controller.signal]) : controller.signal;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      const timeout = new AppError({
+        type: ErrorType.TIMEOUT,
+        message: `${what} exceeded the whole-tool deadline (${deadlineMs} ms)`,
+        suggestions: ['Retry the search; the deadline bounds the whole tool call and no partial results are returned.'],
+      });
+      controller.abort(timeout);
+      reject(timeout);
+    }, deadlineMs);
+  });
+  try {
+    return await Promise.race([work(signal), deadline]);
+  } finally {
+    clearTimeout(timer);
+    controller.abort();
+  }
 }
 
 /**
@@ -54,34 +98,8 @@ export async function handleSearchClaudeCodeDocs(
   // configuration problem, and a rejected query must arm nothing and make no request (no index fetch, no Jev call);
   // the late gate in the assembler would only fire after paid pass-1 and pass-2 calls.
   assertCcDocsQueryFits(query);
-  // WHY: the search is useless without Jev (no unranked fallback), so a Jev-off configuration must fail before any request;
-  // the same resolver as selectWithJev decides, so a misconfiguration also surfaces here instead of after the index fetch.
-  if (resolveJevBackend(opts.env) === undefined) {
-    throw new AppError({
-      type: ErrorType.INVALID_INPUT,
-      message: `Claude Code docs search requires Jev, which is off: ${JEV_OFF_REASON}.`,
-      suggestions: ['Set a Jev provider key and unset APPLE_DOCS_MCP_JEV_RERANK=0, then retry.'],
-    });
-  }
-  const deadlineMs = opts.deadlineMs ?? WIDE_RECALL_CONFIG.DEADLINE_MS;
-  // Same deadline shape as cc-docs-direct-read.ts: one controller whose signal reaches every stage, plus a timer that
-  // aborts it with a TIMEOUT reason and releases the caller by rejecting a race against the work.
-  const controller = new AbortController();
-  const signal = opts.signal ? AbortSignal.any([opts.signal, controller.signal]) : controller.signal;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const deadline = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => {
-      const timeout = new AppError({
-        type: ErrorType.TIMEOUT,
-        message: `Claude Code docs search exceeded the whole-tool deadline (${deadlineMs} ms)`,
-        suggestions: ['Retry the search; the deadline bounds the whole tool call and no partial results are returned.'],
-      });
-      controller.abort(timeout);
-      reject(timeout);
-    }, deadlineMs);
-  });
-
-  const run = async (): Promise<string> => {
+  assertJevOn(opts.env, 'Claude Code docs search');
+  const run = async (signal: AbortSignal): Promise<string> => {
     const index = await fetchLiveIndex({ fetchImpl: opts.fetchImpl, signal });
     // D4/D10: ask pass 1 for one spare pick so a selected changelog consumes no maxPages slot. With maxPages 20 the
     // request is 21 and selectWithJev clamps it to 20 (JEV_CONFIG.MAX_RESULTS), so a picked changelog then costs one
@@ -129,12 +147,27 @@ export async function handleSearchClaudeCodeDocs(
     });
   };
 
-  try {
-    return await Promise.race([run(), deadline]);
-  } finally {
-    clearTimeout(timer);
-    controller.abort();
-  }
+  return runUnderDeadline(opts, 'Claude Code docs search', run);
+}
+
+
+/**
+ * Handle search_claude_code_changelog (TRDD-WVPL9C17 increment 2b): one Jev pass over the windows of the selected
+ * version blocks (see cc-docs-changelog-search.ts). Same error contract as handleSearchClaudeCodeDocs.
+ */
+export async function handleSearchClaudeCodeChangelog(
+  query: string,
+  request: ChangelogSearchRequest,
+  opts: SearchClaudeCodeDocsOptions = {},
+): Promise<string> {
+  // WHY this order: the query and the request are rejected before the Jev-off check and before the deadline timer, so a bad
+  // input is reported before a configuration problem and arms nothing (no page fetch, no Jev call).
+  assertCcDocsQueryFits(query);
+  validateSearchRequest(request);
+  assertJevOn(opts.env, 'Claude Code changelog search');
+  return runUnderDeadline(opts, 'Claude Code changelog search', (signal) =>
+    searchClaudeCodeChangelog(query, request, { env: opts.env, fetchImpl: opts.fetchImpl, sleep: opts.sleep, signal }),
+  );
 }
 
 /**
