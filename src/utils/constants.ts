@@ -145,12 +145,12 @@ export const CC_DOCS_MOVED_TARGET_DISPLAY_CHARS = 200;
 // Claude Code docs search (TRDD-WXJTXCAY inc 9b, re-measured in 9c): characters of the response that are NOT the query
 // line: every other fixed chunk (pass 1 and pass 2 count lines, up to JEV_CONFIG.MAX_RESULTS moved-page lines, changelog
 // pointer, diagnostics, omitted header, separators) at worst-case widths plus the listing line of JEV_CONFIG.MAX_RESULTS
-// (20) units. The query preflight rejects a query whose
-// JSON-encoded header line plus the separator after it plus this reserve exceeds CC_DOCS_RESPONSE_CHAR_LIMIT, so the
-// assembler gate cannot fire for an accepted query unless the listing exceeds the measured worst case. WHY a constant
+// (20) units. CC_DOCS_QUERY_RESPONSE_CEILING_CHARS below is derived from this reserve (response limit minus reserve, header
+// prefix and separator); the preflight enforces the smaller cost cap CC_DOCS_MAX_ENCODED_QUERY_CHARS, so the
+// assembler gate cannot fire for a query within the ceiling unless the listing exceeds the measured worst case. WHY a constant
 // and not an exact bound: the listing depends on page headings and ids that the handler has not fetched yet, and an
 // assembler that dropped listing lines would break the rule that an omitted section is always listed.
-// MEASURED 2026-10-27 on the live corpus, method (repeat it to re-measure, e.g. when the fixed chunks change, or when
+// MEASURED 2026-10-27 on the corpus snapshot cc-corpus-5c (taken from the live corpus), method (repeat it to re-measure, e.g. when the fixed chunks change, or when
 // JEV_CONFIG.MAX_RESULTS or CC_DOCS_MOVED_TARGET_DISPLAY_CHARS changes (the reserve covers exactly that many listing
 // and moved lines); script: scripts_dev/measure-cc-docs-reserve-9c.ts): (1) the corpus snapshot scripts_dev/cc-corpus-5c
 // (fetchLiveIndex plus fetchClaudeCodeDocPage for every indexed page: 203 pages, 275 entries; claude-tag.md fails because

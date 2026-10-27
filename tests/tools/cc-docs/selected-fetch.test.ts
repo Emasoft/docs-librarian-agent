@@ -268,6 +268,59 @@ describe('fetchSelectedPages (TRDD-WXJTXCAY increment 4)', () => {
       'https://code.claude.com/docs/en/page-2.md',
     ]);
   }, 2000);
+  it('fetch-moved-plus-real-failure: a moved page next to a page with a real network error still rejects, and the error names the failing page, not the moved one', async () => {
+    const pages = makePages(3);
+    fetchPageMock.mockImplementation(async (url: string) => {
+      if (url.endsWith('page-0.md')) {
+        throw new CcDocsOffHostRedirectError('https://claude.com/docs/claude-tag', 'claude.com');
+      }
+      if (url.endsWith('page-1.md')) {
+        throw new AppError({ type: ErrorType.NETWORK_ERROR, message: 'boom-1' });
+      }
+      return { url, text: PAGE_TEXT(url) };
+    });
+    const selected = pages.map((page, index) => ({ index, score: 1 - index / 100, page }));
+    const err = await fetchSelectedPages(selected, { fetchPageImpl: fetchPageMock }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(AppError);
+    expect((err as AppError).message).toContain('https://code.claude.com/docs/en/page-1.md');
+    expect((err as AppError).message).toContain('boom-1');
+    expect((err as AppError).message).not.toContain('page-0.md');
+  });
+
+  it('fetch-abort-wins-over-moved: a caller abort racing a moved page rejects with the caller reason, not a moved result', async () => {
+    const controller = new AbortController();
+    const reason = new Error('caller gave up');
+    fetchPageMock.mockImplementation(async () => {
+      controller.abort(reason);
+      throw new CcDocsOffHostRedirectError('https://claude.com/docs/claude-tag', 'claude.com');
+    });
+    const selected = [{ index: 0, score: 0.9, page: makePages(1)[0] }];
+    const err = await fetchSelectedPages(selected, { fetchPageImpl: fetchPageMock, signal: controller.signal }).catch((e: unknown) => e);
+    expect(err).toBe(reason);
+  });
+
+  it('redirect-subdomain-and-trailing-dot-are-moved: an HTTPS subdomain of the docs host and a trailing-dot docs host are reported as moved, never fetched', async () => {
+    const targets: Record<string, string> = {
+      'page-0': 'https://www.code.claude.com/docs/en/page-0.md',
+      'page-1': 'https://code.claude.com./docs/en/page-1.md',
+    };
+    const requested: string[] = [];
+    const fetchImpl = ((input: string) => {
+      requested.push(String(input));
+      const slug = /(page-\d)\.md/.exec(String(input))?.[1] ?? '';
+      return Promise.resolve(new Response('', { status: 307, headers: { Location: targets[slug] } }));
+    }) as unknown as typeof fetch;
+    const pages = makePages(2);
+    for (const i of [0, 1]) {
+      requested.length = 0;
+      const result = await fetchSelectedPages([{ index: i, score: 0.9, page: pages[i] }], { fetchImpl });
+      expect(result.fetched).toEqual([]);
+      expect(result.moved).toHaveLength(1);
+      expect(result.moved[0]?.targetUrl).toBe(targets[`page-${i}`]);
+      // Only the original docs URL was requested: the target is display text, never followed.
+      expect(requested).toHaveLength(1);
+    }
+  });
   it('rejects an empty selection as invalid input without fetching anything', async () => {
     const err = await fetchSelectedPages([], { fetchPageImpl: fetchPageMock }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(AppError);

@@ -82,6 +82,10 @@ function isTextMime(contentType: string | null): boolean {
  * is the ONLY redirect rejection the search tolerates (the page is reported as moved and the search continues); it
  * is a typed error carrying the target so callers never match message text. HTTPS downgrade, a non-/docs/en/ path
  * on the right host and every network error stay plain failures.
+ * Tolerance is deliberately broad: ANY HTTPS host other than code.claude.com (including a subdomain such as
+ * www.code.claude.com and a trailing-dot host such as code.claude.com.) is treated as moved. That is safe because the
+ * target is display text only (cut to a display bound, never fetched, never searched), so a surprising host can
+ * mislead nobody into a request and cannot reach the docs-host checks.
  */
 export class CcDocsOffHostRedirectError extends AppError {
   readonly targetUrl: string;

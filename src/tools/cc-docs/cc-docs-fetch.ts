@@ -12,8 +12,8 @@
  *   combined into the signal of every in-flight fetch;
  * - NO deadline of its own: the search handler owns the single whole-tool
  *   deadline and passes its signal here (increment 8c, work order D9);
- * - any selected-page failure fails the whole search and identifies the page, EXCEPT one case (Q8 option 2, user
- *   decision 2026-10-27): a page whose fetch redirects off the docs host (typed CcDocsOffHostRedirectError) is a RESULT,
+ * - any selected-page failure fails the whole search and identifies the page, EXCEPT one case (Q8 option 2, card User
+ *   decisions item 4; amended 2026-10-27): a page whose fetch redirects off the docs host (typed CcDocsOffHostRedirectError) is a RESULT,
  *   returned in `moved` with its target; it sets no failure and aborts no sibling. HTTPS downgrade, a non-docs path on
  *   the right host and every network error still fail the search;
  * - the text is returned RAW (not stripped): resolvePageSections strips it
