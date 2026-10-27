@@ -1,0 +1,59 @@
+---
+name: cc-docs-search
+description: Looks up the official Claude Code documentation (https://code.claude.com/docs/llms.txt) through the apple-docs MCP server instead of answering from memory. Use when the user asks how a Claude Code feature, setting, hook, plugin, skill, subagent, MCP server configuration, CLI flag, slash command or environment variable works, or what the docs say about it. Do not use for Apple, Swift or Xcode documentation (use apple-docs-search), for general programming questions, or for anything outside code.claude.com.
+---
+
+# Claude Code documentation search
+
+Verify Claude Code behaviour with the two `apple-docs` MCP tools rather than from memory, and cite the page URL plus breadcrumb (page title and heading path) of every section you rely on. In Claude Code the tools are named `mcp__plugin_emasoft-apple-documentation-plugin_apple-docs__<tool>`.
+
+The docs are always read live: every search re-reads https://code.claude.com/docs/llms.txt and fetches every selected page live. Never describe the index as cached, static or obtained once, and never answer from a remembered copy of it; search again instead. Only the Jev relevance scores are reused: an identical search in the same server session is answered from cached scores, so read the results you have rather than repeating a search.
+
+## Decision flow
+
+1. Question about a Claude Code feature, setting, hook, plugin, skill, subagent, MCP, CLI flag or environment variable: `search_claude_code_docs` with a specific term.
+2. Read the best result: call `get_claude_code_doc_content` with the page URL and, to read one section, its `sectionId`. Without `sectionId` it returns the whole page.
+3. Empty result: search again with a more specific identifier or the page name (see Writing queries).
+4. A page listed as moved: see Failure behaviour.
+5. A Jev error: see Error recovery.
+
+## Tool routing
+
+| Need | Tool | Key parameters |
+|---|---|---|
+| Find sections of the Claude Code docs | `search_claude_code_docs` | `query`, `maxPages` (default 5), `maxResults` (default 5) |
+| Read a page or one section | `get_claude_code_doc_content` | `url` (required), `sectionId` |
+
+- `maxResults` counts SECTIONS (units) returned; `maxPages` counts PAGES fetched and searched. Both take whole numbers from 1 to 20. Any other value is an error, not silently cut.
+- The query is limited to 2,000 characters counted after JSON encoding (a quote, backslash, newline or tab counts twice, other control characters six times). A longer query is rejected before any request is made.
+- Results are sections with sectionIds. Copy a sectionId verbatim from a result; never construct one. A context lead (the parent section intro) may precede a subsection and does not count toward `maxResults`. Sections that do not fit the 50,000-character response limit are listed with a ready `get_claude_code_doc_content` instruction instead of being truncated.
+- `get_claude_code_doc_content` needs a URL that starts with `https://code.claude.com/docs/en/` and ends in `.md`, as returned by the search. The bare page slug as `sectionId` (for example `hooks` or `agent-sdk/typescript`) reads the page intro, the text before the first section.
+- The changelog is never searched by section. When it matches, the response carries a pointer line saying how to read it.
+
+## Requirements: Jev is mandatory
+
+`search_claude_code_docs` REQUIRES Jev: `APPLE_DOCS_MCP_JEV_PROVIDER` set to `typesafe`, `openrouter` or `gateway`, and that provider's key (`TYPESAFE_API_KEY`, `OPENROUTER_API_KEY` or `JEV_GATEWAY_API_KEY`; `gateway` also needs `JEV_GATEWAY_URL`). `APPLE_DOCS_MCP_JEV_RERANK`, the opt-in switch of the Apple search tools, is not checked by this tool. There is NO unranked fallback: when Jev is not configured or a Jev call fails, the whole search fails. `get_claude_code_doc_content` does not use Jev.
+
+## Writing queries
+
+- Specific identifiers and plain questions about one feature work: in the 2026-10-27 measurement, `PreToolUse hook`, `plugin.json`, `CLAUDE_CODE_AUTO_COMPACT_WINDOW` and "how can a subagent be restricted to a subset of tools" each returned matching sections. The tool's own examples are `hooks`, `subagents`, `settings` and `MCP configuration`.
+- List-style queries such as "all slash commands" returned no sections. Search for a specific term or page instead, then read the page with `get_claude_code_doc_content`.
+- Raise `maxResults` or `maxPages` (up to 20) only when the first search missed; the defaults of 5 are enough for a single-feature question.
+
+## Cost and latency
+
+Measured on 2026-10-27, one run of 9 queries at the default and at 20/20 limits: a search costs under about 1.5 cents (median 0.6 to 0.8 cents, maximum 1.3 cents) and the call took about 1.5 to 4.5 seconds. Both depend on the network and the Jev provider. Most of the cost is the second Jev pass over page sections. The whole call has a 120 s deadline and fails as a whole with `TIMEOUT`.
+
+## Failure behaviour
+
+- A selected page that redirects off code.claude.com is listed as moved, with its new address (shortened to 200 characters), and the search continues on the other pages. `get_claude_code_doc_content` cannot read the moved page, because its address is not on code.claude.com: report the new address to the user, or open it with a general web tool if one is available.
+- Any other selected-page fetch failure fails the whole search. Results are never silently partial: moved pages and sections over the response limit are listed explicitly.
+
+## Error recovery
+
+- `Claude Code docs search: the query is N characters once JSON-encoded ... above the 2000 limit`: shorten the query.
+- `maxPages` or `maxResults` outside 1 to 20 is rejected: use a whole number from 1 to 20.
+- `Jev selection failed: ...` with a configuration cause (`APPLE_DOCS_MCP_JEV_PROVIDER ... to be one of ...`, `provider "..." needs <KEY> to be set`, or an HTTP 401 or 403 from the provider): a configuration problem. Tell the user which variable to set or check; do not retry.
+- `Jev selection failed: ...` with any other cause (rate limit, server error, timeout after the built-in retries): retry at most once later; if it fails again, report it.
+- `exceeded the whole-tool deadline` (`TIMEOUT`): retry at most once with a smaller `maxPages`; if it times out again, report it.
+- Empty result: not an error; retry with a more specific term or the page name.
