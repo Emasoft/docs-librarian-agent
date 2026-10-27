@@ -525,3 +525,125 @@ describe('partial X.Y range bounds (card decision E2)', () => {
     expect(world.calls).toEqual([]);
   });
 });
+
+describe('fromDate / toDate (card decision R5)', () => {
+  const dblock = (version: string, date: string): string => `**${version}**\n\n${date}\n\n- change in ${version}\n`;
+  // 2.1.7 and 2.1.6 share October 22, so the inclusive edge sends both.
+  const DATED = [
+    ['2.2.1', 'October 27, 2026'],
+    ['2.1.7', 'October 22, 2026'],
+    ['2.1.6', 'October 22, 2026'],
+    ['2.1.5', 'October 10, 2026'],
+    ['2.0.5', 'September 30, 2026'],
+    ['2.0.4', 'March 3, 2026'],
+  ];
+  const pageOf = (rows: string[][]): string => `# Claude Code changelog\n\n${rows.map(([v, d]) => dblock(v, d)).join('\n')}`;
+  const DATED_PAGE = pageOf(DATED);
+
+  it('fromDate and toDate send exactly the in-date versions to Jev, the shared date included on both edges', async () => {
+    const world = makeWorld(DATED_PAGE);
+    const out = await search(world, { fromDate: '2026-10-22', toDate: '2026-10-22' });
+    expect(world.titles()).toEqual([title('2.1.6'), title('2.1.7')].sort());
+    expect(out.split('\n')[0]).toBe('Searched versions 2.1.7 to 2.1.6 (2 of 6); dates 2026-10-22 to 2026-10-22.');
+  });
+
+  it('a date-only scope names the open end as earliest or latest', async () => {
+    const world = makeWorld(DATED_PAGE);
+    const out = await search(world, { toDate: '2026-10-10' });
+    expect(world.titles()).toEqual([title('2.0.4'), title('2.0.5'), title('2.1.5')].sort());
+    expect(out.split('\n')[0]).toBe('Searched versions 2.1.5 to 2.0.4 (3 of 6); dates earliest to 2026-10-10.');
+    const from = await search(makeWorld(DATED_PAGE), { fromDate: '2026-10-22' });
+    expect(from.split('\n')[0]).toBe('Searched versions 2.2.1 to 2.1.6 (3 of 6); dates 2026-10-22 to latest.');
+  });
+
+  it('a date bound replaces the default newest 50: all 60 versions in the dates are searched', async () => {
+    const world = makeWorld(manyBlocksPage(60));
+    const out = await search(world, { fromDate: '2026-10-01' });
+    expect(world.rows).toHaveLength(60);
+    expect(out.split('\n')[0]).toBe('Searched all 60 versions, 2.1.100 to 2.1.41; dates 2026-10-01 to latest.');
+  });
+
+  it('dates AND latest: the newest N versions inside the dates', async () => {
+    const world = makeWorld(DATED_PAGE);
+    const out = await search(world, { latest: 2, toDate: '2026-10-22' });
+    expect(world.titles()).toEqual([title('2.1.6'), title('2.1.7')].sort());
+    expect(out.split('\n')[0]).toBe('Searched versions 2.1.7 to 2.1.6 (latest 2 of 6); dates earliest to 2026-10-22.');
+  });
+
+  it('dates AND latest with fewer than N versions in the dates prints the real count', async () => {
+    const world = makeWorld(DATED_PAGE);
+    const out = await search(world, { latest: 5, fromDate: '2026-10-22' });
+    expect(world.titles()).toEqual([title('2.1.6'), title('2.1.7'), title('2.2.1')].sort());
+    expect(out.split('\n')[0]).toBe('Searched versions 2.2.1 to 2.1.6 (3 in the dates, latest 5 requested, of 6); dates 2026-10-22 to latest.');
+  });
+
+  it('dates AND a version range', async () => {
+    const world = makeWorld(DATED_PAGE);
+    const out = await search(world, { fromVersion: '2.1', toVersion: '2.1', toDate: '2026-10-22' });
+    expect(world.titles()).toEqual([title('2.1.5'), title('2.1.6'), title('2.1.7')].sort());
+    expect(out.split('\n')[0]).toBe('Searched versions 2.1.7 to 2.1.5 (3 of 6, fromVersion 2.1 to toVersion 2.1); dates earliest to 2026-10-22.');
+    const narrow = makeWorld(DATED_PAGE);
+    // A different query: jevScoreCache would otherwise answer the same rows without sending them.
+    const narrowOut = await search(narrow, { fromVersion: '2.1', toVersion: '2.1', fromDate: '2026-10-22' }, undefined, 'narrow query');
+    expect(narrow.titles()).toEqual([title('2.1.6'), title('2.1.7')].sort());
+    expect(narrowOut.split('\n')[0]).toBe('Searched versions 2.1.7 to 2.1.6 (2 of 6, fromVersion 2.1 to toVersion 2.1); dates 2026-10-22 to latest.');
+  });
+
+  it('dates AND an exact version', async () => {
+    const world = makeWorld(DATED_PAGE);
+    const out = await search(world, { version: '2.1.7', fromDate: '2026-10-22' });
+    expect(world.titles()).toEqual([title('2.1.7')]);
+    expect(out.split('\n')[0]).toBe('Searched version 2.1.7; dates 2026-10-22 to latest.');
+    const error = await failure(search(makeWorld(DATED_PAGE), { version: '2.1.5', fromDate: '2026-10-22' }));
+    expect(error.type).toBe(ErrorType.NOT_FOUND);
+  });
+
+  it('dates AND allVersions', async () => {
+    const world = makeWorld(DATED_PAGE);
+    const out = await search(world, { allVersions: true, fromDate: '2026-10-01' });
+    expect(world.rows).toHaveLength(4);
+    expect(out.split('\n')[0]).toBe('Searched versions 2.2.1 to 2.1.5 (4 of 6); dates 2026-10-01 to latest.');
+  });
+
+  it('an empty result is NOT_FOUND naming the dates and the date span, with no Jev call', async () => {
+    const world = makeWorld(DATED_PAGE);
+    const error = await failure(search(world, { fromDate: '2027-01-01' }));
+    expect(error.type).toBe(ErrorType.NOT_FOUND);
+    expect(error.message).toContain('dates 2027-01-01 to latest');
+    expect(error.message).toContain('March 3, 2026 (2.0.4)');
+    expect(world.rows).toEqual([]);
+  });
+
+  it.each([['2026-13-01'], ['2026-02-30'], ['26-10-01']])('the date %j is INVALID_INPUT naming the argument before any request', async bad => {
+    for (const name of ['fromDate', 'toDate']) {
+      const world = makeWorld(DATED_PAGE);
+      const error = await failure(search(world, { [name]: bad }));
+      expect(error.type).toBe(ErrorType.INVALID_INPUT);
+      expect(error.message).toContain(`${name} "${bad}"`);
+      expect(world.calls).toEqual([]);
+    }
+  });
+
+  it('fromDate after toDate is INVALID_INPUT before any request', async () => {
+    const world = makeWorld(DATED_PAGE);
+    const error = await failure(search(world, { fromDate: '2026-10-02', toDate: '2026-10-01' }));
+    expect(error.message).toBe('fromDate must be <= toDate.');
+    expect(world.calls).toEqual([]);
+  });
+
+  it('an unparseable date line fails a date-filtered search naming the version, and the same page searches without a filter', async () => {
+    const odd = pageOf(DATED.map(([v, d]) => (v === '2.1.6' ? [v, 'Octobre 22, 2026'] : [v, d])));
+    const world = makeWorld(odd);
+    const error = await failure(search(world, { fromDate: '2026-10-01' }));
+    expect(error.type).toBe(ErrorType.PARSE_ERROR);
+    expect(error.message).toContain('Version 2.1.6');
+    expect(world.rows).toEqual([]);
+    const plain = makeWorld(odd);
+    await search(plain);
+    expect(plain.rows).toHaveLength(6);
+  });
+
+  it('the schema accepts fromDate and toDate as strings', () => {
+    expect(searchClaudeCodeChangelogSchema.parse({ query: 'x', fromDate: '2026-10-01', toDate: '2026-10-27' })).toMatchObject({ fromDate: '2026-10-01', toDate: '2026-10-27' });
+  });
+});

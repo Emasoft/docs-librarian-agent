@@ -4,7 +4,7 @@ title: Claude Code changelog search by version blocks with a semver range and a 
 column: dev
 status: tasked
 created: 2026-10-23T04:00:11+0200
-updated: 2026-10-27T22:43:38+0100
+updated: 2026-10-27T23:01:36+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -21,7 +21,7 @@ approval-datetime: 2026-10-23T04:00:11+0200
 
 ## ⏵ STATE — READ THIS FIRST ON RESUME (authoritative; supersedes the body) — 2026-10-23
 
-NEXT ACTION: increments 1 (f29137e), 2a (c4fed69), 2b (ef126a2; default newest 50 pending the user), 2d (b760e1d) and 2c (partial X.Y range bounds) are done. Next: increment 3 (tag/category/date filters, R4/R5), then increment 4 (cache, after E7). Directives 2 and 3 stay deferred until E7. Decisions D1-D4 are REPLACED by E1-E7 as amended by R1-R7 (below).
+NEXT ACTION: increments 1, 2a, 2b, 2c, 2d done (f29137e, c4fed69, ef126a2, fdb189b, b760e1d) and 3a (date filter) done. Next: 3b tag and category bullet filters (latest N is cut before the bullet filters, per R8; Improved is a measured category; categories drop the 253 uncategorised old versions with a plain message), then increment 4 (cache, after E7). Directives 2 and 3 stay deferred until E7. Decisions D1-D4 are REPLACED by E1-E7 as amended by R1-R7 (below).
 
 ## User directives (verbatim, 2026-10-23)
 
@@ -84,6 +84,7 @@ Largest single block and the block size distribution; whether versions are in st
 - R5 (E2) Dates: parsed in the format "Month D, YYYY" (as measured), compared as calendar dates with no timezone; an unparseable date line fails the search.
 - R6 (E4) Ids derive from the version string only, so they are the same on either source; pre-release and 4-part versions still need a naming rule (open).
 - R7 (E7) Choosing GitHub also relaxes TRDD-WXJTXCAY's per-call cache-busting rule for this one fetch (If-None-Match instead of a cache-busting query); the user's decision covers both.
+- R8 (2026-10-27, E2 order) Filters apply in three steps: (1) version-set scope (version, fromVersion/toVersion, fromDate/toDate) selects versions; (2) latest takes the N highest of that set; (3) tag and category filters keep matching bullets inside those N and drop versions left empty. Improved is a measured category beyond E2's list.
 
 ## Obligations from other cards
 

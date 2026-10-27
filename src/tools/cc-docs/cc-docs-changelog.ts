@@ -19,7 +19,7 @@ export interface ChangelogBlock {
   major: number;
   minor: number;
   patch: number;
-  /** First non-empty line after the version line, kept as text (no date parsing, no date filter yet). */
+  /** First non-empty line after the version line, kept as text; parsed only when a date filter is given (see blockDate). */
   dateLine: string;
   /** From the version line up to the next version line, trailing whitespace removed. */
   text: string;
@@ -35,6 +35,9 @@ export interface ChangelogRequest {
   version?: string;
   fromVersion?: string;
   toVersion?: string;
+  /** YYYY-MM-DD, inclusive; release dates as printed on the page, compared as calendar dates. */
+  fromDate?: string;
+  toDate?: string;
 }
 
 export type ChangelogReadOptions = CcDocsReadOptions & { charLimit?: number };
@@ -79,6 +82,78 @@ function isAboveTo(version: Pick<ChangelogBlock, 'major' | 'minor' | 'patch'>, t
     return version.major - to.major > 0 || (version.major === to.major && version.minor > to.minor);
   }
   return compareBlocks(version, { major: to.major, minor: to.minor, patch: to.patch }) > 0;
+}
+
+
+const DATE_ARG = /^(\d{4})-(\d{2})-(\d{2})$/;
+// The page prints "October 27, 2026"; full English month names, as measured on all 432 blocks.
+const PAGE_DATE_LINE = /^([A-Za-z]+) (\d{1,2}), (\d{4})$/;
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/**
+ * YYYYMMDD as an integer for a real calendar date, null otherwise.
+ * WHY integers and no Date object: new Date() works in UTC or local time and can shift a calendar date by a day; a date
+ * here is only a label, so two integers compare exactly.
+ */
+function toYmd(year: number, month: number, day: number): number | null {
+  if (month < 1 || month > 12 || day < 1) {
+    return null;
+  }
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const daysInMonth = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+  return day > daysInMonth ? null : year * 10000 + month * 100 + day;
+}
+
+function parseDateArg(name: string, value: string): number {
+  const m = DATE_ARG.exec(value);
+  const parsed = m === null ? null : toYmd(Number(m[1]), Number(m[2]), Number(m[3]));
+  if (parsed === null) {
+    throw invalidInput(`${name} "${value}" is not a date: use YYYY-MM-DD with a real calendar date, e.g. 2026-10-27.`, ['Both date bounds are inclusive and use the YYYY-MM-DD form; 2026-02-30 and 26-10-01 are rejected.']);
+  }
+  return parsed;
+}
+
+/** Validates fromDate and toDate before any fetch (also used by the changelog search). */
+export function assertDateArgs(request: Pick<ChangelogRequest, 'fromDate' | 'toDate'>): void {
+  const from = request.fromDate === undefined ? undefined : parseDateArg('fromDate', request.fromDate);
+  const to = request.toDate === undefined ? undefined : parseDateArg('toDate', request.toDate);
+  if (from !== undefined && to !== undefined && from > to) {
+    throw invalidInput('fromDate must be <= toDate.', ['Swap the two bounds; both are inclusive and the earlier date goes in fromDate.']);
+  }
+}
+
+/** A date bound is a scope on its own in both changelog tools. */
+export function hasDateBound(request: Pick<ChangelogRequest, 'fromDate' | 'toDate'>): boolean {
+  return request.fromDate !== undefined || request.toDate !== undefined;
+}
+
+/** "dates 2026-10-01 to latest": the one wording of the active date filter in headers and scope sentences. */
+export function datesClause(request: Pick<ChangelogRequest, 'fromDate' | 'toDate'>): string {
+  return `dates ${request.fromDate ?? 'earliest'} to ${request.toDate ?? 'latest'}`;
+}
+
+/**
+ * The release date of a block as YYYYMMDD. WHY lazy (called only when a date filter is given, and only on versions in
+ * scope): parsing every date in splitChangelog would let one odd date line on the page break every call, including the
+ * ones that never ask for a date.
+ */
+function blockDate(block: ChangelogBlock): number {
+  const m = PAGE_DATE_LINE.exec(block.dateLine.trim());
+  const month = m === null ? -1 : MONTHS.indexOf(m[1]);
+  const parsed = m === null || month < 0 ? null : toYmd(Number(m[3]), month + 1, Number(m[2]));
+  if (parsed === null) {
+    throw new AppError({
+      type: ErrorType.PARSE_ERROR,
+      message: `Version ${block.version} on the Claude Code changelog page has a date line that is not "Month D, YYYY": ${JSON.stringify(block.dateLine)}; the date filter cannot place it.`,
+      suggestions: ['The page format may have changed; report it. Without fromDate and toDate the page still reads. The full page is at https://code.claude.com/docs/en/changelog.'],
+    });
+  }
+  return parsed;
+}
+
+function inDates(block: ChangelogBlock, request: Pick<ChangelogRequest, 'fromDate' | 'toDate'>): boolean {
+  const date = blockDate(block);
+  return (request.fromDate === undefined || date >= parseDateArg('fromDate', request.fromDate)) && (request.toDate === undefined || date <= parseDateArg('toDate', request.toDate));
 }
 
 export function splitChangelog(text: string): SplitChangelog {
@@ -132,7 +207,7 @@ export function splitChangelog(text: string): SplitChangelog {
   return { intro: text.slice(0, starts[0].index), blocks };
 }
 
-const MODE_SUGGESTION = 'Use exactly one mode: {"latest": N}, {"version": "X.Y.Z"}, or {"fromVersion": "X.Y.Z", "toVersion": "X.Y.Z"} (either bound may be omitted).';
+const MODE_SUGGESTION = 'Use exactly one mode: {"latest": N}, {"version": "X.Y.Z"}, or {"fromVersion": "X.Y.Z", "toVersion": "X.Y.Z"} (either bound may be omitted); {"fromDate": "YYYY-MM-DD", "toDate": "YYYY-MM-DD"} stands alone or narrows any one mode.';
 
 export function invalidInput(message: string, suggestions: string[]): AppError {
   return new AppError({ type: ErrorType.INVALID_INPUT, message, suggestions });
@@ -181,8 +256,9 @@ function validateRequest(request: ChangelogRequest): void {
   const { latest, version, fromVersion, toVersion } = request;
   const range = fromVersion !== undefined || toVersion !== undefined;
   const modes = [latest !== undefined, version !== undefined, range].filter(Boolean).length;
-  if (modes === 0) {
-    throw invalidInput('No mode given: pass latest, version, or fromVersion/toVersion.', [MODE_SUGGESTION]);
+  // WHY dates satisfy "no mode": a date bound is a scope on its own (all versions released in the dates); with a mode it is an AND.
+  if (modes === 0 && !hasDateBound(request)) {
+    throw invalidInput('No mode given: pass latest, version, fromVersion/toVersion, or fromDate/toDate.', [MODE_SUGGESTION]);
   }
   if (modes > 1) {
     throw invalidInput('More than one mode given: latest, version and fromVersion/toVersion are mutually exclusive.', [MODE_SUGGESTION]);
@@ -191,16 +267,22 @@ function validateRequest(request: ChangelogRequest): void {
     throw invalidInput(`latest must be an integer from 1 to ${JEV_CONFIG.MAX_RESULTS}.`, [MODE_SUGGESTION]);
   }
   assertVersionArgs({ version, fromVersion, toVersion });
+  assertDateArgs(request);
 }
 
 /** WHY exported: search_claude_code_changelog selects its blocks with the same rules (an empty request selects every block). */
 export function select(blocks: ChangelogBlock[], request: ChangelogRequest): ChangelogBlock[] {
   const { latest, version, fromVersion, toVersion } = request;
+  const dated = hasDateBound(request);
   const pageSpan = `The page lists versions ${blocks[0].version} (newest) to ${blocks[blocks.length - 1].version} (oldest).`;
+  // The empty-result error of a date filter: the page's own date lines (as printed) show the caller where the data is.
+  const noDates = (within: string): AppError =>
+    new AppError({
+      type: ErrorType.NOT_FOUND,
+      message: `No version${within} on the Claude Code changelog page was released in ${datesClause(request)}. The page's releases run from ${blocks[blocks.length - 1].dateLine} (${blocks[blocks.length - 1].version}) to ${blocks[0].dateLine} (${blocks[0].version}).`,
+      suggestions: ['Widen fromDate/toDate, or drop them; both are inclusive YYYY-MM-DD dates.'],
+    });
 
-  if (latest !== undefined) {
-    return blocks.slice(0, latest);
-  }
   if (version !== undefined) {
     const wanted = parseVersion(version);
     const found = blocks.find(b => compareBlocks(b, wanted) === 0);
@@ -211,7 +293,30 @@ export function select(blocks: ChangelogBlock[], request: ChangelogRequest): Cha
         suggestions: ['Pass {"latest": N} to cover the newest versions.'],
       });
     }
+    if (dated && !inDates(found, request)) {
+      throw noDates(` ${version}`);
+    }
     return [found];
+  }
+  if (latest !== undefined) {
+    if (!dated) {
+      return blocks.slice(0, latest);
+    }
+    // WHY the dates are applied before the cut: "latest 3 with toDate 2026-01-01" means the three newest versions released
+    // by then; cutting first would almost always leave nothing. Stops at N hits, so older date lines are never parsed.
+    const hits: ChangelogBlock[] = [];
+    for (const b of blocks) {
+      if (inDates(b, request)) {
+        hits.push(b);
+        if (hits.length === latest) {
+          break;
+        }
+      }
+    }
+    if (hits.length === 0) {
+      throw noDates('');
+    }
+    return hits;
   }
   const from = fromVersion === undefined ? undefined : fromEdge(parseBound(fromVersion));
   const to = toVersion === undefined ? undefined : parseBound(toVersion);
@@ -224,27 +329,37 @@ export function select(blocks: ChangelogBlock[], request: ChangelogRequest): Cha
       suggestions: ['Pass {"latest": N} to cover the newest versions.'],
     });
   }
-  return matched;
+  if (!dated) {
+    return matched;
+  }
+  const inScope = matched.filter(b => inDates(b, request));
+  if (inScope.length === 0) {
+    throw noDates(fromVersion !== undefined || toVersion !== undefined ? ' in the selected version range' : '');
+  }
+  return inScope;
 }
 
-function renderHeader(returned: ChangelogBlock[], total: number, newestOnPage: string): string {
-  return `Claude Code changelog: versions ${returned[0].version} to ${returned[returned.length - 1].version}, ${returned.length} of ${total} versions on the page (newest ${newestOnPage}).`;
+function renderHeader(returned: ChangelogBlock[], total: number, newestOnPage: string, request: ChangelogRequest): string {
+  const base = `Claude Code changelog: versions ${returned[0].version} to ${returned[returned.length - 1].version}, ${returned.length} of ${total} versions on the page (newest ${newestOnPage})`;
+  return hasDateBound(request) ? `${base}; ${datesClause(request)}.` : `${base}.`;
 }
 
-function renderNotShown(remaining: ChangelogBlock[]): string {
+function renderNotShown(remaining: ChangelogBlock[], request: ChangelogRequest): string {
   const newestRemaining = remaining[0].version;
   const oldestRemaining = remaining[remaining.length - 1].version;
-  return `Not shown (size limit): ${remaining.length} versions, ${newestRemaining} to ${oldestRemaining}. Read them with get_claude_code_changelog {"fromVersion": "${oldestRemaining}", "toVersion": "${newestRemaining}"}.`;
+  // WHY the dates ride in the suggested call: without them the call would return the unfiltered versions of that span.
+  const dateArgs = [request.fromDate === undefined ? '' : `, "fromDate": "${request.fromDate}"`, request.toDate === undefined ? '' : `, "toDate": "${request.toDate}"`].join('');
+  return `Not shown (size limit): ${remaining.length} versions, ${newestRemaining} to ${oldestRemaining}. Read them with get_claude_code_changelog {"fromVersion": "${oldestRemaining}", "toVersion": "${newestRemaining}"${dateArgs}}.`;
 }
 
 /** Blocks newest first under the character budget; the header and the not-shown line count against it. */
-function render(selected: ChangelogBlock[], total: number, newestOnPage: string, charLimit: number): string {
+function render(selected: ChangelogBlock[], total: number, newestOnPage: string, charLimit: number, request: ChangelogRequest): string {
   const build = (k: number): string => {
     const returned = selected.slice(0, k);
-    const parts = [renderHeader(returned, total, newestOnPage), ...returned.map(b => b.text)];
+    const parts = [renderHeader(returned, total, newestOnPage, request), ...returned.map(b => b.text)];
     let out = parts.join('\n\n');
     if (k < selected.length) {
-      out += `\n\n${renderNotShown(selected.slice(k))}`;
+      out += `\n\n${renderNotShown(selected.slice(k), request)}`;
     }
     return out;
   };
@@ -255,8 +370,8 @@ function render(selected: ChangelogBlock[], total: number, newestOnPage: string,
   }
   // WHY a reserve first: the not-shown line is part of the budget, so the worst-case one (all but the first block
   // remaining) is charged before blocks are added; the exact re-check below absorbs a version string one digit longer.
-  const reserve = selected.length > 1 ? renderNotShown(selected.slice(1)).length + 2 : 0;
-  let used = renderHeader(selected, total, newestOnPage).length + reserve;
+  const reserve = selected.length > 1 ? renderNotShown(selected.slice(1), request).length + 2 : 0;
+  let used = renderHeader(selected, total, newestOnPage, request).length + reserve;
   k = 0;
   while (k < selected.length && used + 2 + selected[k].text.length <= charLimit) {
     used += 2 + selected[k].text.length;
@@ -282,5 +397,5 @@ export async function readClaudeCodeChangelog(request: ChangelogRequest, options
   const resolved = await fetchResolvedCcDocPage(canonical, readOptions);
   const { blocks } = splitChangelog(resolved.text);
   const selected = select(blocks, request);
-  return render(selected, blocks.length, blocks[0].version, charLimit);
+  return render(selected, blocks.length, blocks[0].version, charLimit, request);
 }

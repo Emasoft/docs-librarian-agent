@@ -170,7 +170,7 @@ describe('cc-docs tool definitions (TRDD-WXJTXCAY increment 2)', () => {
     expect(def.annotations?.readOnlyHint).toBe(true);
     expect(def.inputSchema.required).toBeUndefined();
     const props = def.inputSchema.properties as Record<string, { type: string; description: string }>;
-    expect(Object.keys(props).sort()).toEqual(['fromVersion', 'latest', 'toVersion', 'version']);
+    expect(Object.keys(props).sort()).toEqual(['fromDate', 'fromVersion', 'latest', 'toDate', 'toVersion', 'version']);
     expect(props.latest).toMatchObject({ type: 'number', minimum: 1, maximum: JEV_CONFIG.MAX_RESULTS });
     expect(def.description).toContain('No Jev and no cost');
     expect(typeof toolHandlers[CHANGELOG_TOOL]).toBe('function');
@@ -182,7 +182,7 @@ describe('cc-docs tool definitions (TRDD-WXJTXCAY increment 2)', () => {
     expect(def.annotations?.readOnlyHint).toBe(true);
     expect(def.inputSchema.required).toEqual(['query']);
     const props = def.inputSchema.properties as Record<string, { type: string; description: string }>;
-    expect(Object.keys(props).sort()).toEqual(['allVersions', 'fromVersion', 'latest', 'maxResults', 'query', 'toVersion', 'version']);
+    expect(Object.keys(props).sort()).toEqual(['allVersions', 'fromDate', 'fromVersion', 'latest', 'maxResults', 'query', 'toDate', 'toVersion', 'version']);
     expect(props.latest).toMatchObject({ type: 'number', minimum: 1 });
     expect(props.latest).not.toHaveProperty('maximum');
     expect(props.allVersions).toMatchObject({ type: 'boolean' });

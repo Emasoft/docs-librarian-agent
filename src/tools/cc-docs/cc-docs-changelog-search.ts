@@ -7,7 +7,8 @@
  * else by their selected windows, else only as a listing line with a ready get_claude_code_changelog call.
  *
  * Scope (user directive 4: do not check every block every time): the newest CC_CHANGELOG_SEARCH_DEFAULT_LATEST versions
- * unless the caller names latest, version, fromVersion/toVersion or allVersions (at most one of them).
+ * unless the caller names latest, version, fromVersion/toVersion or allVersions (at most one of them), or a date bound
+ * (fromDate/toDate), which is the scope on its own and narrows any of those as an AND.
  */
 
 import { AppError, ErrorType } from '../../types/error.js';
@@ -20,8 +21,11 @@ import {
 } from '../../utils/constants.js';
 import type { JevResult, JevRow } from '../../utils/jev-select.js';
 import {
+  assertDateArgs,
   assertVersionArgs,
   compareBlocks,
+  datesClause,
+  hasDateBound,
   invalidInput,
   select,
   splitChangelog,
@@ -85,7 +89,7 @@ const CHANGELOG_POOL_MESSAGES: JevPoolMessages = {
   entryNoun: 'windows',
   payloadWhat: 'the pool payload',
   dropSentence: 'Scoring fewer than every window would silently drop versions Jev must see.',
-  suggestion: 'Search fewer versions: pass latest N, a fromVersion/toVersion range or one version.',
+  suggestion: 'Search fewer versions: pass latest N, a fromVersion/toVersion range, fromDate/toDate or one version.',
 };
 
 // WHY separate from the fetch: request errors are raised before the 1.1 MB page is fetched or any Jev credit is spent.
@@ -103,6 +107,7 @@ export function validateSearchRequest(request: ChangelogSearchRequest): void {
     throw invalidInput('latest must be an integer of at least 1.', ['Pass {"latest": N} with N >= 1, or {"allVersions": true}.']);
   }
   assertVersionArgs({ version, fromVersion, toVersion });
+  assertDateArgs(request);
   if (maxResults !== undefined && (!Number.isInteger(maxResults) || maxResults < 1 || maxResults > JEV_CONFIG.MAX_RESULTS)) {
     throw invalidInput(`maxResults must be an integer from 1 to ${JEV_CONFIG.MAX_RESULTS}.`, ['Lower maxResults.']);
   }
@@ -110,34 +115,49 @@ export function validateSearchRequest(request: ChangelogSearchRequest): void {
 
 /** The ChangelogRequest select() takes for this search request: an empty one selects every block. */
 function selectionOf(request: ChangelogSearchRequest): ChangelogRequest {
-  const { latest, version, fromVersion, toVersion, allVersions } = request;
+  const { latest, version, fromVersion, toVersion, allVersions, fromDate, toDate } = request;
   if (allVersions === true) {
-    return {};
+    return { fromDate, toDate };
   }
   if (version !== undefined || fromVersion !== undefined || toVersion !== undefined) {
-    return { version, fromVersion, toVersion };
+    return { version, fromVersion, toVersion, fromDate, toDate };
   }
-  return { latest: latest ?? CC_CHANGELOG_SEARCH_DEFAULT_LATEST };
+  // WHY no default cut when a date bound is given: the dates are the scope the caller chose; newest-50 under a date range
+  // would silently hide the older in-date versions (user directive 4 is about unscoped searches).
+  if (latest === undefined && hasDateBound(request)) {
+    return { fromDate, toDate };
+  }
+  return { latest: latest ?? CC_CHANGELOG_SEARCH_DEFAULT_LATEST, fromDate, toDate };
 }
 
 /** Line 1 of the response: which versions were searched, and how to widen the scope when the default cut it. */
 export function scopeSentence(request: ChangelogSearchRequest, selected: ChangelogBlock[], total: number): string {
+  // WHY the dates replace the final full stop: they narrow every mode, so each sentence carries them in the same place.
+  const withDates = (sentence: string): string => (hasDateBound(request) ? `${sentence.slice(0, -1)}; ${datesClause(request)}.` : sentence);
   const newest = selected[0].version;
   const oldest = selected[selected.length - 1].version;
   const span = `${newest} to ${oldest}`;
   if (request.version !== undefined) {
-    return `Searched version ${newest}.`;
+    return withDates(`Searched version ${newest}.`);
   }
   const isRange = request.fromVersion !== undefined || request.toVersion !== undefined;
   if (isRange) {
-    return `Searched versions ${span} (${selected.length} of ${total}, fromVersion ${request.fromVersion ?? 'oldest'} to toVersion ${request.toVersion ?? 'newest'}).`;
+    return withDates(`Searched versions ${span} (${selected.length} of ${total}, fromVersion ${request.fromVersion ?? 'oldest'} to toVersion ${request.toVersion ?? 'newest'}).`);
   }
   // WHY: "latest 50 of 4" would be wrong and its widen advice false; a latest value covering the whole page is all versions.
-  if (request.allVersions === true || selected.length === total) {
-    return `Searched all ${total} versions, ${span}.`;
+  // WHY allVersions only counts as "all" without a date bound: allVersions with dates searches the in-date versions, not every one.
+  if ((request.allVersions === true && !hasDateBound(request)) || selected.length === total) {
+    return withDates(`Searched all ${total} versions, ${span}.`);
   }
   if (request.latest !== undefined) {
-    return `Searched versions ${span} (latest ${request.latest} of ${total}).`;
+    // WHY: with dates, fewer than N versions may be in scope; "latest 5 of 432" would claim 5 were searched.
+    if (hasDateBound(request) && selected.length < request.latest) {
+      return withDates(`Searched versions ${span} (${selected.length} in the dates, latest ${request.latest} requested, of ${total}).`);
+    }
+    return withDates(`Searched versions ${span} (latest ${request.latest} of ${total}).`);
+  }
+  if (hasDateBound(request)) {
+    return withDates(`Searched versions ${span} (${selected.length} of ${total}).`);
   }
   return `Searched versions ${span} (latest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} of ${total}); pass allVersions: true or a range to search older versions.`;
 }

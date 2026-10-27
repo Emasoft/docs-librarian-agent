@@ -350,3 +350,139 @@ describe('partial X.Y range bounds (card decision E2)', () => {
     expect(match?.[4]).toBe(match?.[1]);
   });
 });
+
+describe('fromDate / toDate (card decision R5)', () => {
+  const dblock = (version: string, date: string): string => `**${version}**\n\n${date}\n\n- change in ${version}\n`;
+  // 2.1.7 and 2.1.6 share October 22, so the inclusive edge returns both.
+  const DATED = [
+    ['2.2.1', 'October 27, 2026'],
+    ['2.1.7', 'October 22, 2026'],
+    ['2.1.6', 'October 22, 2026'],
+    ['2.1.5', 'October 10, 2026'],
+    ['2.0.5', 'September 30, 2026'],
+    ['2.0.4', 'March 3, 2026'],
+  ];
+  const pageOf = (rows: string[][]): string => `# Claude Code changelog\n\n${rows.map(([v, d]) => dblock(v, d)).join('\n')}`;
+  const PAGE = pageOf(DATED);
+  const read = (request: Parameters<typeof readClaudeCodeChangelog>[0], opts: { charLimit?: number } = {}, page: string = PAGE) =>
+    readClaudeCodeChangelog(request, { fetchImpl: makeFetch(page).fetchImpl, ...opts });
+  const versionsOf = (out: string): string[] => [...out.matchAll(/^\*\*(\d+\.\d+\.\d+)\*\*$/gm)].map(m => m[1]);
+
+  it('fromDate alone returns every version released from that date on, with no other mode', async () => {
+    expect(versionsOf(await read({ fromDate: '2026-10-22' }))).toEqual(['2.2.1', '2.1.7', '2.1.6']);
+  });
+
+  it('toDate alone returns every version released up to that date', async () => {
+    expect(versionsOf(await read({ toDate: '2026-10-10' }))).toEqual(['2.1.5', '2.0.5', '2.0.4']);
+  });
+
+  it('both bounds give the dates between them, both inclusive', async () => {
+    expect(versionsOf(await read({ fromDate: '2026-09-30', toDate: '2026-10-10' }))).toEqual(['2.1.5', '2.0.5']);
+  });
+
+  it('the inclusive edge on a date shared by two versions returns both', async () => {
+    expect(versionsOf(await read({ fromDate: '2026-10-22', toDate: '2026-10-22' }))).toEqual(['2.1.7', '2.1.6']);
+  });
+
+  it('dates AND latest: the newest N versions inside the dates', async () => {
+    expect(versionsOf(await read({ latest: 2, toDate: '2026-10-22' }))).toEqual(['2.1.7', '2.1.6']);
+  });
+
+  it('dates AND a version range: the intersection', async () => {
+    expect(versionsOf(await read({ fromVersion: '2.1', toVersion: '2.1', fromDate: '2026-10-22' }))).toEqual(['2.1.7', '2.1.6']);
+  });
+
+  it('dates AND an exact version: NOT_FOUND when that version is outside the dates', async () => {
+    expect(versionsOf(await read({ version: '2.1.7', fromDate: '2026-10-22' }))).toEqual(['2.1.7']);
+    const error = await failure(read({ version: '2.1.5', fromDate: '2026-10-22' }));
+    expect(error.type).toBe(ErrorType.NOT_FOUND);
+    expect(error.message).toContain('2.1.5');
+  });
+
+  it.each([['2026-13-01'], ['2026-02-30'], ['2026-02-29'], ['26-10-01']])('the date %j is INVALID_INPUT naming the argument, before any fetch', async bad => {
+    for (const name of ['fromDate', 'toDate']) {
+      const { fetchImpl, calls } = makeFetch();
+      const error = await failure(readClaudeCodeChangelog({ latest: 1, [name]: bad }, { fetchImpl }));
+      expect(error.type).toBe(ErrorType.INVALID_INPUT);
+      expect(error.message).toContain(`${name} "${bad}"`);
+      expect(calls).toEqual([]);
+    }
+  });
+
+  it('a leap day is a real date', async () => {
+    expect(versionsOf(await read({ fromDate: '2024-02-29' }))).toHaveLength(6);
+  });
+
+  it('2100 is not a leap year: 2100-02-29 is INVALID_INPUT', async () => {
+    const { fetchImpl, calls } = makeFetch();
+    const error = await failure(readClaudeCodeChangelog({ fromDate: '2100-02-29' }, { fetchImpl }));
+    expect(error.type).toBe(ErrorType.INVALID_INPUT);
+    expect(calls).toEqual([]);
+  });
+
+  it('the registered read schema keeps fromDate through the zod parse', () => {
+    expect(getClaudeCodeChangelogSchema.parse({ fromDate: '2026-10-01' })).toMatchObject({ fromDate: '2026-10-01' });
+  });
+
+  it('fromDate after toDate is INVALID_INPUT before any fetch', async () => {
+    const { fetchImpl, calls } = makeFetch();
+    const error = await failure(readClaudeCodeChangelog({ fromDate: '2026-10-02', toDate: '2026-10-01' }, { fetchImpl }));
+    expect(error.type).toBe(ErrorType.INVALID_INPUT);
+    expect(error.message).toBe('fromDate must be <= toDate.');
+    expect(calls).toEqual([]);
+  });
+
+  it('no mode and no date is still rejected, and the message names the dates', async () => {
+    const error = await failure(read({}));
+    expect(error.type).toBe(ErrorType.INVALID_INPUT);
+    expect(error.message).toContain('fromDate/toDate');
+  });
+
+  it('an unparseable date line fails a date filter naming the version and the line, but the same page reads without one', async () => {
+    const odd = pageOf(DATED.map(([v, d]) => (v === '2.1.6' ? [v, 'Octobre 22, 2026'] : [v, d])));
+    const error = await failure(read({ fromDate: '2026-10-01' }, {}, odd));
+    expect(error.type).toBe(ErrorType.PARSE_ERROR);
+    expect(error.message).toContain('Version 2.1.6');
+    expect(error.message).toContain('"Octobre 22, 2026"');
+    expect(versionsOf(await read({ latest: 6 }, {}, odd))).toHaveLength(6);
+  });
+
+  it('only the versions in scope are parsed: an odd date line outside latest N does not break the call', async () => {
+    const odd = pageOf(DATED.map(([v, d]) => (v === '2.0.4' ? [v, 'Month 3, 2026'] : [v, d])));
+    expect(versionsOf(await read({ latest: 1, toDate: '2026-10-27' }, {}, odd))).toEqual(['2.2.1']);
+  });
+
+  it('an empty result is NOT_FOUND naming the dates and the date span of the page', async () => {
+    const error = await failure(read({ fromDate: '2027-01-01' }));
+    expect(error.type).toBe(ErrorType.NOT_FOUND);
+    expect(error.message).toContain('dates 2027-01-01 to latest');
+    expect(error.message).toContain('March 3, 2026 (2.0.4)');
+    expect(error.message).toContain('October 27, 2026 (2.2.1)');
+  });
+
+  it('the header carries the active date filter and the version bounds it already had', async () => {
+    const out = await read({ fromDate: '2026-10-22', toDate: '2026-10-22' });
+    expect(out.split('\n')[0]).toBe('Claude Code changelog: versions 2.1.7 to 2.1.6, 2 of 6 versions on the page (newest 2.2.1); dates 2026-10-22 to 2026-10-22.');
+    const open = await read({ toDate: '2026-10-10' });
+    expect(open.split('\n')[0]).toContain('; dates earliest to 2026-10-10.');
+  });
+
+  it('the not-shown line under an injected limit carries both dates in its suggested call', async () => {
+    // Padded blocks: the not-shown line is longer than a tiny block, so a one-character cut would otherwise drop several blocks.
+    const padded = PAGE.replaceAll('- change in', `- ${'x'.repeat(300)} change in`);
+    const full = await read({ fromDate: '2026-10-10', toDate: '2026-10-27' }, {}, padded);
+    const out = await read({ fromDate: '2026-10-10', toDate: '2026-10-27' }, { charLimit: full.length - 1 }, padded);
+    expect(out.length).toBeLessThanOrEqual(full.length - 1);
+    const last = out.split('\n').pop();
+    expect(last).toMatch(/^Not shown \(size limit\): \d+ versions, \S+ to \S+\. Read them with get_claude_code_changelog \{"fromVersion": "\S+", "toVersion": "\S+", "fromDate": "2026-10-10", "toDate": "2026-10-27"\}\.$/);
+  });
+
+  it('a one-sided filter puts only that side in the not-shown call', async () => {
+    const padded = PAGE.replaceAll('- change in', `- ${'x'.repeat(300)} change in`);
+    const full = await read({ toDate: '2026-10-22' }, {}, padded);
+    const out = await read({ toDate: '2026-10-22' }, { charLimit: full.length - 1 }, padded);
+    const last = out.split('\n').pop() ?? '';
+    expect(last).toContain('"toDate": "2026-10-22"}.');
+    expect(last).not.toContain('fromDate');
+  });
+});

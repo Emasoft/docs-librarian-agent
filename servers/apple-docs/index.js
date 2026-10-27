@@ -36338,23 +36338,30 @@ var getClaudeCodeDocContentSchema = external_exports.object({
   url: external_exports.string().min(1).describe("Claude Code docs page URL (https://code.claude.com/docs/en/... .md) returned by search_claude_code_docs"),
   sectionId: external_exports.string().optional().describe(CC_DOCS_SECTION_ID_TEXT)
 });
-var CC_DOCS_CHANGELOG_LATEST_TEXT = `Mode 1: the newest N versions (1 to ${JEV_CONFIG.MAX_RESULTS}); a larger value is rejected with an error, never clamped. Use exactly one mode.`;
-var CC_DOCS_CHANGELOG_VERSION_TEXT = 'Mode 2: one exact version in X.Y.Z form, e.g. "2.1.311". For a whole minor series use fromVersion and toVersion with X.Y. Use exactly one mode.';
-var CC_DOCS_CHANGELOG_FROM_TEXT = "Mode 3: oldest version of an inclusive range, X.Y.Z or X.Y; a partial X.Y covers every X.Y.z (from X.Y means X.Y.0). Omit it to start at the oldest version on the page. Must be <= toVersion. Use exactly one mode.";
-var CC_DOCS_CHANGELOG_TO_TEXT = "Mode 3: newest version of an inclusive range, X.Y.Z or X.Y; a partial X.Y covers every X.Y.z (to X.Y means the last X.Y.z). Omit it to end at the newest version on the page. Use exactly one mode.";
+var CC_DOCS_CHANGELOG_LATEST_TEXT = `Mode 1: the newest N versions (1 to ${JEV_CONFIG.MAX_RESULTS}); a larger value is rejected with an error, never clamped. With fromDate/toDate, latest counts inside the dates (the newest N versions released in them). Use exactly one mode, or a date bound.`;
+var CC_DOCS_CHANGELOG_VERSION_TEXT = 'Mode 2: one exact version in X.Y.Z form, e.g. "2.1.311". For a whole minor series use fromVersion and toVersion with X.Y. Use exactly one mode, or a date bound.';
+var CC_DOCS_CHANGELOG_FROM_TEXT = "Mode 3: oldest version of an inclusive range, X.Y.Z or X.Y; a partial X.Y covers every X.Y.z (from X.Y means X.Y.0). Omit it to start at the oldest version on the page. Must be <= toVersion. Use exactly one mode, or a date bound.";
+var CC_DOCS_CHANGELOG_TO_TEXT = "Mode 3: newest version of an inclusive range, X.Y.Z or X.Y; a partial X.Y covers every X.Y.z (to X.Y means the last X.Y.z). Omit it to end at the newest version on the page. Use exactly one mode, or a date bound.";
+var CC_DOCS_CHANGELOG_DATE_TEXT = "YYYY-MM-DD, inclusive; release dates as printed on the changelog, compared as calendar dates.";
+var CC_DOCS_CHANGELOG_FROM_DATE_TEXT = `Earliest release date to include. ${CC_DOCS_CHANGELOG_DATE_TEXT} Must be <= toDate. Alone it is enough (every version released from that date on); with latest, version or fromVersion/toVersion it narrows them as an AND (latest then means the newest N versions inside the dates).`;
+var CC_DOCS_CHANGELOG_TO_DATE_TEXT = `Latest release date to include. ${CC_DOCS_CHANGELOG_DATE_TEXT} Alone it is enough (every version released up to that date); with latest, version or fromVersion/toVersion it narrows them as an AND.`;
 var getClaudeCodeChangelogSchema = external_exports.object({
   latest: external_exports.number().int().min(1).max(JEV_CONFIG.MAX_RESULTS).optional().describe(CC_DOCS_CHANGELOG_LATEST_TEXT),
   version: external_exports.string().optional().describe(CC_DOCS_CHANGELOG_VERSION_TEXT),
   fromVersion: external_exports.string().optional().describe(CC_DOCS_CHANGELOG_FROM_TEXT),
-  toVersion: external_exports.string().optional().describe(CC_DOCS_CHANGELOG_TO_TEXT)
+  toVersion: external_exports.string().optional().describe(CC_DOCS_CHANGELOG_TO_TEXT),
+  fromDate: external_exports.string().optional().describe(CC_DOCS_CHANGELOG_FROM_DATE_TEXT),
+  toDate: external_exports.string().optional().describe(CC_DOCS_CHANGELOG_TO_DATE_TEXT)
 });
 var CC_DOCS_CHANGELOG_SEARCH_QUERY_TEXT = `Search query for the Claude Code changelog (release notes). Examples: "ultrathink", "VSCode extension", "hooks". The query must contain non-whitespace text; a blank query is rejected with an error. Limit: ${CC_DOCS_MAX_ENCODED_QUERY_CHARS.toLocaleString("en-US")} characters of JSON-encoded length: escaped characters (quotes, backslashes, newlines, tabs) count twice, other control characters six times. A longer query is rejected with an error before any request is made.`;
-var CC_DOCS_CHANGELOG_SEARCH_LATEST_TEXT = `Mode 1: search the newest N versions (an integer of at least 1; a value above the number of versions on the page means all of them). Default when no mode is given: the newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} versions. Use at most one mode.`;
-var CC_DOCS_CHANGELOG_SEARCH_MODE_TAIL = "Use at most one mode; with none, the newest " + CC_CHANGELOG_SEARCH_DEFAULT_LATEST + " versions are searched.";
+var CC_DOCS_CHANGELOG_SEARCH_LATEST_TEXT = `Mode 1: search the newest N versions (an integer of at least 1; a value above the number of versions on the page means all of them). With fromDate/toDate, latest counts inside the dates (the newest N versions released in them). Default when neither a mode nor a date bound is given: the newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} versions. Use at most one mode.`;
+var CC_DOCS_CHANGELOG_SEARCH_MODE_TAIL = "Use at most one mode; with neither a mode nor a date bound, the newest " + CC_CHANGELOG_SEARCH_DEFAULT_LATEST + " versions are searched.";
 var CC_DOCS_CHANGELOG_SEARCH_VERSION_TEXT = 'Mode 2: search one exact version in X.Y.Z form, e.g. "2.1.311". For a whole minor series use fromVersion and toVersion with X.Y. ' + CC_DOCS_CHANGELOG_SEARCH_MODE_TAIL;
 var CC_DOCS_CHANGELOG_SEARCH_FROM_TEXT = "Mode 3: oldest version of an inclusive range to search, X.Y.Z or X.Y; a partial X.Y covers every X.Y.z (from X.Y means X.Y.0). Omit it to start at the oldest version on the page. Must be <= toVersion. " + CC_DOCS_CHANGELOG_SEARCH_MODE_TAIL;
 var CC_DOCS_CHANGELOG_SEARCH_TO_TEXT = "Mode 3: newest version of an inclusive range to search, X.Y.Z or X.Y; a partial X.Y covers every X.Y.z (to X.Y means the last X.Y.z). Omit it to end at the newest version on the page. " + CC_DOCS_CHANGELOG_SEARCH_MODE_TAIL;
 var CC_DOCS_CHANGELOG_SEARCH_ALL_TEXT = "Mode 4: true searches every version on the page (about 1.3 to 1.5 cents per search against about 0.6 cents for the default, measured 2026-10-27). Use at most one mode.";
+var CC_DOCS_CHANGELOG_SEARCH_FROM_DATE_TEXT = `Earliest release date to search. ${CC_DOCS_CHANGELOG_DATE_TEXT} Must be <= toDate. A date bound is a scope on its own: with no mode it replaces the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST}, and with any one mode it narrows that mode as an AND.`;
+var CC_DOCS_CHANGELOG_SEARCH_TO_DATE_TEXT = `Latest release date to search. ${CC_DOCS_CHANGELOG_DATE_TEXT} A date bound is a scope on its own: with no mode it replaces the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST}, and with any one mode it narrows that mode as an AND.`;
 var CC_DOCS_CHANGELOG_SEARCH_MAX_RESULTS_TEXT = `Maximum number of VERSIONS returned (1 to ${JEV_CONFIG.MAX_RESULTS}, default ${JEV_CONFIG.DEFAULT_MAX_RESULTS}); a larger value is rejected with an error. Counts versions, not windows: a version with several selected windows counts once, and fewer versions can come back when Jev's selected windows cover fewer distinct versions.`;
 var searchClaudeCodeChangelogSchema = external_exports.object({
   query: external_exports.string().min(1).describe(CC_DOCS_CHANGELOG_SEARCH_QUERY_TEXT),
@@ -36362,6 +36369,8 @@ var searchClaudeCodeChangelogSchema = external_exports.object({
   version: external_exports.string().optional().describe(CC_DOCS_CHANGELOG_SEARCH_VERSION_TEXT),
   fromVersion: external_exports.string().optional().describe(CC_DOCS_CHANGELOG_SEARCH_FROM_TEXT),
   toVersion: external_exports.string().optional().describe(CC_DOCS_CHANGELOG_SEARCH_TO_TEXT),
+  fromDate: external_exports.string().optional().describe(CC_DOCS_CHANGELOG_SEARCH_FROM_DATE_TEXT),
+  toDate: external_exports.string().optional().describe(CC_DOCS_CHANGELOG_SEARCH_TO_DATE_TEXT),
   allVersions: external_exports.boolean().optional().describe(CC_DOCS_CHANGELOG_SEARCH_ALL_TEXT),
   maxResults: external_exports.number().int().min(1).max(JEV_CONFIG.MAX_RESULTS).default(JEV_CONFIG.DEFAULT_MAX_RESULTS).describe(CC_DOCS_CHANGELOG_SEARCH_MAX_RESULTS_TEXT)
 });
@@ -37117,7 +37126,7 @@ var toolDefinitions = [
   },
   {
     name: "get_claude_code_changelog",
-    description: `Read the live Claude Code changelog (https://code.claude.com/docs/en/changelog.md) and return ONLY the version blocks you choose, verbatim, newest first. No Jev and no cost: a deterministic read. Use exactly one mode: latest N (the newest N versions, 1 to ${JEV_CONFIG.MAX_RESULTS}), version (one exact X.Y.Z), or fromVersion/toVersion (an inclusive range of X.Y.Z or X.Y bounds; a partial X.Y covers every X.Y.z; either bound may be omitted). The response is limited to ${CC_DOCS_RESPONSE_CHAR_LIMIT.toLocaleString("en-US")} characters and a version block is never truncated: versions that do not fit are named in a closing line with a ready get_claude_code_changelog {"fromVersion", "toVersion"} call, so a large latest value is paged through that call. The page is fetched in full on every call (about 1.1 MB; the server does the split). Any read of the changelog page with get_claude_code_doc_content is refused; use this tool.`,
+    description: `Read the live Claude Code changelog (https://code.claude.com/docs/en/changelog.md) and return ONLY the version blocks you choose, verbatim, newest first. No Jev and no cost: a deterministic read. Use exactly one mode (or a date bound): latest N (the newest N versions, 1 to ${JEV_CONFIG.MAX_RESULTS}), version (one exact X.Y.Z), or fromVersion/toVersion (an inclusive range of X.Y.Z or X.Y bounds; a partial X.Y covers every X.Y.z; either bound may be omitted). fromDate/toDate (YYYY-MM-DD, inclusive, release dates as printed on the changelog) are a scope on their own or narrow any one mode as an AND (latest then counts inside the dates: the newest N versions released in them); a call with only dates returns every version released in them. The response is limited to ${CC_DOCS_RESPONSE_CHAR_LIMIT.toLocaleString("en-US")} characters and a version block is never truncated: versions that do not fit are named in a closing line with a ready get_claude_code_changelog {"fromVersion", "toVersion"} call, so a large latest value is paged through that call. The page is fetched in full on every call (about 1.1 MB; the server does the split). Any read of the changelog page with get_claude_code_doc_content is refused; use this tool.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -37138,6 +37147,14 @@ var toolDefinitions = [
         toVersion: {
           type: "string",
           description: CC_DOCS_CHANGELOG_TO_TEXT
+        },
+        fromDate: {
+          type: "string",
+          description: CC_DOCS_CHANGELOG_FROM_DATE_TEXT
+        },
+        toDate: {
+          type: "string",
+          description: CC_DOCS_CHANGELOG_TO_DATE_TEXT
         }
       }
     },
@@ -37148,7 +37165,7 @@ var toolDefinitions = [
   },
   {
     name: "search_claude_code_changelog",
-    description: `Search the live Claude Code changelog (https://code.claude.com/docs/en/changelog.md) by meaning and return the best matching VERSIONS with their release notes verbatim. By default only the newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} versions are searched; the first line of the response says which versions were searched, and to search older ones pass allVersions: true or a fromVersion/toVersion range of X.Y.Z or X.Y bounds, where a partial X.Y covers every X.Y.z (use at most one of latest, version, fromVersion/toVersion, allVersions). maxResults counts VERSIONS (1 to ${JEV_CONFIG.MAX_RESULTS}, default ${JEV_CONFIG.DEFAULT_MAX_RESULTS}): Jev scores windows of each version and the best windows are grouped per version, so fewer versions can come back when Jev's selected windows cover fewer distinct versions. A version that fits the remaining response budget is shown whole; an over-budget version is shown by its selected windows, whole windows only, each labelled with its window number and score; every version not shown whole is listed with a ready get_claude_code_changelog {"version": "X.Y.Z"} call. To read specific versions without searching use get_claude_code_changelog. Latency: one live page fetch (about 1.1 MB) and one Jev pass; the whole call has a ${WIDE_RECALL_CONFIG.DEADLINE_MS / 1e3} s deadline and fails as a whole with TIMEOUT, never partially. There is no unranked fallback. Requires Jev, which is on by default when OPENROUTER_API_KEY or TYPESAFE_API_KEY (or APPLE_DOCS_MCP_JEV_PROVIDER and its key) is set; APPLE_DOCS_MCP_JEV_RERANK=0 turns it off, and then this search fails before any request. Cost, measured 2026-10-27: about 0.6 cents per search with the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} versions, about 1.3 to 1.5 cents with allVersions: true.`,
+    description: `Search the live Claude Code changelog (https://code.claude.com/docs/en/changelog.md) by meaning and return the best matching VERSIONS with their release notes verbatim. By default only the newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} versions are searched; the first line of the response says which versions were searched, and to search older ones pass allVersions: true or a fromVersion/toVersion range of X.Y.Z or X.Y bounds, where a partial X.Y covers every X.Y.z (use at most one of latest, version, fromVersion/toVersion, allVersions). fromDate/toDate (YYYY-MM-DD, inclusive) restrict the search to versions released in those dates: a date bound is a scope on its own, so it replaces the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} cut, and it narrows any one version mode as an AND. maxResults counts VERSIONS (1 to ${JEV_CONFIG.MAX_RESULTS}, default ${JEV_CONFIG.DEFAULT_MAX_RESULTS}): Jev scores windows of each version and the best windows are grouped per version, so fewer versions can come back when Jev's selected windows cover fewer distinct versions. A version that fits the remaining response budget is shown whole; an over-budget version is shown by its selected windows, whole windows only, each labelled with its window number and score; every version not shown whole is listed with a ready get_claude_code_changelog {"version": "X.Y.Z"} call. To read specific versions without searching use get_claude_code_changelog. Latency: one live page fetch (about 1.1 MB) and one Jev pass; the whole call has a ${WIDE_RECALL_CONFIG.DEADLINE_MS / 1e3} s deadline and fails as a whole with TIMEOUT, never partially. There is no unranked fallback. Requires Jev, which is on by default when OPENROUTER_API_KEY or TYPESAFE_API_KEY (or APPLE_DOCS_MCP_JEV_PROVIDER and its key) is set; APPLE_DOCS_MCP_JEV_RERANK=0 turns it off, and then this search fails before any request. Cost, measured 2026-10-27: about 0.6 cents per search with the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} versions, about 1.3 to 1.5 cents with allVersions: true.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -37172,6 +37189,14 @@ var toolDefinitions = [
         toVersion: {
           type: "string",
           description: CC_DOCS_CHANGELOG_SEARCH_TO_TEXT
+        },
+        fromDate: {
+          type: "string",
+          description: CC_DOCS_CHANGELOG_SEARCH_FROM_DATE_TEXT
+        },
+        toDate: {
+          type: "string",
+          description: CC_DOCS_CHANGELOG_SEARCH_TO_DATE_TEXT
         },
         allVersions: {
           type: "boolean",
@@ -40075,6 +40100,55 @@ function isAboveTo(version2, to) {
   }
   return compareBlocks(version2, { major: to.major, minor: to.minor, patch: to.patch }) > 0;
 }
+var DATE_ARG = /^(\d{4})-(\d{2})-(\d{2})$/;
+var PAGE_DATE_LINE = /^([A-Za-z]+) (\d{1,2}), (\d{4})$/;
+var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+function toYmd(year, month, day) {
+  if (month < 1 || month > 12 || day < 1) {
+    return null;
+  }
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const daysInMonth = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+  return day > daysInMonth ? null : year * 1e4 + month * 100 + day;
+}
+function parseDateArg(name, value) {
+  const m = DATE_ARG.exec(value);
+  const parsed = m === null ? null : toYmd(Number(m[1]), Number(m[2]), Number(m[3]));
+  if (parsed === null) {
+    throw invalidInput(`${name} "${value}" is not a date: use YYYY-MM-DD with a real calendar date, e.g. 2026-10-27.`, ["Both date bounds are inclusive and use the YYYY-MM-DD form; 2026-02-30 and 26-10-01 are rejected."]);
+  }
+  return parsed;
+}
+function assertDateArgs(request) {
+  const from = request.fromDate === void 0 ? void 0 : parseDateArg("fromDate", request.fromDate);
+  const to = request.toDate === void 0 ? void 0 : parseDateArg("toDate", request.toDate);
+  if (from !== void 0 && to !== void 0 && from > to) {
+    throw invalidInput("fromDate must be <= toDate.", ["Swap the two bounds; both are inclusive and the earlier date goes in fromDate."]);
+  }
+}
+function hasDateBound(request) {
+  return request.fromDate !== void 0 || request.toDate !== void 0;
+}
+function datesClause(request) {
+  return `dates ${request.fromDate ?? "earliest"} to ${request.toDate ?? "latest"}`;
+}
+function blockDate(block) {
+  const m = PAGE_DATE_LINE.exec(block.dateLine.trim());
+  const month = m === null ? -1 : MONTHS.indexOf(m[1]);
+  const parsed = m === null || month < 0 ? null : toYmd(Number(m[3]), month + 1, Number(m[2]));
+  if (parsed === null) {
+    throw new AppError({
+      type: "PARSE_ERROR" /* PARSE_ERROR */,
+      message: `Version ${block.version} on the Claude Code changelog page has a date line that is not "Month D, YYYY": ${JSON.stringify(block.dateLine)}; the date filter cannot place it.`,
+      suggestions: ["The page format may have changed; report it. Without fromDate and toDate the page still reads. The full page is at https://code.claude.com/docs/en/changelog."]
+    });
+  }
+  return parsed;
+}
+function inDates(block, request) {
+  const date5 = blockDate(block);
+  return (request.fromDate === void 0 || date5 >= parseDateArg("fromDate", request.fromDate)) && (request.toDate === void 0 || date5 <= parseDateArg("toDate", request.toDate));
+}
 function splitChangelog(text3) {
   const starts = [...text3.matchAll(VERSION_LINE)].map((m) => ({
     index: m.index,
@@ -40123,7 +40197,7 @@ function splitChangelog(text3) {
   }
   return { intro: text3.slice(0, starts[0].index), blocks };
 }
-var MODE_SUGGESTION = 'Use exactly one mode: {"latest": N}, {"version": "X.Y.Z"}, or {"fromVersion": "X.Y.Z", "toVersion": "X.Y.Z"} (either bound may be omitted).';
+var MODE_SUGGESTION = 'Use exactly one mode: {"latest": N}, {"version": "X.Y.Z"}, or {"fromVersion": "X.Y.Z", "toVersion": "X.Y.Z"} (either bound may be omitted); {"fromDate": "YYYY-MM-DD", "toDate": "YYYY-MM-DD"} stands alone or narrows any one mode.';
 function invalidInput(message, suggestions) {
   return new AppError({ type: "INVALID_INPUT" /* INVALID_INPUT */, message, suggestions });
 }
@@ -40162,8 +40236,8 @@ function validateRequest(request) {
   const { latest, version: version2, fromVersion, toVersion } = request;
   const range = fromVersion !== void 0 || toVersion !== void 0;
   const modes = [latest !== void 0, version2 !== void 0, range].filter(Boolean).length;
-  if (modes === 0) {
-    throw invalidInput("No mode given: pass latest, version, or fromVersion/toVersion.", [MODE_SUGGESTION]);
+  if (modes === 0 && !hasDateBound(request)) {
+    throw invalidInput("No mode given: pass latest, version, fromVersion/toVersion, or fromDate/toDate.", [MODE_SUGGESTION]);
   }
   if (modes > 1) {
     throw invalidInput("More than one mode given: latest, version and fromVersion/toVersion are mutually exclusive.", [MODE_SUGGESTION]);
@@ -40172,13 +40246,17 @@ function validateRequest(request) {
     throw invalidInput(`latest must be an integer from 1 to ${JEV_CONFIG.MAX_RESULTS}.`, [MODE_SUGGESTION]);
   }
   assertVersionArgs({ version: version2, fromVersion, toVersion });
+  assertDateArgs(request);
 }
 function select(blocks, request) {
   const { latest, version: version2, fromVersion, toVersion } = request;
+  const dated = hasDateBound(request);
   const pageSpan = `The page lists versions ${blocks[0].version} (newest) to ${blocks[blocks.length - 1].version} (oldest).`;
-  if (latest !== void 0) {
-    return blocks.slice(0, latest);
-  }
+  const noDates = (within) => new AppError({
+    type: "NOT_FOUND" /* NOT_FOUND */,
+    message: `No version${within} on the Claude Code changelog page was released in ${datesClause(request)}. The page's releases run from ${blocks[blocks.length - 1].dateLine} (${blocks[blocks.length - 1].version}) to ${blocks[0].dateLine} (${blocks[0].version}).`,
+    suggestions: ["Widen fromDate/toDate, or drop them; both are inclusive YYYY-MM-DD dates."]
+  });
   if (version2 !== void 0) {
     const wanted = parseVersion(version2);
     const found = blocks.find((b) => compareBlocks(b, wanted) === 0);
@@ -40189,7 +40267,28 @@ function select(blocks, request) {
         suggestions: ['Pass {"latest": N} to cover the newest versions.']
       });
     }
+    if (dated && !inDates(found, request)) {
+      throw noDates(` ${version2}`);
+    }
     return [found];
+  }
+  if (latest !== void 0) {
+    if (!dated) {
+      return blocks.slice(0, latest);
+    }
+    const hits = [];
+    for (const b of blocks) {
+      if (inDates(b, request)) {
+        hits.push(b);
+        if (hits.length === latest) {
+          break;
+        }
+      }
+    }
+    if (hits.length === 0) {
+      throw noDates("");
+    }
+    return hits;
   }
   const from = fromVersion === void 0 ? void 0 : fromEdge(parseBound(fromVersion));
   const to = toVersion === void 0 ? void 0 : parseBound(toVersion);
@@ -40202,25 +40301,34 @@ function select(blocks, request) {
       suggestions: ['Pass {"latest": N} to cover the newest versions.']
     });
   }
-  return matched;
+  if (!dated) {
+    return matched;
+  }
+  const inScope = matched.filter((b) => inDates(b, request));
+  if (inScope.length === 0) {
+    throw noDates(fromVersion !== void 0 || toVersion !== void 0 ? " in the selected version range" : "");
+  }
+  return inScope;
 }
-function renderHeader(returned, total, newestOnPage) {
-  return `Claude Code changelog: versions ${returned[0].version} to ${returned[returned.length - 1].version}, ${returned.length} of ${total} versions on the page (newest ${newestOnPage}).`;
+function renderHeader(returned, total, newestOnPage, request) {
+  const base = `Claude Code changelog: versions ${returned[0].version} to ${returned[returned.length - 1].version}, ${returned.length} of ${total} versions on the page (newest ${newestOnPage})`;
+  return hasDateBound(request) ? `${base}; ${datesClause(request)}.` : `${base}.`;
 }
-function renderNotShown(remaining) {
+function renderNotShown(remaining, request) {
   const newestRemaining = remaining[0].version;
   const oldestRemaining = remaining[remaining.length - 1].version;
-  return `Not shown (size limit): ${remaining.length} versions, ${newestRemaining} to ${oldestRemaining}. Read them with get_claude_code_changelog {"fromVersion": "${oldestRemaining}", "toVersion": "${newestRemaining}"}.`;
+  const dateArgs = [request.fromDate === void 0 ? "" : `, "fromDate": "${request.fromDate}"`, request.toDate === void 0 ? "" : `, "toDate": "${request.toDate}"`].join("");
+  return `Not shown (size limit): ${remaining.length} versions, ${newestRemaining} to ${oldestRemaining}. Read them with get_claude_code_changelog {"fromVersion": "${oldestRemaining}", "toVersion": "${newestRemaining}"${dateArgs}}.`;
 }
-function render(selected, total, newestOnPage, charLimit) {
+function render(selected, total, newestOnPage, charLimit, request) {
   const build = (k2) => {
     const returned = selected.slice(0, k2);
-    const parts = [renderHeader(returned, total, newestOnPage), ...returned.map((b) => b.text)];
+    const parts = [renderHeader(returned, total, newestOnPage, request), ...returned.map((b) => b.text)];
     let out = parts.join("\n\n");
     if (k2 < selected.length) {
       out += `
 
-${renderNotShown(selected.slice(k2))}`;
+${renderNotShown(selected.slice(k2), request)}`;
     }
     return out;
   };
@@ -40228,8 +40336,8 @@ ${renderNotShown(selected.slice(k2))}`;
   if (build(k).length <= charLimit) {
     return build(k);
   }
-  const reserve = selected.length > 1 ? renderNotShown(selected.slice(1)).length + 2 : 0;
-  let used = renderHeader(selected, total, newestOnPage).length + reserve;
+  const reserve = selected.length > 1 ? renderNotShown(selected.slice(1), request).length + 2 : 0;
+  let used = renderHeader(selected, total, newestOnPage, request).length + reserve;
   k = 0;
   while (k < selected.length && used + 2 + selected[k].text.length <= charLimit) {
     used += 2 + selected[k].text.length;
@@ -40254,7 +40362,7 @@ async function readClaudeCodeChangelog(request, options = {}) {
   const resolved = await fetchResolvedCcDocPage(canonical, readOptions);
   const { blocks } = splitChangelog(resolved.text);
   const selected = select(blocks, request);
-  return render(selected, blocks.length, blocks[0].version, charLimit);
+  return render(selected, blocks.length, blocks[0].version, charLimit, request);
 }
 
 // src/tools/cc-docs/cc-docs-changelog-search.ts
@@ -40781,7 +40889,7 @@ var CHANGELOG_POOL_MESSAGES = {
   entryNoun: "windows",
   payloadWhat: "the pool payload",
   dropSentence: "Scoring fewer than every window would silently drop versions Jev must see.",
-  suggestion: "Search fewer versions: pass latest N, a fromVersion/toVersion range or one version."
+  suggestion: "Search fewer versions: pass latest N, a fromVersion/toVersion range, fromDate/toDate or one version."
 };
 function validateSearchRequest(request) {
   const { latest, version: version2, fromVersion, toVersion, allVersions, maxResults } = request;
@@ -40796,36 +40904,47 @@ function validateSearchRequest(request) {
     throw invalidInput("latest must be an integer of at least 1.", ['Pass {"latest": N} with N >= 1, or {"allVersions": true}.']);
   }
   assertVersionArgs({ version: version2, fromVersion, toVersion });
+  assertDateArgs(request);
   if (maxResults !== void 0 && (!Number.isInteger(maxResults) || maxResults < 1 || maxResults > JEV_CONFIG.MAX_RESULTS)) {
     throw invalidInput(`maxResults must be an integer from 1 to ${JEV_CONFIG.MAX_RESULTS}.`, ["Lower maxResults."]);
   }
 }
 function selectionOf(request) {
-  const { latest, version: version2, fromVersion, toVersion, allVersions } = request;
+  const { latest, version: version2, fromVersion, toVersion, allVersions, fromDate, toDate } = request;
   if (allVersions === true) {
-    return {};
+    return { fromDate, toDate };
   }
   if (version2 !== void 0 || fromVersion !== void 0 || toVersion !== void 0) {
-    return { version: version2, fromVersion, toVersion };
+    return { version: version2, fromVersion, toVersion, fromDate, toDate };
   }
-  return { latest: latest ?? CC_CHANGELOG_SEARCH_DEFAULT_LATEST };
+  if (latest === void 0 && hasDateBound(request)) {
+    return { fromDate, toDate };
+  }
+  return { latest: latest ?? CC_CHANGELOG_SEARCH_DEFAULT_LATEST, fromDate, toDate };
 }
 function scopeSentence(request, selected, total) {
+  const withDates = (sentence) => hasDateBound(request) ? `${sentence.slice(0, -1)}; ${datesClause(request)}.` : sentence;
   const newest = selected[0].version;
   const oldest = selected[selected.length - 1].version;
   const span = `${newest} to ${oldest}`;
   if (request.version !== void 0) {
-    return `Searched version ${newest}.`;
+    return withDates(`Searched version ${newest}.`);
   }
   const isRange = request.fromVersion !== void 0 || request.toVersion !== void 0;
   if (isRange) {
-    return `Searched versions ${span} (${selected.length} of ${total}, fromVersion ${request.fromVersion ?? "oldest"} to toVersion ${request.toVersion ?? "newest"}).`;
+    return withDates(`Searched versions ${span} (${selected.length} of ${total}, fromVersion ${request.fromVersion ?? "oldest"} to toVersion ${request.toVersion ?? "newest"}).`);
   }
-  if (request.allVersions === true || selected.length === total) {
-    return `Searched all ${total} versions, ${span}.`;
+  if (request.allVersions === true && !hasDateBound(request) || selected.length === total) {
+    return withDates(`Searched all ${total} versions, ${span}.`);
   }
   if (request.latest !== void 0) {
-    return `Searched versions ${span} (latest ${request.latest} of ${total}).`;
+    if (hasDateBound(request) && selected.length < request.latest) {
+      return withDates(`Searched versions ${span} (${selected.length} in the dates, latest ${request.latest} requested, of ${total}).`);
+    }
+    return withDates(`Searched versions ${span} (latest ${request.latest} of ${total}).`);
+  }
+  if (hasDateBound(request)) {
+    return withDates(`Searched versions ${span} (${selected.length} of ${total}).`);
   }
   return `Searched versions ${span} (latest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} of ${total}); pass allVersions: true or a range to search older versions.`;
 }

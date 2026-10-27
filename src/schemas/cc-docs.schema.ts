@@ -39,10 +39,15 @@ export const getClaudeCodeDocContentSchema = z.object({
  * Shared public-contract text for get_claude_code_changelog (TRDD-WVPL9C17 increment 1); definitions.ts imports these
  * so the JSON schema and the zod .describe cannot drift.
  */
-export const CC_DOCS_CHANGELOG_LATEST_TEXT = `Mode 1: the newest N versions (1 to ${JEV_CONFIG.MAX_RESULTS}); a larger value is rejected with an error, never clamped. Use exactly one mode.`;
-export const CC_DOCS_CHANGELOG_VERSION_TEXT = 'Mode 2: one exact version in X.Y.Z form, e.g. "2.1.311". For a whole minor series use fromVersion and toVersion with X.Y. Use exactly one mode.';
-export const CC_DOCS_CHANGELOG_FROM_TEXT = 'Mode 3: oldest version of an inclusive range, X.Y.Z or X.Y; a partial X.Y covers every X.Y.z (from X.Y means X.Y.0). Omit it to start at the oldest version on the page. Must be <= toVersion. Use exactly one mode.';
-export const CC_DOCS_CHANGELOG_TO_TEXT = 'Mode 3: newest version of an inclusive range, X.Y.Z or X.Y; a partial X.Y covers every X.Y.z (to X.Y means the last X.Y.z). Omit it to end at the newest version on the page. Use exactly one mode.';
+export const CC_DOCS_CHANGELOG_LATEST_TEXT = `Mode 1: the newest N versions (1 to ${JEV_CONFIG.MAX_RESULTS}); a larger value is rejected with an error, never clamped. With fromDate/toDate, latest counts inside the dates (the newest N versions released in them). Use exactly one mode, or a date bound.`;
+export const CC_DOCS_CHANGELOG_VERSION_TEXT = 'Mode 2: one exact version in X.Y.Z form, e.g. "2.1.311". For a whole minor series use fromVersion and toVersion with X.Y. Use exactly one mode, or a date bound.';
+export const CC_DOCS_CHANGELOG_FROM_TEXT = 'Mode 3: oldest version of an inclusive range, X.Y.Z or X.Y; a partial X.Y covers every X.Y.z (from X.Y means X.Y.0). Omit it to start at the oldest version on the page. Must be <= toVersion. Use exactly one mode, or a date bound.';
+export const CC_DOCS_CHANGELOG_TO_TEXT = 'Mode 3: newest version of an inclusive range, X.Y.Z or X.Y; a partial X.Y covers every X.Y.z (to X.Y means the last X.Y.z). Omit it to end at the newest version on the page. Use exactly one mode, or a date bound.';
+
+// Not a mode: a date bound is a scope on its own and narrows any one mode (an AND). Shared by get_claude_code_changelog and search_claude_code_changelog.
+const CC_DOCS_CHANGELOG_DATE_TEXT = 'YYYY-MM-DD, inclusive; release dates as printed on the changelog, compared as calendar dates.';
+export const CC_DOCS_CHANGELOG_FROM_DATE_TEXT = `Earliest release date to include. ${CC_DOCS_CHANGELOG_DATE_TEXT} Must be <= toDate. Alone it is enough (every version released from that date on); with latest, version or fromVersion/toVersion it narrows them as an AND (latest then means the newest N versions inside the dates).`;
+export const CC_DOCS_CHANGELOG_TO_DATE_TEXT = `Latest release date to include. ${CC_DOCS_CHANGELOG_DATE_TEXT} Alone it is enough (every version released up to that date); with latest, version or fromVersion/toVersion it narrows them as an AND.`;
 
 /**
  * Schema for get_claude_code_changelog. Only types are checked here; the mode rules (exactly one of latest, version,
@@ -53,6 +58,8 @@ export const getClaudeCodeChangelogSchema = z.object({
   version: z.string().optional().describe(CC_DOCS_CHANGELOG_VERSION_TEXT),
   fromVersion: z.string().optional().describe(CC_DOCS_CHANGELOG_FROM_TEXT),
   toVersion: z.string().optional().describe(CC_DOCS_CHANGELOG_TO_TEXT),
+  fromDate: z.string().optional().describe(CC_DOCS_CHANGELOG_FROM_DATE_TEXT),
+  toDate: z.string().optional().describe(CC_DOCS_CHANGELOG_TO_DATE_TEXT),
 });
 
 
@@ -62,12 +69,14 @@ export const getClaudeCodeChangelogSchema = z.object({
  * (zero modes is valid here, unlike get_claude_code_changelog); the mode numbers and X.Y.Z rules match the get_claude_code_changelog texts above.
  */
 export const CC_DOCS_CHANGELOG_SEARCH_QUERY_TEXT = `Search query for the Claude Code changelog (release notes). Examples: "ultrathink", "VSCode extension", "hooks". The query must contain non-whitespace text; a blank query is rejected with an error. Limit: ${CC_DOCS_MAX_ENCODED_QUERY_CHARS.toLocaleString('en-US')} characters of JSON-encoded length: escaped characters (quotes, backslashes, newlines, tabs) count twice, other control characters six times. A longer query is rejected with an error before any request is made.`;
-export const CC_DOCS_CHANGELOG_SEARCH_LATEST_TEXT = `Mode 1: search the newest N versions (an integer of at least 1; a value above the number of versions on the page means all of them). Default when no mode is given: the newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} versions. Use at most one mode.`;
-const CC_DOCS_CHANGELOG_SEARCH_MODE_TAIL = 'Use at most one mode; with none, the newest ' + CC_CHANGELOG_SEARCH_DEFAULT_LATEST + ' versions are searched.';
+export const CC_DOCS_CHANGELOG_SEARCH_LATEST_TEXT = `Mode 1: search the newest N versions (an integer of at least 1; a value above the number of versions on the page means all of them). With fromDate/toDate, latest counts inside the dates (the newest N versions released in them). Default when neither a mode nor a date bound is given: the newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} versions. Use at most one mode.`;
+const CC_DOCS_CHANGELOG_SEARCH_MODE_TAIL = 'Use at most one mode; with neither a mode nor a date bound, the newest ' + CC_CHANGELOG_SEARCH_DEFAULT_LATEST + ' versions are searched.';
 export const CC_DOCS_CHANGELOG_SEARCH_VERSION_TEXT = 'Mode 2: search one exact version in X.Y.Z form, e.g. "2.1.311". For a whole minor series use fromVersion and toVersion with X.Y. ' + CC_DOCS_CHANGELOG_SEARCH_MODE_TAIL;
 export const CC_DOCS_CHANGELOG_SEARCH_FROM_TEXT = 'Mode 3: oldest version of an inclusive range to search, X.Y.Z or X.Y; a partial X.Y covers every X.Y.z (from X.Y means X.Y.0). Omit it to start at the oldest version on the page. Must be <= toVersion. ' + CC_DOCS_CHANGELOG_SEARCH_MODE_TAIL;
 export const CC_DOCS_CHANGELOG_SEARCH_TO_TEXT = 'Mode 3: newest version of an inclusive range to search, X.Y.Z or X.Y; a partial X.Y covers every X.Y.z (to X.Y means the last X.Y.z). Omit it to end at the newest version on the page. ' + CC_DOCS_CHANGELOG_SEARCH_MODE_TAIL;
 export const CC_DOCS_CHANGELOG_SEARCH_ALL_TEXT = 'Mode 4: true searches every version on the page (about 1.3 to 1.5 cents per search against about 0.6 cents for the default, measured 2026-10-27). Use at most one mode.';
+export const CC_DOCS_CHANGELOG_SEARCH_FROM_DATE_TEXT = `Earliest release date to search. ${CC_DOCS_CHANGELOG_DATE_TEXT} Must be <= toDate. A date bound is a scope on its own: with no mode it replaces the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST}, and with any one mode it narrows that mode as an AND.`;
+export const CC_DOCS_CHANGELOG_SEARCH_TO_DATE_TEXT = `Latest release date to search. ${CC_DOCS_CHANGELOG_DATE_TEXT} A date bound is a scope on its own: with no mode it replaces the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST}, and with any one mode it narrows that mode as an AND.`;
 export const CC_DOCS_CHANGELOG_SEARCH_MAX_RESULTS_TEXT = `Maximum number of VERSIONS returned (1 to ${JEV_CONFIG.MAX_RESULTS}, default ${JEV_CONFIG.DEFAULT_MAX_RESULTS}); a larger value is rejected with an error. Counts versions, not windows: a version with several selected windows counts once, and fewer versions can come back when Jev's selected windows cover fewer distinct versions.`;
 
 /** Schema for search_claude_code_changelog. Only types are checked here; the mode rules and the X.Y.Z format raise AppError with suggestions in cc-docs-changelog-search.ts. */
@@ -77,6 +86,8 @@ export const searchClaudeCodeChangelogSchema = z.object({
   version: z.string().optional().describe(CC_DOCS_CHANGELOG_SEARCH_VERSION_TEXT),
   fromVersion: z.string().optional().describe(CC_DOCS_CHANGELOG_SEARCH_FROM_TEXT),
   toVersion: z.string().optional().describe(CC_DOCS_CHANGELOG_SEARCH_TO_TEXT),
+  fromDate: z.string().optional().describe(CC_DOCS_CHANGELOG_SEARCH_FROM_DATE_TEXT),
+  toDate: z.string().optional().describe(CC_DOCS_CHANGELOG_SEARCH_TO_DATE_TEXT),
   allVersions: z.boolean().optional().describe(CC_DOCS_CHANGELOG_SEARCH_ALL_TEXT),
   maxResults: z.number().int().min(1).max(JEV_CONFIG.MAX_RESULTS).default(JEV_CONFIG.DEFAULT_MAX_RESULTS).describe(CC_DOCS_CHANGELOG_SEARCH_MAX_RESULTS_TEXT),
 });
