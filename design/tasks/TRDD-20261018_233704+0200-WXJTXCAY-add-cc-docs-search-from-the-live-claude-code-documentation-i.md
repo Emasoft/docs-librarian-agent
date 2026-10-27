@@ -4,7 +4,7 @@ title: Add cc-docs-search from the live Claude Code documentation index
 column: dev
 status: tasked
 created: 2026-10-18T23:37:04+0200
-updated: 2026-10-27T15:31:59+0100
+updated: 2026-10-27T16:17:23+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -64,6 +64,8 @@ INC-7-DECISIONS=2026-10-23: increment 7 started; work order design/tasks/WXJTXCA
 2. “Use this file to discover all available pages before exploring further. then use jev as in the other skill to determine the chunks/chapters/headings of text more relevant to the search query.”
 3. (2026-10-21, answering the (5b) scope question) “the anthropic docs are made in markdown, so they potentially can contain html elements inline, breaks, mermaid diagrams, and even scripts. the parser must simply split the text, preserving those elements as they are avoiding to cut them in the middle but splitting at the beginning or the end of them. in general, make the splitter resilient and able to split in the right places, usually at the headings.” (the two original paragraphs are joined on one line because trddgrep append accepts one line only)
 4. (received after commit d801449, 2026-10-23 23:55, answering Q2, Q8 and Q9 of design/tasks/WXJTXCAY-inc9-work-order.md) “Go with your recommendations: Q2 max 20 for both maxPages and maxResults, Q8 option 2 (report the moved page and continue), Q9 cap the query at about 2,000 characters.” This is the owner approval the increment 9 work order section 5 requires to amend the Requirement that any selected-page failure fails the search: a selected page that redirects off code.claude.com will be reported as moved and the search continues (slice 9c).
+2026-10-27, Jev opt-in for the cc-docs search. Question: Should the Claude Code docs search require APPLE_DOCS_MCP_JEV_RERANK=1, like the Apple tools, before it spends anything on Jev? Answer, verbatim: Require it (Recommended). Effect: search_claude_code_docs fails before any request unless APPLE_DOCS_MCP_JEV_RERANK=1 is set; until 2026-10-27 the cc-docs path never read the switch, found by the slice 10c review.
+2026-10-27: the line above (Jev opt-in, Require it) is SUPERSEDED the same day by TRDD-SJW3ALXF (Jev on by default with provider auto-detection, commit 7f12c1f); search_claude_code_docs fails before any request only when Jev is off.
 
 ## Parent and child semantics
 

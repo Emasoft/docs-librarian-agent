@@ -4,7 +4,7 @@ title: Turn Jev selection on by default with provider auto-detection
 column: dev
 status: tasked
 created: 2026-10-27T15:51:21+0100
-updated: 2026-10-27T15:51:21+0100
+updated: 2026-10-27T16:21:35+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -15,6 +15,7 @@ mandated-by: none
 approved: true
 approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-10-27T15:51:21+0100
+implementation-commits: [7f12c1f]
 ---
 
 # Turn Jev selection on by default with provider auto-detection
@@ -40,7 +41,12 @@ One resolver decides Jev for every tool (Apple search, WWDC search, Claude Code 
 
 ## Relations
 Blocks TRDD-WXJTXCAY increment 10 (its docs must describe this behaviour). TRDD-8LL4DKX5 (no-go card owning the Jev route) was checked: its file contains no opt-in or RERANK statement.
+The Jev rule is described in: src/utils/jev-select.ts (code), src/tools/definitions.ts and the two select schema texts, README.md and its ja/ko/zh-CN translations (env table, Jev section, Parameters bullet, Claude Code docs subsection), skills/apple-docs-search/SKILL.md, skills/cc-docs-search/SKILL.md. Change them together.
 
 ## Approval log
 
 - 2026-10-27T15:51:21+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+
+## Release notes
+
+The next publish must carry the behaviour-change list of commit 7f12c1f in its release notes by hand (no BREAKING CHANGE footer reached git-cliff): any OPENROUTER_API_KEY or TYPESAFE_API_KEY in the environment now makes searches spend Jev credit; an explicit APPLE_DOCS_MCP_JEV_PROVIDER turns Jev on without RERANK; RERANK values other than 0 or 1 are errors; a PROVIDER without its key fails every search that would use Jev. Set APPLE_DOCS_MCP_JEV_RERANK=0 to keep Jev off.
