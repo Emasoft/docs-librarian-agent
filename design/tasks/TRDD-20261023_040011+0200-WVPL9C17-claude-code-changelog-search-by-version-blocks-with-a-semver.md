@@ -1,10 +1,10 @@
 ---
 trdd-id: WVPL9C17
 title: Claude Code changelog search by version blocks with a semver range and a per-version cache
-column: backburner
+column: dev
 status: tasked
 created: 2026-10-23T04:00:11+0200
-updated: 2026-10-23T14:54:19+0200
+updated: 2026-10-27T19:42:17+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -21,7 +21,7 @@ approval-datetime: 2026-10-23T04:00:11+0200
 
 ## ⏵ STATE — READ THIS FIRST ON RESUME (authoritative; supersedes the body) — 2026-10-23
 
-NEXT ACTION: decisions D1-D4 are REPLACED by E1-E7 as amended by R1-R7 (below). Next: measure the items under 'Still to measure', then write a work order; E7 (GitHub source) awaits the user. Design after TRDD-WXJTXCAY increment 8, whose Jev pass 2 and scoring windows this card reuses.
+NEXT ACTION: increment 1 (get_claude_code_changelog, the deterministic reader) landed, pending commit (see 'Increment 1 (2026-10-27)'). Next: the Jev search over version blocks (E2-E6). E7 (GitHub source) awaits the user. Decisions D1-D4 are REPLACED by E1-E7 as amended by R1-R7 (below).
 
 ## User directives (verbatim, 2026-10-23)
 
@@ -88,3 +88,14 @@ Largest single block and the block size distribution; whether versions are in st
 ## Obligations from other cards
 
 When search_claude_code_changelog is built, switch the search_claude_code_docs changelog pointer line (today it names get_claude_code_doc_content with the changelog URL, assembled in src/tools/cc-docs/cc-docs-assemble.ts) to the new tool. Source: TRDD-WXJTXCAY increment 8 work order D4, landed at a415721.
+
+## User directive 5 (verbatim, 2026-10-27)
+
+"make it to return only the requested versions changelog."
+
+## Increment 1 (2026-10-27)
+
+Increment 1 ships get_claude_code_changelog, a deterministic reader (latest N, one version, or a fromVersion/toVersion range): no Jev, no cost, no cache. Pending commit.
+Any direct read of the changelog (get_claude_code_doc_content on the changelog URL, with or without sectionId) is refused with a pointer to it, because the page has no headings so its only section is the whole page; the search pointer line names it.
+Tool name chosen as a get_ sibling of a future search_claude_code_changelog (same get_/search_ pairing as the docs tools).
+DEFERRED, not met: per-version files and the newest-4 cache rule (directives 2 and 3); no cache exists, so directive 3 holds only vacuously. E7 (GitHub source) stays open. Partial versions like "2.1" are deferred.
