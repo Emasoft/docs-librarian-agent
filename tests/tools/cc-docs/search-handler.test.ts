@@ -434,6 +434,27 @@ describe('handler failures', () => {
     }
   });
 
+  it('handler-blank-query-jev-on: a blank query is INVALID_INPUT naming a blank query and the fetch stub is never called', async () => {
+    const world = makeWorld({ slugs: ['alpha'], pages: { alpha: HIT_PAGE('Alpha') }, pass1: { alpha: 0.9 } });
+    const err = await failure(run(world, 3, 5, { query: '   ' }));
+    expect(err).toBeInstanceOf(AppError);
+    expect((err as AppError).type).toBe(ErrorType.INVALID_INPUT);
+    expect((err as AppError).message).toContain('the query is blank');
+    expect(world.calls).toHaveLength(0);
+  });
+
+  it('handler-blank-query-jev-off: with Jev off a blank query gets the blank-query error, not the Jev-off error', async () => {
+    const world = makeWorld({ slugs: ['alpha'], pages: { alpha: HIT_PAGE('Alpha') }, pass1: { alpha: 0.9 } });
+    const err = await failure(
+      handleSearchClaudeCodeDocs('\n\t', 3, 5, { env: {}, fetchImpl: world.fetchImpl, sleep: noSleep }),
+    );
+    expect(err).toBeInstanceOf(AppError);
+    expect((err as AppError).type).toBe(ErrorType.INVALID_INPUT);
+    expect((err as AppError).message).toContain('the query is blank');
+    expect((err as AppError).message).not.toContain('requires Jev');
+    expect(world.calls).toHaveLength(0);
+  });
+
   it('handler-explicit-provider-without-key: PROVIDER=openrouter with no key rejects with the resolver error and makes zero fetches', async () => {
     const world = makeWorld({ slugs: ['alpha'], pages: { alpha: HIT_PAGE('Alpha') }, pass1: { alpha: 0.9 } });
     const err = await failure(

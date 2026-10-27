@@ -22,7 +22,7 @@ const HOOKS_PAGE = readFileSync(path.join(__dirname, '../../fixtures/cc-docs-pag
 const BASE = 'https://code.claude.com/docs/en/';
 const INDEX_URL = 'https://code.claude.com/docs/llms.txt';
 
-const MEMBER_PAGES = ['hooks', 'unicode', 'anchor', 'other', 'empty', 'moved'];
+const MEMBER_PAGES = ['hooks', 'unicode', 'anchor', 'other', 'empty', 'moved', 'blankintro', 'agent-sdk/typescript'];
 const INDEX_TEXT =
   INDEX_FIXTURE +
   '\n## Direct read test pages\n\n' +
@@ -41,6 +41,10 @@ const PAGE_BODIES: Record<string, string> = {
   anchor: '# A\n\n<a id="foo"></a>\n\n## Foo\n\nFoo body.\n',
   other: '# Other\n\n## Alpha\n\nAlpha body.\n',
   empty: BLOCKQUOTE,
+  // Whitespace-only text before the first section: no intro unit, so the bare page slug names no section.
+  blankintro: '\n  \n\n## First\n\nFirst body.\n',
+  // makeFetch keys a nested page by its last path segment.
+  typescript: '\n\n## Setup\n\nSetup body.\n',
   // Not in the index, but its fetch WOULD succeed.
   notmember: '# Not member\n\n## Secret\n\nShould never be fetched.\n',
 };
@@ -250,6 +254,18 @@ describe('TRDD-WXJTXCAY increment 6 — direct read', () => {
     expect(text.startsWith('# Hooks sample')).toBe(true);
     expect(text).toContain('Intro paragraph before the first H2.');
     expect(text).not.toContain('## Overview');
+  });
+
+  it.each([
+    ['a top-level page', 'blankintro', 'blankintro'],
+    ['a nested page', 'agent-sdk/typescript', 'agent-sdk/typescript'],
+  ])('bare-slug-blank-intro: %s with a whitespace-only intro answers NOT_FOUND for its bare slug, with the explaining suggestion', async (_label, page, slug) => {
+    const { fetchImpl } = makeFetch();
+    const error = await failure(readClaudeCodeDoc(`${BASE}${page}.md`, slug, { fetchImpl }));
+    expect(error.type).toBe(ErrorType.NOT_FOUND);
+    expect(error.suggestions).toContain(
+      'This page has no text before its first section, so its bare page slug names no section; read a section by its sectionId, or omit sectionId to read the whole page.',
+    );
   });
 
   it('direct-read-offhost-redirect-still-fails: a member page that redirects off the docs host fails the read (only the search tolerates it)', async () => {

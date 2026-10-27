@@ -14,7 +14,9 @@ import { CC_DOCS_MAX_ENCODED_QUERY_CHARS, JEV_CONFIG } from '../utils/constants.
  * Shared public-contract text for the search parameters. definitions.ts imports
  * these so the JSON schema and the zod .describe cannot drift.
  */
-export const CC_DOCS_QUERY_TEXT = `Search query for the Claude Code documentation. Examples: "hooks", "subagents", "settings", "MCP configuration". Limit: ${CC_DOCS_MAX_ENCODED_QUERY_CHARS.toLocaleString('en-US')} characters of JSON-encoded length: escaped characters (quotes, backslashes, newlines, tabs) count twice, other control characters six times. A longer query is rejected with an error before any request is made.`;
+export const CC_DOCS_QUERY_TEXT = `Search query for the Claude Code documentation. Examples: "hooks", "subagents", "settings", "MCP configuration". The query must contain non-whitespace text; a blank query is rejected with an error. Limit: ${CC_DOCS_MAX_ENCODED_QUERY_CHARS.toLocaleString('en-US')} characters of JSON-encoded length: escaped characters (quotes, backslashes, newlines, tabs) count twice, other control characters six times. A longer query is rejected with an error before any request is made.`;
+// WHY the lead-only sentence: a level-2 heading with level-3 subsections is split into its lead plus one unit per subsection, so its sectionId alone never returns the subsections.
+export const CC_DOCS_SECTION_ID_TEXT = 'Exact sectionId returned by search_claude_code_docs (format <page-slug>--<heading-slug>[--...][~N]); omit it to read the whole page. The sectionId of a level-2 heading that has level-3 subsections returns only its lead (the text before the first subsection); each subsection has its own sectionId.';
 export const CC_DOCS_MAX_PAGES_TEXT = `Maximum number of documentation PAGES fetched and searched by section (1 to ${JEV_CONFIG.MAX_RESULTS}, default 5); a larger value is rejected with an error. Counts pages, not sections; the changelog is never searched by section and does not use one of these slots except when maxPages is ${JEV_CONFIG.MAX_RESULTS}.`;
 export const CC_DOCS_MAX_RESULTS_TEXT = `Maximum number of SECTIONS (units) returned (1 to ${JEV_CONFIG.MAX_RESULTS}, default 5); a larger value is rejected with an error. Counts sections, not pages; a context lead shown with a section does not count.`;
 
@@ -30,7 +32,7 @@ export const searchClaudeCodeDocsSchema = z.object({
 /** Schema for get_claude_code_doc_content */
 export const getClaudeCodeDocContentSchema = z.object({
   url: z.string().min(1).describe('Claude Code docs page URL (https://code.claude.com/docs/en/... .md) returned by search_claude_code_docs'),
-  sectionId: z.string().optional().describe('Exact sectionId returned by search_claude_code_docs (format <page-slug>--<heading-slug>[--...][~N]); omit it to read the whole page.'),
+  sectionId: z.string().optional().describe(CC_DOCS_SECTION_ID_TEXT),
 });
 
 /**

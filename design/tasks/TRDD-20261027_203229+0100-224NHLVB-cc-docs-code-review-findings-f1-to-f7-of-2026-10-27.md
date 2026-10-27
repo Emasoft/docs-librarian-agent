@@ -28,8 +28,8 @@ approval-datetime: 2026-10-27T20:32:29+0100
 - F1: pass-2 window cap 1,024 fails maxPages >= 6 (6 largest pages = 1,070 windows). Awaiting user decision (options: cut lowest-ranked pages with a report line / raise cap to 2,048 / keep failing and fix skill guidance).
 - F2: large context lead hides a child that fits. WON'T FIX: deliberate tested rule (tests cc-docs-assemble.test.ts :309 :322) because a level-3 section shown without its level-2 intro can mislead; the child stays listed with a ready read call.
 - F3: redirect loop returned an empty page. FIXED (this change): fetchClaudeCodeDocPage now throws NETWORK_ERROR after 5 same-host redirects.
-- F4: widget stripper fence tracking differs from markdown-blocks (no live effect). Open.
+- F4: widget stripper fence tracking differs from markdown-blocks (no live effect). Open. Queued as increment 5: the stripper reuses opensFence/closesFence.
 - F5: one unsplittable element over the row cap fails the whole search (0 live today). Open, user decision.
-- F6: SKILL/description gaps (sectionId of a level-2 with children returns only the lead; bare-slug intro NOT_FOUND when intro is whitespace). Open.
-- F7: minor (response.text before the 4 MiB check without Content-Length; whitespace-only query passes; setext/tab headings). Open.
+- F6: FIXED (increment 4): lead-only and bare-slug wording in the get tool description, sectionId text (one shared constant CC_DOCS_SECTION_ID_TEXT) and SKILL.md; NOT_FOUND on a bare slug now explains a blank intro.
+- F7: F7a open (increment 6: stream page reads with a byte count). F7b FIXED (increment 4): blank query rejected with INVALID_INPUT before any request, and input errors now precede the Jev-off error. F7c WON'T FIX: recognising setext or tab-separated headings would change public sectionIds; 0 occurrences on the 5 largest live pages (hooks, settings, env-vars, errors, commands), rest of corpus inferred.
 - Source: reports/cc-docs-review/20261027_193153+0100-cc-docs-code-review.md (gitignored; facts copied here).

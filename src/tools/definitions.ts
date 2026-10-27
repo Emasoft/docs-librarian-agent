@@ -12,6 +12,7 @@ import {
   CC_DOCS_MAX_PAGES_TEXT,
   CC_DOCS_MAX_RESULTS_TEXT,
   CC_DOCS_QUERY_TEXT,
+  CC_DOCS_SECTION_ID_TEXT,
 } from '../schemas/cc-docs.schema.js';
 import {
   CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES,
@@ -750,7 +751,7 @@ export const toolDefinitions: Tool[] = [
   },
   {
     name: 'get_claude_code_doc_content',
-    description: 'Read a Claude Code documentation page from https://code.claude.com/docs/en/. Use after search_claude_code_docs with one of the returned page URLs. The page is checked against the live docs index, fetched live with no cached fallback, and its text is returned with the injected index blockquote and widget source removed. The bare page slug as sectionId (the page path without .md, e.g. hooks or agent-sdk/typescript) reads the page intro, the text before the first section, except on the changelog page. The changelog page (https://code.claude.com/docs/en/changelog.md) is refused for any read, with or without sectionId; use get_claude_code_changelog.',
+    description: 'Read a Claude Code documentation page from https://code.claude.com/docs/en/. Use after search_claude_code_docs with one of the returned page URLs. The page is checked against the live docs index, fetched live with no cached fallback, and its text is returned with the injected index blockquote and widget source removed. The bare page slug as sectionId (the page path without .md, e.g. hooks or agent-sdk/typescript) reads the page intro, the text before the first section, when the page has text before its first section; otherwise the read is NOT_FOUND. The sectionId of a level-2 heading that has level-3 subsections returns only its lead (the text before the first subsection); each subsection has its own sectionId. The changelog page (https://code.claude.com/docs/en/changelog.md) is refused for any read, with or without sectionId; use get_claude_code_changelog.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -760,7 +761,7 @@ export const toolDefinitions: Tool[] = [
         },
         sectionId: {
           type: 'string',
-          description: 'Exact sectionId returned by search_claude_code_docs (format <page-slug>--<heading-slug>[--...][~N]); omit it to read the whole page.',
+          description: CC_DOCS_SECTION_ID_TEXT,
         },
       },
       required: ['url'],

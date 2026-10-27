@@ -49,6 +49,15 @@ export function ccDocsSearchHeader(query: string): string {
  * data longer than the measurement saw.
  */
 export function assertCcDocsQueryFits(query: string): void {
+  // WHY first: a blank query (empty or whitespace only) has nothing to rank, yet the zod min(1) lets "   " through and it
+  // would otherwise spend a paid Jev pass on no content.
+  if (query.trim() === '') {
+    throw new AppError({
+      type: ErrorType.INVALID_INPUT,
+      message: 'Claude Code docs search: the query is blank (empty or whitespace only).',
+      suggestions: ['Pass a query with non-whitespace text.'],
+    });
+  }
   // TRDD-WXJTXCAY Q9 (answered: cap about 2,000): CC_DOCS_MAX_ENCODED_QUERY_CHARS is min(cost cap, response ceiling), always
   // the cost cap today; it is the one number enforced here and printed by CC_DOCS_QUERY_TEXT, so the description never
   // advertises a limit that is not enforced. Only this preflight and that text use it: the assembler's late gate keeps the

@@ -457,6 +457,19 @@ describe('TRDD-WXJTXCAY increment 8b — assembleCcDocsSearch', () => {
     throw new Error('expected a throw');
   };
 
+  it.each([['   '], ['\n\t'], ['']])('blank-query: %j is rejected by the preflight as INVALID_INPUT naming a blank query', query => {
+    let caught: unknown;
+    try {
+      assertCcDocsQueryFits(query);
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(AppError);
+    expect((caught as AppError).type).toBe(ErrorType.INVALID_INPUT);
+    expect((caught as AppError).message).toContain('the query is blank');
+    expect((caught as AppError).suggestions).toEqual(['Pass a query with non-whitespace text.']);
+  });
+
   it('length-assertion (a): a query so long the fixed parts alone exceed the limit is INVALID_INPUT naming the query length', () => {
     const p = page('u', '# U\n\nintro\n\n## A\n\na-body\n');
     const error = invalid(60_000, [p], { [ID('u', 'a')]: 0.9 });

@@ -32,6 +32,7 @@ import {
   type FetchOptions,
 } from './live-index.js';
 import { resolvePageSections, type ResolvedPageSections } from './page-sections.js';
+import { deriveSectionId } from './section-id.js';
 
 export type CcDocsReadOptions = Omit<FetchOptions, 'maxBytes'> & { deadlineMs?: number };
 
@@ -108,14 +109,23 @@ export async function readClaudeCodeDoc(
   // Strict equality, no normalization: only an id returned by search is accepted.
   const i = resolved.ids.findIndex(id => id === sectionId);
   if (i === -1) {
+    // WHY: a page whose text before its first section is blank has no intro unit, so its bare page slug (the id the
+    // docs advertise for the intro) names nothing; without this hint the generic suggestions would not explain why.
+    const bareSlug = deriveSectionId(new URL(canonical).pathname, [], 1);
+    const suggestions = [
+      'Omit sectionId to read the whole page.',
+      'Re-run search_claude_code_docs to get the current sectionIds.',
+      'A level-2 heading whose children are promoted has no own section; read its children\'s ids.',
+    ];
+    if (sectionId === bareSlug) {
+      suggestions.push(
+        'This page has no text before its first section, so its bare page slug names no section; read a section by its sectionId, or omit sectionId to read the whole page.',
+      );
+    }
     throw new AppError({
       type: ErrorType.NOT_FOUND,
       message: `Claude Code docs section "${sectionId}" not found on ${canonical} (${resolved.units.length} sections on the page)`,
-      suggestions: [
-        'Omit sectionId to read the whole page.',
-        'Re-run search_claude_code_docs to get the current sectionIds.',
-        'A level-2 heading whose children are promoted has no own section; read its children\'s ids.',
-      ],
+      suggestions,
     });
   }
   const { start, end } = resolved.units[i].byteRange;

@@ -12,7 +12,7 @@ The docs are always read live: every search re-reads https://code.claude.com/doc
 ## Decision flow
 
 1. Question about a Claude Code feature, setting, hook, plugin, skill, subagent, MCP, CLI flag or environment variable: `search_claude_code_docs` with a specific term.
-2. Read the best result: call `get_claude_code_doc_content` with the page URL and, to read one section, its `sectionId`. Without `sectionId` it returns the whole page, except for the changelog, which it refuses with or without `sectionId` (see Changelog).
+2. Read the best result: call `get_claude_code_doc_content` with the page URL and, to read one section, its `sectionId`. The `sectionId` of a level-2 heading that has level-3 subsections returns only its lead (the text before the first subsection); each subsection has its own `sectionId`. Without `sectionId` it returns the whole page, except for the changelog, which it refuses with or without `sectionId` (see Changelog).
 3. Empty result: search again with a more specific identifier or the page name (see Writing queries).
 4. A page listed as moved: see Failure behaviour.
 5. A Jev error: see Error recovery.
@@ -28,7 +28,7 @@ The docs are always read live: every search re-reads https://code.claude.com/doc
 - `maxResults` counts SECTIONS (units) returned; `maxPages` counts PAGES fetched and searched. Both take whole numbers from 1 to 20. Any other value is an error, not silently cut.
 - The query is limited to 2,000 characters counted after JSON encoding (a quote, backslash, newline or tab counts twice, other control characters six times). A longer query is rejected before any request is made.
 - Results are sections with sectionIds. Copy a sectionId verbatim from a result; never construct one. A context lead (the parent section intro) may precede a subsection and does not count toward `maxResults`. Sections that do not fit the 50,000-character response limit are listed with a ready `get_claude_code_doc_content` instruction. An over-budget section whose selected windows fit is partly shown: whole windows only, each labelled with its window number and score, and the section is still listed for a full read. That partial view is a SAMPLE of Jev's picks, not the complete list; for the full list read the listed section. The counts line counts a partly shown section as both visible and omitted. A list query's response can be close to 50,000 characters, and Claude Code saves a result over 50,000 characters to a file.
-- `get_claude_code_doc_content` needs a URL that starts with `https://code.claude.com/docs/en/` and ends in `.md`, as returned by the search. The bare page slug as `sectionId` (for example `hooks` or `agent-sdk/typescript`) reads the page intro, the text before the first section, except on the changelog, which this tool refuses.
+- `get_claude_code_doc_content` needs a URL that starts with `https://code.claude.com/docs/en/` and ends in `.md`, as returned by the search. The bare page slug as `sectionId` (for example `hooks` or `agent-sdk/typescript`) reads the page intro, the text before the first section, when the page has text before its first section; otherwise the read is NOT_FOUND. The changelog is refused (see Changelog).
 - The changelog is never searched by section. When it matches, the response carries a pointer line naming `get_claude_code_changelog`.
 
 ## Requirements: Jev is mandatory

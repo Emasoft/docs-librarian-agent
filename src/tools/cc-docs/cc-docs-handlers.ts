@@ -50,6 +50,10 @@ export async function handleSearchClaudeCodeDocs(
   maxResults: number,
   opts: SearchClaudeCodeDocsOptions = {},
 ): Promise<string> {
+  // WHY first, before the Jev-off check, the deadline timer and the controller: a bad input is reported before a
+  // configuration problem, and a rejected query must arm nothing and make no request (no index fetch, no Jev call);
+  // the late gate in the assembler would only fire after paid pass-1 and pass-2 calls.
+  assertCcDocsQueryFits(query);
   // WHY: the search is useless without Jev (no unranked fallback), so a Jev-off configuration must fail before any request;
   // the same resolver as selectWithJev decides, so a misconfiguration also surfaces here instead of after the index fetch.
   if (resolveJevBackend(opts.env) === undefined) {
@@ -59,9 +63,6 @@ export async function handleSearchClaudeCodeDocs(
       suggestions: ['Set a Jev provider key and unset APPLE_DOCS_MCP_JEV_RERANK=0, then retry.'],
     });
   }
-  // WHY first, before the deadline timer and the controller: a rejected query must arm nothing and make no request
-  // (no index fetch, no Jev call); the late gate in the assembler would only fire after paid pass-1 and pass-2 calls.
-  assertCcDocsQueryFits(query);
   const deadlineMs = opts.deadlineMs ?? WIDE_RECALL_CONFIG.DEADLINE_MS;
   // Same deadline shape as cc-docs-direct-read.ts: one controller whose signal reaches every stage, plus a timer that
   // aborts it with a TIMEOUT reason and releases the caller by rejecting a race against the work.

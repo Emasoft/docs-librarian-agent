@@ -36322,7 +36322,8 @@ init_search_framework_symbols();
 
 // src/schemas/cc-docs.schema.ts
 init_constants();
-var CC_DOCS_QUERY_TEXT = `Search query for the Claude Code documentation. Examples: "hooks", "subagents", "settings", "MCP configuration". Limit: ${CC_DOCS_MAX_ENCODED_QUERY_CHARS.toLocaleString("en-US")} characters of JSON-encoded length: escaped characters (quotes, backslashes, newlines, tabs) count twice, other control characters six times. A longer query is rejected with an error before any request is made.`;
+var CC_DOCS_QUERY_TEXT = `Search query for the Claude Code documentation. Examples: "hooks", "subagents", "settings", "MCP configuration". The query must contain non-whitespace text; a blank query is rejected with an error. Limit: ${CC_DOCS_MAX_ENCODED_QUERY_CHARS.toLocaleString("en-US")} characters of JSON-encoded length: escaped characters (quotes, backslashes, newlines, tabs) count twice, other control characters six times. A longer query is rejected with an error before any request is made.`;
+var CC_DOCS_SECTION_ID_TEXT = "Exact sectionId returned by search_claude_code_docs (format <page-slug>--<heading-slug>[--...][~N]); omit it to read the whole page. The sectionId of a level-2 heading that has level-3 subsections returns only its lead (the text before the first subsection); each subsection has its own sectionId.";
 var CC_DOCS_MAX_PAGES_TEXT = `Maximum number of documentation PAGES fetched and searched by section (1 to ${JEV_CONFIG.MAX_RESULTS}, default 5); a larger value is rejected with an error. Counts pages, not sections; the changelog is never searched by section and does not use one of these slots except when maxPages is ${JEV_CONFIG.MAX_RESULTS}.`;
 var CC_DOCS_MAX_RESULTS_TEXT = `Maximum number of SECTIONS (units) returned (1 to ${JEV_CONFIG.MAX_RESULTS}, default 5); a larger value is rejected with an error. Counts sections, not pages; a context lead shown with a section does not count.`;
 var searchClaudeCodeDocsSchema = external_exports.object({
@@ -36334,7 +36335,7 @@ var searchClaudeCodeDocsSchema = external_exports.object({
 });
 var getClaudeCodeDocContentSchema = external_exports.object({
   url: external_exports.string().min(1).describe("Claude Code docs page URL (https://code.claude.com/docs/en/... .md) returned by search_claude_code_docs"),
-  sectionId: external_exports.string().optional().describe("Exact sectionId returned by search_claude_code_docs (format <page-slug>--<heading-slug>[--...][~N]); omit it to read the whole page.")
+  sectionId: external_exports.string().optional().describe(CC_DOCS_SECTION_ID_TEXT)
 });
 var CC_DOCS_CHANGELOG_LATEST_TEXT = `Mode 1: the newest N versions (1 to ${JEV_CONFIG.MAX_RESULTS}); a larger value is rejected with an error, never clamped. Use exactly one mode.`;
 var CC_DOCS_CHANGELOG_VERSION_TEXT = 'Mode 2: one exact version in X.Y.Z form, e.g. "2.1.311". Partial versions such as "2.1" are not supported. Use exactly one mode.';
@@ -37076,7 +37077,7 @@ var toolDefinitions = [
   },
   {
     name: "get_claude_code_doc_content",
-    description: "Read a Claude Code documentation page from https://code.claude.com/docs/en/. Use after search_claude_code_docs with one of the returned page URLs. The page is checked against the live docs index, fetched live with no cached fallback, and its text is returned with the injected index blockquote and widget source removed. The bare page slug as sectionId (the page path without .md, e.g. hooks or agent-sdk/typescript) reads the page intro, the text before the first section, except on the changelog page. The changelog page (https://code.claude.com/docs/en/changelog.md) is refused for any read, with or without sectionId; use get_claude_code_changelog.",
+    description: "Read a Claude Code documentation page from https://code.claude.com/docs/en/. Use after search_claude_code_docs with one of the returned page URLs. The page is checked against the live docs index, fetched live with no cached fallback, and its text is returned with the injected index blockquote and widget source removed. The bare page slug as sectionId (the page path without .md, e.g. hooks or agent-sdk/typescript) reads the page intro, the text before the first section, when the page has text before its first section; otherwise the read is NOT_FOUND. The sectionId of a level-2 heading that has level-3 subsections returns only its lead (the text before the first subsection); each subsection has its own sectionId. The changelog page (https://code.claude.com/docs/en/changelog.md) is refused for any read, with or without sectionId; use get_claude_code_changelog.",
     inputSchema: {
       type: "object",
       properties: {
@@ -37086,7 +37087,7 @@ var toolDefinitions = [
         },
         sectionId: {
           type: "string",
-          description: "Exact sectionId returned by search_claude_code_docs (format <page-slug>--<heading-slug>[--...][~N]); omit it to read the whole page."
+          description: CC_DOCS_SECTION_ID_TEXT
         }
       },
       required: ["url"]
@@ -39922,14 +39923,21 @@ async function readClaudeCodeDoc(url2, sectionId, options = {}) {
   }
   const i = resolved.ids.findIndex((id) => id === sectionId);
   if (i === -1) {
+    const bareSlug = deriveSectionId(new URL(canonical).pathname, [], 1);
+    const suggestions = [
+      "Omit sectionId to read the whole page.",
+      "Re-run search_claude_code_docs to get the current sectionIds.",
+      "A level-2 heading whose children are promoted has no own section; read its children's ids."
+    ];
+    if (sectionId === bareSlug) {
+      suggestions.push(
+        "This page has no text before its first section, so its bare page slug names no section; read a section by its sectionId, or omit sectionId to read the whole page."
+      );
+    }
     throw new AppError({
       type: "NOT_FOUND" /* NOT_FOUND */,
       message: `Claude Code docs section "${sectionId}" not found on ${canonical} (${resolved.units.length} sections on the page)`,
-      suggestions: [
-        "Omit sectionId to read the whole page.",
-        "Re-run search_claude_code_docs to get the current sectionIds.",
-        "A level-2 heading whose children are promoted has no own section; read its children's ids."
-      ]
+      suggestions
     });
   }
   const { start, end: end2 } = resolved.units[i].byteRange;
@@ -40730,6 +40738,13 @@ function ccDocsSearchHeader(query) {
   return `${CC_DOCS_SEARCH_HEADER_PREFIX}${JSON.stringify(query)}`;
 }
 function assertCcDocsQueryFits(query) {
+  if (query.trim() === "") {
+    throw new AppError({
+      type: "INVALID_INPUT" /* INVALID_INPUT */,
+      message: "Claude Code docs search: the query is blank (empty or whitespace only).",
+      suggestions: ["Pass a query with non-whitespace text."]
+    });
+  }
   const encoded = JSON.stringify(query).length;
   if (encoded > CC_DOCS_MAX_ENCODED_QUERY_CHARS) {
     throw new AppError({
@@ -40961,6 +40976,7 @@ function assembleCcDocsSearch(input2, opts = {}) {
 
 // src/tools/cc-docs/cc-docs-handlers.ts
 async function handleSearchClaudeCodeDocs(query, maxPages, maxResults, opts = {}) {
+  assertCcDocsQueryFits(query);
   if (resolveJevBackend(opts.env) === void 0) {
     throw new AppError({
       type: "INVALID_INPUT" /* INVALID_INPUT */,
@@ -40968,7 +40984,6 @@ async function handleSearchClaudeCodeDocs(query, maxPages, maxResults, opts = {}
       suggestions: ["Set a Jev provider key and unset APPLE_DOCS_MCP_JEV_RERANK=0, then retry."]
     });
   }
-  assertCcDocsQueryFits(query);
   const deadlineMs = opts.deadlineMs ?? WIDE_RECALL_CONFIG.DEADLINE_MS;
   const controller = new AbortController();
   const signal = opts.signal ? AbortSignal.any([opts.signal, controller.signal]) : controller.signal;
