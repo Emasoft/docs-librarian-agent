@@ -183,6 +183,16 @@ export function ccDocsMovedLine(m: { title: string; url: string; target: string 
   return `Moved outside the docs host (not searched): ${m.title} ${m.url} now at ${shown}.`;
 }
 
+/**
+ * The changelog pointer line. WHY it names get_claude_code_changelog and not a whole-page read: the direct read refuses the
+ * 1.1 MB changelog without a sectionId. WHY it must stay no longer than the previous wording (217 characters at score width
+ * 5, URL 44): this line is part of the worst-case fixed cost behind CC_DOCS_QUERY_RESERVE_CHARS, which was measured with
+ * that wording and must not be re-measured by a text change.
+ */
+export function ccDocsChangelogPointer(url: string, score: number): string {
+  return `Changelog: ${url} matched in pass 1 (score ${score.toFixed(3)}). Read versions with get_claude_code_changelog {"latest": N}, {"version": "X.Y.Z"} or {"fromVersion": ..., "toVersion": ...}.`;
+}
+
 const yesNo = (flag: boolean): string => (flag ? 'yes' : 'no');
 
 function pass1Chunk(p: AssemblePass1): string {
@@ -242,7 +252,7 @@ export function assembleCcDocsSearch(input: AssembleInput, opts: AssembleOptions
     }
     if (input.changelog !== undefined) {
       chunks.push(
-        `Changelog: ${input.changelog.url} matched in pass 1 (score ${input.changelog.score.toFixed(3)}) and is not searched by section. Read it with get_claude_code_doc_content {"url": ${JSON.stringify(input.changelog.url)}}.`,
+        ccDocsChangelogPointer(input.changelog.url, input.changelog.score),
       );
     }
     if (input.diagnostics !== '') {

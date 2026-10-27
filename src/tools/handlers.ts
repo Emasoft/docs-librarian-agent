@@ -22,6 +22,7 @@ import {
   getAppleDesignExamplesSchema,
   searchClaudeCodeDocsSchema,
   getClaudeCodeDocContentSchema,
+  getClaudeCodeChangelogSchema,
 } from '../schemas/index.js';
 import {
   listWWDCVideosSchema,
@@ -43,6 +44,7 @@ import {
 import {
   handleSearchClaudeCodeDocs,
   handleGetClaudeCodeDocContent,
+  handleGetClaudeCodeChangelog,
 } from './cc-docs/cc-docs-handlers.js';
 
 /**
@@ -392,6 +394,12 @@ export const toolHandlers: Record<string, ToolHandler> = {
   get_claude_code_doc_content: async (args, _server) => {
     const validatedArgs = getClaudeCodeDocContentSchema.parse(args);
     const result = await handleGetClaudeCodeDocContent(validatedArgs.url, validatedArgs.sectionId);
+    return { content: [{ type: 'text', text: result }] };
+  },
+
+  get_claude_code_changelog: async (args, _server) => {
+    const validatedArgs = getClaudeCodeChangelogSchema.parse(args);
+    const result = await handleGetClaudeCodeChangelog(validatedArgs);
     return { content: [{ type: 'text', text: result }] };
   },
 };

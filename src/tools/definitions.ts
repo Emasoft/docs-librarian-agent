@@ -4,7 +4,15 @@
 
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { searchFrameworkSymbolsTool } from './search-framework-symbols.js';
-import { CC_DOCS_MAX_PAGES_TEXT, CC_DOCS_MAX_RESULTS_TEXT, CC_DOCS_QUERY_TEXT } from '../schemas/cc-docs.schema.js';
+import {
+  CC_DOCS_CHANGELOG_FROM_TEXT,
+  CC_DOCS_CHANGELOG_LATEST_TEXT,
+  CC_DOCS_CHANGELOG_TO_TEXT,
+  CC_DOCS_CHANGELOG_VERSION_TEXT,
+  CC_DOCS_MAX_PAGES_TEXT,
+  CC_DOCS_MAX_RESULTS_TEXT,
+  CC_DOCS_QUERY_TEXT,
+} from '../schemas/cc-docs.schema.js';
 import {
   CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES,
   CC_DOCS_RESPONSE_CHAR_LIMIT,
@@ -742,7 +750,7 @@ export const toolDefinitions: Tool[] = [
   },
   {
     name: 'get_claude_code_doc_content',
-    description: 'Read a Claude Code documentation page from https://code.claude.com/docs/en/. Use after search_claude_code_docs with one of the returned page URLs. The page is checked against the live docs index, fetched live with no cached fallback, and its text is returned with the injected index blockquote and widget source removed. The bare page slug as sectionId (the page path without .md, e.g. hooks or agent-sdk/typescript) reads the page intro, the text before the first section.',
+    description: 'Read a Claude Code documentation page from https://code.claude.com/docs/en/. Use after search_claude_code_docs with one of the returned page URLs. The page is checked against the live docs index, fetched live with no cached fallback, and its text is returned with the injected index blockquote and widget source removed. The bare page slug as sectionId (the page path without .md, e.g. hooks or agent-sdk/typescript) reads the page intro, the text before the first section, except on the changelog page. The changelog page (https://code.claude.com/docs/en/changelog.md) is refused for any read, with or without sectionId; use get_claude_code_changelog.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -759,6 +767,37 @@ export const toolDefinitions: Tool[] = [
     },
     annotations: {
       title: 'Get Claude Code Doc Content',
+      readOnlyHint: true,
+    },
+  },
+  {
+    name: 'get_claude_code_changelog',
+    description: `Read the live Claude Code changelog (https://code.claude.com/docs/en/changelog.md) and return ONLY the version blocks you choose, verbatim, newest first. No Jev and no cost: a deterministic read. Use exactly one mode: latest N (the newest N versions, 1 to ${JEV_CONFIG.MAX_RESULTS}), version (one exact X.Y.Z), or fromVersion/toVersion (an inclusive X.Y.Z range; either bound may be omitted). The response is limited to ${CC_DOCS_RESPONSE_CHAR_LIMIT.toLocaleString('en-US')} characters and a version block is never truncated: versions that do not fit are named in a closing line with a ready get_claude_code_changelog {"fromVersion", "toVersion"} call, so a large latest value is paged through that call. The page is fetched in full on every call (about 1.1 MB; the server does the split). Any read of the changelog page with get_claude_code_doc_content is refused; use this tool.`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        latest: {
+          type: 'number',
+          minimum: 1,
+          maximum: JEV_CONFIG.MAX_RESULTS,
+          description: CC_DOCS_CHANGELOG_LATEST_TEXT,
+        },
+        version: {
+          type: 'string',
+          description: CC_DOCS_CHANGELOG_VERSION_TEXT,
+        },
+        fromVersion: {
+          type: 'string',
+          description: CC_DOCS_CHANGELOG_FROM_TEXT,
+        },
+        toVersion: {
+          type: 'string',
+          description: CC_DOCS_CHANGELOG_TO_TEXT,
+        },
+      },
+    },
+    annotations: {
+      title: 'Get Claude Code Changelog',
       readOnlyHint: true,
     },
   },

@@ -398,7 +398,8 @@ describe('TRDD-WXJTXCAY increment 8b — assembleCcDocsSearch', () => {
       expect(out).toContain('Pass 2 (sections):');
       expect(out).toContain('Jev: 2 requests, 12,345 input tokens, $0.0021');
       expect(out).toContain('score 0.870');
-      expect(out).toContain('get_claude_code_doc_content {"url": "https://code.claude.com/docs/en/changelog.md"}');
+      // TRDD-WVPL9C17 inc 1: the pointer now names the version reader, not a whole-page read.
+      expect(out).toContain('get_claude_code_changelog {"latest": N}');
       expect(out).toContain('Diagnostics: none');
     });
     it('pass 1 and pass 2 noStrongMatch together: one labelled unit and both flags set', () => {

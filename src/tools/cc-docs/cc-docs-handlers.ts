@@ -19,6 +19,7 @@ import { CC_DOCS_CHANGELOG_URL, WIDE_RECALL_CONFIG } from '../../utils/constants
 import { JEV_OFF_REASON, resolveJevBackend } from '../../utils/jev-select.js';
 import { fetchLiveIndex } from './live-index.js';
 import { readClaudeCodeDoc } from './cc-docs-direct-read.js';
+import { readClaudeCodeChangelog, type ChangelogRequest } from './cc-docs-changelog.js';
 import { scoreIndexPagesWithJev } from './cc-docs-search.js';
 import { fetchSelectedPages } from './cc-docs-fetch.js';
 import { scorePass2Windows } from './cc-docs-pass2.js';
@@ -143,4 +144,12 @@ export async function handleSearchClaudeCodeDocs(
  */
 export async function handleGetClaudeCodeDocContent(url: string, sectionId?: string): Promise<string> {
   return readClaudeCodeDoc(url, sectionId);
+}
+
+/**
+ * Handle get_claude_code_changelog (TRDD-WVPL9C17 increment 1): the requested version blocks only, no Jev
+ * (see cc-docs-changelog.ts).
+ */
+export async function handleGetClaudeCodeChangelog(request: ChangelogRequest): Promise<string> {
+  return readClaudeCodeChangelog(request);
 }

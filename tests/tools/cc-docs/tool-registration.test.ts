@@ -95,20 +95,22 @@ const mockedAssembleCcDocsSearch = jest.mocked(assembleCcDocsSearch);
 
 const SEARCH_TOOL = 'search_claude_code_docs';
 const CONTENT_TOOL = 'get_claude_code_doc_content';
+const CHANGELOG_TOOL = 'get_claude_code_changelog';
 
 function findDefinition(name: string) {
   return toolDefinitions.find(t => t.name === name);
 }
 
 describe('cc-docs tool definitions (TRDD-WXJTXCAY increment 2)', () => {
-  it('registers exactly the two new cc-docs tools in toolDefinitions', () => {
+  it('registers exactly the three cc-docs tools in toolDefinitions', () => {
     const names = toolDefinitions.map(t => t.name);
     expect(names).toContain(SEARCH_TOOL);
     expect(names).toContain(CONTENT_TOOL);
-    // Exactly two entries reference the cc-docs surface.
+    // Exactly three entries reference the cc-docs surface (get_claude_code_changelog added by TRDD-WVPL9C17 increment 1).
     expect(names.filter(n => n.startsWith('search_claude_code') || n.startsWith('get_claude_code'))).toEqual([
       SEARCH_TOOL,
       CONTENT_TOOL,
+      CHANGELOG_TOOL,
     ]);
   });
 
@@ -156,6 +158,18 @@ describe('cc-docs tool definitions (TRDD-WXJTXCAY increment 2)', () => {
     expect(props.url.description).toContain('https://code.claude.com/docs/en/');
     expect(props.sectionId).toMatchObject({ type: 'string' });
     expect(Object.keys(props).sort()).toEqual(['sectionId', 'url']);
+  });
+
+  it('defines get_claude_code_changelog (latest/version/fromVersion/toVersion, none required) with a readOnly annotation and a registered handler', () => {
+    const def = findDefinition(CHANGELOG_TOOL)!;
+    expect(def).toBeDefined();
+    expect(def.annotations?.readOnlyHint).toBe(true);
+    expect(def.inputSchema.required).toBeUndefined();
+    const props = def.inputSchema.properties as Record<string, { type: string; description: string }>;
+    expect(Object.keys(props).sort()).toEqual(['fromVersion', 'latest', 'toVersion', 'version']);
+    expect(props.latest).toMatchObject({ type: 'number', minimum: 1, maximum: JEV_CONFIG.MAX_RESULTS });
+    expect(def.description).toContain('No Jev and no cost');
+    expect(typeof toolHandlers[CHANGELOG_TOOL]).toBe('function');
   });
 
   // Increment 9a public-contract text gates (TRDD-WXJTXCAY).

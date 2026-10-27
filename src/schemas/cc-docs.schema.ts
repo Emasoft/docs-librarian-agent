@@ -32,3 +32,23 @@ export const getClaudeCodeDocContentSchema = z.object({
   url: z.string().min(1).describe('Claude Code docs page URL (https://code.claude.com/docs/en/... .md) returned by search_claude_code_docs'),
   sectionId: z.string().optional().describe('Exact sectionId returned by search_claude_code_docs (format <page-slug>--<heading-slug>[--...][~N]); omit it to read the whole page.'),
 });
+
+/**
+ * Shared public-contract text for get_claude_code_changelog (TRDD-WVPL9C17 increment 1); definitions.ts imports these
+ * so the JSON schema and the zod .describe cannot drift.
+ */
+export const CC_DOCS_CHANGELOG_LATEST_TEXT = `Mode 1: the newest N versions (1 to ${JEV_CONFIG.MAX_RESULTS}); a larger value is rejected with an error, never clamped. Use exactly one mode.`;
+export const CC_DOCS_CHANGELOG_VERSION_TEXT = 'Mode 2: one exact version in X.Y.Z form, e.g. "2.1.311". Partial versions such as "2.1" are not supported. Use exactly one mode.';
+export const CC_DOCS_CHANGELOG_FROM_TEXT = 'Mode 3: oldest version of an inclusive range, X.Y.Z; omit it to start at the oldest version on the page. Must be <= toVersion. Use exactly one mode.';
+export const CC_DOCS_CHANGELOG_TO_TEXT = 'Mode 3: newest version of an inclusive range, X.Y.Z; omit it to end at the newest version on the page. Use exactly one mode.';
+
+/**
+ * Schema for get_claude_code_changelog. Only types are checked here; the mode rules (exactly one of latest, version,
+ * fromVersion/toVersion) and the X.Y.Z format raise AppError with suggestions in cc-docs-changelog.ts.
+ */
+export const getClaudeCodeChangelogSchema = z.object({
+  latest: z.number().int().min(1).max(JEV_CONFIG.MAX_RESULTS).optional().describe(CC_DOCS_CHANGELOG_LATEST_TEXT),
+  version: z.string().optional().describe(CC_DOCS_CHANGELOG_VERSION_TEXT),
+  fromVersion: z.string().optional().describe(CC_DOCS_CHANGELOG_FROM_TEXT),
+  toVersion: z.string().optional().describe(CC_DOCS_CHANGELOG_TO_TEXT),
+});

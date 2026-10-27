@@ -24,22 +24,23 @@
  */
 
 import { AppError, ErrorType } from '../../types/error.js';
-import { WIDE_RECALL_CONFIG } from '../../utils/constants.js';
+import { CC_DOCS_CHANGELOG_URL, WIDE_RECALL_CONFIG } from '../../utils/constants.js';
 import {
   fetchClaudeCodeDocPage,
   fetchLiveIndex,
   validateCcDocsUrl,
   type FetchOptions,
 } from './live-index.js';
-import { resolvePageSections } from './page-sections.js';
+import { resolvePageSections, type ResolvedPageSections } from './page-sections.js';
 
-export async function readClaudeCodeDoc(
-  url: string,
-  sectionId: string | undefined,
-  // No maxBytes: one cap cannot fit both the index and a page, so each fetch keeps its own default limit.
-  options: Omit<FetchOptions, 'maxBytes'> & { deadlineMs?: number } = {},
-): Promise<string> {
-  const canonical = validateCcDocsUrl(url);
+export type CcDocsReadOptions = Omit<FetchOptions, 'maxBytes'> & { deadlineMs?: number };
+
+/**
+ * Index, membership, page fetch and stripping under one whole-call deadline. Shared by the direct read and by
+ * get_claude_code_changelog so both fetch and strip through the single code path (no second copy of the stripping
+ * logic or of the deadline). `canonical` must already have passed validateCcDocsUrl.
+ */
+export async function fetchResolvedCcDocPage(canonical: string, options: CcDocsReadOptions = {}): Promise<ResolvedPageSections> {
   const deadlineMs = options.deadlineMs ?? WIDE_RECALL_CONFIG.DEADLINE_MS;
 
   const controller = new AbortController();
@@ -58,7 +59,7 @@ export async function readClaudeCodeDoc(
     }, deadlineMs);
   });
 
-  const run = async (): Promise<string> => {
+  const run = async (): Promise<ResolvedPageSections> => {
     const fetchOptions = { fetchImpl: options.fetchImpl, signal };
     const index = await fetchLiveIndex(fetchOptions);
     if (!index.pages.some(page => page.url === canonical)) {
@@ -69,25 +70,7 @@ export async function readClaudeCodeDoc(
       });
     }
     const fetched = await fetchClaudeCodeDocPage(canonical, fetchOptions);
-    const resolved = resolvePageSections(canonical, fetched.text);
-    if (sectionId === undefined) {
-      return resolved.text;
-    }
-    // Strict equality, no normalization: only an id returned by search is accepted.
-    const i = resolved.ids.findIndex(id => id === sectionId);
-    if (i === -1) {
-      throw new AppError({
-        type: ErrorType.NOT_FOUND,
-        message: `Claude Code docs section "${sectionId}" not found on ${canonical} (${resolved.units.length} sections on the page)`,
-        suggestions: [
-          'Omit sectionId to read the whole page.',
-          'Re-run search_claude_code_docs to get the current sectionIds.',
-          'A level-2 heading whose children are promoted has no own section; read its children\'s ids.',
-        ],
-      });
-    }
-    const { start, end } = resolved.units[i].byteRange;
-    return resolved.text.slice(start, end);
+    return resolvePageSections(canonical, fetched.text);
   };
 
   try {
@@ -95,4 +78,46 @@ export async function readClaudeCodeDoc(
   } finally {
     clearTimeout(timer);
   }
+}
+
+export async function readClaudeCodeDoc(
+  url: string,
+  sectionId: string | undefined,
+  // No maxBytes: one cap cannot fit both the index and a page, so each fetch keeps its own default limit.
+  options: CcDocsReadOptions = {},
+): Promise<string> {
+  const canonical = validateCcDocsUrl(url);
+  // WHY refuse before any request, for ANY sectionId: the changelog page has no headings, so its only section id
+  // ("changelog") is the whole 1.1 MB page, far past the response limit every other tool respects. Search never
+  // returns changelog sectionIds (the changelog is never searched by section), so no legitimate section read exists;
+  // get_claude_code_changelog is the only read path (user directive 5, TRDD-WVPL9C17).
+  if (canonical === CC_DOCS_CHANGELOG_URL) {
+    throw new AppError({
+      type: ErrorType.INVALID_INPUT,
+      message:
+        'The Claude Code changelog is about 1.1 MB; read specific versions with get_claude_code_changelog (latest, version, or fromVersion/toVersion).',
+      suggestions: [
+        'Call get_claude_code_changelog {"latest": 2}, {"version": "X.Y.Z"} or {"fromVersion": "X.Y.Z", "toVersion": "X.Y.Z"}.',
+      ],
+    });
+  }
+  const resolved = await fetchResolvedCcDocPage(canonical, options);
+  if (sectionId === undefined) {
+    return resolved.text;
+  }
+  // Strict equality, no normalization: only an id returned by search is accepted.
+  const i = resolved.ids.findIndex(id => id === sectionId);
+  if (i === -1) {
+    throw new AppError({
+      type: ErrorType.NOT_FOUND,
+      message: `Claude Code docs section "${sectionId}" not found on ${canonical} (${resolved.units.length} sections on the page)`,
+      suggestions: [
+        'Omit sectionId to read the whole page.',
+        'Re-run search_claude_code_docs to get the current sectionIds.',
+        'A level-2 heading whose children are promoted has no own section; read its children\'s ids.',
+      ],
+    });
+  }
+  const { start, end } = resolved.units[i].byteRange;
+  return resolved.text.slice(start, end);
 }

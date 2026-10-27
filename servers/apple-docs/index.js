@@ -35398,19 +35398,19 @@ import { createHash } from "node:crypto";
 var matchStatement = (query, source = "docs") => source === "wwdc" ? `This WWDC session is what a developer looking for ${JSON.stringify(query)} should watch.` : source === "cc-docs-section" ? `This section of a Claude Code documentation page is what a developer looking for ${JSON.stringify(query)} should read. Its "title" is a breadcrumb ending in "window N/M", its "evidence" is part of that section's text, and its "topics" value is a list of the page's topic paths, separated by " | " (the first one is the primary path).` : source === "cc-docs" ? `This Claude Code documentation page is what a developer looking for ${JSON.stringify(query)} should read. Its "topics" value is a list of the topic paths the page is filed under, separated by " | " (the first one is the primary path).` : `This is the result a developer searching Apple developer documentation for ${JSON.stringify(query)} wants.`;
 var RETRYABLE = /* @__PURE__ */ new Set([408, 429, 500, 502, 503, 504, 529]);
 var NO_ESCAPE = "Retry with select: false to get the unfiltered results.";
-function resolveSelect(select2, env = process.env) {
-  if (select2 === false) {
+function resolveSelect(select3, env = process.env) {
+  if (select3 === false) {
     return false;
   }
   const enabled = resolveJevBackend(env) !== void 0;
-  if (select2 === true && !enabled) {
+  if (select3 === true && !enabled) {
     throw jevError(
       "INVALID_INPUT" /* INVALID_INPUT */,
       `select: true needs Jev, which is off: ${JEV_OFF_REASON}.`,
       ["Omit select, or set select: false."]
     );
   }
-  return select2 ?? enabled;
+  return select3 ?? enabled;
 }
 function jevError(type, message, suggestions = [NO_ESCAPE]) {
   return new AppError({ type, message: `Jev selection failed: ${message}`, suggestions });
@@ -36336,6 +36336,16 @@ var getClaudeCodeDocContentSchema = external_exports.object({
   url: external_exports.string().min(1).describe("Claude Code docs page URL (https://code.claude.com/docs/en/... .md) returned by search_claude_code_docs"),
   sectionId: external_exports.string().optional().describe("Exact sectionId returned by search_claude_code_docs (format <page-slug>--<heading-slug>[--...][~N]); omit it to read the whole page.")
 });
+var CC_DOCS_CHANGELOG_LATEST_TEXT = `Mode 1: the newest N versions (1 to ${JEV_CONFIG.MAX_RESULTS}); a larger value is rejected with an error, never clamped. Use exactly one mode.`;
+var CC_DOCS_CHANGELOG_VERSION_TEXT = 'Mode 2: one exact version in X.Y.Z form, e.g. "2.1.311". Partial versions such as "2.1" are not supported. Use exactly one mode.';
+var CC_DOCS_CHANGELOG_FROM_TEXT = "Mode 3: oldest version of an inclusive range, X.Y.Z; omit it to start at the oldest version on the page. Must be <= toVersion. Use exactly one mode.";
+var CC_DOCS_CHANGELOG_TO_TEXT = "Mode 3: newest version of an inclusive range, X.Y.Z; omit it to end at the newest version on the page. Use exactly one mode.";
+var getClaudeCodeChangelogSchema = external_exports.object({
+  latest: external_exports.number().int().min(1).max(JEV_CONFIG.MAX_RESULTS).optional().describe(CC_DOCS_CHANGELOG_LATEST_TEXT),
+  version: external_exports.string().optional().describe(CC_DOCS_CHANGELOG_VERSION_TEXT),
+  fromVersion: external_exports.string().optional().describe(CC_DOCS_CHANGELOG_FROM_TEXT),
+  toVersion: external_exports.string().optional().describe(CC_DOCS_CHANGELOG_TO_TEXT)
+});
 
 // src/tools/definitions.ts
 init_constants();
@@ -37066,7 +37076,7 @@ var toolDefinitions = [
   },
   {
     name: "get_claude_code_doc_content",
-    description: "Read a Claude Code documentation page from https://code.claude.com/docs/en/. Use after search_claude_code_docs with one of the returned page URLs. The page is checked against the live docs index, fetched live with no cached fallback, and its text is returned with the injected index blockquote and widget source removed. The bare page slug as sectionId (the page path without .md, e.g. hooks or agent-sdk/typescript) reads the page intro, the text before the first section.",
+    description: "Read a Claude Code documentation page from https://code.claude.com/docs/en/. Use after search_claude_code_docs with one of the returned page URLs. The page is checked against the live docs index, fetched live with no cached fallback, and its text is returned with the injected index blockquote and widget source removed. The bare page slug as sectionId (the page path without .md, e.g. hooks or agent-sdk/typescript) reads the page intro, the text before the first section, except on the changelog page. The changelog page (https://code.claude.com/docs/en/changelog.md) is refused for any read, with or without sectionId; use get_claude_code_changelog.",
     inputSchema: {
       type: "object",
       properties: {
@@ -37083,6 +37093,37 @@ var toolDefinitions = [
     },
     annotations: {
       title: "Get Claude Code Doc Content",
+      readOnlyHint: true
+    }
+  },
+  {
+    name: "get_claude_code_changelog",
+    description: `Read the live Claude Code changelog (https://code.claude.com/docs/en/changelog.md) and return ONLY the version blocks you choose, verbatim, newest first. No Jev and no cost: a deterministic read. Use exactly one mode: latest N (the newest N versions, 1 to ${JEV_CONFIG.MAX_RESULTS}), version (one exact X.Y.Z), or fromVersion/toVersion (an inclusive X.Y.Z range; either bound may be omitted). The response is limited to ${CC_DOCS_RESPONSE_CHAR_LIMIT.toLocaleString("en-US")} characters and a version block is never truncated: versions that do not fit are named in a closing line with a ready get_claude_code_changelog {"fromVersion", "toVersion"} call, so a large latest value is paged through that call. The page is fetched in full on every call (about 1.1 MB; the server does the split). Any read of the changelog page with get_claude_code_doc_content is refused; use this tool.`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        latest: {
+          type: "number",
+          minimum: 1,
+          maximum: JEV_CONFIG.MAX_RESULTS,
+          description: CC_DOCS_CHANGELOG_LATEST_TEXT
+        },
+        version: {
+          type: "string",
+          description: CC_DOCS_CHANGELOG_VERSION_TEXT
+        },
+        fromVersion: {
+          type: "string",
+          description: CC_DOCS_CHANGELOG_FROM_TEXT
+        },
+        toVersion: {
+          type: "string",
+          description: CC_DOCS_CHANGELOG_TO_TEXT
+        }
+      }
+    },
+    annotations: {
+      title: "Get Claude Code Changelog",
       readOnlyHint: true
     }
   }
@@ -37872,7 +37913,7 @@ async function handleListWWDCVideos(year, topic, hasCode, limit = 50) {
     return `Error: Failed to list WWDC videos: ${errorMessage}`;
   }
 }
-async function handleSearchWWDCContent(query, searchIn = "both", year, language, limit, select2, maxResults, ranking) {
+async function handleSearchWWDCContent(query, searchIn = "both", year, language, limit, select3, maxResults, ranking) {
   let route;
   try {
     route = resolveRanking(ranking, "wwdc");
@@ -37881,11 +37922,11 @@ async function handleSearchWWDCContent(query, searchIn = "both", year, language,
     const errorMessage = error62 instanceof Error ? error62.message : String(error62);
     return `Error: Failed to search WWDC content: ${errorMessage}`;
   }
-  return route === "classic" ? searchWWDCClassic(query, searchIn, year, language, limit, select2, maxResults) : searchWWDCRelevance(query, searchIn, year, language, limit, select2, maxResults);
+  return route === "classic" ? searchWWDCClassic(query, searchIn, year, language, limit, select3, maxResults) : searchWWDCRelevance(query, searchIn, year, language, limit, select3, maxResults);
 }
-async function searchWWDCClassic(query, searchIn = "both", year, language, limit, select2, maxResults) {
+async function searchWWDCClassic(query, searchIn = "both", year, language, limit, select3, maxResults) {
   try {
-    const useJev = resolveSelect(select2);
+    const useJev = resolveSelect(select3);
     if (!useJev && limit !== void 0 && limit > API_LIMITS.WWDC_SEARCH_MAX_LIMIT) {
       throw new AppError({
         type: "INVALID_INPUT" /* INVALID_INPUT */,
@@ -37971,9 +38012,9 @@ function corpusFor(videos, language) {
   }
   return corpusCache.corpus;
 }
-async function searchWWDCRelevance(query, searchIn, year, language, limit, select2, maxResults) {
+async function searchWWDCRelevance(query, searchIn, year, language, limit, select3, maxResults) {
   try {
-    const useJev = resolveSelect(select2);
+    const useJev = resolveSelect(select3);
     if (!useJev && limit !== void 0 && limit > API_LIMITS.WWDC_SEARCH_MAX_LIMIT) {
       throw new AppError({
         type: "INVALID_INPUT" /* INVALID_INPUT */,
@@ -39821,8 +39862,7 @@ function resolvePageSections(canonicalUrl, rawText) {
 }
 
 // src/tools/cc-docs/cc-docs-direct-read.ts
-async function readClaudeCodeDoc(url2, sectionId, options = {}) {
-  const canonical = validateCcDocsUrl(url2);
+async function fetchResolvedCcDocPage(canonical, options = {}) {
   const deadlineMs = options.deadlineMs ?? WIDE_RECALL_CONFIG.DEADLINE_MS;
   const controller = new AbortController();
   const signal = options.signal ? AbortSignal.any([controller.signal, options.signal]) : controller.signal;
@@ -39850,30 +39890,222 @@ async function readClaudeCodeDoc(url2, sectionId, options = {}) {
       });
     }
     const fetched = await fetchClaudeCodeDocPage(canonical, fetchOptions);
-    const resolved = resolvePageSections(canonical, fetched.text);
-    if (sectionId === void 0) {
-      return resolved.text;
-    }
-    const i = resolved.ids.findIndex((id) => id === sectionId);
-    if (i === -1) {
-      throw new AppError({
-        type: "NOT_FOUND" /* NOT_FOUND */,
-        message: `Claude Code docs section "${sectionId}" not found on ${canonical} (${resolved.units.length} sections on the page)`,
-        suggestions: [
-          "Omit sectionId to read the whole page.",
-          "Re-run search_claude_code_docs to get the current sectionIds.",
-          "A level-2 heading whose children are promoted has no own section; read its children's ids."
-        ]
-      });
-    }
-    const { start, end: end2 } = resolved.units[i].byteRange;
-    return resolved.text.slice(start, end2);
+    return resolvePageSections(canonical, fetched.text);
   };
   try {
     return await Promise.race([run(), deadline]);
   } finally {
     clearTimeout(timer);
   }
+}
+async function readClaudeCodeDoc(url2, sectionId, options = {}) {
+  const canonical = validateCcDocsUrl(url2);
+  if (canonical === CC_DOCS_CHANGELOG_URL) {
+    throw new AppError({
+      type: "INVALID_INPUT" /* INVALID_INPUT */,
+      message: "The Claude Code changelog is about 1.1 MB; read specific versions with get_claude_code_changelog (latest, version, or fromVersion/toVersion).",
+      suggestions: [
+        'Call get_claude_code_changelog {"latest": 2}, {"version": "X.Y.Z"} or {"fromVersion": "X.Y.Z", "toVersion": "X.Y.Z"}.'
+      ]
+    });
+  }
+  const resolved = await fetchResolvedCcDocPage(canonical, options);
+  if (sectionId === void 0) {
+    return resolved.text;
+  }
+  const i = resolved.ids.findIndex((id) => id === sectionId);
+  if (i === -1) {
+    throw new AppError({
+      type: "NOT_FOUND" /* NOT_FOUND */,
+      message: `Claude Code docs section "${sectionId}" not found on ${canonical} (${resolved.units.length} sections on the page)`,
+      suggestions: [
+        "Omit sectionId to read the whole page.",
+        "Re-run search_claude_code_docs to get the current sectionIds.",
+        "A level-2 heading whose children are promoted has no own section; read its children's ids."
+      ]
+    });
+  }
+  const { start, end: end2 } = resolved.units[i].byteRange;
+  return resolved.text.slice(start, end2);
+}
+
+// src/tools/cc-docs/cc-docs-changelog.ts
+init_error();
+init_constants();
+var VERSION_LINE = /^\*\*(\d+)\.(\d+)\.(\d+)\*\*$/gm;
+var LOOSE_VERSION_LINE = /^\s*\*\*\s*\d+\.\d+\.\d+\s*\*\*\s*$/gm;
+var VERSION_ARG = /^\d+\.\d+\.\d+$/;
+function compareBlocks(a, b) {
+  return a.major - b.major || a.minor - b.minor || a.patch - b.patch;
+}
+function parseVersion(version2) {
+  const [major, minor, patch] = version2.split(".").map(Number);
+  return { major, minor, patch };
+}
+function splitChangelog(text3) {
+  const starts = [...text3.matchAll(VERSION_LINE)].map((m) => ({
+    index: m.index,
+    version: `${m[1]}.${m[2]}.${m[3]}`,
+    major: Number(m[1]),
+    minor: Number(m[2]),
+    patch: Number(m[3])
+  }));
+  const strictIndexes = new Set(starts.map((s) => s.index));
+  const looseLines = [...text3.matchAll(LOOSE_VERSION_LINE)];
+  if (looseLines.length !== starts.length) {
+    const odd = looseLines.find((m) => !strictIndexes.has(m.index + m[0].search(/\S/)));
+    throw new AppError({
+      type: "PARSE_ERROR" /* PARSE_ERROR */,
+      message: `The Claude Code changelog page has a version line that does not match **X.Y.Z** exactly: ${JSON.stringify(odd === void 0 ? "" : odd[0].trim())}; the version line format changed.`,
+      suggestions: ["The page format may have changed; report it. The full page is at https://code.claude.com/docs/en/changelog."]
+    });
+  }
+  if (starts.length === 0) {
+    throw new AppError({
+      type: "PARSE_ERROR" /* PARSE_ERROR */,
+      message: "The Claude Code changelog page has no version blocks (no line of the form **X.Y.Z**); the page format may have changed.",
+      suggestions: ["The page format may have changed; report it. The full page is at https://code.claude.com/docs/en/changelog."]
+    });
+  }
+  const blocks = starts.map((s, i) => {
+    const blockText = text3.slice(s.index, i + 1 < starts.length ? starts[i + 1].index : text3.length).trimEnd();
+    const dateLine = blockText.split("\n").slice(1).find((line) => line.trim() !== "") ?? "";
+    return { version: s.version, major: s.major, minor: s.minor, patch: s.patch, dateLine, text: blockText };
+  });
+  const seen = /* @__PURE__ */ new Set();
+  for (let i = 0; i < blocks.length; i++) {
+    if (seen.has(blocks[i].version)) {
+      throw new AppError({
+        type: "PARSE_ERROR" /* PARSE_ERROR */,
+        message: `The Claude Code changelog page lists version ${blocks[i].version} more than once; the page format may have changed.`
+      });
+    }
+    seen.add(blocks[i].version);
+    if (i > 0 && compareBlocks(blocks[i - 1], blocks[i]) <= 0) {
+      throw new AppError({
+        type: "PARSE_ERROR" /* PARSE_ERROR */,
+        message: `The Claude Code changelog page is not in strictly descending version order: ${blocks[i - 1].version} is followed by ${blocks[i].version}.`
+      });
+    }
+  }
+  return { intro: text3.slice(0, starts[0].index), blocks };
+}
+var MODE_SUGGESTION = 'Use exactly one mode: {"latest": N}, {"version": "X.Y.Z"}, or {"fromVersion": "X.Y.Z", "toVersion": "X.Y.Z"} (either bound may be omitted).';
+function invalidInput(message, suggestions) {
+  return new AppError({ type: "INVALID_INPUT" /* INVALID_INPUT */, message, suggestions });
+}
+function assertVersionArg(name, value) {
+  if (!VERSION_ARG.test(value)) {
+    throw invalidInput(`${name} "${value}" is not a version: use an exact X.Y.Z version, e.g. 2.1.311.`, ['Partial versions such as "2.1" are not supported.']);
+  }
+}
+function validateRequest(request) {
+  const { latest, version: version2, fromVersion, toVersion } = request;
+  const range = fromVersion !== void 0 || toVersion !== void 0;
+  const modes = [latest !== void 0, version2 !== void 0, range].filter(Boolean).length;
+  if (modes === 0) {
+    throw invalidInput("No mode given: pass latest, version, or fromVersion/toVersion.", [MODE_SUGGESTION]);
+  }
+  if (modes > 1) {
+    throw invalidInput("More than one mode given: latest, version and fromVersion/toVersion are mutually exclusive.", [MODE_SUGGESTION]);
+  }
+  if (latest !== void 0 && (!Number.isInteger(latest) || latest < 1 || latest > JEV_CONFIG.MAX_RESULTS)) {
+    throw invalidInput(`latest must be an integer from 1 to ${JEV_CONFIG.MAX_RESULTS}.`, [MODE_SUGGESTION]);
+  }
+  if (version2 !== void 0) {
+    assertVersionArg("version", version2);
+  }
+  if (fromVersion !== void 0) {
+    assertVersionArg("fromVersion", fromVersion);
+  }
+  if (toVersion !== void 0) {
+    assertVersionArg("toVersion", toVersion);
+  }
+  if (fromVersion !== void 0 && toVersion !== void 0 && compareBlocks(parseVersion(fromVersion), parseVersion(toVersion)) > 0) {
+    throw invalidInput("fromVersion must be <= toVersion.", ["Swap the two bounds; both are inclusive and the older version goes in fromVersion."]);
+  }
+}
+function select(blocks, request) {
+  const { latest, version: version2, fromVersion, toVersion } = request;
+  const pageSpan = `The page lists versions ${blocks[0].version} (newest) to ${blocks[blocks.length - 1].version} (oldest).`;
+  if (latest !== void 0) {
+    return blocks.slice(0, latest);
+  }
+  if (version2 !== void 0) {
+    const wanted = parseVersion(version2);
+    const found = blocks.find((b) => compareBlocks(b, wanted) === 0);
+    if (found === void 0) {
+      throw new AppError({
+        type: "NOT_FOUND" /* NOT_FOUND */,
+        message: `Version ${version2} is not on the Claude Code changelog page. ${pageSpan}`,
+        suggestions: ['Use {"latest": N} to see the newest versions.']
+      });
+    }
+    return [found];
+  }
+  const from = fromVersion === void 0 ? void 0 : parseVersion(fromVersion);
+  const to = toVersion === void 0 ? void 0 : parseVersion(toVersion);
+  const matched = blocks.filter((b) => (from === void 0 || compareBlocks(b, from) >= 0) && (to === void 0 || compareBlocks(b, to) <= 0));
+  if (matched.length === 0) {
+    throw new AppError({
+      type: "NOT_FOUND" /* NOT_FOUND */,
+      message: `No version on the Claude Code changelog page is in the range ${fromVersion ?? "oldest"} to ${toVersion ?? "newest"}. ${pageSpan}`,
+      suggestions: ['Use {"latest": N} to see the newest versions.']
+    });
+  }
+  return matched;
+}
+function renderHeader(returned, total, newestOnPage) {
+  return `Claude Code changelog: versions ${returned[0].version} to ${returned[returned.length - 1].version}, ${returned.length} of ${total} versions on the page (newest ${newestOnPage}).`;
+}
+function renderNotShown(remaining) {
+  const newestRemaining = remaining[0].version;
+  const oldestRemaining = remaining[remaining.length - 1].version;
+  return `Not shown (size limit): ${remaining.length} versions, ${newestRemaining} to ${oldestRemaining}. Read them with get_claude_code_changelog {"fromVersion": "${oldestRemaining}", "toVersion": "${newestRemaining}"}.`;
+}
+function render(selected, total, newestOnPage, charLimit) {
+  const build = (k2) => {
+    const returned = selected.slice(0, k2);
+    const parts = [renderHeader(returned, total, newestOnPage), ...returned.map((b) => b.text)];
+    let out = parts.join("\n\n");
+    if (k2 < selected.length) {
+      out += `
+
+${renderNotShown(selected.slice(k2))}`;
+    }
+    return out;
+  };
+  let k = selected.length;
+  if (build(k).length <= charLimit) {
+    return build(k);
+  }
+  const reserve = selected.length > 1 ? renderNotShown(selected.slice(1)).length + 2 : 0;
+  let used = renderHeader(selected, total, newestOnPage).length + reserve;
+  k = 0;
+  while (k < selected.length && used + 2 + selected[k].text.length <= charLimit) {
+    used += 2 + selected[k].text.length;
+    k++;
+  }
+  while (k >= 1 && build(k).length > charLimit) {
+    k--;
+  }
+  if (k === 0) {
+    throw new AppError({
+      type: "INVALID_INPUT" /* INVALID_INPUT */,
+      message: `The newest selected version (${selected[0].version}) block, together with the header and the not-shown line, does not fit the ${charLimit.toLocaleString("en-US")}-character response limit; a block is never truncated.`,
+      suggestions: ["Request a different version; the block is larger than one response can carry."]
+    });
+  }
+  return build(k);
+}
+async function readClaudeCodeChangelog(request, options = {}) {
+  validateRequest(request);
+  const canonical = validateCcDocsUrl(CC_DOCS_CHANGELOG_URL);
+  const { charLimit = CC_DOCS_RESPONSE_CHAR_LIMIT, ...readOptions } = options;
+  const resolved = await fetchResolvedCcDocPage(canonical, readOptions);
+  const { blocks } = splitChangelog(resolved.text);
+  const selected = select(blocks, request);
+  return render(selected, blocks.length, blocks[0].version, charLimit);
 }
 
 // src/tools/cc-docs/cc-docs-search.ts
@@ -40559,6 +40791,9 @@ function ccDocsMovedLine(m) {
   const shown = m.target.length <= CC_DOCS_MOVED_TARGET_DISPLAY_CHARS ? m.target : `${m.target.slice(0, CC_DOCS_MOVED_TARGET_DISPLAY_CHARS)}\u2026 (target URL is ${m.target.length} characters, shown truncated)`;
   return `Moved outside the docs host (not searched): ${m.title} ${m.url} now at ${shown}.`;
 }
+function ccDocsChangelogPointer(url2, score) {
+  return `Changelog: ${url2} matched in pass 1 (score ${score.toFixed(3)}). Read versions with get_claude_code_changelog {"latest": N}, {"version": "X.Y.Z"} or {"fromVersion": ..., "toVersion": ...}.`;
+}
 var yesNo = (flag) => flag ? "yes" : "no";
 function pass1Chunk(p) {
   return [
@@ -40603,7 +40838,7 @@ function assembleCcDocsSearch(input2, opts = {}) {
     }
     if (input2.changelog !== void 0) {
       chunks2.push(
-        `Changelog: ${input2.changelog.url} matched in pass 1 (score ${input2.changelog.score.toFixed(3)}) and is not searched by section. Read it with get_claude_code_doc_content {"url": ${JSON.stringify(input2.changelog.url)}}.`
+        ccDocsChangelogPointer(input2.changelog.url, input2.changelog.score)
       );
     }
     if (input2.diagnostics !== "") {
@@ -40739,6 +40974,9 @@ async function handleSearchClaudeCodeDocs(query, maxPages, maxResults, opts = {}
 }
 async function handleGetClaudeCodeDocContent(url2, sectionId) {
   return readClaudeCodeDoc(url2, sectionId);
+}
+async function handleGetClaudeCodeChangelog(request) {
+  return readClaudeCodeChangelog(request);
 }
 
 // src/tools/handlers.ts
@@ -41056,6 +41294,11 @@ var toolHandlers = {
   get_claude_code_doc_content: async (args, _server) => {
     const validatedArgs = getClaudeCodeDocContentSchema.parse(args);
     const result = await handleGetClaudeCodeDocContent(validatedArgs.url, validatedArgs.sectionId);
+    return { content: [{ type: "text", text: result }] };
+  },
+  get_claude_code_changelog: async (args, _server) => {
+    const validatedArgs = getClaudeCodeChangelogSchema.parse(args);
+    const result = await handleGetClaudeCodeChangelog(validatedArgs);
     return { content: [{ type: "text", text: result }] };
   }
 };
@@ -43256,7 +43499,7 @@ var singleTag = /* @__PURE__ */ new Set([
   "track",
   "wbr"
 ]);
-function render(node2, options = {}) {
+function render2(node2, options = {}) {
   const nodes = "length" in node2 ? node2 : [node2];
   let output2 = "";
   for (let i = 0; i < nodes.length; i++) {
@@ -43264,11 +43507,11 @@ function render(node2, options = {}) {
   }
   return output2;
 }
-var esm_default = render;
+var esm_default = render2;
 function renderNode(node2, options) {
   switch (node2.type) {
     case Root:
-      return render(node2.children, options);
+      return render2(node2.children, options);
     // @ts-expect-error We don't use `Doctype` yet
     case Doctype:
     case Directive:
@@ -43326,7 +43569,7 @@ function renderTag(elem, opts) {
   } else {
     tag2 += ">";
     if (elem.children.length > 0) {
-      tag2 += render(elem.children, opts);
+      tag2 += render2(elem.children, opts);
     }
     if (opts.xmlMode || !singleTag.has(elem.name)) {
       tag2 += `</${elem.name}>`;
@@ -43866,7 +44109,7 @@ function isValidFeed(value) {
 }
 
 // node_modules/.pnpm/cheerio@1.2.0/node_modules/cheerio/dist/esm/static.js
-function render2(that, dom, options) {
+function render3(that, dom, options) {
   if (!that)
     return "";
   return that(dom !== null && dom !== void 0 ? dom : that._root.children, null, void 0, options).toString();
@@ -43880,11 +44123,11 @@ function html(dom, options) {
     ...this === null || this === void 0 ? void 0 : this._options,
     ...flattenOptions(options)
   };
-  return render2(this, toRender, opts);
+  return render3(this, toRender, opts);
 }
 function xml(dom) {
   const options = { ...this._options, xmlMode: true };
-  return render2(this, dom, options);
+  return render3(this, dom, options);
 }
 function text(elements) {
   const elems = elements !== null && elements !== void 0 ? elements : this ? this.root() : [];
@@ -46963,7 +47206,7 @@ var compile4 = wrapCompile(compile3);
 var _compileUnsafe = wrapCompile(compileUnsafe);
 var _compileToken = wrapCompile(compileToken);
 function getSelectorFunc(searchFunc) {
-  return function select2(query, elements, options) {
+  return function select3(query, elements, options) {
     const opts = convertOptionFormats(options);
     if (typeof query !== "function") {
       query = compileUnsafe(query, opts, elements);
@@ -47146,7 +47389,7 @@ function filterBySelector(selector, elements, options) {
   }
   return findFilterElements(elements, selector, options, false, elements.length);
 }
-function select(selector, root2, options = {}, limit = Infinity) {
+function select2(selector, root2, options = {}, limit = Infinity) {
   if (typeof selector === "function") {
     return find2(root2, selector);
   }
@@ -47251,7 +47494,7 @@ function _findBySelector(selector, limit) {
     pseudos: this.options.pseudos,
     quirksMode: this.options.quirksMode
   };
-  return this._make(select(selector, elems, options, limit));
+  return this._make(select2(selector, elems, options, limit));
 }
 function _getMatcher(matchMap) {
   return function(fn, ...postFns) {
@@ -48066,7 +48309,7 @@ Cheerio.prototype[Symbol.iterator] = Array.prototype[Symbol.iterator];
 Object.assign(Cheerio.prototype, attributes_exports, traversing_exports, manipulation_exports, css_exports, forms_exports, extract_exports);
 
 // node_modules/.pnpm/cheerio@1.2.0/node_modules/cheerio/dist/esm/load.js
-function getLoad(parse10, render3) {
+function getLoad(parse10, render4) {
   return function load2(content, options, isDocument2 = true) {
     if (content == null) {
       throw new Error("cheerio.load() expects a string");
@@ -48083,7 +48326,7 @@ function getLoad(parse10, render3) {
         return parse10(content2, options2, isDocument3, context);
       }
       _render(dom) {
-        return render3(dom, this.options);
+        return render4(dom, this.options);
       }
     }
     function initialize(selector, context, root2 = initialRoot, opts) {
@@ -58440,14 +58683,14 @@ var AppleDeveloperDocsMCPServer = class {
       return await readCachedDesignResource(request.params.uri);
     });
   }
-  async searchAppleDocs(query, type = "all", select2, maxResults, ranking) {
+  async searchAppleDocs(query, type = "all", select3, maxResults, ranking) {
     try {
       const queryValidation = validateInput(query, "Search query");
       if (queryValidation) {
         return createToolErrorResponse(queryValidation, "search_apple_docs");
       }
       const route = resolveRanking(ranking, "docs");
-      const useJev = resolveSelect(select2);
+      const useJev = resolveSelect(select3);
       const searchUrl = `${APPLE_URLS.SEARCH}?q=${encodeURIComponent(query)}`;
       logger.info(`Searching Apple docs for: ${query} (ranking: ${route})`);
       if (route === "relevance") {

@@ -1,0 +1,276 @@
+/**
+ * TRDD-WVPL9C17 increment 1 — get_claude_code_changelog (deterministic changelog reader).
+ *
+ * The fixture tests/fixtures/cc-docs-changelog-sample.md is the stripped intro plus four consecutive real blocks
+ * (2.1.309 to 2.1.306) of the live page. The only seam is a Response-level fetchImpl routed by URL; the real
+ * fetch, strip, split and render code runs.
+ */
+
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { AppError, ErrorType } from '../../../src/types/error.js';
+import { readClaudeCodeDoc } from '../../../src/tools/cc-docs/cc-docs-direct-read.js';
+import { readClaudeCodeChangelog, splitChangelog } from '../../../src/tools/cc-docs/cc-docs-changelog.js';
+import { ccDocsChangelogPointer } from '../../../src/tools/cc-docs/cc-docs-assemble.js';
+import { getClaudeCodeChangelogSchema } from '../../../src/schemas/cc-docs.schema.js';
+import { CC_DOCS_CHANGELOG_URL } from '../../../src/utils/constants.js';
+
+const INDEX_FIXTURE = readFileSync(path.join(__dirname, '../../fixtures/cc-docs-index-llms-20261019.txt'), 'utf8');
+const CHANGELOG = readFileSync(path.join(__dirname, '../../fixtures/cc-docs-changelog-sample.md'), 'utf8');
+const INDEX_URL = 'https://code.claude.com/docs/llms.txt';
+const INDEX_TEXT = `${INDEX_FIXTURE}\n## Changelog test\n\n- [Changelog](${CC_DOCS_CHANGELOG_URL}): release notes\n`;
+
+function makeResponse(url: string, body: string): Response {
+  return {
+    ok: true,
+    status: 200,
+    statusText: 'OK',
+    headers: new Headers({ 'Content-Type': 'text/plain; charset=utf-8' }),
+    url,
+    redirected: false,
+    text: () => Promise.resolve(body),
+  } as unknown as Response;
+}
+
+function makeFetch(changelog: string = CHANGELOG): { fetchImpl: typeof fetch; calls: string[] } {
+  const calls: string[] = [];
+  const fetchImpl = ((input: string) => {
+    const url = String(input);
+    calls.push(url);
+    if (url.startsWith(INDEX_URL)) {
+      return Promise.resolve(makeResponse(url, INDEX_TEXT));
+    }
+    if (url.startsWith(CC_DOCS_CHANGELOG_URL)) {
+      return Promise.resolve(makeResponse(url, changelog));
+    }
+    return Promise.resolve({ ...makeResponse(url, ''), ok: false, status: 404 } as unknown as Response);
+  }) as unknown as typeof fetch;
+  return { fetchImpl, calls };
+}
+
+async function failure(promise: Promise<unknown>): Promise<AppError> {
+  try {
+    await promise;
+  } catch (error) {
+    if (error instanceof AppError) {
+      return error;
+    }
+    throw error;
+  }
+  throw new Error('expected the call to fail');
+}
+
+const block = (version: string, extra = ''): string => `**${version}**\n\nOctober 1, 2026\n\n- change in ${version}${extra}\n`;
+
+describe('splitChangelog', () => {
+  it('splits the real fixture into four blocks with version, date line, first and last line', () => {
+    const { intro, blocks } = splitChangelog(CHANGELOG);
+    expect(intro.startsWith('# Claude Code changelog')).toBe(true);
+    expect(blocks.map(b => b.version)).toEqual(['2.1.309', '2.1.308', '2.1.307', '2.1.306']);
+    expect(blocks.map(b => b.dateLine)).toEqual(blocks.map(b => b.text.split('\n').slice(1).find(l => l.trim() !== '')));
+    expect(blocks[0].dateLine).toBe('October 22, 2026');
+    for (const b of blocks) {
+      const lines = b.text.split('\n');
+      expect(lines[0]).toBe(`**${b.version}**`);
+      expect(lines[lines.length - 1].trim()).not.toBe('');
+    }
+    // The text of the blocks and the intro cover the page with nothing lost.
+    expect(intro + blocks.map(b => b.text).join('\n\n')).toBe(CHANGELOG.trimEnd());
+  });
+
+  it('does not start a block at an in-block bold line such as **N bug fixes**', () => {
+    const { blocks } = splitChangelog(CHANGELOG);
+    const withCounts = blocks.find(b => /\*\*\d+ (bug fixes|improvements)\*\*/.test(b.text));
+    expect(withCounts).toBeDefined();
+    expect(blocks).toHaveLength(4);
+  });
+
+  it('fails on a page with zero version blocks', () => {
+    expect(() => splitChangelog('# Claude Code changelog\n\nNothing here.\n')).toThrow(/no version blocks/);
+  });
+
+  it('fails on a duplicate version', () => {
+    expect(() => splitChangelog(`${block('2.1.5')}\n${block('2.1.4')}\n${block('2.1.4')}`)).toThrow(/2\.1\.4 more than once/);
+  });
+
+  it('fails on an ascending pair and names both versions', () => {
+    expect(() => splitChangelog(`${block('2.1.4')}\n${block('2.1.5')}`)).toThrow(/2\.1\.4 is followed by 2\.1\.5/);
+  });
+
+  it('fails on a version line with trailing spaces and names that line (never glues it onto the previous block)', () => {
+    const page = `${block('2.1.5')}\n**2.1.4**  \n\nOctober 1, 2026\n\n- change in 2.1.4\n`;
+    const run = () => splitChangelog(page);
+    expect(run).toThrow(AppError);
+    expect(run).toThrow(/"\*\*2\.1\.4\*\*".*version line format changed/);
+  });
+
+  it('a CRLF version line inside otherwise LF text is still split as its own block (JS multiline $ matches before CR), never merged', () => {
+    const page = `${block('2.1.5')}\n**2.1.4**\r\n\nOctober 1, 2026\n\n- change in 2.1.4\n`;
+    expect(splitChangelog(page).blocks.map(b => b.version)).toEqual(['2.1.5', '2.1.4']);
+  });
+});
+
+describe('readClaudeCodeChangelog selection', () => {
+  const read = (request: Parameters<typeof readClaudeCodeChangelog>[0], opts: { charLimit?: number } = {}) =>
+    readClaudeCodeChangelog(request, { fetchImpl: makeFetch().fetchImpl, ...opts });
+
+  it('latest 2 returns the two newest blocks verbatim, newest first, with the header', async () => {
+    const out = await read({ latest: 2 });
+    const { blocks } = splitChangelog(CHANGELOG);
+    expect(out).toBe(
+      `Claude Code changelog: versions 2.1.309 to 2.1.308, 2 of 4 versions on the page (newest 2.1.309).\n\n${blocks[0].text}\n\n${blocks[1].text}`,
+    );
+  });
+
+  it('an exact version returns only that block', async () => {
+    const out = await read({ version: '2.1.307' });
+    expect(out).toContain('**2.1.307**');
+    expect(out).not.toContain('**2.1.308**');
+    expect(out).not.toContain('**2.1.306**');
+    expect(out.split('\n')[0]).toBe('Claude Code changelog: versions 2.1.307 to 2.1.307, 1 of 4 versions on the page (newest 2.1.309).');
+  });
+
+  it('a range includes both bounds', async () => {
+    const out = await read({ fromVersion: '2.1.307', toVersion: '2.1.308' });
+    expect(out).toContain('**2.1.308**');
+    expect(out).toContain('**2.1.307**');
+    expect(out).not.toContain('**2.1.309**');
+    expect(out).not.toContain('**2.1.306**');
+  });
+
+  it('a range with only fromVersion runs to the newest; with only toVersion it starts at the oldest', async () => {
+    const fromOnly = await read({ fromVersion: '2.1.308' });
+    expect(fromOnly.split('\n')[0]).toContain('versions 2.1.309 to 2.1.308');
+    const toOnly = await read({ toVersion: '2.1.307' });
+    expect(toOnly.split('\n')[0]).toContain('versions 2.1.307 to 2.1.306');
+  });
+
+  it('an unknown version is NOT_FOUND and the message states the newest and oldest versions', async () => {
+    const error = await failure(read({ version: '9.9.9' }));
+    expect(error.type).toBe(ErrorType.NOT_FOUND);
+    expect(error.message).toContain('2.1.309 (newest)');
+    expect(error.message).toContain('2.1.306 (oldest)');
+  });
+
+  it('a range matching no version is NOT_FOUND with the page span', async () => {
+    const error = await failure(read({ fromVersion: '3.0.0', toVersion: '3.1.0' }));
+    expect(error.type).toBe(ErrorType.NOT_FOUND);
+    expect(error.message).toContain('2.1.309 (newest)');
+  });
+
+  it('fromVersion greater than toVersion is INVALID_INPUT', async () => {
+    const error = await failure(read({ fromVersion: '2.1.308', toVersion: '2.1.307' }));
+    expect(error.type).toBe(ErrorType.INVALID_INPUT);
+    expect(error.message).toBe('fromVersion must be <= toVersion.');
+  });
+
+  it('no mode and two modes are INVALID_INPUT, and nothing is fetched', async () => {
+    const { fetchImpl, calls } = makeFetch();
+    const none = await failure(readClaudeCodeChangelog({}, { fetchImpl }));
+    expect(none.type).toBe(ErrorType.INVALID_INPUT);
+    const two = await failure(readClaudeCodeChangelog({ latest: 1, version: '2.1.309' }, { fetchImpl }));
+    expect(two.type).toBe(ErrorType.INVALID_INPUT);
+    const mixed = await failure(readClaudeCodeChangelog({ version: '2.1.309', fromVersion: '2.1.306' }, { fetchImpl }));
+    expect(mixed.type).toBe(ErrorType.INVALID_INPUT);
+    expect(calls).toHaveLength(0);
+  });
+
+  it.each([['2.1'], ['v2.1.3'], ['2.1.3-beta'], ['']])('the version string %j is INVALID_INPUT with the X.Y.Z hint', async bad => {
+    const error = await failure(read({ version: bad }));
+    expect(error.type).toBe(ErrorType.INVALID_INPUT);
+    expect(error.message).toContain('use an exact X.Y.Z version, e.g. 2.1.311');
+  });
+
+  it('latest 0 and 21 are rejected by the schema (never clamped)', () => {
+    expect(() => getClaudeCodeChangelogSchema.parse({ latest: 0 })).toThrow();
+    expect(() => getClaudeCodeChangelogSchema.parse({ latest: 21 })).toThrow();
+    expect(getClaudeCodeChangelogSchema.parse({ latest: 20 }).latest).toBe(20);
+  });
+
+  it('latest above the cap is INVALID_INPUT in the module too', async () => {
+    const error = await failure(read({ latest: 21 }));
+    expect(error.type).toBe(ErrorType.INVALID_INPUT);
+  });
+});
+
+describe('readClaudeCodeChangelog size budget', () => {
+  it('with a limit that fits exactly N-1 of N blocks it returns N-1 blocks and the not-shown line, within the limit', async () => {
+    const { blocks } = splitChangelog(CHANGELOG);
+    const full = await readClaudeCodeChangelog({ latest: 4 }, { fetchImpl: makeFetch().fetchImpl });
+    expect(full).not.toContain('Not shown');
+    // The limit is the exact length of the 3-block rendering including its not-shown line.
+    const three = await readClaudeCodeChangelog({ latest: 4 }, { fetchImpl: makeFetch().fetchImpl, charLimit: full.length - 1 });
+    expect(three.length).toBeLessThanOrEqual(full.length - 1);
+    const lines = three.split('\n');
+    expect(lines[lines.length - 1]).toBe(
+      'Not shown (size limit): 1 versions, 2.1.306 to 2.1.306. Read them with get_claude_code_changelog {"fromVersion": "2.1.306", "toVersion": "2.1.306"}.',
+    );
+    expect(three).toContain(blocks[2].text);
+    expect(three).not.toContain(blocks[3].text);
+    expect(three.split('\n')[0]).toContain('versions 2.1.309 to 2.1.307, 3 of 4');
+  });
+
+  it('a limit that fits only the first block leaves the rest in the not-shown range', async () => {
+    const { blocks } = splitChangelog(CHANGELOG);
+    const header = 'Claude Code changelog: versions 2.1.309 to 2.1.309, 1 of 4 versions on the page (newest 2.1.309).';
+    const notShown =
+      'Not shown (size limit): 3 versions, 2.1.308 to 2.1.306. Read them with get_claude_code_changelog {"fromVersion": "2.1.306", "toVersion": "2.1.308"}.';
+    const limit = header.length + 2 + blocks[0].text.length + 2 + notShown.length;
+    const out = await readClaudeCodeChangelog({ latest: 4 }, { fetchImpl: makeFetch().fetchImpl, charLimit: limit });
+    expect(out).toBe(`${header}\n\n${blocks[0].text}\n\n${notShown}`);
+    expect(out.length).toBeLessThanOrEqual(limit);
+  });
+
+  it('fails when even the first block does not fit, and never truncates it', async () => {
+    const error = await failure(readClaudeCodeChangelog({ latest: 1 }, { fetchImpl: makeFetch().fetchImpl, charLimit: 100 }));
+    expect(error.type).toBe(ErrorType.INVALID_INPUT);
+    expect(error.message).toContain('2.1.309');
+  });
+});
+
+describe('changelog direct read refusal', () => {
+  it.each([undefined, 'changelog'])('refuses the changelog URL with sectionId %s, names the new tool and makes no request', async sectionId => {
+    const { fetchImpl, calls } = makeFetch();
+    const error = await failure(readClaudeCodeDoc(CC_DOCS_CHANGELOG_URL, sectionId, { fetchImpl }));
+    expect(error.type).toBe(ErrorType.INVALID_INPUT);
+    expect(error.message).toContain('get_claude_code_changelog');
+    expect(calls).toHaveLength(0);
+  });
+
+  it('a non-changelog page direct read still works', async () => {
+    const pageUrl = 'https://code.claude.com/docs/en/overview.md';
+    const calls: string[] = [];
+    const fetchImpl = ((input: string) => {
+      const url = String(input);
+      calls.push(url);
+      return Promise.resolve(makeResponse(url, url.startsWith(INDEX_URL) ? INDEX_TEXT : '# Overview\n\nBody text.\n'));
+    }) as unknown as typeof fetch;
+    const text = await readClaudeCodeDoc(pageUrl, undefined, { fetchImpl });
+    expect(text).toContain('Body text.');
+    expect(calls.length).toBeGreaterThan(0);
+  });
+});
+
+describe('changelog pointer line in the search response', () => {
+  // The wording before TRDD-WVPL9C17 inc 1; the measured reserve CC_DOCS_QUERY_RESERVE_CHARS was taken with it.
+  const oldLine = (url: string, score: number): string =>
+    `Changelog: ${url} matched in pass 1 (score ${score.toFixed(3)}) and is not searched by section. Read it with get_claude_code_doc_content {"url": ${JSON.stringify(url)}}.`;
+
+  it('is no longer than the old line at the same score width, and the old line is the 217-character template', () => {
+    expect(CC_DOCS_CHANGELOG_URL).toHaveLength(44);
+    for (const score of [0, 0.5, 1]) {
+      // Score renders as 5 characters (0.xxx / 1.000), so the old line is 217 characters at every score here.
+      expect(oldLine(CC_DOCS_CHANGELOG_URL, score)).toHaveLength(217);
+      expect(ccDocsChangelogPointer(CC_DOCS_CHANGELOG_URL, score).length).toBeLessThanOrEqual(217);
+    }
+  });
+
+  it('names get_claude_code_changelog with all three modes', () => {
+    const line = ccDocsChangelogPointer(CC_DOCS_CHANGELOG_URL, 0.912);
+    expect(line).toContain('get_claude_code_changelog');
+    expect(line).toContain('{"latest": N}');
+    expect(line).toContain('{"version": "X.Y.Z"}');
+    expect(line).toContain('"fromVersion"');
+    expect(line).not.toContain('get_claude_code_doc_content');
+  });
+});
