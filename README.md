@@ -236,6 +236,8 @@ Ask Claude in plain language; it chooses the right tool. Examples:
 | `browse_wwdc_topics` | List WWDC topic categories with their IDs | Topic IDs usable as filters in `list_wwdc_videos` |
 | `find_related_wwdc_videos` | Discover sessions related to a video | Prerequisites, follow-up sessions, similar talks |
 | `list_wwdc_years` | List all available WWDC years | Conference years with video counts and statistics |
+| `search_claude_code_docs` | Search the Claude Code documentation | Live index of code.claude.com/docs, returns sections with sectionIds, requires Jev |
+| `get_claude_code_doc_content` | Read a Claude Code docs page or section | Page URL or one section by its sectionId |
 
 ## Technical Architecture
 
@@ -313,21 +315,23 @@ The server reads these optional environment variables when it starts. Set them i
 | `DISABLE_DNT` | Set to `true` to drop the DNT header | Off |
 | `SIMPLE_HEADERS_MODE` | Set to `true` to send minimal request headers | Off |
 | `APPLE_DOCS_MCP_RANKING` | Default ranking route of `search_apple_docs` and `search_wwdc_content`: `classic` or `relevance` (see below) | `relevance` |
-| `APPLE_DOCS_MCP_JEV_RERANK` | Set to `1` to turn on Jev semantic selection by default (see below) | Off |
-| `APPLE_DOCS_MCP_JEV_PROVIDER` | Jev provider: `typesafe`, `openrouter` or `gateway`; required when Jev is enabled | None |
+| `APPLE_DOCS_MCP_JEV_RERANK` | Jev semantic selection is on by default when a provider key is found; set to `0` to turn it off, `1` to require it (see below); any other value is an error | Unset (Jev on when a key is found) |
+| `APPLE_DOCS_MCP_JEV_PROVIDER` | Jev provider: `typesafe`, `openrouter` or `gateway`; when unset, `OPENROUTER_API_KEY` is used if set, else `TYPESAFE_API_KEY` | Auto-detected |
 | `TYPESAFE_API_KEY` | API key for the `typesafe` provider | None |
 | `OPENROUTER_API_KEY` | API key for the `openrouter` provider | None |
 | `JEV_GATEWAY_URL`, `JEV_GATEWAY_API_KEY` | URL and API key for the `gateway` provider | None |
 
 The server includes a pool of 12+ pre-configured UserAgent strings (Chrome, Firefox, Safari and Edge on macOS, Windows and Linux) that it rotates with automatic failure recovery.
 
-### Jev semantic selection (optional, paid)
+### Jev semantic selection (on by default when a key is set, paid)
 
-`search_wwdc_content` and `search_apple_docs` can use the Jev relevance-scoring service to narrow their results to the few that best match the query (5 by default, up to 20), each printed with a relevance score. It is off by default. To enable it, set `APPLE_DOCS_MCP_JEV_RERANK=1`, choose a provider with `APPLE_DOCS_MCP_JEV_PROVIDER` and set that provider's key (`TYPESAFE_API_KEY`, `OPENROUTER_API_KEY`, or `JEV_GATEWAY_URL` plus `JEV_GATEWAY_API_KEY`).
+`search_wwdc_content` and `search_apple_docs` can use the Jev relevance-scoring service to narrow their results to the few that best match the query (5 by default, up to 20), each printed with a relevance score. It is on by default whenever a key is found: `OPENROUTER_API_KEY` is used if set, else `TYPESAFE_API_KEY`; or choose a provider with `APPLE_DOCS_MCP_JEV_PROVIDER` and set that provider's key (`TYPESAFE_API_KEY`, `OPENROUTER_API_KEY`, or `JEV_GATEWAY_URL` plus `JEV_GATEWAY_API_KEY`; `gateway` is used only when set explicitly). **Any such key in the environment means every search spends Jev credit**; the server prints one line on stderr at start naming the provider and the off switch. Set `APPLE_DOCS_MCP_JEV_RERANK=0` to turn Jev off whatever keys exist. `APPLE_DOCS_MCP_JEV_RERANK=1` with no resolvable provider and any value other than `0` or `1` are errors. With no key found, Jev is off and the Apple and WWDC searches run without selection.
+
+If you exported one of these keys for another tool and do not want Jev, set `APPLE_DOCS_MCP_JEV_RERANK=0`.
 
 - **Ranking route:** both tools accept `ranking`: `classic` or `relevance`. The default is `relevance`; `APPLE_DOCS_MCP_RANKING` overrides it and the tool argument overrides both. `classic` is the original behaviour: the original search and grouping for `search_apple_docs`, the substring match for `search_wwdc_content`. `relevance` is wide-recall. For `search_apple_docs` with Jev selection off, it runs the same single search as `classic` and only changes the ordering and grouping of the results; the wide recall happens only with selection on: up to 6 sub-queries derived from your query plus pages from the same documentation hierarchy as the best hits, from which Jev chooses. For `search_wwdc_content` it uses relaxed matching (any query word, prefixes, one typo tolerated) ranked by how many query words a video covers. The latency figures below are for the first call after the server starts (each query ran in a fresh server process, so every figure includes starting the server and its first network connections); they are not per-search times. A running MCP server pays that start-up cost only once, and later calls in the same session are faster. `search_apple_docs` (real Apple requests): median of about 12 s on both routes with selection off and about 15 s on `relevance` with selection on (p90 about 25 s). `search_wwdc_content` runs on local data; on that first call `relevance` takes about 1.5-3x as long as `classic` (median about 8 s against 5 s with selection off). The worst case is the first read of the data files from disk: up to about 45 s for a broad one-word query such as "SwiftUI", where the same query took about 8-11 s once the files were cached. The 120 s deadline is the ceiling for `relevance` with selection on.
 - **Top result and evaluation:** on the `relevance` route, `search_apple_docs` selection always keeps the direct top result of your original query first (marked as pinned) and lets Jev fill the remaining slots; pass `select: false` for the full list. With `ranking: 'classic'` and selection on, `search_apple_docs` prints the original unpinned, grouped output. In a 20-query evaluation, WWDC selection put the right session in the top 5 for 8 of 8 queries versus 5 of 8 without it, while for Apple documentation the direct top result was usually already right, which is why the `relevance` route always keeps it.
-- **Parameters:** both tools accept `select` (`true` or `false`; the default follows `APPLE_DOCS_MCP_JEV_RERANK`) and `maxResults` (1-20, default 5, ignored when selection is off). For list-style requests ("all X", "list every Y") pass `maxResults: 20` or `select: false`. `select: true` while Jev is not enabled is an error.
+- **Parameters:** both tools accept `select` (`true` or `false`; the default is on whenever Jev is on, see above) and `maxResults` (1-20, default 5, ignored when selection is off). For list-style requests ("all X", "list every Y") pass `maxResults: 20` or `select: false`. `select: true` while Jev is not enabled is an error.
 - **Weak and no-strong-match notices:** if the best score is below 0.50, the results carry the note "Weak match: the best score is ... These results are related to the query, not a confident answer; try shorter identifier-level queries." If no result scores above 0.30, only the best result (for `search_apple_docs` on the `relevance` route: the pinned top result plus Jev's best guess) is returned with a "No strong match" note. Only `search_apple_docs` on the `relevance` route states the 0.30 threshold and the best score in that note. The exact sentence differs by tool and route: the `classic` route of `search_apple_docs` says "no result scored above the relevance threshold" and ends "Treat the result below as a weak guess.", and `search_wwdc_content` prints "no video scored above the relevance threshold" on both routes.
 - **`limit` in `search_wwdc_content`:** with selection on, `limit` is the recall width: that many videos, ranked by match count, are scored by Jev (maximum 256). When `limit` is omitted, every candidate up to 256 is scored. With selection off, `limit` keeps its meaning (default 20, maximum 100). When the scan matched more videos than were scored, the header reads "Selected N of M scored (of T matching)".
 - **What is sent, and to whom:** with selection on, the query and, for each candidate, its title, summary (Apple documentation results only), URL, topics and, for WWDC, an excerpt of its first match (transcript or code) are sent to the provider you chose: `api.typesafe.ai` for `typesafe`, `openrouter.ai` for `openrouter`, or the URL in `JEV_GATEWAY_URL` for `gateway`, together with your API key. Nothing is sent when selection is off.
@@ -335,6 +339,16 @@ The server includes a pool of 12+ pre-configured UserAgent strings (Chrome, Fire
 - **Fail fast:** when selection is on, any failure (a missing key, an invalid provider, a network or provider error after retries) returns an error instead of unranked results. Pass `select: false` to get the unfiltered results.
 
 The selection design is ported from [jgrep](https://github.com/kyu1204/jgrep) (MIT).
+
+### Claude Code docs search (requires Jev)
+
+`search_claude_code_docs` searches the live Claude Code docs index https://code.claude.com/docs/llms.txt (re-read on every call, pages fetched live) and returns sections with sectionIds. `get_claude_code_doc_content` reads a page URL (https://code.claude.com/docs/en/....md) or one section by its sectionId.
+
+- `maxResults` counts sections, `maxPages` counts pages. Both are whole numbers from 1 to 20, default 5; a larger value is an error. The query is limited to 2,000 characters after JSON encoding.
+- The search requires Jev, which is on by default when `OPENROUTER_API_KEY` or `TYPESAFE_API_KEY` (or `APPLE_DOCS_MCP_JEV_PROVIDER` and its key) is set (see the Jev section above). With `APPLE_DOCS_MCP_JEV_RERANK=0` or no key, the search fails at once, before any request. There is no fallback without Jev.
+- Measured on 2026-10-27 (9 queries): under 1.5 cents per search (median 0.6 to 0.8 cents), about 1.5 to 4.5 s per call.
+- A page that redirects off code.claude.com is listed as moved and the search continues.
+- The plugin's `cc-docs-search` skill covers usage in detail.
 
 ## Development
 

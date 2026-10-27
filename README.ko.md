@@ -222,6 +222,8 @@ Claude Code는 플러그인 MCP 서버의 도구에 네임스페이스를 붙이
 | `browse_wwdc_topics` | WWDC 주제 카테고리를 ID와 함께 나열 | `list_wwdc_videos` 필터에 쓰는 주제 ID |
 | `find_related_wwdc_videos` | 비디오와 관련된 세션 찾기 | 선수 세션, 후속 세션, 유사한 강연 |
 | `list_wwdc_years` | 사용 가능한 모든 WWDC 연도 나열 | 비디오 개수 및 통계와 함께 연도 정보 |
+| `search_claude_code_docs` | Claude Code 문서 검색 | code.claude.com/docs 라이브 인덱스, sectionId가 있는 섹션 반환, Jev 필요 |
+| `get_claude_code_doc_content` | Claude Code 문서 페이지 또는 섹션 읽기 | 페이지 URL 또는 sectionId로 지정한 섹션 하나 |
 
 ## 기술 아키텍처
 
@@ -299,21 +301,23 @@ export APPLE_DOCS_MCP_WWDC_DATA_DIR=/path/to/wwdc-data
 | `DISABLE_DNT` | `true`로 설정하면 DNT 헤더 제외 | 꺼짐 |
 | `SIMPLE_HEADERS_MODE` | `true`로 설정하면 최소한의 요청 헤더 전송 | 꺼짐 |
 | `APPLE_DOCS_MCP_RANKING` | `search_apple_docs`와 `search_wwdc_content`의 기본 랭킹 경로: `classic` 또는 `relevance`(아래 참조) | `relevance` |
-| `APPLE_DOCS_MCP_JEV_RERANK` | `1`로 설정하면 Jev 시맨틱 선택을 기본으로 켭니다(아래 참조) | 꺼짐 |
-| `APPLE_DOCS_MCP_JEV_PROVIDER` | Jev 제공자: `typesafe`, `openrouter` 또는 `gateway`. Jev를 켤 때 필수 | 없음 |
+| `APPLE_DOCS_MCP_JEV_RERANK` | 제공자 키가 발견되면 Jev 시맨틱 선택이 기본으로 켜집니다. `0`이면 끄고 `1`이면 필수로 요구합니다(아래 참조). 그 외의 값은 오류입니다 | 미설정(키가 발견되면 Jev 켜짐) |
+| `APPLE_DOCS_MCP_JEV_PROVIDER` | Jev 제공자: `typesafe`, `openrouter` 또는 `gateway`. 설정하지 않으면 `OPENROUTER_API_KEY`가 있을 때 그것을, 없으면 `TYPESAFE_API_KEY`를 사용 | 자동 감지 |
 | `TYPESAFE_API_KEY` | `typesafe` 제공자용 API 키 | 없음 |
 | `OPENROUTER_API_KEY` | `openrouter` 제공자용 API 키 | 없음 |
 | `JEV_GATEWAY_URL`, `JEV_GATEWAY_API_KEY` | `gateway` 제공자용 URL과 API 키 | 없음 |
 
 서버에는 12개 이상의 사전 구성된 UserAgent 문자열(macOS, Windows, Linux의 Chrome, Firefox, Safari, Edge) 풀이 포함되어 있으며, 자동 장애 복구와 함께 로테이션됩니다.
 
-### Jev 시맨틱 선택(선택 사항, 유료)
+### Jev 시맨틱 선택(키가 있으면 기본 켜짐, 유료)
 
-`search_wwdc_content`와 `search_apple_docs`는 Jev 관련도 점수 서비스를 사용해 결과를 쿼리와 가장 잘 맞는 소수(기본 5개, 최대 20개)로 좁히고, 각 결과에 관련도 점수를 함께 표시할 수 있습니다. 기본값은 꺼짐입니다. 켜려면 `APPLE_DOCS_MCP_JEV_RERANK=1`을 설정하고, `APPLE_DOCS_MCP_JEV_PROVIDER`로 제공자를 선택한 다음 해당 제공자의 키(`TYPESAFE_API_KEY`, `OPENROUTER_API_KEY`, 또는 `JEV_GATEWAY_URL`과 `JEV_GATEWAY_API_KEY`)를 설정합니다.
+`search_wwdc_content`와 `search_apple_docs`는 Jev 관련도 점수 서비스를 사용해 결과를 쿼리와 가장 잘 맞는 소수(기본 5개, 최대 20개)로 좁히고, 각 결과에 관련도 점수를 함께 표시할 수 있습니다. 키가 발견되면 기본으로 켜집니다. `OPENROUTER_API_KEY`가 설정되어 있으면 그것을, 없으면 `TYPESAFE_API_KEY`를 사용합니다. 또는 `APPLE_DOCS_MCP_JEV_PROVIDER`로 제공자를 선택하고 해당 제공자의 키(`TYPESAFE_API_KEY`, `OPENROUTER_API_KEY`, 또는 `JEV_GATEWAY_URL`과 `JEV_GATEWAY_API_KEY`. `gateway`는 명시적으로 설정한 경우에만 사용)를 설정합니다. **환경에 이런 키가 있으면 검색할 때마다 Jev 크레딧이 소모됩니다.** 서버는 시작할 때 제공자 이름과 끄는 방법을 알리는 한 줄을 stderr에 출력합니다. 키가 있어도 Jev를 끄려면 `APPLE_DOCS_MCP_JEV_RERANK=0`을 설정하세요. 확인 가능한 제공자가 없는데 `APPLE_DOCS_MCP_JEV_RERANK=1`을 설정한 경우와 `0`, `1` 이외의 값은 오류입니다. 키를 찾지 못하면 Jev는 꺼지고 Apple 및 WWDC 검색은 선택 없이 실행됩니다.
+
+다른 도구를 위해 이 키 중 하나를 내보냈고 Jev를 쓰고 싶지 않다면 `APPLE_DOCS_MCP_JEV_RERANK=0`을 설정하세요.
 
 - **랭킹 경로:** 두 도구 모두 `ranking`(`classic` 또는 `relevance`)을 받습니다. 기본값은 `relevance`이며 `APPLE_DOCS_MCP_RANKING`으로 덮어쓸 수 있고, 도구 인수가 둘 다보다 우선합니다. `classic`은 기존 동작으로, `search_apple_docs`에서는 기존 검색과 그룹화, `search_wwdc_content`에서는 부분 문자열 일치입니다. `relevance`는 넓은 리콜입니다. `search_apple_docs`에서 Jev 선택이 꺼져 있으면 `classic`과 같은 검색을 한 번 수행하고 결과의 정렬과 그룹화만 바뀝니다. 넓은 리콜은 선택이 켜져 있을 때만 일어나며, 쿼리에서 파생한 최대 6개의 하위 쿼리와 상위 결과와 같은 문서 계층의 페이지 중에서 Jev가 고릅니다. `search_wwdc_content`에서는 느슨한 일치(쿼리 단어 중 하나, 접두사, 오타 한 글자 허용)를 사용하고 비디오가 포함하는 쿼리 단어 수로 순위를 매깁니다. 아래 지연 시간 수치는 서버를 시작한 뒤 첫 번째 호출에 대한 것입니다(각 쿼리를 새 서버 프로세스에서 실행했으므로 모든 수치에 서버 시작과 첫 네트워크 연결 시간이 포함됩니다). 검색 한 번당 걸리는 시간이 아닙니다. 실행 중인 MCP 서버는 이 시작 비용을 한 번만 치르며, 같은 세션의 이후 호출은 더 빠릅니다. `search_apple_docs`(실제 Apple 요청을 보냄)의 중앙값은 선택이 꺼져 있을 때 두 경로 모두 약 12초, 선택이 켜진 `relevance`에서는 약 15초(p90은 약 25초)입니다. `search_wwdc_content`는 로컬 데이터로 동작하며, 그 첫 번째 호출에서 `relevance`는 `classic`보다 약 1.5~3배 걸립니다(선택이 꺼져 있을 때 중앙값 약 8초 대 5초). 최악의 경우는 데이터 파일을 디스크에서 처음 읽을 때로, "SwiftUI" 같은 넓은 한 단어 쿼리는 최대 약 45초가 걸리지만 파일이 캐시된 뒤에는 같은 쿼리가 약 8~11초였습니다. 선택이 켜진 `relevance`의 상한은 120초의 제한 시간입니다.
 - **첫 번째 결과와 평가:** `relevance` 경로에서는 `search_apple_docs`의 선택이 항상 원래 쿼리의 검색 첫 번째 결과를 (고정으로 표시해) 맨 앞에 유지하고 나머지 자리를 Jev가 채웁니다. 전체 목록은 `select: false`로 확인할 수 있습니다. `ranking: 'classic'`에 선택이 켜져 있으면 `search_apple_docs`는 기존의 고정 없는 그룹화된 출력을 표시합니다. 20개 쿼리 평가에서 WWDC 선택은 올바른 세션을 상위 5개에 8/8번 올렸고(선택 없이는 5/8), Apple 문서에서는 직접 검색의 첫 번째 결과가 대체로 이미 정답이었으므로 `relevance` 경로에서는 항상 유지합니다.
-- **매개변수:** 두 도구 모두 `select`(`true` 또는 `false`, 기본값은 `APPLE_DOCS_MCP_JEV_RERANK`를 따름)와 `maxResults`(1~20, 기본값 5, 선택이 꺼져 있으면 무시됨)를 받습니다. 목록형 요청("모든 X", "모든 Y 나열")에는 `maxResults: 20` 또는 `select: false`를 사용하세요. Jev가 켜져 있지 않을 때 `select: true`는 오류입니다.
+- **매개변수:** 두 도구 모두 `select`(`true` 또는 `false`, 기본값은 Jev가 켜져 있으면 항상 켜짐, 위 참조)와 `maxResults`(1~20, 기본값 5, 선택이 꺼져 있으면 무시됨)를 받습니다. 목록형 요청("모든 X", "모든 Y 나열")에는 `maxResults: 20` 또는 `select: false`를 사용하세요. Jev가 켜져 있지 않을 때 `select: true`는 오류입니다.
 - **약한 일치 및 강한 일치 없음 안내:** 최고 점수가 0.50 미만이면 결과에 "Weak match: the best score is ... These results are related to the query, not a confident answer; try shorter identifier-level queries." 안내가 붙습니다. 0.30을 넘는 점수의 결과가 없으면 가장 좋은 결과만(`relevance` 경로의 `search_apple_docs`에서는 고정된 첫 번째 결과와 Jev의 최선의 추측) "No strong match" 안내와 함께 반환됩니다. 이 안내에 0.30 임계값과 최고 점수가 표시되는 것은 `relevance` 경로의 `search_apple_docs`뿐입니다. 정확한 문장은 도구와 경로에 따라 다릅니다. `search_apple_docs`의 `classic` 경로는 "no result scored above the relevance threshold"로 시작해 "Treat the result below as a weak guess."로 끝나고, `search_wwdc_content`는 두 경로 모두에서 "no video scored above the relevance threshold"라고 표시합니다.
 - **`search_wwdc_content`의 `limit`:** 선택이 켜져 있으면 `limit`은 리콜 폭이 됩니다. 일치 횟수 순으로 정렬한 상위 그 개수의 비디오가 Jev로 점수가 매겨집니다(최대 256). `limit`을 생략하면 256개까지의 모든 후보에 점수를 매깁니다. 선택이 꺼져 있으면 `limit`은 기존 의미를 유지합니다(기본값 20, 최대 100). 스캔에서 일치한 비디오가 점수를 매긴 수보다 많으면 헤더에 "Selected N of M scored (of T matching)"이 표시됩니다.
 - **전송되는 내용과 전송 대상:** 선택이 켜져 있으면 쿼리와 각 후보의 제목, 요약(Apple 문서 결과에만 해당), URL, 주제, 그리고 WWDC의 경우 첫 번째 일치 부분의 발췌(스크립트 또는 코드)가 API 키와 함께 선택한 제공자에게 전송됩니다. 전송 대상은 `typesafe`는 `api.typesafe.ai`, `openrouter`는 `openrouter.ai`, `gateway`는 `JEV_GATEWAY_URL`의 URL입니다. 선택이 꺼져 있으면 아무것도 전송되지 않습니다.
@@ -321,6 +325,16 @@ export APPLE_DOCS_MCP_WWDC_DATA_DIR=/path/to/wwdc-data
 - **빠른 실패:** 선택이 켜져 있을 때 어떤 실패(키 누락, 잘못된 제공자, 재시도 후의 네트워크 또는 제공자 오류)든 순위가 매겨지지 않은 결과 대신 오류를 반환합니다. 필터링되지 않은 결과가 필요하면 `select: false`를 전달하세요.
 
 선택 설계는 [jgrep](https://github.com/kyu1204/jgrep)(MIT)에서 이식했습니다.
+
+### Claude Code 문서 검색(Jev 필요)
+
+`search_claude_code_docs`는 Claude Code 문서의 라이브 인덱스 https://code.claude.com/docs/llms.txt(호출할 때마다 다시 읽고 페이지도 실시간으로 가져옴)를 검색하여 sectionId가 있는 섹션을 반환합니다. `get_claude_code_doc_content`는 페이지 URL(https://code.claude.com/docs/en/....md) 또는 sectionId로 지정한 섹션 하나를 읽습니다.
+
+- `maxResults`는 섹션 수, `maxPages`는 페이지 수를 셉니다. 둘 다 1에서 20 사이의 정수이며 기본값은 5입니다. 이를 넘는 값은 오류입니다. 쿼리는 JSON 인코딩 후 2,000자로 제한됩니다.
+- 이 검색에는 Jev가 필요합니다. `OPENROUTER_API_KEY` 또는 `TYPESAFE_API_KEY`(또는 `APPLE_DOCS_MCP_JEV_PROVIDER`와 해당 키)가 설정되어 있으면 Jev는 기본으로 켜집니다(위의 Jev 섹션 참조). `APPLE_DOCS_MCP_JEV_RERANK=0`이거나 키가 없으면 검색은 요청을 보내기 전에 즉시 실패합니다. Jev 없이 사용하는 대체 경로는 없습니다.
+- 2026-10-27 실측(쿼리 9개): 검색 1회당 1.5센트 미만(중앙값 0.6~0.8센트), 호출 1회당 약 1.5~4.5초입니다.
+- code.claude.com 밖으로 리디렉션되는 페이지는 이동된 것으로 나열되고 검색은 계속됩니다.
+- 자세한 사용법은 플러그인의 `cc-docs-search` 스킬을 참조하세요.
 
 ## 개발
 

@@ -32,7 +32,7 @@ The docs are always read live: every search re-reads https://code.claude.com/doc
 
 ## Requirements: Jev is mandatory
 
-`search_claude_code_docs` REQUIRES Jev: `APPLE_DOCS_MCP_JEV_PROVIDER` set to `typesafe`, `openrouter` or `gateway`, and that provider's key (`TYPESAFE_API_KEY`, `OPENROUTER_API_KEY` or `JEV_GATEWAY_API_KEY`; `gateway` also needs `JEV_GATEWAY_URL`). `APPLE_DOCS_MCP_JEV_RERANK`, the opt-in switch of the Apple search tools, is not checked by this tool. There is NO unranked fallback: when Jev is not configured or a Jev call fails, the whole search fails. `get_claude_code_doc_content` does not use Jev.
+`search_claude_code_docs` REQUIRES Jev, which is on by default when a key is found: `OPENROUTER_API_KEY` is used if set, else `TYPESAFE_API_KEY`; or set `APPLE_DOCS_MCP_JEV_PROVIDER` to `typesafe`, `openrouter` or `gateway` plus that provider's key (`TYPESAFE_API_KEY`, `OPENROUTER_API_KEY` or `JEV_GATEWAY_API_KEY`; `gateway` is used only when set explicitly and also needs `JEV_GATEWAY_URL`). `APPLE_DOCS_MCP_JEV_RERANK=0` turns Jev off whatever keys exist; with no key found, Jev is off too. When Jev is off, the search fails at once, before any request. There is NO unranked fallback: when a Jev call fails, the whole search fails. Any key in the environment means each search spends Jev credit (see Cost and latency). `get_claude_code_doc_content` does not use Jev.
 
 ## Writing queries
 
@@ -42,7 +42,7 @@ The docs are always read live: every search re-reads https://code.claude.com/doc
 
 ## Cost and latency
 
-Measured on 2026-10-27, one run of 9 queries at the default and at 20/20 limits: a search costs under about 1.5 cents (median 0.6 to 0.8 cents, maximum 1.3 cents) and the call took about 1.5 to 4.5 seconds. Both depend on the network and the Jev provider. Most of the cost is the second Jev pass over page sections. The whole call has a 120 s deadline and fails as a whole with `TIMEOUT`.
+Measured on 2026-10-27, one run of 9 queries at the default and at 20/20 limits: a search costs under 1.5 cents (median 0.6 to 0.8 cents, maximum 1.3 cents) and the call took about 1.5 to 4.5 seconds. Both depend on the network and the Jev provider. Most of the cost is the second Jev pass over page sections. The whole call has a 120 s deadline and fails as a whole with `TIMEOUT`.
 
 ## Failure behaviour
 
@@ -53,7 +53,8 @@ Measured on 2026-10-27, one run of 9 queries at the default and at 20/20 limits:
 
 - `Claude Code docs search: the query is N characters once JSON-encoded ... above the 2000 limit`: shorten the query.
 - `maxPages` or `maxResults` outside 1 to 20 is rejected: use a whole number from 1 to 20.
-- `Jev selection failed: ...` with a configuration cause (`APPLE_DOCS_MCP_JEV_PROVIDER ... to be one of ...`, `provider "..." needs <KEY> to be set`, or an HTTP 401 or 403 from the provider): a configuration problem. Tell the user which variable to set or check; do not retry.
+- `Claude Code docs search requires Jev, which is off: APPLE_DOCS_MCP_JEV_RERANK=0 turns it off, or no provider key was found (set APPLE_DOCS_MCP_JEV_PROVIDER and its key, or OPENROUTER_API_KEY or TYPESAFE_API_KEY).`: a configuration problem. Tell the user to set a provider key and unset `APPLE_DOCS_MCP_JEV_RERANK=0`; do not retry.
+- `Jev selection failed: ...` with a configuration cause (`APPLE_DOCS_MCP_JEV_RERANK must be 0 or 1 (got "...")`, `APPLE_DOCS_MCP_JEV_RERANK=1 needs a provider: ...`, `APPLE_DOCS_MCP_JEV_PROVIDER must be one of ... (got "...")`, `provider "..." needs <KEY> to be set`, or an HTTP 401 or 403 from the provider): a configuration problem. Tell the user which variable to set or check; do not retry.
 - `Jev selection failed: ...` with any other cause (rate limit, server error, timeout after the built-in retries): retry at most once later; if it fails again, report it.
 - `exceeded the whole-tool deadline` (`TIMEOUT`): retry at most once with a smaller `maxPages`; if it times out again, report it.
 - Empty result: not an error; retry with a more specific term or the page name.

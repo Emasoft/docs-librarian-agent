@@ -232,6 +232,8 @@ Claude Code 会为插件 MCP 服务器的工具添加命名空间，因此工具
 | `browse_wwdc_topics` | 列出 WWDC 主题类别及其 ID | 可用于 `list_wwdc_videos` 过滤的主题 ID |
 | `find_related_wwdc_videos` | 发现与某个视频相关的会议 | 先修会议，后续会议，类似演讲 |
 | `list_wwdc_years` | 列出所有可用的 WWDC 年份 | 会议年份及视频数量和统计信息 |
+| `search_claude_code_docs` | 搜索 Claude Code 文档 | code.claude.com/docs 实时索引，返回带 sectionId 的章节，需要 Jev |
+| `get_claude_code_doc_content` | 读取 Claude Code 文档页面或章节 | 页面 URL，或按 sectionId 读取单个章节 |
 
 ## 技术架构
 
@@ -309,21 +311,23 @@ export APPLE_DOCS_MCP_WWDC_DATA_DIR=/path/to/wwdc-data
 | `DISABLE_DNT` | 设为 `true` 以去掉 DNT 请求头 | 关闭 |
 | `SIMPLE_HEADERS_MODE` | 设为 `true` 以发送最简请求头 | 关闭 |
 | `APPLE_DOCS_MCP_RANKING` | `search_apple_docs` 和 `search_wwdc_content` 的默认排序路线：`classic` 或 `relevance`（见下文） | `relevance` |
-| `APPLE_DOCS_MCP_JEV_RERANK` | 设为 `1` 以默认开启 Jev 语义筛选（见下文） | 关闭 |
-| `APPLE_DOCS_MCP_JEV_PROVIDER` | Jev 提供方：`typesafe`、`openrouter` 或 `gateway`；启用 Jev 时必填 | 无 |
+| `APPLE_DOCS_MCP_JEV_RERANK` | 找到提供方密钥时默认开启 Jev 语义筛选；设为 `0` 关闭，设为 `1` 表示必须开启（见下文）；其他任何值都会报错 | 未设置（找到密钥时 Jev 开启） |
+| `APPLE_DOCS_MCP_JEV_PROVIDER` | Jev 提供方：`typesafe`、`openrouter` 或 `gateway`；未设置时，有 `OPENROUTER_API_KEY` 就用它，否则用 `TYPESAFE_API_KEY` | 自动检测 |
 | `TYPESAFE_API_KEY` | `typesafe` 提供方的 API 密钥 | 无 |
 | `OPENROUTER_API_KEY` | `openrouter` 提供方的 API 密钥 | 无 |
 | `JEV_GATEWAY_URL`、`JEV_GATEWAY_API_KEY` | `gateway` 提供方的 URL 和 API 密钥 | 无 |
 
 服务器包含一个由 12 个以上预配置 UserAgent 字符串（macOS、Windows 和 Linux 上的 Chrome、Firefox、Safari 和 Edge）组成的池，并带有自动故障恢复的轮换。
 
-### Jev 语义筛选（可选，付费）
+### Jev 语义筛选（设置密钥后默认开启，付费）
 
-`search_wwdc_content` 和 `search_apple_docs` 可以使用 Jev 相关度评分服务，把结果缩小为与查询最匹配的少数几条（默认 5 条，最多 20 条），并为每条显示相关度分数。默认关闭。要启用，请设置 `APPLE_DOCS_MCP_JEV_RERANK=1`，用 `APPLE_DOCS_MCP_JEV_PROVIDER` 选择提供方，并设置该提供方的密钥（`TYPESAFE_API_KEY`、`OPENROUTER_API_KEY`，或 `JEV_GATEWAY_URL` 加 `JEV_GATEWAY_API_KEY`）。
+`search_wwdc_content` 和 `search_apple_docs` 可以使用 Jev 相关度评分服务，把结果缩小为与查询最匹配的少数几条（默认 5 条，最多 20 条），并为每条显示相关度分数。只要找到密钥就默认开启：设置了 `OPENROUTER_API_KEY` 时使用它，否则使用 `TYPESAFE_API_KEY`；也可以用 `APPLE_DOCS_MCP_JEV_PROVIDER` 选择提供方并设置该提供方的密钥（`TYPESAFE_API_KEY`、`OPENROUTER_API_KEY`，或 `JEV_GATEWAY_URL` 加 `JEV_GATEWAY_API_KEY`；`gateway` 仅在显式设置时使用）。**环境中只要有这类密钥，每次搜索都会消耗 Jev 额度。** 服务器启动时会在 stderr 打印一行，说明所用提供方和关闭方法。设置 `APPLE_DOCS_MCP_JEV_RERANK=0` 可在任何密钥存在时关闭 Jev。设置 `APPLE_DOCS_MCP_JEV_RERANK=1` 但无法解析出提供方，以及取 `0`、`1` 以外的值，都会报错。找不到密钥时，Jev 关闭，Apple 和 WWDC 搜索不做筛选直接运行。
+
+如果你为其他工具导出了这些密钥之一，但不想使用 Jev，请设置 `APPLE_DOCS_MCP_JEV_RERANK=0`。
 
 - **排序路线：** 两个工具都接受 `ranking`：`classic` 或 `relevance`。默认是 `relevance`；`APPLE_DOCS_MCP_RANKING` 可覆盖默认值，工具参数优先于两者。`classic` 是原有行为：`search_apple_docs` 使用原有的搜索和分组，`search_wwdc_content` 使用子串匹配。`relevance` 是广召回。对 `search_apple_docs`，关闭 Jev 筛选时，它与 `classic` 执行同一次搜索，只改变结果的排序和分组；广召回仅在开启筛选时发生：最多 6 个由您的查询派生的子查询，加上与最佳命中位于同一文档层级的页面，再由 Jev 从中挑选。对 `search_wwdc_content`，它使用宽松匹配（任一查询词、前缀、容忍一处拼写错误），按视频覆盖的查询词数量排序。下面的延迟数字是服务器启动后第一次调用的耗时（每个查询都在全新的服务器进程中运行，因此每个数字都包含服务器启动和首批网络连接的时间），不是单次搜索的耗时。正在运行的 MCP 服务器只需付出一次这笔启动开销，同一会话中后续的调用更快。`search_apple_docs`（会发出真实的 Apple 请求）的中位数：关闭筛选时两条路线都约为 12 秒，开启筛选的 `relevance` 约为 15 秒（p90 约 25 秒）。`search_wwdc_content` 基于本地数据运行，在这第一次调用中 `relevance` 耗时约为 `classic` 的 1.5-3 倍（关闭筛选时中位数约 8 秒对 5 秒）。最坏的情况是首次从磁盘读取数据文件：像 “SwiftUI” 这样宽泛的单词查询最长可达约 45 秒，而文件缓存之后同一查询约需 8-11 秒。对开启筛选的 `relevance`，上限是 120 秒的截止时间。
 - **首条结果与评测：** 在 `relevance` 路线上，`search_apple_docs` 的筛选始终把原始查询的直接首条结果（标记为置顶）放在最前，其余名额由 Jev 填充；传 `select: false` 可查看完整列表。使用 `ranking: 'classic'` 且开启筛选时，`search_apple_docs` 输出原有的未置顶、分组的结果。在 20 个查询的评测中，WWDC 筛选使正确的会话在前 5 名中出现了 8/8 次，而未筛选时为 5/8；对于 Apple 文档，直接搜索的首条结果通常已经正确，因此 `relevance` 路线始终保留它。
-- **参数：** 两个工具都接受 `select`（`true` 或 `false`；默认跟随 `APPLE_DOCS_MCP_JEV_RERANK`）和 `maxResults`（1-20，默认 5，关闭筛选时忽略）。对于列表式请求（“所有 X”“列出每个 Y”），请传 `maxResults: 20` 或 `select: false`。Jev 未启用时传 `select: true` 会报错。
+- **参数：** 两个工具都接受 `select`（`true` 或 `false`；默认只要 Jev 开启就开启，见上文）和 `maxResults`（1-20，默认 5，关闭筛选时忽略）。对于列表式请求（“所有 X”“列出每个 Y”），请传 `maxResults: 20` 或 `select: false`。Jev 未启用时传 `select: true` 会报错。
 - **弱匹配与无强匹配提示：** 如果最佳分数低于 0.50，结果会带有提示 “Weak match: the best score is ... These results are related to the query, not a confident answer; try shorter identifier-level queries.”。如果没有结果的分数超过 0.30，则只返回最佳结果（对 `relevance` 路线上的 `search_apple_docs`：置顶的首条结果加 Jev 的最佳猜测），并附带 “No strong match” 提示。只有 `relevance` 路线上的 `search_apple_docs` 会在该提示中写明 0.30 的阈值和最佳分数。具体句子因工具和路线而异：`search_apple_docs` 的 `classic` 路线以 “no result scored above the relevance threshold” 开头、以 “Treat the result below as a weak guess.” 结尾，`search_wwdc_content` 则在两条路线上都写作 “no video scored above the relevance threshold”。
 - **`search_wwdc_content` 中的 `limit`：** 开启筛选时，`limit` 是召回宽度：按匹配数排序的前这么多个视频会交给 Jev 评分（最多 256）。省略 `limit` 时，会对最多 256 个的全部候选评分。关闭筛选时，`limit` 保持原有含义（默认 20，最大 100）。当扫描匹配的视频多于已评分的数量时，标题行显示 “Selected N of M scored (of T matching)”。
 - **发送的内容及接收方：** 开启筛选时，查询以及每个候选的标题、摘要（仅 Apple 文档结果）、URL、主题，对于 WWDC 还有其首个匹配处的摘录（字幕稿或代码），会连同您的 API 密钥发送给您选择的提供方：`typesafe` 为 `api.typesafe.ai`，`openrouter` 为 `openrouter.ai`，`gateway` 为 `JEV_GATEWAY_URL` 中的 URL。关闭筛选时不会发送任何内容。
@@ -331,6 +335,16 @@ export APPLE_DOCS_MCP_WWDC_DATA_DIR=/path/to/wwdc-data
 - **快速失败：** 开启筛选时，任何失败（缺少密钥、提供方无效、重试后仍出现网络或提供方错误）都会返回错误，而不是未排序的结果。如需未过滤的结果，请传 `select: false`。
 
 筛选设计移植自 [jgrep](https://github.com/kyu1204/jgrep)（MIT）。
+
+### Claude Code 文档搜索（需要 Jev）
+
+`search_claude_code_docs` 搜索 Claude Code 文档的实时索引 https://code.claude.com/docs/llms.txt（每次调用都重新读取，页面实时获取），并返回带 sectionId 的章节。`get_claude_code_doc_content` 读取页面 URL（https://code.claude.com/docs/en/....md）或按 sectionId 读取单个章节。
+
+- `maxResults` 统计章节数，`maxPages` 统计页面数。两者都是 1 到 20 的整数，默认值为 5；更大的值会报错。查询在 JSON 编码后限制为 2,000 个字符。
+- 该搜索需要 Jev：只要设置了 `OPENROUTER_API_KEY` 或 `TYPESAFE_API_KEY`（或 `APPLE_DOCS_MCP_JEV_PROVIDER` 及其密钥），Jev 默认开启（见上方 Jev 部分）。设置 `APPLE_DOCS_MCP_JEV_RERANK=0` 或没有密钥时，搜索会在发出任何请求之前立即失败。没有 Jev 时没有回退方案。
+- 2026-10-27 实测（9 个查询）：每次搜索成本低于 1.5 美分（中位数 0.6 至 0.8 美分），每次调用约 1.5 至 4.5 秒。
+- 重定向到 code.claude.com 之外的页面会被列为已移动，搜索继续进行。
+- 插件的 `cc-docs-search` 技能详细介绍了用法。
 
 ## 开发
 

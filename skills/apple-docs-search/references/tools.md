@@ -40,8 +40,8 @@ Parameters verified against `src/tools/definitions.ts`. Required parameters are 
 | `get_wwdc_code_examples` | `framework`, `topic`, `year`, `language` (`swift`/`objc`/`javascript`/`metal`), `limit` (default 30) |
 | `find_related_wwdc_videos` | `videoId` (req), `year`; `includeExplicitRelated`, `includeTopicRelated`, `includeYearRelated`, `limit` (default 15) |
 
-## Jev selection (optional)
+## Jev selection (on by default when a key is found)
 
 `ranking` (`classic` or `relevance`, default `relevance`, overridable with `APPLE_DOCS_MCP_RANKING`) is accepted by `search_apple_docs` and `search_wwdc_content` whether or not Jev is on. With selection off, `relevance` on `search_apple_docs` is the same single search as `classic`, reordered and grouped; the wide recall (sub-queries plus pages from the same documentation hierarchy, up to about 2 minutes) runs only with selection on.
 
-`select` and `maxResults` on `search_apple_docs` and `search_wwdc_content` return only the best 1-20 results (default 5) with a relevance score; use `maxResults: 20` or `select: false` for list-style requests. Off unless `APPLE_DOCS_MCP_JEV_RERANK=1` and `APPLE_DOCS_MCP_JEV_PROVIDER` are set; `select: true` otherwise returns `Jev selection failed: select: true requires ...`. Omit `select` to avoid it.
+`select` and `maxResults` on `search_apple_docs` and `search_wwdc_content` return only the best 1-20 results (default 5) with a relevance score; use `maxResults: 20` or `select: false` for list-style requests. On by default whenever `OPENROUTER_API_KEY` or `TYPESAFE_API_KEY` (or `APPLE_DOCS_MCP_JEV_PROVIDER` and its key) is set; `APPLE_DOCS_MCP_JEV_RERANK=0` turns it off. When Jev is off, `select: true` returns an error starting `select: true needs Jev, which is off:`; omit `select` or set it to `false`.
