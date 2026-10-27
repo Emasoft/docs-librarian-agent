@@ -12,7 +12,10 @@
  *   combined into the signal of every in-flight fetch;
  * - NO deadline of its own: the search handler owns the single whole-tool
  *   deadline and passes its signal here (increment 8c, work order D9);
- * - any selected-page failure fails the whole search and identifies the page;
+ * - any selected-page failure fails the whole search and identifies the page, EXCEPT one case (Q8 option 2, user
+ *   decision 2026-10-27): a page whose fetch redirects off the docs host (typed CcDocsOffHostRedirectError) is a RESULT,
+ *   returned in `moved` with its target; it sets no failure and aborts no sibling. HTTPS downgrade, a non-docs path on
+ *   the right host and every network error still fail the search;
  * - the text is returned RAW (not stripped): resolvePageSections strips it
  *   exactly once, on search and on direct read alike (work order D11).
  *
@@ -21,7 +24,7 @@
  */
 
 import { AppError, ErrorType } from '../../types/error.js';
-import { fetchClaudeCodeDocPage, type FetchedDocPage } from './live-index.js';
+import { CcDocsOffHostRedirectError, fetchClaudeCodeDocPage, type FetchedDocPage } from './live-index.js';
 import type { SelectedPage } from './cc-docs-search.js';
 import { CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES } from '../../utils/constants.js';
 
@@ -35,6 +38,24 @@ export interface FetchedSelectedPage {
   page: SelectedPage['page'];
   /** The fetched page text, RAW (injected blockquote and widgets still present); resolvePageSections strips it, once. */
   text: string;
+}
+
+/** A selected page whose fetch redirected off the docs host: reported, never searched, the target never fetched. */
+export interface MovedSelectedPage {
+  /** Pass-1 index of the page in the candidate list. */
+  index: number;
+  /** Pass-1 Jev score. */
+  score: number;
+  /** The selected page (canonical URL, title, topic, summary). */
+  page: SelectedPage['page'];
+  /** The off-host redirect target, display text only. */
+  targetUrl: string;
+}
+
+/** Result of fetchSelectedPages: both lists keep the selection's own order. */
+export interface FetchSelectedPagesResult {
+  fetched: FetchedSelectedPage[];
+  moved: MovedSelectedPage[];
 }
 
 export interface FetchSelectedPagesOptions {
@@ -62,14 +83,14 @@ function failSelectedPage(page: SelectedPage, cause: unknown): AppError {
 
 /**
  * Fetch every selected page under bounded concurrency and cancellation; any
- * failure fails the whole search and identifies the page. Returns the fetched
+ * failure fails the whole search and identifies the page, except an off-host redirect (a moved page is a result). Returns the fetched
  * pages in the selection's own order (score, then index order — the pass-1
- * sort), with the RAW text.
+ * sort), with the RAW text, and the moved pages in the same order.
  */
 export async function fetchSelectedPages(
   selected: SelectedPage[],
   options: FetchSelectedPagesOptions = {},
-): Promise<FetchedSelectedPage[]> {
+): Promise<FetchSelectedPagesResult> {
   if (selected.length === 0) {
     throw new AppError({
       type: ErrorType.INVALID_INPUT,
@@ -96,6 +117,7 @@ export async function fetchSelectedPages(
 
   try {
     const results = new Map<number, FetchedSelectedPage>();
+    const movedResults = new Map<number, MovedSelectedPage>();
     let next = 0;
     let failure: { item: SelectedPage; error: unknown } | undefined;
 
@@ -114,6 +136,12 @@ export async function fetchSelectedPages(
           // page failure naming a healthy page. An abort is the caller's, never the page's: rethrow its reason.
           if (options.signal?.aborted) {
             throw options.signal.reason;
+          }
+          // Q8 option 2: an off-host redirect is a RESULT. It must set no failure and abort no sibling: the page is
+          // reported as moved and the healthy pages still get searched. Keyed on the typed error, never on message text.
+          if (error instanceof CcDocsOffHostRedirectError) {
+            movedResults.set(item.index, { index: item.index, score: item.score, page: item.page, targetUrl: error.targetUrl });
+            continue;
           }
           // Gap (h): record the item that actually failed. WHY: with concurrent workers the first selected page
           // without a result may not have started or may still be in flight, so selected.find named a healthy page.
@@ -138,7 +166,10 @@ export async function fetchSelectedPages(
     }
     options.signal?.throwIfAborted();
     // Preserve the selection's own order (score, then index order).
-    return selected.map(s => results.get(s.index)!);
+    return {
+      fetched: selected.filter(s => results.has(s.index)).map(s => results.get(s.index)!),
+      moved: selected.filter(s => movedResults.has(s.index)).map(s => movedResults.get(s.index)!),
+    };
   } finally {
     local.abort(); // release any in-flight fetch on early exit
   }

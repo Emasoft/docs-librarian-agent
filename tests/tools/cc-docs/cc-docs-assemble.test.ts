@@ -12,6 +12,7 @@
 import {
   assembleCcDocsSearch,
   assertCcDocsQueryFits,
+  ccDocsMovedLine,
   ccDocsSearchHeader,
   type AssembleInput,
 } from '../../../src/tools/cc-docs/cc-docs-assemble.js';
@@ -21,6 +22,7 @@ import { resolvePageSections } from '../../../src/tools/cc-docs/page-sections.js
 import {
   CC_DOCS_CHANGELOG_URL,
   CC_DOCS_MAX_ENCODED_QUERY_CHARS,
+  CC_DOCS_MOVED_TARGET_DISPLAY_CHARS,
   CC_DOCS_QUERY_RESERVE_CHARS,
   CC_DOCS_RESPONSE_CHAR_LIMIT,
   CC_DOCS_RESPONSE_SEPARATOR,
@@ -109,6 +111,7 @@ function input(pages: PageSpec[], scores: ScoreMap, over: Partial<AssembleInput>
       usage: 'Jev: 1 request, 9,000 input tokens, $0.0010',
     },
     fetched,
+    moved: [],
     pass2: buildPass2(fetched, scores, flags),
     maxResults: 20,
     diagnostics: '',
@@ -526,14 +529,23 @@ describe('TRDD-WXJTXCAY increment 9b — query bound', () => {
     expect(out.startsWith(`${ccDocsSearchHeader(query)}\n\n`)).toBe(true);
   });
 
-  it('query-bound-guarantees-late-gate: 20 units with listing lines near the corpus maximum, every fixed chunk at maximum width and a query at the maximum do not trip the assembler gate', () => {
-    // MEASURED_WORST_NON_QUERY_CHARS is the worst non-query cost measured on the live corpus 2026-10-23 (see the
+  it('query-bound-guarantees-late-gate (assemble-moved-line boundary): 20 moved lines and 20 units with listing lines near the corpus maximum, every fixed chunk at maximum width and a query at the maximum do not trip the assembler gate', () => {
+    // MEASURED_WORST_NON_QUERY_CHARS is the worst non-query cost measured on the live corpus 2026-10-27 (see the
     // CC_DOCS_QUERY_RESERVE_CHARS note in src/utils/constants.ts). The fixture must cost at least that much, otherwise
     // it would not prove the reserve covers the measurement.
     // That value was measured for 20 units; the headings are sized so each listing line is at least 700 characters
     // (measured maximum 705). Raising JEV_CONFIG.MAX_RESULTS turns this test red; lowering it may not. Either way,
     // re-measure (see the CC_DOCS_QUERY_RESERVE_CHARS note in src/utils/constants.ts), never just lower the reserve.
-    const MEASURED_WORST_NON_QUERY_CHARS = 13_487;
+    const MEASURED_WORST_NON_QUERY_CHARS = 22_667;
+    // The 20 moved lines use the measured worst widths (title 99 characters, page URL 54) and a 5,000-character target,
+    // which the line cuts to CC_DOCS_MOVED_TARGET_DISPLAY_CHARS: 457 characters each, 9,180 with separators. Margin of
+    // the reserve over the measurement: 2,333; lowering CC_DOCS_QUERY_RESERVE_CHARS by 2,334 turns this test red.
+    const movedFixture = Array.from({ length: JEV_CONFIG.MAX_RESULTS }, () => ({
+      title: 'T'.repeat(99),
+      url: `https://code.claude.com/docs/en/${'u'.repeat(19)}.md`,
+      target: `https://claude.com/${'x'.repeat(5000)}`,
+    }));
+    expect(movedFixture[0].url.length).toBe(54);
     const heading = (n: number): string => `Sec ${String(n).padStart(2, '0')} ${'a'.repeat(147)}`;
     const UNITS = JEV_CONFIG.MAX_RESULTS;
     const names = Array.from({ length: UNITS }, (_, n) => heading(n));
@@ -559,6 +571,7 @@ describe('TRDD-WXJTXCAY increment 9b — query bound', () => {
       pass1: { candidatePages: 999, selectedPages: 21, fetchedPages: 20, weakMatch: true, noStrongMatch: true, usage },
       pass2: { ...(base.pass2 as Pass2Result), usage },
       changelog: { url: CC_DOCS_CHANGELOG_URL, score: 0.999 },
+      moved: movedFixture,
       diagnostics: 'Diagnostics: totalEntries=275, retainedPages=203, placements=239, excluded=36.',
     });
     expect(out.length).toBeLessThanOrEqual(CC_DOCS_RESPONSE_CHAR_LIMIT);
@@ -580,5 +593,58 @@ describe('TRDD-WXJTXCAY increment 9b — query bound', () => {
     expect(encodedOf(ctl)).toBeGreaterThan(MAX);
     expect(() => assertCcDocsQueryFits(ctl)).toThrow(AppError);
     expect(() => assertCcDocsQueryFits('\u0001'.repeat(Math.floor((MAX - 2) / 6)))).not.toThrow();
+  });
+});
+
+describe('TRDD-WXJTXCAY increment 9c — moved pages (Q8 option 2)', () => {
+  const p = page('mv', '# M\n\nintro\n\n## A\n\na-body\n');
+  const scores = { [ID('mv', 'a')]: 0.9 };
+  const moved = { title: 'Claude Tag', url: urlOf('claude-tag'), target: 'https://claude.com/docs/claude-tag' };
+  // Smallest charLimit the gate accepts: the pure assembler throws INVALID_INPUT below it.
+  const minLimit = (i: AssembleInput): number => {
+    let lo = 1;
+    let hi = CC_DOCS_RESPONSE_CHAR_LIMIT;
+    while (lo < hi) {
+      const mid = Math.floor((lo + hi) / 2);
+      try {
+        run(i, mid);
+        hi = mid;
+      } catch {
+        lo = mid + 1;
+      }
+    }
+    return lo;
+  };
+
+  it('assemble-moved-line: the moved line is rendered with its target and is counted in the size limit', () => {
+    const out = run(input([p], scores, { moved: [moved] }));
+    expect(out).toContain(
+      `Moved outside the docs host (not searched): Claude Tag ${urlOf('claude-tag')} now at https://claude.com/docs/claude-tag.`,
+    );
+    expect(count(out, 'Moved outside the docs host')).toBe(1);
+    // Counted in fixedCost: the smallest accepted limit grows by exactly the line plus its separator. A moved chunk
+    // left out of fixedChunks is not rendered at all, so this difference and the line assertion above both fail.
+    const line = ccDocsMovedLine(moved);
+    expect(minLimit(input([p], scores, { moved: [moved] }))).toBe(minLimit(input([p], scores, { moved: [] })) + line.length + 2);
+  });
+
+  it('assemble-moved-target-truncated: a 5,000-character target renders bounded, with the cut announced', () => {
+    const target = `https://claude.com/${'x'.repeat(5000)}`;
+    const out = run(input([p], scores, { moved: [{ ...moved, target }] }));
+    const line = ccDocsMovedLine({ ...moved, target });
+    expect(out).toContain(line);
+    expect(line).toContain(`now at ${target.slice(0, CC_DOCS_MOVED_TARGET_DISPLAY_CHARS)}… (target URL is ${target.length} characters, shown truncated).`);
+    expect(out).not.toContain('x'.repeat(CC_DOCS_MOVED_TARGET_DISPLAY_CHARS + 1));
+    expect(out.length).toBeLessThanOrEqual(CC_DOCS_RESPONSE_CHAR_LIMIT);
+  });
+
+  it('assemble-moved-target-short: a target that fits is shown in full with no truncation marker', () => {
+    const out = run(input([p], scores, { moved: [moved] }));
+    expect(out).not.toContain('shown truncated');
+    const atBound = `https://claude.com/${'y'.repeat(CC_DOCS_MOVED_TARGET_DISPLAY_CHARS - 19)}`;
+    expect(atBound.length).toBe(CC_DOCS_MOVED_TARGET_DISPLAY_CHARS);
+    expect(ccDocsMovedLine({ ...moved, target: atBound })).toContain(`now at ${atBound}.`);
+    expect(ccDocsMovedLine({ ...moved, target: atBound })).not.toContain('shown truncated');
+    expect(ccDocsMovedLine({ ...moved, target: `${atBound}z` })).toContain('shown truncated');
   });
 });

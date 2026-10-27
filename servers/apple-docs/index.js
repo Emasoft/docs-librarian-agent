@@ -7209,7 +7209,7 @@ var require_dist = __commonJS({
 });
 
 // src/utils/constants.ts
-var API_LIMITS, SEARCH_DEPTH_LIMITS, CACHE_TTL, CACHE_SIZE, JEV_CONFIG, RANKING_CONFIG, WIDE_RECALL_CONFIG, PASS2_PAYLOAD_CAP_BYTES, CC_DOCS_RESPONSE_CHAR_LIMIT, CC_DOCS_QUERY_RESERVE_CHARS, CC_DOCS_SEARCH_HEADER_PREFIX, CC_DOCS_RESPONSE_SEPARATOR, CC_DOCS_MAX_ENCODED_QUERY_CHARS, CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES, CC_DOCS_CHANGELOG_URL, WWDC_RANK_CONFIG, SAFARI_USER_AGENTS, SAFARI_USER_AGENT_CATEGORIES, REQUEST_CONFIG, STDIN_EOF_BACKSTOP_MS, RATE_LIMIT, PROCESSING_LIMITS, ASSET_REFERENCE_TYPES, APPLE_URLS, WWDC_CONFIG, WWDC_DATA, ERROR_MESSAGES;
+var API_LIMITS, SEARCH_DEPTH_LIMITS, CACHE_TTL, CACHE_SIZE, JEV_CONFIG, RANKING_CONFIG, WIDE_RECALL_CONFIG, PASS2_PAYLOAD_CAP_BYTES, CC_DOCS_RESPONSE_CHAR_LIMIT, CC_DOCS_MOVED_TARGET_DISPLAY_CHARS, CC_DOCS_QUERY_RESERVE_CHARS, CC_DOCS_SEARCH_HEADER_PREFIX, CC_DOCS_RESPONSE_SEPARATOR, CC_DOCS_MAX_ENCODED_QUERY_CHARS, CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES, CC_DOCS_CHANGELOG_URL, WWDC_RANK_CONFIG, SAFARI_USER_AGENTS, SAFARI_USER_AGENT_CATEGORIES, REQUEST_CONFIG, STDIN_EOF_BACKSTOP_MS, RATE_LIMIT, PROCESSING_LIMITS, ASSET_REFERENCE_TYPES, APPLE_URLS, WWDC_CONFIG, WWDC_DATA, ERROR_MESSAGES;
 var init_constants = __esm({
   "src/utils/constants.ts"() {
     "use strict";
@@ -7344,7 +7344,8 @@ var init_constants = __esm({
     };
     PASS2_PAYLOAD_CAP_BYTES = 4 * 1024 * 1024;
     CC_DOCS_RESPONSE_CHAR_LIMIT = 5e4;
-    CC_DOCS_QUERY_RESERVE_CHARS = 15e3;
+    CC_DOCS_MOVED_TARGET_DISPLAY_CHARS = 200;
+    CC_DOCS_QUERY_RESERVE_CHARS = 25e3;
     CC_DOCS_SEARCH_HEADER_PREFIX = "Claude Code docs search: ";
     CC_DOCS_RESPONSE_SEPARATOR = "\n\n";
     CC_DOCS_MAX_ENCODED_QUERY_CHARS = CC_DOCS_RESPONSE_CHAR_LIMIT - CC_DOCS_QUERY_RESERVE_CHARS - CC_DOCS_RESPONSE_SEPARATOR.length - CC_DOCS_SEARCH_HEADER_PREFIX.length;
@@ -37003,7 +37004,7 @@ var toolDefinitions = [
   },
   {
     name: "search_claude_code_docs",
-    description: `Search the live Claude Code documentation index (https://code.claude.com/docs/llms.txt) for sections of Claude Code docs pages. Best for finding Claude Code CLI, hooks, settings, and usage documentation. Returns sections, not pages; a context lead (the parent section intro) may precede a subsection. The sectionIds can be used as-is with get_claude_code_doc_content. Sections that do not fit the ${CC_DOCS_RESPONSE_CHAR_LIMIT.toLocaleString("en-US")}-character response limit are listed with a ready get_claude_code_doc_content instruction instead of being truncated. The changelog is never searched by section; when it matches, the response carries a pointer line saying how to read it. Latency: one live index fetch, one live page fetch per selected page (at most maxPages, at most ${CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES} in flight), and two Jev passes (pages, then sections); the whole call has a ${WIDE_RECALL_CONFIG.DEADLINE_MS / 1e3} s deadline and fails as a whole with TIMEOUT, never partially. Failure: any selected-page fetch failure (including a page that redirects off code.claude.com), any Jev failure, or the deadline fails the whole search; there is no unranked fallback. Cost is not yet characterised: each search makes two Jev passes plus page fetches; do not assume the single-pass cost quoted for the Apple search tools.`,
+    description: `Search the live Claude Code documentation index (https://code.claude.com/docs/llms.txt) for sections of Claude Code docs pages. Best for finding Claude Code CLI, hooks, settings, and usage documentation. Returns sections, not pages; a context lead (the parent section intro) may precede a subsection. The sectionIds can be used as-is with get_claude_code_doc_content. Sections that do not fit the ${CC_DOCS_RESPONSE_CHAR_LIMIT.toLocaleString("en-US")}-character response limit are listed with a ready get_claude_code_doc_content instruction instead of being truncated. The changelog is never searched by section; when it matches, the response carries a pointer line saying how to read it. Latency: one live index fetch, one live page fetch per selected page (at most maxPages, at most ${CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES} in flight), and two Jev passes (pages, then sections); the whole call has a ${WIDE_RECALL_CONFIG.DEADLINE_MS / 1e3} s deadline and fails as a whole with TIMEOUT, never partially. Failure: any other selected-page fetch failure, any Jev failure, or the deadline fails the whole search; there is no unranked fallback. A selected page that redirects off code.claude.com is reported as moved (with its target) and not searched, and the search continues. Cost is not yet characterised: each search makes two Jev passes plus page fetches; do not assume the single-pass cost quoted for the Apple search tools.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -38631,6 +38632,24 @@ function isTextMime(contentType) {
   const mime = contentType.split(";")[0]?.trim().toLowerCase() ?? "";
   return TEXT_MIME_PREFIXES.some((prefix) => mime === prefix || mime.startsWith(prefix));
 }
+var CcDocsOffHostRedirectError = class extends AppError {
+  targetUrl;
+  constructor(targetUrl, hostname3) {
+    super({
+      type: "INVALID_INPUT" /* INVALID_INPUT */,
+      message: `Claude Code docs URLs must be on ${CC_DOCS_HOST}, got ${hostname3}`
+    });
+    this.name = "CcDocsOffHostRedirectError";
+    this.targetUrl = targetUrl;
+  }
+};
+function validateRedirectTarget(rawUrl) {
+  const parsed = new URL(rawUrl);
+  if (parsed.protocol === "https:" && parsed.hostname !== CC_DOCS_HOST) {
+    throw new CcDocsOffHostRedirectError(rawUrl, parsed.hostname);
+  }
+  validateCcDocsUrl(rawUrl);
+}
 function cacheBuster() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
@@ -38900,12 +38919,12 @@ async function fetchClaudeCodeDocPage(rawUrl, options = {}) {
       const target = location ?? (isRedirect && response.url && response.url !== currentUrl ? response.url : null);
       if (isRedirect && target) {
         const next2 = new URL(target, currentUrl);
-        validateCcDocsUrl(next2.toString());
+        validateRedirectTarget(next2.toString());
         currentUrl = next2.toString();
         continue;
       }
       const { text: bodyText, finalUrl } = await fetchTextWithLimits(currentUrl, { headers: noCacheHeaders(), redirect: "follow" }, maxBytes, () => Promise.resolve(response));
-      validateCcDocsUrl(finalUrl);
+      validateRedirectTarget(finalUrl);
       text3 = bodyText;
       break;
     }
@@ -39891,6 +39910,7 @@ async function fetchSelectedPages(selected, options = {}) {
   const fetchSignal = options.signal ? AbortSignal.any([options.signal, local.signal]) : local.signal;
   try {
     const results = /* @__PURE__ */ new Map();
+    const movedResults = /* @__PURE__ */ new Map();
     let next2 = 0;
     let failure2;
     const worker = async () => {
@@ -39903,6 +39923,10 @@ async function fetchSelectedPages(selected, options = {}) {
         } catch (error62) {
           if (options.signal?.aborted) {
             throw options.signal.reason;
+          }
+          if (error62 instanceof CcDocsOffHostRedirectError) {
+            movedResults.set(item.index, { index: item.index, score: item.score, page: item.page, targetUrl: error62.targetUrl });
+            continue;
           }
           if (failure2 === void 0) {
             failure2 = { item, error: error62 };
@@ -39919,7 +39943,10 @@ async function fetchSelectedPages(selected, options = {}) {
       throw failSelectedPage(failure2.item, failure2.error);
     }
     options.signal?.throwIfAborted();
-    return selected.map((s) => results.get(s.index));
+    return {
+      fetched: selected.filter((s) => results.has(s.index)).map((s) => results.get(s.index)),
+      moved: selected.filter((s) => movedResults.has(s.index)).map((s) => movedResults.get(s.index))
+    };
   } finally {
     local.abort();
   }
@@ -40496,6 +40523,10 @@ function listingLine(u) {
   const url2 = pageUrl(u);
   return `- ${breadcrumb(u)} | ${url2} | sectionId ${u.id} | read it with get_claude_code_doc_content {"url": ${JSON.stringify(url2)}, "sectionId": ${JSON.stringify(u.id)}}`;
 }
+function ccDocsMovedLine(m) {
+  const shown = m.target.length <= CC_DOCS_MOVED_TARGET_DISPLAY_CHARS ? m.target : `${m.target.slice(0, CC_DOCS_MOVED_TARGET_DISPLAY_CHARS)}\u2026 (target URL is ${m.target.length} characters, shown truncated)`;
+  return `Moved outside the docs host (not searched): ${m.title} ${m.url} now at ${shown}.`;
+}
 var yesNo = (flag) => flag ? "yes" : "no";
 function pass1Chunk(p) {
   return [
@@ -40534,6 +40565,9 @@ function assembleCcDocsSearch(input2, opts = {}) {
       chunks2.push(`Pass 2: not run \u2014 ${input2.pass2.notRun}`);
     } else if (counts2 !== null) {
       chunks2.push(pass2Chunk(pass2, counts2));
+    }
+    for (const m of input2.moved) {
+      chunks2.push(ccDocsMovedLine(m));
     }
     if (input2.changelog !== void 0) {
       chunks2.push(
@@ -40635,8 +40669,8 @@ async function handleSearchClaudeCodeDocs(query, maxPages, maxResults, opts = {}
     const changelogPick = pass1.selected.find((s) => s.page.url === CC_DOCS_CHANGELOG_URL);
     const changelog = changelogPick ? { url: CC_DOCS_CHANGELOG_URL, score: changelogPick.score } : void 0;
     const toFetch = pass1.selected.filter((s) => s.page.url !== CC_DOCS_CHANGELOG_URL).slice(0, maxPages);
-    const fetched = toFetch.length > 0 ? await fetchSelectedPages(toFetch, { fetchImpl: opts.fetchImpl, signal }) : [];
-    const pass2 = fetched.length > 0 ? await scorePass2Windows(query, fetched, { env: opts.env, fetchImpl: opts.fetchImpl, signal, sleep: opts.sleep }) : { notRun: "only the changelog was selected" };
+    const { fetched, moved } = toFetch.length > 0 ? await fetchSelectedPages(toFetch, { fetchImpl: opts.fetchImpl, signal }) : { fetched: [], moved: [] };
+    const pass2 = fetched.length > 0 ? await scorePass2Windows(query, fetched, { env: opts.env, fetchImpl: opts.fetchImpl, signal, sleep: opts.sleep }) : { notRun: moved.length > 0 ? "every selected page moved outside the docs host" : "only the changelog was selected" };
     return assembleCcDocsSearch({
       query,
       pass1: {
@@ -40650,6 +40684,7 @@ async function handleSearchClaudeCodeDocs(query, maxPages, maxResults, opts = {}
         usage: pass1.usage
       },
       fetched,
+      moved: moved.map((m) => ({ title: m.page.title, url: m.page.url, target: m.targetUrl })),
       pass2,
       maxResults,
       changelog,

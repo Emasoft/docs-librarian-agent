@@ -16,7 +16,7 @@
 
 import { describe, it, expect, beforeEach } from '@jest/globals';
 import { AppError, ErrorType } from '../../../src/types/error.js';
-import type { LiveIndexPage, FetchedDocPage } from '../../../src/tools/cc-docs/live-index.js';
+import { CcDocsOffHostRedirectError, type LiveIndexPage, type FetchedDocPage } from '../../../src/tools/cc-docs/live-index.js';
 import { fetchSelectedPages } from '../../../src/tools/cc-docs/cc-docs-fetch.js';
 import { CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES } from '../../../src/utils/constants.js';
 
@@ -45,7 +45,7 @@ describe('fetchSelectedPages (TRDD-WXJTXCAY increment 4)', () => {
       { index: 1, score: 0.9, page: pages[1] },
       { index: 4, score: 0.8, page: pages[4] },
     ];
-    const fetched = await fetchSelectedPages(selected, { fetchPageImpl: fetchPageMock });
+    const { fetched } = await fetchSelectedPages(selected, { fetchPageImpl: fetchPageMock });
     const fetchedUrls = fetchPageMock.mock.calls.map(c => c[0]);
     expect(fetchedUrls.sort()).toEqual([
       'https://code.claude.com/docs/en/page-1.md',
@@ -202,10 +202,72 @@ describe('fetchSelectedPages (TRDD-WXJTXCAY increment 4)', () => {
     const raw = '> ## Documentation Index\n> Fetch the complete documentation index at: https://code.claude.com/docs/llms.txt\n> Use this file to discover all available pages before exploring further.\n\n# Page 0\n\nBody.\n';
     fetchPageMock.mockImplementation(async (url: string) => ({ url, text: raw }));
     const selected = [{ index: 0, score: 0.9, page: makePages(1)[0] }];
-    const fetched = await fetchSelectedPages(selected, { fetchPageImpl: fetchPageMock });
+    const { fetched } = await fetchSelectedPages(selected, { fetchPageImpl: fetchPageMock });
     expect(fetched[0]?.text).toBe(raw);
     expect(fetched[0]?.text).toContain('Documentation Index');
   });
+  it('fetch-moved-page-typed: an off-host redirect is a moved result; a non-docs path on the same host, an HTTPS downgrade and a network error still throw', async () => {
+    const routes: Record<string, () => Response | Promise<Response>> = {
+      'page-0': () => new Response('', { status: 307, headers: { Location: 'https://claude.com/docs/claude-tag' } }),
+      'page-1': () => new Response('', { status: 307, headers: { Location: 'https://code.claude.com/pricing/elsewhere.md' } }),
+      'page-2': () => new Response('', { status: 307, headers: { Location: 'http://claude.com/docs/claude-tag' } }),
+      'page-3': () => Promise.reject(new TypeError('connection reset')),
+    };
+    const fetchImpl = ((input: string) => {
+      const slug = /(page-\d)\.md/.exec(String(input))?.[1] ?? '';
+      return Promise.resolve(routes[slug]());
+    }) as unknown as typeof fetch;
+    const pages = makePages(4);
+    const only = (i: number) => [{ index: i, score: 0.9, page: pages[i] }];
+
+    const moved = await fetchSelectedPages(only(0), { fetchImpl });
+    expect(moved.fetched).toEqual([]);
+    expect(moved.moved).toHaveLength(1);
+    expect(moved.moved[0]?.page.url).toBe('https://code.claude.com/docs/en/page-0.md');
+    expect(moved.moved[0]?.targetUrl).toBe('https://claude.com/docs/claude-tag');
+
+    const samehost = await fetchSelectedPages(only(1), { fetchImpl }).catch((e: unknown) => e);
+    expect(samehost).toBeInstanceOf(AppError);
+    expect((samehost as AppError).message).toContain('must be under /docs/en/');
+    const downgrade = await fetchSelectedPages(only(2), { fetchImpl }).catch((e: unknown) => e);
+    expect(downgrade).toBeInstanceOf(AppError);
+    expect((downgrade as AppError).message).toContain('must use HTTPS');
+    const network = await fetchSelectedPages(only(3), { fetchImpl }).catch((e: unknown) => e);
+    expect(network).toBeInstanceOf(AppError);
+    expect((network as AppError).type).toBe(ErrorType.NETWORK_ERROR);
+    expect((network as AppError).message).toContain('connection reset');
+  });
+
+  it('fetch-moved-does-not-abort-siblings: a moved page leaves the slow healthy sibling running and both come back, in selection order', async () => {
+    const pages = makePages(3);
+    let siblingSignal: AbortSignal | undefined;
+    let release: (() => void) | undefined;
+    fetchPageMock.mockImplementation(async (url: string, options?: { signal?: AbortSignal }) => {
+      if (url.endsWith('page-0.md')) {
+        throw new CcDocsOffHostRedirectError('https://claude.com/docs/claude-tag', 'claude.com');
+      }
+      if (url.endsWith('page-1.md')) {
+        siblingSignal = options?.signal;
+        await new Promise<void>(resolve => {
+          release = resolve;
+        });
+      }
+      return { url, text: PAGE_TEXT(url) };
+    });
+    const selected = pages.map((page, index) => ({ index, score: 1 - index / 100, page }));
+    const pending = fetchSelectedPages(selected, { fetchPageImpl: fetchPageMock });
+    await new Promise(resolve => setImmediate(resolve));
+    // The moved page has settled by now; the healthy sibling must still be live.
+    expect(siblingSignal).toBeDefined();
+    expect(siblingSignal?.aborted).toBe(false);
+    release?.();
+    const result = await pending;
+    expect(result.moved.map(m => m.page.url)).toEqual(['https://code.claude.com/docs/en/page-0.md']);
+    expect(result.fetched.map(f => f.page.url)).toEqual([
+      'https://code.claude.com/docs/en/page-1.md',
+      'https://code.claude.com/docs/en/page-2.md',
+    ]);
+  }, 2000);
   it('rejects an empty selection as invalid input without fetching anything', async () => {
     const err = await fetchSelectedPages([], { fetchPageImpl: fetchPageMock }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(AppError);

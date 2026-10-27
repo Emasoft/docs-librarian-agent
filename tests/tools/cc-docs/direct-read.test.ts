@@ -22,7 +22,7 @@ const HOOKS_PAGE = readFileSync(path.join(__dirname, '../../fixtures/cc-docs-pag
 const BASE = 'https://code.claude.com/docs/en/';
 const INDEX_URL = 'https://code.claude.com/docs/llms.txt';
 
-const MEMBER_PAGES = ['hooks', 'unicode', 'anchor', 'other', 'empty'];
+const MEMBER_PAGES = ['hooks', 'unicode', 'anchor', 'other', 'empty', 'moved'];
 const INDEX_TEXT =
   INDEX_FIXTURE +
   '\n## Direct read test pages\n\n' +
@@ -67,6 +67,9 @@ function makeFetch(): { fetchImpl: typeof fetch; calls: Array<{ url: string; ini
       return Promise.resolve(makeResponse(url, INDEX_TEXT));
     }
     const name = new URL(url).pathname.replace(/^.*\/(.*)\.md$/, '$1');
+    if (name === 'moved') {
+      return Promise.resolve(new Response('', { status: 307, headers: { Location: 'https://claude.com/docs/claude-tag' } }));
+    }
     const body = PAGE_BODIES[name];
     if (body === undefined) {
       return Promise.resolve({ ...makeResponse(url, ''), ok: false, status: 404 } as unknown as Response);
@@ -247,5 +250,14 @@ describe('TRDD-WXJTXCAY increment 6 — direct read', () => {
     expect(text.startsWith('# Hooks sample')).toBe(true);
     expect(text).toContain('Intro paragraph before the first H2.');
     expect(text).not.toContain('## Overview');
+  });
+
+  it('direct-read-offhost-redirect-still-fails: a member page that redirects off the docs host fails the read (only the search tolerates it)', async () => {
+    const { fetchImpl, calls } = makeFetch();
+    const error = await failure(readClaudeCodeDoc(`${BASE}moved.md`, undefined, { fetchImpl }));
+    expect(error.type).toBe(ErrorType.INVALID_INPUT);
+    expect(error.message).toContain('must be on code.claude.com, got claude.com');
+    // The target is never requested.
+    expect(calls.some(c => c.url.startsWith('https://claude.com/'))).toBe(false);
   });
 });

@@ -245,7 +245,7 @@ describe('cc-docs handler registration and dispatch (TRDD-WXJTXCAY increment 2)'
       usage: '1 request',
     });
     const fetched = [{ index: 1, score: 0.9, page: pages[1], text: '# CLI reference\n\nFetched page body.' }];
-    mockedFetchSelectedPages.mockResolvedValue(fetched);
+    mockedFetchSelectedPages.mockResolvedValue({ fetched, moved: [] });
     const pass2 = { windows: [], jev: {} as never, usage: 'pass 2 usage' };
     mockedScorePass2Windows.mockResolvedValue(pass2);
     mockedAssembleCcDocsSearch.mockReturnValue('ASSEMBLED RESPONSE');

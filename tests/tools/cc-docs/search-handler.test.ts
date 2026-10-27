@@ -1,12 +1,13 @@
 /**
  * TRDD-WXJTXCAY increment 8c — search_claude_code_docs handler wiring.
  *
- * Contract under test (work order design/tasks/WXJTXCAY-inc8-work-order.md D4, D8-D11, gaps g and h, Q8 option 1):
+ * Contract under test (work order design/tasks/WXJTXCAY-inc8-work-order.md D4, D8-D11, gaps g and h; inc 9c Q8 option 2):
  * - changelog is removed before the maxPages slice, never fetched, and only pointed at;
  * - one whole-tool deadline reaches every stage; a caller abort fails with the caller's own reason;
  * - maxPages counts pages, maxResults counts units; preflights fail before any Jev request;
  * - displayed sectionIds, ranges and texts equal what resolvePageSections / direct read return;
- * - an off-host redirected page fails the whole search and names that page.
+ * - a page that redirects off the docs host is reported as moved and the search continues; HTTPS downgrade and network
+ *   errors still fail the whole search and name the page.
  *
  * No network: ONE fetchImpl routes the index, the pages (page fetch keeps its real redirect and host checks) and a
  * fake Jev System One endpoint.
@@ -49,6 +50,8 @@ interface WorldConfig {
   pass2?: (evidence: string) => number;
   /** Slugs whose page fetch answers a 307 redirect to this URL. */
   redirects?: Record<string, string>;
+  /** Slugs whose page fetch rejects like a dropped connection. */
+  networkErrors?: string[];
   /** The stage that never answers; 'abortable' rejects with the signal's reason when aborted, like a real fetch. */
 hang?: { stage: Stage; abortable?: boolean };
   /** The stage that answers normally, but only after this many ms (timer based, so fake timers control it). */
@@ -121,6 +124,9 @@ function makeWorld(config: WorldConfig): {
     }
     if (stage === 'page') {
       const slug = new URL(url).pathname.replace(/^.*\/(.*)\.md$/, '$1');
+      if (config.networkErrors?.includes(slug)) {
+        return Promise.reject(new TypeError('connection reset'));
+      }
       const location = config.redirects?.[slug];
       if (location !== undefined) {
         return Promise.resolve(makeResponse(url, '', 307, { Location: location }));
@@ -351,18 +357,64 @@ describe('handler failures', () => {
     expect(world.stageCalls('pass2')).toHaveLength(0);
   });
 
-  it('handler-offhost-redirect-fails: an off-host redirected page fails the whole search and names that page', async () => {
+  const MOVED_LINE = `Moved outside the docs host (not searched): Title claude-tag ${BASE}claude-tag.md now at https://claude.com/docs/claude-tag.`;
+
+  it('handler-offhost-redirect-continues: a page that redirects off the docs host is reported as moved and the search continues on the healthy page', async () => {
     const world = makeWorld({
       slugs: ['alpha', 'claude-tag'],
       pages: { alpha: HIT_PAGE('Alpha') },
       pass1: { alpha: 0.9, 'claude-tag': 0.9 },
       redirects: { 'claude-tag': 'https://claude.com/docs/claude-tag' },
     });
+    const out = await run(world, 3, 5);
+    expect(out).toContain(MOVED_LINE);
+    expect(out).toContain('Pass 1 (pages): 2 candidate pages, 2 selected, 1 fetched.');
+    expect(out).toContain('Pass 2 (sections)');
+    expect(out).toContain('HIT alpha text.');
+    expect(world.stageCalls('pass2').length).toBeGreaterThan(0);
+    // The target is text only: it is never requested.
+    expect(world.calls.some(c => c.url.startsWith('https://claude.com/'))).toBe(false);
+  });
+
+  it('handler-offhost-only-moved: when every selected page moved, pass 2 is not run, says why, and makes no request', async () => {
+    const world = makeWorld({
+      slugs: ['claude-tag'],
+      pass1: { 'claude-tag': 0.9 },
+      redirects: { 'claude-tag': 'https://claude.com/docs/claude-tag' },
+    });
+    const out = await run(world, 3, 5);
+    expect(out).toContain('Pass 2: not run — every selected page moved outside the docs host');
+    expect(out).not.toContain('only the changelog was selected');
+    expect(out).toContain(MOVED_LINE);
+    expect(world.stageCalls('pass2')).toHaveLength(0);
+  });
+
+  it('handler-http-downgrade-still-fails: a redirect to http:// fails the whole search and names the page', async () => {
+    const world = makeWorld({
+      slugs: ['alpha', 'claude-tag'],
+      pages: { alpha: HIT_PAGE('Alpha') },
+      pass1: { alpha: 0.9, 'claude-tag': 0.9 },
+      redirects: { 'claude-tag': 'http://claude.com/docs/claude-tag' },
+    });
     const err = await failure(run(world, 3, 5));
     expect(err).toBeInstanceOf(AppError);
-    const message = (err as AppError).message;
-    expect(message).toContain(`${BASE}claude-tag.md`);
-    expect(message).toContain('must be on code.claude.com, got claude.com');
+    expect((err as AppError).message).toContain(`${BASE}claude-tag.md`);
+    expect((err as AppError).message).toContain('must use HTTPS');
+    expect(world.stageCalls('pass2')).toHaveLength(0);
+  });
+
+  it('handler-network-error-still-fails: a page fetch network error fails the whole search and names the page', async () => {
+    const world = makeWorld({
+      slugs: ['alpha', 'beta'],
+      pages: { alpha: HIT_PAGE('Alpha'), beta: HIT_PAGE('Beta') },
+      pass1: { alpha: 0.9, beta: 0.9 },
+      networkErrors: ['beta'],
+    });
+    const err = await failure(run(world, 3, 5));
+    expect(err).toBeInstanceOf(AppError);
+    expect((err as AppError).type).toBe(ErrorType.NETWORK_ERROR);
+    expect((err as AppError).message).toContain(`${BASE}beta.md`);
+    expect((err as AppError).message).toContain('connection reset');
     expect(world.stageCalls('pass2')).toHaveLength(0);
   });
 

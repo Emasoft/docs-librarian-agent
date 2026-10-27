@@ -139,26 +139,38 @@ export const PASS2_PAYLOAD_CAP_BYTES = 4 * 1024 * 1024;
 // this limit minus the rendered fixed parts and the listing of all units; CC_DOCS_QUERY_RESERVE_CHARS below is used only by the query preflight.
 export const CC_DOCS_RESPONSE_CHAR_LIMIT = 50_000;
 
-// Claude Code docs search (TRDD-WXJTXCAY inc 9b): characters of the response that are NOT the query line: every other
-// fixed chunk (pass 1 and pass 2 count lines, changelog pointer, diagnostics, omitted header, separators) at worst-case
-// widths plus the listing line of JEV_CONFIG.MAX_RESULTS (20) units. The query preflight rejects a query whose
+// Claude Code docs search (TRDD-WXJTXCAY inc 9c, Q8 option 2): longest off-host redirect target the moved-page line
+// prints before it cuts the target and says so. The target is display-only and never fetched.
+export const CC_DOCS_MOVED_TARGET_DISPLAY_CHARS = 200;
+// Claude Code docs search (TRDD-WXJTXCAY inc 9b, re-measured in 9c): characters of the response that are NOT the query
+// line: every other fixed chunk (pass 1 and pass 2 count lines, up to JEV_CONFIG.MAX_RESULTS moved-page lines, changelog
+// pointer, diagnostics, omitted header, separators) at worst-case widths plus the listing line of JEV_CONFIG.MAX_RESULTS
+// (20) units. The query preflight rejects a query whose
 // JSON-encoded header line plus the separator after it plus this reserve exceeds CC_DOCS_RESPONSE_CHAR_LIMIT, so the
 // assembler gate cannot fire for an accepted query unless the listing exceeds the measured worst case. WHY a constant
 // and not an exact bound: the listing depends on page headings and ids that the handler has not fetched yet, and an
 // assembler that dropped listing lines would break the rule that an omitted section is always listed.
-// MEASURED 2026-10-23 on the live corpus, method (repeat it to re-measure, e.g. when the fixed chunks change, such
-// as the moved-page line of slice 9c, or when JEV_CONFIG.MAX_RESULTS changes (the reserve covers exactly that many
-// listing lines)): (1) fetchLiveIndex, then fetchClaudeCodeDocPage for every indexed page: 203 pages, 275 entries;
-// claude-tag.md fails because it redirects off-host, so 201 pages were parsed with resolvePageSections (changelog
-// excluded, it is never searched by section), 4,745 units. (2) The listing line of a unit is
+// MEASURED 2026-10-27 on the live corpus, method (repeat it to re-measure, e.g. when the fixed chunks change, or when
+// JEV_CONFIG.MAX_RESULTS or CC_DOCS_MOVED_TARGET_DISPLAY_CHARS changes (the reserve covers exactly that many listing
+// and moved lines); script: scripts_dev/measure-cc-docs-reserve-9c.ts): (1) the corpus snapshot scripts_dev/cc-corpus-5c
+// (fetchLiveIndex plus fetchClaudeCodeDocPage for every indexed page: 203 pages, 275 entries; claude-tag.md fails because
+// it redirects off-host, so 201 pages were parsed with resolvePageSections, changelog excluded, it is never searched by
+// section), 4,727 units. (2) The listing line of a unit is
 //   "- <title > headings> | <url> | sectionId <id> | read it with get_claude_code_doc_content {"url": <json url>, "sectionId": <json id>}"
-// and the 20 longest lines measured 600 to 705 characters (median unit 368). (3) Those 20 units, with maximum-width
-// counts and usage lines, weak and no-strong flags set, a changelog pointer and a diagnostics line, went into the REAL
-// assembleCcDocsSearch, and a binary search found the longest query it accepts: 36,484 raw characters, a header line
-// of 36,511 characters plus 2 for the separator, so the worst non-query cost is 50,000 - 36,513 = 13,487 (of which
-// the 20 listing lines are 12,677). 15,000 leaves a margin of 1,513 (11 percent) for longer headings on future pages;
-// page data beyond it still ends in the assembler gate (INVALID_INPUT), kept as the backstop.
-export const CC_DOCS_QUERY_RESERVE_CHARS = 15_000;
+// and the 20 longest lines measured 600 to 705 characters. (3) A moved-page line is ccDocsMovedLine(title, url, target):
+// the target is cut to CC_DOCS_MOVED_TARGET_DISPLAY_CHARS (200) characters plus an announced marker, so its width is
+// bounded; with the widest index page (title 99 characters, URL 54) and a 5,000-character target it is 457 characters, and
+// 20 of them are counted (a conservative bound: moved plus fetched pages never exceed maxPages <= 20, but the reserve
+// counts 20 moved lines AND 20 listing lines together). (4) Those 20 units with maximum-width counts and usage lines,
+// weak and no-strong flags set, a changelog pointer, a diagnostics line and the 20 moved lines went into the REAL
+// assembleCcDocsSearch, and a binary search found the longest query it accepts: 27,304 raw characters, a header line of
+// 27,331 characters plus 2 for the separator, so the worst non-query cost is 50,000 - 27,333 = 22,667 (of which the 20
+// listing lines are 12,677 and the 20 moved lines 9,180; without moved lines the same method gives the 9b figure 13,487).
+// 25,000 leaves a margin of 2,333 (10 percent) for longer headings on future pages; page data beyond it still ends in
+// the assembler gate (INVALID_INPUT), kept as the backstop. HONEST LIMIT: the bound holds for titles and page URLs up to
+// the measured widths; a longer title or URL, like longer headings, is covered only by that kept late gate. The moved
+// target needs no such caveat: it is cut to the display bound, so no target URL can trip the gate.
+export const CC_DOCS_QUERY_RESERVE_CHARS = 25_000;
 
 /** First line of a Claude Code docs search response is this prefix followed by the JSON-encoded query. */
 export const CC_DOCS_SEARCH_HEADER_PREFIX = 'Claude Code docs search: ';

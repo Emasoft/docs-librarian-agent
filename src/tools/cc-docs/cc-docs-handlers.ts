@@ -38,7 +38,8 @@ export interface SearchClaudeCodeDocsOptions {
  * Handle search_claude_code_docs.
  *
  * Error contract: the whole-tool deadline fails the call with TIMEOUT; a caller abort fails it with the caller's own
- * reason; every other stage error (preflight, selected-page failure, Jev failure, assembly invariant) passes through
+ * reason; a selected page that redirects off the docs host is reported as moved and the search continues; every other
+ * stage error (preflight, selected-page failure, Jev failure, assembly invariant) passes through
  * unwrapped. There is never a partial result.
  */
 export async function handleSearchClaudeCodeDocs(
@@ -86,11 +87,14 @@ export async function handleSearchClaudeCodeDocs(
     // so the cut is deterministic).
     const toFetch = pass1.selected.filter(s => s.page.url !== CC_DOCS_CHANGELOG_URL).slice(0, maxPages);
 
-    const fetched = toFetch.length > 0 ? await fetchSelectedPages(toFetch, { fetchImpl: opts.fetchImpl, signal }) : [];
+    const { fetched, moved } =
+      toFetch.length > 0 ? await fetchSelectedPages(toFetch, { fetchImpl: opts.fetchImpl, signal }) : { fetched: [], moved: [] };
+    // WHY two reasons: pass 2 runs on the fetched pages only, so an empty `fetched` has two distinct causes and the
+    // response must say which (a moved page is not the same as nothing selected).
     const pass2 =
       fetched.length > 0
         ? await scorePass2Windows(query, fetched, { env: opts.env, fetchImpl: opts.fetchImpl, signal, sleep: opts.sleep })
-        : { notRun: 'only the changelog was selected' };
+        : { notRun: moved.length > 0 ? 'every selected page moved outside the docs host' : 'only the changelog was selected' };
 
     return assembleCcDocsSearch({
       query,
@@ -105,6 +109,7 @@ export async function handleSearchClaudeCodeDocs(
         usage: pass1.usage,
       },
       fetched,
+      moved: moved.map(m => ({ title: m.page.title, url: m.page.url, target: m.targetUrl })),
       pass2,
       maxResults,
       changelog,

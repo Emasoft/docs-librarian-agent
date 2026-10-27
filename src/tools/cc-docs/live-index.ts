@@ -77,6 +77,34 @@ function isTextMime(contentType: string | null): boolean {
   return TEXT_MIME_PREFIXES.some(prefix => mime === prefix || mime.startsWith(prefix));
 }
 
+/**
+ * A redirect (or final) URL that is HTTPS but on another host than code.claude.com. TRDD-WXJTXCAY Q8 option 2: this
+ * is the ONLY redirect rejection the search tolerates (the page is reported as moved and the search continues); it
+ * is a typed error carrying the target so callers never match message text. HTTPS downgrade, a non-/docs/en/ path
+ * on the right host and every network error stay plain failures.
+ */
+export class CcDocsOffHostRedirectError extends AppError {
+  readonly targetUrl: string;
+
+  constructor(targetUrl: string, hostname: string) {
+    super({
+      type: ErrorType.INVALID_INPUT,
+      message: `Claude Code docs URLs must be on ${CC_DOCS_HOST}, got ${hostname}`,
+    });
+    this.name = 'CcDocsOffHostRedirectError';
+    this.targetUrl = targetUrl;
+  }
+}
+
+/** Revalidate a redirect or final URL; an HTTPS URL on another host throws CcDocsOffHostRedirectError, all else as validateCcDocsUrl. */
+function validateRedirectTarget(rawUrl: string): void {
+  const parsed = new URL(rawUrl);
+  if (parsed.protocol === 'https:' && parsed.hostname !== CC_DOCS_HOST) {
+    throw new CcDocsOffHostRedirectError(rawUrl, parsed.hostname);
+  }
+  validateCcDocsUrl(rawUrl);
+}
+
 /** Unique per-call cache-buster: high-resolution time + random suffix. */
 function cacheBuster(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
@@ -486,13 +514,13 @@ export async function fetchClaudeCodeDocPage(
       const target = location ?? (isRedirect && response.url && response.url !== currentUrl ? response.url : null);
       if (isRedirect && target) {
         const next = new URL(target, currentUrl);
-        validateCcDocsUrl(next.toString());
+        validateRedirectTarget(next.toString());
         currentUrl = next.toString();
         continue;
       }
       const { text: bodyText, finalUrl } = await fetchTextWithLimits(currentUrl, { headers: noCacheHeaders(), redirect: 'follow' }, maxBytes, () => Promise.resolve(response));
       // Revalidate the final URL after following redirects.
-      validateCcDocsUrl(finalUrl);
+      validateRedirectTarget(finalUrl);
       text = bodyText;
       break;
     }

@@ -21,6 +21,7 @@
 import { AppError, ErrorType } from '../../types/error.js';
 import {
   CC_DOCS_MAX_ENCODED_QUERY_CHARS,
+  CC_DOCS_MOVED_TARGET_DISPLAY_CHARS,
   CC_DOCS_RESPONSE_CHAR_LIMIT,
   CC_DOCS_RESPONSE_SEPARATOR,
   CC_DOCS_SEARCH_HEADER_PREFIX,
@@ -77,6 +78,12 @@ export interface AssembleInput {
   /** The unit cap (D5). */
   maxResults: number;
   changelog?: { url: string; score: number };
+  /**
+   * Selected pages whose fetch redirected off the docs host (TRDD-WXJTXCAY Q8 option 2), in selection order; an empty
+   * array when none moved. REQUIRED so a call site that forgets it fails tsc. Reported, never searched; the target is
+   * display text only and is never fetched.
+   */
+  moved: Array<{ title: string; url: string; target: string }>;
   /** Already-formatted diagnostics text; empty for none. */
   diagnostics: string;
 }
@@ -162,6 +169,19 @@ function listingLine(u: Pass2Unit): string {
   return `- ${breadcrumb(u)} | ${url} | sectionId ${u.id} | read it with get_claude_code_doc_content {"url": ${JSON.stringify(url)}, "sectionId": ${JSON.stringify(u.id)}}`;
 }
 
+/**
+ * The line reporting a moved page. WHY the target is cut to CC_DOCS_MOVED_TARGET_DISPLAY_CHARS: it is display-only and
+ * never fetched, so cutting it loses nothing, while an unbounded target could trip the late size gate and fail the whole
+ * search, contradicting "report the moved page and continue". The cut is announced, never silent.
+ */
+export function ccDocsMovedLine(m: { title: string; url: string; target: string }): string {
+  const shown =
+    m.target.length <= CC_DOCS_MOVED_TARGET_DISPLAY_CHARS
+      ? m.target
+      : `${m.target.slice(0, CC_DOCS_MOVED_TARGET_DISPLAY_CHARS)}… (target URL is ${m.target.length} characters, shown truncated)`;
+  return `Moved outside the docs host (not searched): ${m.title} ${m.url} now at ${shown}.`;
+}
+
 const yesNo = (flag: boolean): string => (flag ? 'yes' : 'no');
 
 function pass1Chunk(p: AssemblePass1): string {
@@ -214,6 +234,10 @@ export function assembleCcDocsSearch(input: AssembleInput, opts: AssembleOptions
       chunks.push(`Pass 2: not run — ${(input.pass2 as { notRun: string }).notRun}`);
     } else if (counts !== null) {
       chunks.push(pass2Chunk(pass2, counts));
+    }
+    // WHY inside fixedChunks: fixedCost sums these chunks, so the moved lines are charged before any unit budget.
+    for (const m of input.moved) {
+      chunks.push(ccDocsMovedLine(m));
     }
     if (input.changelog !== undefined) {
       chunks.push(
