@@ -45,9 +45,10 @@ export function ccDocsSearchHeader(query: string): string {
  * data longer than the measurement saw.
  */
 export function assertCcDocsQueryFits(query: string): void {
-  // TRDD-WXJTXCAY Q9 (unanswered): a lower product cap for cost, if the user wants one, must lower the number the
-  // public description prints (CC_DOCS_QUERY_TEXT prints CC_DOCS_MAX_ENCODED_QUERY_CHARS), never be added only as a
-  // second check here, or the description advertises a limit that is not enforced.
+  // TRDD-WXJTXCAY Q9 (answered: cap about 2,000): CC_DOCS_MAX_ENCODED_QUERY_CHARS is min(cost cap, response ceiling), always
+  // the cost cap today; it is the one number enforced here and printed by CC_DOCS_QUERY_TEXT, so the description never
+  // advertises a limit that is not enforced. Only this preflight and that text use it: the assembler's late gate keeps the
+  // response-ceiling semantics, because a late failure is caused by page data, not by the cap.
   const encoded = JSON.stringify(query).length;
   if (encoded > CC_DOCS_MAX_ENCODED_QUERY_CHARS) {
     throw new AppError({

@@ -23,7 +23,9 @@ import {
   CC_DOCS_CHANGELOG_URL,
   CC_DOCS_MAX_ENCODED_QUERY_CHARS,
   CC_DOCS_MOVED_TARGET_DISPLAY_CHARS,
+  CC_DOCS_QUERY_COST_CAP_CHARS,
   CC_DOCS_QUERY_RESERVE_CHARS,
+  CC_DOCS_QUERY_RESPONSE_CEILING_CHARS,
   CC_DOCS_RESPONSE_CHAR_LIMIT,
   CC_DOCS_RESPONSE_SEPARATOR,
   CC_DOCS_SEARCH_HEADER_PREFIX,
@@ -514,6 +516,11 @@ describe('TRDD-WXJTXCAY increment 9b — query bound', () => {
     expect((error as AppError).message).toContain(`above the ${MAX} limit`);
   });
 
+  it('query-cost-cap-below-ceiling: the cost cap does not exceed the response ceiling and is the enforced maximum', () => {
+    expect(CC_DOCS_QUERY_COST_CAP_CHARS).toBeLessThanOrEqual(CC_DOCS_QUERY_RESPONSE_CEILING_CHARS);
+    expect(CC_DOCS_MAX_ENCODED_QUERY_CHARS).toBe(CC_DOCS_QUERY_COST_CAP_CHARS);
+  });
+
   it('query-bound-counts-json-escapes: quotes whose raw length is under the maximum but whose JSON length is over fail', () => {
     const quotes = '"'.repeat(Math.floor(MAX / 2));
     expect(quotes.length).toBeLessThan(MAX);
@@ -563,8 +570,10 @@ describe('TRDD-WXJTXCAY increment 9b — query bound', () => {
       `- Troubleshooting > ${names[i]} | ${url} | sectionId ${id} | read it with get_claude_code_doc_content {"url": ${JSON.stringify(url)}, "sectionId": ${JSON.stringify(id)}}`;
     resolved.ids.slice(1).forEach((id, i) => expect(lineOf(i, id).length).toBeGreaterThanOrEqual(700));
     const usage = 'Jev: 999 requests, 99 999 999 input tokens, $99.9999 (estimated)';
-    const query = 'a'.repeat(MAX - 2);
-    expect(() => assertCcDocsQueryFits(query)).not.toThrow();
+    // The query is at the response CEILING, not at the lower enforced maximum (the preflight would reject it as over the
+    // cost cap), so the assembler is called directly. This keeps the reserve guarantee non-vacuous: the reserve is derived for the ceiling.
+    const query = 'a'.repeat(CC_DOCS_QUERY_RESPONSE_CEILING_CHARS - 2);
+    expect(encodedOf(query)).toBe(CC_DOCS_QUERY_RESPONSE_CEILING_CHARS);
     const base = input([p], scores, { query, maxResults: UNITS }, { noStrongMatch: true });
     const out = run({
       ...base,
@@ -581,14 +590,14 @@ describe('TRDD-WXJTXCAY increment 9b — query bound', () => {
     expect(nonQuery).toBeGreaterThanOrEqual(MEASURED_WORST_NON_QUERY_CHARS);
   });
 
-  it('query-bound-formula: the maximum plus the header prefix, the separator and the reserve is exactly the response limit', () => {
-    expect(MAX + CC_DOCS_SEARCH_HEADER_PREFIX.length + CC_DOCS_RESPONSE_SEPARATOR.length + CC_DOCS_QUERY_RESERVE_CHARS).toBe(
+  it('query-bound-formula: the response ceiling plus the header prefix, the separator and the reserve is exactly the response limit', () => {
+    expect(CC_DOCS_QUERY_RESPONSE_CEILING_CHARS + CC_DOCS_SEARCH_HEADER_PREFIX.length + CC_DOCS_RESPONSE_SEPARATOR.length + CC_DOCS_QUERY_RESERVE_CHARS).toBe(
       CC_DOCS_RESPONSE_CHAR_LIMIT,
     );
   });
 
   it('query-bound-counts-control-characters: a control character costs six encoded characters', () => {
-    const ctl = '\u0001'.repeat(Math.ceil((MAX - 2) / 6));
+    const ctl = '\u0001'.repeat(Math.floor((MAX - 2) / 6) + 1);
     expect(ctl.length).toBeLessThan(MAX);
     expect(encodedOf(ctl)).toBeGreaterThan(MAX);
     expect(() => assertCcDocsQueryFits(ctl)).toThrow(AppError);

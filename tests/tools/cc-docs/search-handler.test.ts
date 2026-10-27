@@ -18,7 +18,7 @@ import { handleSearchClaudeCodeDocs } from '../../../src/tools/cc-docs/cc-docs-h
 import { readClaudeCodeDoc } from '../../../src/tools/cc-docs/cc-docs-direct-read.js';
 import { resolvePageSections } from '../../../src/tools/cc-docs/page-sections.js';
 import { jevScoreCache } from '../../../src/utils/cache.js';
-import { CC_DOCS_CHANGELOG_URL } from '../../../src/utils/constants.js';
+import { CC_DOCS_CHANGELOG_URL, CC_DOCS_QUERY_COST_CAP_CHARS } from '../../../src/utils/constants.js';
 
 const BASE = 'https://code.claude.com/docs/en/';
 const INDEX_URL = 'https://code.claude.com/docs/llms.txt';
@@ -425,6 +425,21 @@ describe('handler failures', () => {
     expect((err as AppError).type).toBe(ErrorType.INVALID_INPUT);
     // The preflight is the handler's first statement, so nothing is fetched and no paid Jev call is made.
     expect((err as AppError).message).toContain('60002 characters once JSON-encoded');
+    expect(world.calls).toHaveLength(0);
+    expect(world.stageCalls('index')).toHaveLength(0);
+    expect(world.stageCalls('pass1')).toHaveLength(0);
+    expect(world.stageCalls('page')).toHaveLength(0);
+    expect(world.stageCalls('pass2')).toHaveLength(0);
+  });
+
+  it('query-cost-cap-enforced: a query of encoded length cap + 1 is INVALID_INPUT before any request', async () => {
+    const world = makeWorld({ slugs: ['alpha'], pages: { alpha: HIT_PAGE('Alpha') }, pass1: { alpha: 0.9 } });
+    const query = 'q'.repeat(CC_DOCS_QUERY_COST_CAP_CHARS - 1);
+    expect(JSON.stringify(query).length).toBe(CC_DOCS_QUERY_COST_CAP_CHARS + 1);
+    const err = await failure(run(world, 3, 5, { query }));
+    expect(err).toBeInstanceOf(AppError);
+    expect((err as AppError).type).toBe(ErrorType.INVALID_INPUT);
+    expect((err as AppError).message).toContain(`${CC_DOCS_QUERY_COST_CAP_CHARS + 1} characters once JSON-encoded`);
     expect(world.calls).toHaveLength(0);
     expect(world.stageCalls('index')).toHaveLength(0);
     expect(world.stageCalls('pass1')).toHaveLength(0);

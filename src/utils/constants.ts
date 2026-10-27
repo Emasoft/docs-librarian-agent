@@ -178,12 +178,22 @@ export const CC_DOCS_SEARCH_HEADER_PREFIX = 'Claude Code docs search: ';
 /** Joins the chunks of a Claude Code docs search response. */
 export const CC_DOCS_RESPONSE_SEPARATOR = '\n\n';
 
-// Longest JSON-encoded query (JSON.stringify(query).length) the preflight accepts: the response limit minus the reserve
-// for everything that is not the query line, minus the header prefix and the separator that follows the header. WHY derived
-// here and not in the assembler: the zod schema and the tool definition print this number into the query description and
-// must not import the assembler.
-export const CC_DOCS_MAX_ENCODED_QUERY_CHARS =
+// Longest JSON-encoded query (JSON.stringify(query).length) the response can hold: the response limit minus the reserve
+// for everything that is not the query line, minus the header prefix and the separator that follows the header. This is
+// the CEILING derived from the response size; the limit actually enforced and printed is CC_DOCS_MAX_ENCODED_QUERY_CHARS below.
+export const CC_DOCS_QUERY_RESPONSE_CEILING_CHARS =
   CC_DOCS_RESPONSE_CHAR_LIMIT - CC_DOCS_QUERY_RESERVE_CHARS - CC_DOCS_RESPONSE_SEPARATOR.length - CC_DOCS_SEARCH_HEADER_PREFIX.length;
+
+// User decision Q9 of TRDD-WXJTXCAY (card "User decisions" item 4): "cap the query at about 2,000 characters". WHY: the query
+// is embedded in every Jev request statement (about 21 requests for a search at the default maxPages 5, about 74 in the worst
+// case at that default; maxPages up to 20 raises the worst case), so a long
+// query multiplies the size and cost of every request. Counted as JSON-encoded length, the same unit as the preflight.
+export const CC_DOCS_QUERY_COST_CAP_CHARS = 2_000;
+
+// The one number the preflight enforces and the query description prints: the smaller of the cost cap and the response
+// ceiling. WHY here and not in the assembler: the zod schema and the tool definition print it into the query description
+// and must not import the assembler.
+export const CC_DOCS_MAX_ENCODED_QUERY_CHARS = Math.min(CC_DOCS_QUERY_COST_CAP_CHARS, CC_DOCS_QUERY_RESPONSE_CEILING_CHARS);
 
 // WHY here and not in cc-docs-fetch.ts: definitions.ts renders this number into the tool description, and must not import
 // runtime fetch code for one value; test mocks of cc-docs-fetch also cannot replace it here.
