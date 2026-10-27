@@ -167,7 +167,9 @@ export const CC_DOCS_MOVED_TARGET_DISPLAY_CHARS = 200;
 // 27,331 characters plus 2 for the separator, so the worst non-query cost is 50,000 - 27,333 = 22,667 (of which the 20
 // listing lines are 12,677 and the 20 moved lines 9,180; without moved lines the same method gives the 9b figure 13,487).
 // 25,000 leaves a margin of 2,333 (10 percent) for longer headings on future pages; page data beyond it still ends in
-// the assembler gate (INVALID_INPUT), kept as the backstop. HONEST LIMIT: the bound holds for titles and page URLs up to
+// the assembler gate (INVALID_INPUT), kept as the backstop. The guarantee test fixture (query-bound-guarantees-late-gate) is
+// stricter than this corpus measurement: its worst non-query cost is about 24,109, a margin of about 891, so a wording
+// change that grows the fixed chunks by more than that turns the test red first. HONEST LIMIT: the bound holds for titles and page URLs up to
 // the measured widths; a longer title or URL, like longer headings, is covered only by that kept late gate. The moved
 // target needs no such caveat: it is cut to the display bound, so no target URL can trip the gate.
 export const CC_DOCS_QUERY_RESERVE_CHARS = 25_000;
