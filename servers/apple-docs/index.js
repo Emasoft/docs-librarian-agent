@@ -36290,12 +36290,14 @@ init_search_framework_symbols();
 // src/schemas/cc-docs.schema.ts
 init_constants();
 var CC_DOCS_QUERY_TEXT = `Search query for the Claude Code documentation. Examples: "hooks", "subagents", "settings", "MCP configuration". Limit: ${CC_DOCS_MAX_ENCODED_QUERY_CHARS.toLocaleString("en-US")} characters of JSON-encoded length: escaped characters (quotes, backslashes, newlines, tabs) count twice, other control characters six times. A longer query is rejected with an error before any request is made.`;
-var CC_DOCS_MAX_PAGES_TEXT = "Maximum number of documentation PAGES fetched and searched by section (default 5). Counts pages, not sections; the changelog is never searched by section and does not use one of these slots except when maxPages is 20.";
-var CC_DOCS_MAX_RESULTS_TEXT = "Maximum number of SECTIONS (units) returned (default 5). Counts sections, not pages; a context lead shown with a section does not count.";
+var CC_DOCS_MAX_PAGES_TEXT = `Maximum number of documentation PAGES fetched and searched by section (1 to ${JEV_CONFIG.MAX_RESULTS}, default 5); a larger value is rejected with an error. Counts pages, not sections; the changelog is never searched by section and does not use one of these slots except when maxPages is ${JEV_CONFIG.MAX_RESULTS}.`;
+var CC_DOCS_MAX_RESULTS_TEXT = `Maximum number of SECTIONS (units) returned (1 to ${JEV_CONFIG.MAX_RESULTS}, default 5); a larger value is rejected with an error. Counts sections, not pages; a context lead shown with a section does not count.`;
 var searchClaudeCodeDocsSchema = external_exports.object({
   query: external_exports.string().min(1).describe(CC_DOCS_QUERY_TEXT),
-  maxPages: external_exports.number().int().min(1).default(5).describe(CC_DOCS_MAX_PAGES_TEXT),
-  maxResults: external_exports.number().int().min(1).default(5).describe(CC_DOCS_MAX_RESULTS_TEXT)
+  // WHY the cap: JEV_CONFIG.MAX_RESULTS (20) is both the pass-1 page-selection cap and the pass-2 selected-window cap,
+  // so a larger value used to be silently clamped; the user chose an error over the clamp (TRDD-WXJTXCAY Q2).
+  maxPages: external_exports.number().int().min(1).max(JEV_CONFIG.MAX_RESULTS).default(5).describe(CC_DOCS_MAX_PAGES_TEXT),
+  maxResults: external_exports.number().int().min(1).max(JEV_CONFIG.MAX_RESULTS).default(5).describe(CC_DOCS_MAX_RESULTS_TEXT)
 });
 var getClaudeCodeDocContentSchema = external_exports.object({
   url: external_exports.string().min(1).describe("Claude Code docs page URL (https://code.claude.com/docs/en/... .md) returned by search_claude_code_docs"),
@@ -37011,10 +37013,14 @@ var toolDefinitions = [
         },
         maxPages: {
           type: "number",
+          minimum: 1,
+          maximum: JEV_CONFIG.MAX_RESULTS,
           description: CC_DOCS_MAX_PAGES_TEXT
         },
         maxResults: {
           type: "number",
+          minimum: 1,
+          maximum: JEV_CONFIG.MAX_RESULTS,
           description: CC_DOCS_MAX_RESULTS_TEXT
         }
       },

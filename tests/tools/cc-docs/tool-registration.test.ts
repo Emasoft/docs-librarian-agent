@@ -82,6 +82,7 @@ import {
   CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES,
   CC_DOCS_MAX_ENCODED_QUERY_CHARS,
   CC_DOCS_RESPONSE_CHAR_LIMIT,
+  JEV_CONFIG,
   WIDE_RECALL_CONFIG,
 } from '../../../src/utils/constants.js';
 
@@ -179,6 +180,27 @@ describe('cc-docs tool definitions (TRDD-WXJTXCAY increment 2)', () => {
     expect(text).toContain('not yet characterised');
     expect(text).not.toContain('$');
     expect(text).not.toMatch(/\bcents?\b/i);
+  });
+
+  it('def-maxima-published: maxPages and maxResults publish minimum 1, maximum JEV_CONFIG.MAX_RESULTS and say so in the text', () => {
+    for (const name of ['maxPages', 'maxResults'] as const) {
+      const prop = searchProps()[name] as unknown as { minimum: number; maximum: number; description: string };
+      expect(prop.minimum).toBe(1);
+      expect(prop.maximum).toBe(JEV_CONFIG.MAX_RESULTS);
+      expect(prop.description).toContain(`1 to ${JEV_CONFIG.MAX_RESULTS}`);
+    }
+  });
+
+  it('schema-maxpages-max-20: the schema accepts maxPages up to JEV_CONFIG.MAX_RESULTS and rejects above it and 0', () => {
+    expect(searchClaudeCodeDocsSchema.parse({ query: 'q', maxPages: JEV_CONFIG.MAX_RESULTS }).maxPages).toBe(JEV_CONFIG.MAX_RESULTS);
+    expect(() => searchClaudeCodeDocsSchema.parse({ query: 'q', maxPages: JEV_CONFIG.MAX_RESULTS + 1 })).toThrow();
+    expect(() => searchClaudeCodeDocsSchema.parse({ query: 'q', maxPages: 0 })).toThrow();
+  });
+
+  it('schema-maxresults-max-20: the schema accepts maxResults up to JEV_CONFIG.MAX_RESULTS and rejects above it and 0', () => {
+    expect(searchClaudeCodeDocsSchema.parse({ query: 'q', maxResults: JEV_CONFIG.MAX_RESULTS }).maxResults).toBe(JEV_CONFIG.MAX_RESULTS);
+    expect(() => searchClaudeCodeDocsSchema.parse({ query: 'q', maxResults: JEV_CONFIG.MAX_RESULTS + 1 })).toThrow();
+    expect(() => searchClaudeCodeDocsSchema.parse({ query: 'q', maxResults: 0 })).toThrow();
   });
 
   it('def-no-stale-latency: the search description derives its latency numbers from the constants', () => {
@@ -281,6 +303,17 @@ describe('cc-docs handler registration and dispatch (TRDD-WXJTXCAY increment 2)'
     const result = await handleToolCall(CONTENT_TOOL, { url: 'https://developer.apple.com/documentation/uikit' }, mockServer);
     expect(result.isError).toBe(true);
     expect(result.content[0]).toMatchObject({ type: 'text' });
+  });
+
+  it('dispatch-rejects-maxpages-above-cap: maxPages and maxResults above JEV_CONFIG.MAX_RESULTS are an error before any request', async () => {
+    for (const args of [
+      { query: 'hooks', maxPages: JEV_CONFIG.MAX_RESULTS + 1 },
+      { query: 'hooks', maxResults: JEV_CONFIG.MAX_RESULTS + 1 },
+    ]) {
+      const result = await handleToolCall(SEARCH_TOOL, args, mockServer);
+      expect(result.isError).toBe(true);
+      expect(mockedFetchLiveIndex).not.toHaveBeenCalled();
+    }
   });
 
   it('rejects a search call without a query via schema validation', async () => {

@@ -8,6 +8,7 @@ import { CC_DOCS_MAX_PAGES_TEXT, CC_DOCS_MAX_RESULTS_TEXT, CC_DOCS_QUERY_TEXT } 
 import {
   CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES,
   CC_DOCS_RESPONSE_CHAR_LIMIT,
+  JEV_CONFIG,
   WIDE_RECALL_CONFIG,
 } from '../utils/constants.js';
 
@@ -721,10 +722,14 @@ export const toolDefinitions: Tool[] = [
         },
         maxPages: {
           type: 'number',
+          minimum: 1,
+          maximum: JEV_CONFIG.MAX_RESULTS,
           description: CC_DOCS_MAX_PAGES_TEXT,
         },
         maxResults: {
           type: 'number',
+          minimum: 1,
+          maximum: JEV_CONFIG.MAX_RESULTS,
           description: CC_DOCS_MAX_RESULTS_TEXT,
         },
       },
