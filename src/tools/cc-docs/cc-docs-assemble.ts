@@ -226,13 +226,13 @@ export function ccDocsMovedLine(m: { title: string; url: string; target: string 
 }
 
 /**
- * The changelog pointer line. WHY it names get_claude_code_changelog and not a whole-page read: the direct read refuses the
- * 1.1 MB changelog without a sectionId. WHY it must stay no longer than the previous wording (217 characters at score width
- * 5, URL 44): this line is part of the worst-case fixed cost behind CC_DOCS_QUERY_RESERVE_CHARS, which was measured with
- * that wording and must not be re-measured by a text change.
+ * The changelog pointer line. WHY it names search_claude_code_changelog and get_claude_code_changelog and not a whole-page
+ * read: the direct read refuses the 1.1 MB changelog without a sectionId. WHY it must stay no longer than 217 characters at
+ * score width 5, URL 44: this line is part of the worst-case fixed cost behind CC_DOCS_QUERY_RESERVE_CHARS, which was
+ * measured with that length and must not be re-measured by a text change.
  */
 export function ccDocsChangelogPointer(url: string, score: number): string {
-  return `Changelog: ${url} matched in pass 1 (score ${score.toFixed(3)}). Read versions with get_claude_code_changelog {"latest": N}, {"version": "X.Y.Z"} or {"fromVersion": ..., "toVersion": ...}.`;
+  return `Changelog: ${url} matched in pass 1 (score ${score.toFixed(3)}). Search versions with search_claude_code_changelog {"query": "...", "latest": N}; read with get_claude_code_changelog.`;
 }
 
 const yesNo = (flag: boolean): string => (flag ? 'yes' : 'no');

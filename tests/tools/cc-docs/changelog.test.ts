@@ -265,12 +265,11 @@ describe('changelog pointer line in the search response', () => {
     }
   });
 
-  it('names get_claude_code_changelog with all three modes', () => {
+  it('names search_claude_code_changelog first, then get_claude_code_changelog, in at most 217 characters', () => {
     const line = ccDocsChangelogPointer(CC_DOCS_CHANGELOG_URL, 0.912);
-    expect(line).toContain('get_claude_code_changelog');
-    expect(line).toContain('{"latest": N}');
-    expect(line).toContain('{"version": "X.Y.Z"}');
-    expect(line).toContain('"fromVersion"');
+    expect(line).toContain('search_claude_code_changelog');
+    expect(line.indexOf('search_claude_code_changelog')).toBeLessThan(line.indexOf('read with get_claude_code_changelog'));
+    expect(line.length).toBeLessThanOrEqual(217);
     expect(line).not.toContain('get_claude_code_doc_content');
   });
 });

@@ -4,7 +4,7 @@ title: Claude Code changelog search by version blocks with a semver range and a 
 column: dev
 status: tasked
 created: 2026-10-23T04:00:11+0200
-updated: 2026-10-27T21:53:58+0100
+updated: 2026-10-27T22:23:42+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -21,7 +21,7 @@ approval-datetime: 2026-10-23T04:00:11+0200
 
 ## ⏵ STATE — READ THIS FIRST ON RESUME (authoritative; supersedes the body) — 2026-10-23
 
-NEXT ACTION: increment 1 (get_claude_code_changelog) committed at f29137e. Increment 2 is split: 2a scoreJevPool extraction (pure refactor, golden-proven), 2b search_claude_code_changelog (version filters, default range pending the user), 2c partial versions in both tools (contract change), 2d docs-search pointer switch. Increment 3: tag/category/date filters. Increment 4: cache, after E7. Directives 2 and 3 stay deferred until E7. Decisions D1-D4 are REPLACED by E1-E7 as amended by R1-R7 (below).
+NEXT ACTION: increments 1 (f29137e), 2a (c4fed69), 2b (ef126a2, search_claude_code_changelog, default newest 50 pending the user's confirmation) and 2d (docs-search pointer) are done. Next: 2c partial versions in both tools (contract change of get_claude_code_changelog), then increment 3 (tag/category/date filters), then increment 4 (cache, after E7). Directives 2 and 3 stay deferred until E7. Decisions D1-D4 are REPLACED by E1-E7 as amended by R1-R7 (below).
 
 ## User directives (verbatim, 2026-10-23)
 
@@ -88,6 +88,7 @@ Largest single block and the block size distribution; whether versions are in st
 ## Obligations from other cards
 
 When search_claude_code_changelog is built, switch the search_claude_code_docs changelog pointer line (today it names get_claude_code_doc_content with the changelog URL, assembled in src/tools/cc-docs/cc-docs-assemble.ts) to the new tool. Source: TRDD-WXJTXCAY increment 8 work order D4, landed at a415721.
+MET (increment 2d): the docs-search changelog pointer now names search_claude_code_changelog and get_claude_code_changelog.
 
 ## User directive 5 (verbatim, 2026-10-27)
 
