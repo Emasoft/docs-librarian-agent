@@ -40683,16 +40683,64 @@ function windowToJevRow(page, headingPath, evidence, label) {
 function measureRow(row) {
   return Buffer.byteLength(JSON.stringify({ ...row, id: `r${JEV_CONFIG.BATCH_SIZE - 1}` }), "utf8");
 }
-function overCap(what, observed, cap, suggestion) {
+var PASS2_POOL_MESSAGES = {
+  messagePrefix: "Claude Code docs pass 2",
+  emptyMessage: "Claude Code docs pass 2 found no scoring windows in the fetched pages; nothing to score.",
+  poolWhat: "the pool of scoring windows",
+  entryNoun: "windows",
+  payloadWhat: "the pool payload",
+  dropSentence: "Scoring fewer than every window would silently drop sections Jev must see.",
+  suggestion: "Select fewer pages (lower maxPages) or narrow the query."
+};
+function overCap(opts, what, observed, cap) {
+  const { messages } = opts;
   return new AppError({
     type: "INVALID_INPUT" /* INVALID_INPUT */,
-    message: `Claude Code docs pass 2: ${what} is ${observed}, above the cap (${cap}). Scoring fewer than every window would silently drop sections Jev must see.`,
-    suggestions: [suggestion]
+    message: `${messages.messagePrefix}: ${what} is ${observed}, above the cap (${cap}). ${messages.dropSentence}`,
+    suggestions: [messages.suggestion]
   });
+}
+async function scoreJevPool(query, entries, opts) {
+  opts.signal?.throwIfAborted();
+  const { messages } = opts;
+  const payloadCap = opts.payloadCapBytes ?? PASS2_PAYLOAD_CAP_BYTES;
+  if (entries.length === 0) {
+    throw new AppError({
+      type: "INVALID_INPUT" /* INVALID_INPUT */,
+      message: messages.emptyMessage
+    });
+  }
+  if (entries.length > WIDE_RECALL_CONFIG.MAX_CANDIDATES) {
+    throw overCap(
+      opts,
+      messages.poolWhat,
+      `${entries.length} ${messages.entryNoun}`,
+      `${WIDE_RECALL_CONFIG.MAX_CANDIDATES} ${messages.entryNoun}`
+    );
+  }
+  const payloadBytes = entries.reduce((sum, entry) => sum + entry.rowBytes, 0);
+  if (payloadBytes > payloadCap) {
+    throw overCap(opts, messages.payloadWhat, `${payloadBytes} B`, `${payloadCap} B`);
+  }
+  const jev = await selectWithJev(query, entries.map((entry) => entry.row), {
+    maxResults: JEV_CONFIG.MAX_RESULTS,
+    source: opts.source,
+    env: opts.env,
+    fetchImpl: opts.fetchImpl,
+    signal: opts.signal,
+    sleep: opts.sleep
+  });
+  if (jev.scores.length !== entries.length || !jev.scores.every(Number.isFinite)) {
+    throw new AppError({
+      type: "UNKNOWN" /* UNKNOWN */,
+      message: `${messages.messagePrefix}: internal invariant: Jev returned ${jev.scores.length} scores for ${entries.length} ${messages.entryNoun}, or a non-finite score; scores must align one-to-one with the pool.`
+    });
+  }
+  const scored = entries.map((entry, i) => ({ payload: entry.payload, score: jev.scores[i] }));
+  return { scored, jev, usage: formatJevUsage(jev) };
 }
 async function scorePass2Windows(query, fetched, opts = {}) {
   opts.signal?.throwIfAborted();
-  const payloadCap = opts.payloadCapBytes ?? PASS2_PAYLOAD_CAP_BYTES;
   const pool = [];
   for (const fetchedPage of fetched) {
     const { text: text3, units, ids, parentIds } = resolvePageSections(fetchedPage.page.url, fetchedPage.text);
@@ -40718,57 +40766,21 @@ async function scorePass2Windows(query, fetched, opts = {}) {
             message: `Claude Code docs pass 2: internal invariant: the scoring row of ${fetchedPage.page.url} > ${u.headingPath.join(" > ")} (${w.label}) is ${rowBytes} B, above the row cap (${DEFAULT_ROW_CAP_BYTES} B).`
           });
         }
-        pool.push({ unit, windowIndex: w.windowIndex, windowCount: w.windowCount, label: w.label, range: w.range, prefix: w.prefix, row, rowBytes });
+        pool.push({
+          payload: { unit, windowIndex: w.windowIndex, windowCount: w.windowCount, label: w.label, range: w.range, prefix: w.prefix },
+          row,
+          rowBytes
+        });
       }
     });
   }
-  if (pool.length === 0) {
-    throw new AppError({
-      type: "INVALID_INPUT" /* INVALID_INPUT */,
-      message: "Claude Code docs pass 2 found no scoring windows in the fetched pages; nothing to score."
-    });
-  }
-  if (pool.length > WIDE_RECALL_CONFIG.MAX_CANDIDATES) {
-    throw overCap(
-      "the pool of scoring windows",
-      `${pool.length} windows`,
-      `${WIDE_RECALL_CONFIG.MAX_CANDIDATES} windows`,
-      "Select fewer pages (lower maxPages) or narrow the query."
-    );
-  }
-  const payloadBytes = pool.reduce((sum, entry) => sum + entry.rowBytes, 0);
-  if (payloadBytes > payloadCap) {
-    throw overCap(
-      "the pool payload",
-      `${payloadBytes} B`,
-      `${payloadCap} B`,
-      "Select fewer pages (lower maxPages) or narrow the query."
-    );
-  }
-  const jev = await selectWithJev(query, pool.map((entry) => entry.row), {
-    maxResults: JEV_CONFIG.MAX_RESULTS,
+  const { scored, jev, usage } = await scoreJevPool(query, pool, {
+    ...opts,
     source: "cc-docs-section",
-    env: opts.env,
-    fetchImpl: opts.fetchImpl,
-    signal: opts.signal,
-    sleep: opts.sleep
+    messages: PASS2_POOL_MESSAGES
   });
-  if (jev.scores.length !== pool.length || !jev.scores.every(Number.isFinite)) {
-    throw new AppError({
-      type: "UNKNOWN" /* UNKNOWN */,
-      message: `Claude Code docs pass 2: internal invariant: Jev returned ${jev.scores.length} scores for ${pool.length} windows, or a non-finite score; scores must align one-to-one with the pool.`
-    });
-  }
-  const windows = pool.map((entry, i) => ({
-    unit: entry.unit,
-    windowIndex: entry.windowIndex,
-    windowCount: entry.windowCount,
-    label: entry.label,
-    range: entry.range,
-    prefix: entry.prefix,
-    score: jev.scores[i]
-  }));
-  return { windows, jev, usage: formatJevUsage(jev) };
+  const windows = scored.map(({ payload, score }) => ({ ...payload, score }));
+  return { windows, jev, usage };
 }
 
 // src/tools/cc-docs/cc-docs-assemble.ts

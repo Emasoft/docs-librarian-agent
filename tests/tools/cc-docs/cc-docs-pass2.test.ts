@@ -15,13 +15,15 @@
 
 import {
   measureRow,
+  scoreJevPool,
   scorePass2Windows,
   windowToJevRow,
   type Pass2Result,
 } from '../../../src/tools/cc-docs/cc-docs-pass2.js';
 import type { FetchedSelectedPage } from '../../../src/tools/cc-docs/cc-docs-fetch.js';
 import { resolvePageSections } from '../../../src/tools/cc-docs/page-sections.js';
-import { matchStatement, selectWithJev, type JevRow } from '../../../src/utils/jev-select.js';
+import { formatJevUsage, matchStatement, selectWithJev, type JevRow } from '../../../src/utils/jev-select.js';
+import * as jevSelect from '../../../src/utils/jev-select.js';
 import { jevScoreCache } from '../../../src/utils/cache.js';
 import { JEV_CONFIG, WIDE_RECALL_CONFIG } from '../../../src/utils/constants.js';
 import { AppError, ErrorType } from '../../../src/types/error.js';
@@ -276,12 +278,80 @@ describe('empty-page-throws (D11 c)', () => {
   });
 });
 
+describe('alignment-invariant (scores count)', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('throws UNKNOWN with the full docs message when Jev returns the wrong number of scores', async () => {
+    const provider = fakeProvider();
+    // selectWithJev itself throws on a missing answer, so a count mismatch is only reachable through a stub.
+    const real = jevSelect.selectWithJev;
+    jest.spyOn(jevSelect, 'selectWithJev').mockImplementation(async (...args) => {
+      const result = await real(...args);
+      return { ...result, scores: result.scores.slice(0, -1) };
+    });
+    const error = await run([fetchedPage('p', 'P', '# P\n\nIntro.\n\n## A\n\nalpha\n')], provider).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(AppError);
+    expect((error as AppError).type).toBe(ErrorType.UNKNOWN);
+    expect((error as AppError).message).toBe(
+      'Claude Code docs pass 2: internal invariant: Jev returned 1 scores for 2 windows, or a non-finite score; scores must align one-to-one with the pool.',
+    );
+  });
+});
+
 describe('abort', () => {
   it('fails with the abort reason and returns no partial result', async () => {
     const provider = fakeProvider();
     const controller = new AbortController();
     controller.abort(new Error('deadline'));
     await expect(run([fetchedPage('p', 'P', '# P\n\nIntro.\n')], provider, { signal: controller.signal })).rejects.toThrow('deadline');
+    expect(provider.requests).toHaveLength(0);
+  });
+});
+
+describe('scoreJevPool (generic pool, non-section payload)', () => {
+  const texts = {
+    source: 'cc-docs-section' as const,
+    messages: {
+      messagePrefix: 'Changelog pass',
+      emptyMessage: 'Changelog pass found no version blocks.',
+      poolWhat: 'the pool of version blocks',
+      entryNoun: 'blocks',
+      payloadWhat: 'the block payload',
+      dropSentence: 'Scoring fewer than every block would hide versions.',
+      suggestion: 'Narrow the version range.',
+    },
+  };
+  const entry = (version: string, title: string): { payload: { version: string }; row: JevRow; rowBytes: number } => {
+    const row: JevRow = { title, evidence: `notes of ${version}` };
+    return { payload: { version }, row, rowBytes: measureRow(row) };
+  };
+
+  it('returns each payload aligned with the score of its own row', async () => {
+    const provider = fakeProvider(r => (String(r.title) === 'second' ? 0.3 : 0.8));
+    const result = await scoreJevPool('hooks', [entry('2.1.0', 'first'), entry('2.2.0', 'second')], {
+      ...texts,
+      env: ENV,
+      fetchImpl: provider.fetchImpl,
+      sleep: noSleep,
+    });
+    expect(result.scored.map(s => s.payload.version)).toEqual(['2.1.0', '2.2.0']);
+    expect(result.scored.map(s => s.score)).toEqual([0.8, 0.3]);
+    expect(result.usage).toBe(formatJevUsage(result.jev));
+  });
+
+  it('words the window-cap error with the passed message parts, before any request', async () => {
+    const provider = fakeProvider();
+    const entries = Array.from({ length: WIDE_RECALL_CONFIG.MAX_CANDIDATES + 1 }, (_, i) => entry(`1.0.${i}`, `t${i}`));
+    const error = await scoreJevPool('hooks', entries, { ...texts, env: ENV, fetchImpl: provider.fetchImpl, sleep: noSleep }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(AppError);
+    const { message, suggestions } = error as AppError;
+    const cap = WIDE_RECALL_CONFIG.MAX_CANDIDATES;
+    expect(message).toBe(
+      `Changelog pass: the pool of version blocks is ${cap + 1} blocks, above the cap (${cap} blocks). Scoring fewer than every block would hide versions.`,
+    );
+    expect(suggestions).toEqual(['Narrow the version range.']);
     expect(provider.requests).toHaveLength(0);
   });
 });

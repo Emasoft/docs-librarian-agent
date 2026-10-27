@@ -22,7 +22,7 @@
 
 import { AppError, ErrorType } from '../../types/error.js';
 import { JEV_CONFIG, PASS2_PAYLOAD_CAP_BYTES, WIDE_RECALL_CONFIG } from '../../utils/constants.js';
-import { formatJevUsage, selectWithJev, type JevResult, type JevRow } from '../../utils/jev-select.js';
+import { formatJevUsage, selectWithJev, type JevResult, type JevRow, type JevSource } from '../../utils/jev-select.js';
 import type { FetchedSelectedPage } from './cc-docs-fetch.js';
 import { resolvePageSections } from './page-sections.js';
 import { buildScoringWindows, DEFAULT_ROW_CAP_BYTES } from './scoring-windows.js';
@@ -106,23 +106,112 @@ export function measureRow(row: JevRow): number {
   return Buffer.byteLength(JSON.stringify({ ...row, id: `r${JEV_CONFIG.BATCH_SIZE - 1}` }), 'utf8');
 }
 
-interface PoolEntry {
-  unit: Pass2Unit;
-  windowIndex: number;
-  windowCount: number;
-  label: string;
-  range: { start: number; end: number };
-  prefix: string;
-  row: JevRow;
-  rowBytes: number;
+/** The pass-2 window the pool carries through scoring; the row and its measured bytes travel beside it, not inside it. */
+type WindowPayload = Omit<Pass2Window, 'score'>;
+
+/**
+ * The caller-worded texts of the Jev pool errors. They are parameters (not constants of the scorer) so every
+ * caller keeps its own error wording: the pool logic is shared, the texts name the caller's own units.
+ */
+export interface JevPoolMessages {
+  /** Leading words of every error message, e.g. "Claude Code docs pass 2". */
+  messagePrefix: string;
+  /** The whole message of the empty-pool error (it does not use the prefix: callers word it differently). */
+  emptyMessage: string;
+  /** Noun phrase for the pool in the window-cap error, e.g. "the pool of scoring windows". */
+  poolWhat: string;
+  /** Plural noun for a pool entry, used in the window-cap and alignment errors, e.g. "windows". */
+  entryNoun: string;
+  /** Noun phrase for the pool bytes in the payload-cap error, e.g. "the pool payload". */
+  payloadWhat: string;
+  /** Sentence after the cap text explaining why an over-cap pool is refused, e.g. "Scoring fewer than ... must see.". */
+  dropSentence: string;
+  /** The suggestion of both cap errors. */
+  suggestion: string;
 }
 
-function overCap(what: string, observed: string, cap: string, suggestion: string): AppError {
+/** Options of the generic Jev pool scorer. */
+export interface JevPoolOptions extends Pass2Options {
+  source: JevSource;
+  messages: JevPoolMessages;
+}
+
+/** The docs search wording of the pool errors (byte-identical to the pre-extraction messages). */
+const PASS2_POOL_MESSAGES: JevPoolMessages = {
+  messagePrefix: 'Claude Code docs pass 2',
+  emptyMessage: 'Claude Code docs pass 2 found no scoring windows in the fetched pages; nothing to score.',
+  poolWhat: 'the pool of scoring windows',
+  entryNoun: 'windows',
+  payloadWhat: 'the pool payload',
+  dropSentence: 'Scoring fewer than every window would silently drop sections Jev must see.',
+  suggestion: 'Select fewer pages (lower maxPages) or narrow the query.',
+};
+
+function overCap(opts: JevPoolOptions, what: string, observed: string, cap: string): AppError {
+  const { messages } = opts;
   return new AppError({
     type: ErrorType.INVALID_INPUT,
-    message: `Claude Code docs pass 2: ${what} is ${observed}, above the cap (${cap}). Scoring fewer than every window would silently drop sections Jev must see.`,
-    suggestions: [suggestion],
+    message: `${messages.messagePrefix}: ${what} is ${observed}, above the cap (${cap}). ${messages.dropSentence}`,
+    suggestions: [messages.suggestion],
   });
+}
+
+/**
+ * Generic Jev pool scoring over pre-built entries: empty-pool check, candidate-count cap, payload cap
+ * (all before any request), the selectWithJev call, and the one-to-one score alignment invariant. Extracted
+ * from scorePass2Windows so other pools (e.g. changelog version blocks) reuse the preflights and the
+ * alignment guard with their own payload type instead of copying them. `scored[i]` is `entries[i]`'s payload
+ * with the score of `entries[i].row`.
+ */
+export async function scoreJevPool<T>(
+  query: string,
+  entries: { payload: T; row: JevRow; rowBytes: number }[],
+  opts: JevPoolOptions,
+): Promise<{ scored: { payload: T; score: number }[]; jev: JevResult; usage: string }> {
+  opts.signal?.throwIfAborted();
+  const { messages } = opts;
+  const payloadCap = opts.payloadCapBytes ?? PASS2_PAYLOAD_CAP_BYTES;
+  // Callers decide whether an empty pool is reachable; this check fails fast either way.
+  if (entries.length === 0) {
+    throw new AppError({
+      type: ErrorType.INVALID_INPUT,
+      message: messages.emptyMessage,
+    });
+  }
+  if (entries.length > WIDE_RECALL_CONFIG.MAX_CANDIDATES) {
+    throw overCap(
+      opts,
+      messages.poolWhat,
+      `${entries.length} ${messages.entryNoun}`,
+      `${WIDE_RECALL_CONFIG.MAX_CANDIDATES} ${messages.entryNoun}`,
+    );
+  }
+  const payloadBytes = entries.reduce((sum, entry) => sum + entry.rowBytes, 0);
+  if (payloadBytes > payloadCap) {
+    throw overCap(opts, messages.payloadWhat, `${payloadBytes} B`, `${payloadCap} B`);
+  }
+  // maxResults is the window selection cap, NOT the caller's unit cap (D5): every window is scored whatever
+  // the cap, and a cap equal to the user's would let one unit's many windows crowd out other units.
+  const jev = await selectWithJev(query, entries.map((entry) => entry.row), {
+    maxResults: JEV_CONFIG.MAX_RESULTS,
+    source: opts.source,
+    env: opts.env,
+    fetchImpl: opts.fetchImpl,
+    signal: opts.signal,
+    sleep: opts.sleep,
+  });
+  // Fail fast: windows[i].score must be the score of pool[i]; a changed slicing or caching in selectWithJev
+  // would otherwise reach assembly as undefined/NaN scores. A NaN that selectWithJev leaves for any unscored
+  // row is deliberately turned into a thrown error here. selectWithJev throws on a missing answer
+  // (jev-select.ts:167-169), so no legitimate path leaves a NaN.
+  if (jev.scores.length !== entries.length || !jev.scores.every(Number.isFinite)) {
+    throw new AppError({
+      type: ErrorType.UNKNOWN,
+      message: `${messages.messagePrefix}: internal invariant: Jev returned ${jev.scores.length} scores for ${entries.length} ${messages.entryNoun}, or a non-finite score; scores must align one-to-one with the pool.`,
+    });
+  }
+  const scored = entries.map((entry, i) => ({ payload: entry.payload, score: jev.scores[i] }));
+  return { scored, jev, usage: formatJevUsage(jev) };
 }
 
 /**
@@ -135,8 +224,7 @@ export async function scorePass2Windows(
   opts: Pass2Options = {},
 ): Promise<Pass2Result> {
   opts.signal?.throwIfAborted();
-  const payloadCap = opts.payloadCapBytes ?? PASS2_PAYLOAD_CAP_BYTES;
-  const pool: PoolEntry[] = [];
+  const pool: { payload: WindowPayload; row: JevRow; rowBytes: number }[] = [];
   for (const fetchedPage of fetched) {
     const { text, units, ids, parentIds } = resolvePageSections(fetchedPage.page.url, fetchedPage.text);
     units.forEach((u, i) => {
@@ -164,62 +252,20 @@ export async function scorePass2Windows(
             message: `Claude Code docs pass 2: internal invariant: the scoring row of ${fetchedPage.page.url} > ${u.headingPath.join(' > ')} (${w.label}) is ${rowBytes} B, above the row cap (${DEFAULT_ROW_CAP_BYTES} B).`,
           });
         }
-        pool.push({ unit, windowIndex: w.windowIndex, windowCount: w.windowCount, label: w.label, range: w.range, prefix: w.prefix, row, rowBytes });
+        pool.push({
+          payload: { unit, windowIndex: w.windowIndex, windowCount: w.windowCount, label: w.label, range: w.range, prefix: w.prefix },
+          row,
+          rowBytes,
+        });
       }
     });
   }
-  // Defensive fail-fast: resolvePageSections already rejects an empty stripped page, and a nonempty one always yields at least one unit, so this should be unreachable.
-  if (pool.length === 0) {
-    throw new AppError({
-      type: ErrorType.INVALID_INPUT,
-      message: 'Claude Code docs pass 2 found no scoring windows in the fetched pages; nothing to score.',
-    });
-  }
-  if (pool.length > WIDE_RECALL_CONFIG.MAX_CANDIDATES) {
-    throw overCap(
-      'the pool of scoring windows',
-      `${pool.length} windows`,
-      `${WIDE_RECALL_CONFIG.MAX_CANDIDATES} windows`,
-      'Select fewer pages (lower maxPages) or narrow the query.',
-    );
-  }
-  const payloadBytes = pool.reduce((sum, entry) => sum + entry.rowBytes, 0);
-  if (payloadBytes > payloadCap) {
-    throw overCap(
-      'the pool payload',
-      `${payloadBytes} B`,
-      `${payloadCap} B`,
-      'Select fewer pages (lower maxPages) or narrow the query.',
-    );
-  }
-  // maxResults is the window selection cap, NOT the caller's unit cap (D5): every window is scored whatever
-  // the cap, and a cap equal to the user's would let one unit's many windows crowd out other units.
-  const jev = await selectWithJev(query, pool.map((entry) => entry.row), {
-    maxResults: JEV_CONFIG.MAX_RESULTS,
+  // Defensive fail-fast: resolvePageSections already rejects an empty stripped page, and a nonempty one always yields at least one unit, so an empty pool should be unreachable here.
+  const { scored, jev, usage } = await scoreJevPool(query, pool, {
+    ...opts,
     source: 'cc-docs-section',
-    env: opts.env,
-    fetchImpl: opts.fetchImpl,
-    signal: opts.signal,
-    sleep: opts.sleep,
+    messages: PASS2_POOL_MESSAGES,
   });
-  // Fail fast: windows[i].score must be the score of pool[i]; a changed slicing or caching in selectWithJev
-  // would otherwise reach assembly as undefined/NaN scores. A NaN that selectWithJev leaves for any unscored
-  // row is deliberately turned into a thrown error here. selectWithJev throws on a missing answer
-  // (jev-select.ts:167-169), so no legitimate path leaves a NaN.
-  if (jev.scores.length !== pool.length || !jev.scores.every(Number.isFinite)) {
-    throw new AppError({
-      type: ErrorType.UNKNOWN,
-      message: `Claude Code docs pass 2: internal invariant: Jev returned ${jev.scores.length} scores for ${pool.length} windows, or a non-finite score; scores must align one-to-one with the pool.`,
-    });
-  }
-  const windows = pool.map((entry, i) => ({
-    unit: entry.unit,
-    windowIndex: entry.windowIndex,
-    windowCount: entry.windowCount,
-    label: entry.label,
-    range: entry.range,
-    prefix: entry.prefix,
-    score: jev.scores[i],
-  }));
-  return { windows, jev, usage: formatJevUsage(jev) };
+  const windows = scored.map(({ payload, score }) => ({ ...payload, score }));
+  return { windows, jev, usage };
 }

@@ -4,7 +4,7 @@ title: Claude Code changelog search by version blocks with a semver range and a 
 column: dev
 status: tasked
 created: 2026-10-23T04:00:11+0200
-updated: 2026-10-27T19:42:17+0100
+updated: 2026-10-27T21:53:58+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -21,7 +21,7 @@ approval-datetime: 2026-10-23T04:00:11+0200
 
 ## ⏵ STATE — READ THIS FIRST ON RESUME (authoritative; supersedes the body) — 2026-10-23
 
-NEXT ACTION: increment 1 (get_claude_code_changelog, the deterministic reader) landed, pending commit (see 'Increment 1 (2026-10-27)'). Next: the Jev search over version blocks (E2-E6). E7 (GitHub source) awaits the user. Decisions D1-D4 are REPLACED by E1-E7 as amended by R1-R7 (below).
+NEXT ACTION: increment 1 (get_claude_code_changelog) committed at f29137e. Increment 2 is split: 2a scoreJevPool extraction (pure refactor, golden-proven), 2b search_claude_code_changelog (version filters, default range pending the user), 2c partial versions in both tools (contract change), 2d docs-search pointer switch. Increment 3: tag/category/date filters. Increment 4: cache, after E7. Directives 2 and 3 stay deferred until E7. Decisions D1-D4 are REPLACED by E1-E7 as amended by R1-R7 (below).
 
 ## User directives (verbatim, 2026-10-23)
 
