@@ -4,7 +4,7 @@ title: Unblock the 2.2.0 release under CPV 5.23.0 strict validation
 column: dev
 status: tasked
 created: 2026-10-29T16:10:21+0100
-updated: 2026-10-29T16:57:09+0100
+updated: 2026-10-29T17:08:23+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: infra
@@ -51,6 +51,8 @@ The user approved pushing main ("yes do it. all to Emasoft owner.") and then sai
 ## Before the release
 
 The local annotated tag v2.2.0 points at 4906316, the second version-bump commit (one after 747ffbd), and was never pushed; check publish.py's interrupted-publish recovery before the release run.
+- 2026-10-29 publish.py analysis (reports_dev/lean-worker/20261029_170636+0100-publish-tag-v2.2.0-analysis.md): the next default run releases 2.1.2 -> 2.2.0 with no double bump, makes a new bump commit, and deletes and recreates the unpushed local tags v2.2.0 and emasoft-apple-documentation-plugin--v2.2.0 at HEAD. While the stale local v2.2.0 tag exists, `git-cliff --bump --tag v2.2.0` writes TWO "## [2.2.0]" sections into CHANGELOG.md (verified). Fix: delete the two stale local tags (tag objects a27d2d3 and 592b542) just before the release run, which needs the user's go-ahead. Never pass --patch or --major: the run refuses on local 2.2.0 against remote 2.1.2.
+- 2026-10-29 worktree audit (reports_dev/cheap-worker/20261029_170656+0100-worktree-audit.md): all 16 .claude/worktrees/ copies sit at 1ae5891 with 0 commits missing from main. 15 are clean apart from regenerable .janitor/ state. agent-ac3f03c3ab2aabb27 holds an untracked older copy of the TRDD-WXJTXCAY card (114 lines not in main's version) and one docs_dev/ note; move both into the main repo's docs_dev/ before removing it. Removal needs the user's approval.
 
 ## Approval log
 
