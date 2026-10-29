@@ -1,10 +1,10 @@
 ---
 trdd-id: BQLZAZHS
 title: Unblock the 2.2.0 release under CPV 5.23.0 strict validation
-column: dev
+column: blocked
 status: tasked
 created: 2026-10-29T16:10:21+0100
-updated: 2026-10-29T17:08:23+0100
+updated: 2026-10-29T17:23:53+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: infra
@@ -16,13 +16,19 @@ approved: true
 approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-10-29T16:10:21+0100
 implementation-commits: [3a447bb, 971bea9, 6905d34, b29da66, 89e1505]
+pre-block-column: dev
+unblock-when: [issue:Emasoft/claude-plugins-validation#271, issue:Emasoft/claude-plugins-validation#272]
+blocked-by: [gh:Emasoft/claude-plugins-validation#271, gh:Emasoft/claude-plugins-validation#272, decision:user on removing the stale .claude/worktrees copies and on the reports/workers handling]
+review-after: 2026-11-12
+blocker-probe: sh -c 'a=$(gh issue view 271 --repo Emasoft/claude-plugins-validation --json state -q .state 2>/dev/null); b=$(gh issue view 272 --repo Emasoft/claude-plugins-validation --json state -q .state 2>/dev/null); [ "$a" = CLOSED ] && [ "$b" = CLOSED ] && echo BOTH-CLOSED || echo STILL-BLOCKED'
+blocker-holds-if: not-match:^BOTH-CLOSED$
 ---
 
 # Unblock the 2.2.0 release under CPV 5.23.0 strict validation
 
 ## ⏵ STATE — READ THIS FIRST ON RESUME (authoritative; supersedes the body) — 2026-10-29
 
-NEXT ACTION: increment 3 (reports/) waits on the user's choice: move reports/workers/ (239 subagent output files) to reports_dev/workers/, or keep them tracked and fix their formatting. Increment 4 (CI pre-flight): steps 4 and 5 are done (below); what remains of it is bandit (CPV #272) and the trivy failure on the gitignored worktrees. Open user questions: reports/workers/ move or keep; worktree removal. The bandit question is answered (USER 2026-10-29: "publish.py is part of the cpv plugin canon, so you must report the issue opening an issue on the cpv plugin github repo with all details."): filed as claude-plugins-validation#272 with a correction comment; the 26 B607 stay until CPV ships a fix, and publish.py is not changed here. Step 4 (cspell) is done in b29da66, and the pre-flight run exactly as publish.py runs it now reports cspell PASS (FAIL=2: trivy and bandit). Step 5 (dependency security updates) is done in 89e1505: trivy on the root pnpm-lock.yaml reports 0 vulnerabilities (it reported 20), tests 1259 passed / 14 skipped / 0 failed, and the bundle smoke and freshness tests pass. The pre-flight trivy gate still fails until the gitignored .claude/worktrees/ copies with stale lockfiles are removed (user approval pending). Consequence of the bandit answer: the push stays blocked at least until CPV ships fixes for #271 and #272 (the worktree trivy failure and the reports/workers/ question also remain), because publish.py stops on a failed pre-flight and the 26 B607 still fail it. The user was told this on 2026-10-29 and offered a per-call bandit exception in this plugin as the alternative; no answer yet. The canonical .bandit.yml is not restored, because bandit fails either way (B404/B603/B607 without it, 26 B607 with it) and its project-wide B404/B603 skip is a CPV decision to revisit once #272 is fixed. Nothing is pushed; the push needs the user's go-ahead after the release is unblocked.
+NEXT ACTION: increment 3 (reports/) waits on the user's choice: move reports/workers/ (239 subagent output files) to reports_dev/workers/, or keep them tracked and fix their formatting. Increment 4 (CI pre-flight): steps 4 and 5 are done (below); what remains of it is bandit (CPV #272) and the trivy failure on the gitignored worktrees. Open user questions: reports/workers/ move or keep; worktree removal. The bandit question is answered (USER 2026-10-29: "publish.py is part of the cpv plugin canon, so you must report the issue opening an issue on the cpv plugin github repo with all details."): filed as claude-plugins-validation#272 with a correction comment; the 26 B607 stay until CPV ships a fix, and publish.py is not changed here. Step 4 (cspell) is done in b29da66, and the pre-flight run exactly as publish.py runs it now reports cspell PASS (FAIL=2: trivy and bandit). Step 5 (dependency security updates) is done in 89e1505: trivy on the root pnpm-lock.yaml reports 0 vulnerabilities (it reported 20), tests 1259 passed / 14 skipped / 0 failed, and the bundle smoke and freshness tests pass. The pre-flight trivy gate still fails until the gitignored .claude/worktrees/ copies with stale lockfiles are removed (user approval pending). Consequence of the bandit answer: the push stays blocked at least until CPV ships fixes for #271 and #272 (the worktree trivy failure and the reports/workers/ question also remain), because publish.py stops on a failed pre-flight and the 26 B607 still fail it. USER 2026-10-29, asked whether to add a per-call bandit exception instead: "wait for the fix". So no exception is added here, and the card is blocked on CPV #271 and #272. The canonical .bandit.yml is not restored, because bandit fails either way (B404/B603/B607 without it, 26 B607 with it) and its project-wide B404/B603 skip is a CPV decision to revisit once #272 is fixed. Nothing is pushed; the push needs the user's go-ahead after the release is unblocked.
 
 DONE: increment 1 = 3a447bb (validator pin 5.23.0). Increment 2 = 971bea9 plus a citation follow-up (design notes, work orders, SKILL.md contents list).
 
@@ -57,3 +63,6 @@ The local annotated tag v2.2.0 points at 4906316, the second version-bump commit
 ## Approval log
 
 - 2026-10-29T16:10:21+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-10-29T17:15:30+0100 — column → blocked. waiting on CPV fixes for claude-plugins-validation#271 and #272 (user decision 2026-10-29: "wait for the fix")
+- 2026-10-29 — USER decision on the bandit B607 findings: "wait for the fix" (no per-call exception; the release waits for CPV #271 and #272).
+- 2026-10-29 — blocked-by also names the two pending user decisions (worktree removal, reports/workers handling); without a decision ref, trddgrep validate falsely reports BLOCKER-RELEASED on gh:-only blockers (Emasoft/ai-maestro#188).
