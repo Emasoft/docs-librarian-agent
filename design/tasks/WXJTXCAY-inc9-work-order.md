@@ -49,7 +49,7 @@ Option A, add `.max(20)` to both (recommended by the agent).
 
 Option B, leave the schema open and document the clamp.
 - No schema change; the description says "values above 20 are treated as 20". The existing selection-cap-20 (D5) test (tests/tools/cc-docs/cc-docs-pass2.test.ts:229) caps selected WINDOWS, not pages, so it is NOT the pin. New tests: handler-maxpages-above-20-clamps (maxPages 25 fetches at most 20 pages and asks pass 1 for at most 20; mutation: removing the clamp or the +1 spare-pick logic turns it red) and handler-maxresults-above-20-caps-units (maxResults 25 returns at most 20 units; mutation: removing the survivors cap turns it red).
-- Cost: the silent clamp stays; a caller cannot learn the effective value from the schema. Against the card's rule "fail with the observed count and the cap instead of silent slicing" (traps lines 129 area, applied to the pool), A is the consistent option.
+- Cost: the silent clamp stays; a caller cannot learn the effective value from the schema. Against the card's rule "fail with the observed count and the cap instead of silent slicing" (traps lines 128 area, applied to the pool), A is the consistent option.
 
 Whichever is chosen, the definition text and the zod .describe must agree: they are fed by ONE shared constant (a single exported string per parameter, used by both src/schemas/cc-docs.schema.ts and src/tools/definitions.ts); there is no separate in-sync test. Until the user answers, implement item 1 with the maximum wording left out and leave a single marked line for it.
 

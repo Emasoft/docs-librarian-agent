@@ -11,7 +11,7 @@
 > takes the title at face value would believe the 'IDs and citations'
 > requirement is satisfied; it is NOT — only its derivation HALF is targeted
 > here, and that half is (5a), still to come.
-
+>
 > **SUPERSEDED IN PART — 2026-10-20.** This work order was written before
 > slice 2 was implemented. The parts below that were DONE are the record of how
 > it was done. **The parts below that are NOT DONE are not outstanding work —
@@ -106,7 +106,7 @@ The direct-read half ("direct reads resolve it exactly") belongs to inc 6 — th
 - RECOGNISE BOTH FORMS:
   - ATX headings: `## Title`, `### Title`, and INDENTED ATX headings (up to 3 leading spaces).
   - "raw h2/h3": the card's phrase for MDX-style heading elements that are not ATX — a heading written as an element rather than a `#` line. The card says "multiline raw h2/h3", i.e. the heading text may span MULTIPLE lines. Recognise them, and recognise the "immediately preceding explicit anchors" (an explicit `<a id="...">`/`<a name="...">` anchor immediately before a heading) so the anchor can be captured.
-> 2026-10-21: re-scoped. See the card's User decision 3 and the traps file OPEN-1 RE-SCOPED paragraph. (5b) also requires block atomicity tests (a heading-shaped line inside <details>/<script>/<style>/<pre>/an HTML comment is not a boundary).
+  > 2026-10-21: re-scoped. See the card's User decision 3 and the traps file OPEN-1 RE-SCOPED paragraph. (5b) also requires block atomicity tests (a heading-shaped line inside <details>/<script>/<style>/<pre>/an HTML comment is not a boundary).
   - At minimum, H2 and H3 are UNITS. H1 is the page title, not a unit. H4, H5 and H6 are NEVER units — they stay INSIDE their containing H3 or H2.
 - THE UNIT RULES (this is the heart of the slice — get them exactly right):
   - A NONEMPTY PAGE INTRO (the content before the first H2) is ONE unit, an OVERVIEW.

@@ -152,7 +152,6 @@ Revert every mutation; confirm green again.
 Write a timestamped report to reports/workers/<YYYYMMDD_HHMMSS+0200>-inc5b-block-atomicity.md with the exact commands and REAL outputs, the mutation results (M1-M18: which test went red), the test list with names and NEW/GUARD tags (for every NEW test: the assertion that failed before the implementation), the corpus-diff result with every difference explained, any deviation from this work order and why. DO NOT COMMIT, STAGE OR PUSH.
 Return ONLY: "[DONE|FAILED|PARTIAL] inc5b block atomicity - <one-line result>. Report: <path>" (max 2 lines).
 
-
 ## RESIDUE — decisions taken after the review and measurement of commit a13d9f4 (orchestrator, 2026-10-21; do NOT reopen)
 - (a) Headings inside CONTAINER components (`<Tabs>`, `<Steps>`, `<Accordion>`, …) do NOT split; they are block content (the balanced-block rule keeps the whole component in one unit). This is a DELIBERATE INTERPRETATION. The corpus has ZERO such components today (measured). Revisit if they appear.
 - (b) A unit's `text.slice(byteRange.start, byteRange.end)` may now START with an anchor line plus blank lines, NOT the heading. Inc 6 (direct read) and inc 9 (citations) MUST NOT assume the first line of a unit's range is the heading line.

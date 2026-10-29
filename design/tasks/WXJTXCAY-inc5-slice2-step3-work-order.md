@@ -404,7 +404,6 @@ If BOTH routes fail, REPORT the refusal and the exact snippet VERBATIM and
 move on to the other checks. An unmet mutation check is a REPORTABLE outcome,
 not a silent skip and not a fabrication.
 
-
 The three mutations:
 
 - **(a) the tie-break.** In `src/tools/cc-docs/live-index.ts`, change the strict
