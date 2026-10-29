@@ -1,0 +1,24 @@
+FAIL tests/tools/cc-docs/selected-fetch.test.ts
+  ● fetchSelectedPages (TRDD-WXJTXCAY increment 4) › fetch-names-failing-page: the failure names the page that failed FIRST, not an earlier page that failed later while still in flight
+
+    expect(received).toContain(expected) // indexOf
+
+    Expected substring: "https://code.claude.com/docs/en/page-3.md"
+    Received string:    "Claude Code docs selected page failed: \"Page 1\" (https://code.claude.com/docs/en/page-1.md): boom-3"
+
+      173 |     const err = await pending.catch((e: unknown) => e);
+      174 |     expect(err).toBeInstanceOf(AppError);
+    > 175 |     expect((err as AppError).message).toContain('https://code.claude.com/docs/en/page-3.md');
+          |                                       ^
+      176 |     expect((err as AppError).message).toContain('boom-3');
+      177 |     expect((err as AppError).message).not.toContain('page-1.md');
+      178 |   });
+
+      at Object.<anonymous> (tests/tools/cc-docs/selected-fetch.test.ts:175:39)
+
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 9 skipped, 10 total
+Snapshots:   0 total
+Time:        0.182 s, estimated 1 s
+Ran all test suites matching tests/tools/cc-docs/selected-fetch.test.ts with tests matching "fetch-names-failing-page".
+Force exiting Jest: Have you considered using `--detectOpenHandles` to detect async operations that kept running after all tests finished?

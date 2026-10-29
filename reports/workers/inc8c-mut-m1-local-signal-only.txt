@@ -1,0 +1,30 @@
+FAIL tests/tools/cc-docs/selected-fetch.test.ts (5.173 s)
+  ● fetchSelectedPages (TRDD-WXJTXCAY increment 4) › fetch-caller-abort-in-flight: a caller abort cancels the request already running and rejects with the caller reason, not NETWORK_ERROR
+
+    thrown: "Exceeded timeout of 5000 ms for a test.
+    Add a timeout value to this test to increase the timeout, if this is a long-running test. See https://jestjs.io/docs/api#testname-fn-timeout."
+
+      at _getError (node_modules/.pnpm/jest-circus@30.5.2_supports-color@8.1.1/node_modules/jest-circus/build/jestAdapterInit.js:1985:12)
+          at Array.map (<anonymous>)
+
+    Cause:
+        thrown: "Exceeded timeout of 5000 ms for a test.
+        Add a timeout value to this test to increase the timeout, if this is a long-running test. See https://jestjs.io/docs/api#testname-fn-timeout."
+
+          130 |   });
+          131 |
+        > 132 |   it('fetch-caller-abort-in-flight: a caller abort cancels the request already running and rejects with the caller reason, not NETWORK_ERROR', async () => {
+              |     ^
+          133 |     const controller = new AbortController();
+          134 |     const seen: Array<AbortSignal | null | undefined> = [];
+          135 |     // Behaves like the real fetch: never settles by itself, rejects with the signal's reason when aborted.
+
+          at tests/tools/cc-docs/selected-fetch.test.ts:132:5
+          at Object.<anonymous> (tests/tools/cc-docs/selected-fetch.test.ts:33:9)
+
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 9 skipped, 10 total
+Snapshots:   0 total
+Time:        5.344 s
+Ran all test suites matching tests/tools/cc-docs/selected-fetch.test.ts with tests matching "fetch-caller-abort-in-flight".
+Force exiting Jest: Have you considered using `--detectOpenHandles` to detect async operations that kept running after all tests finished?

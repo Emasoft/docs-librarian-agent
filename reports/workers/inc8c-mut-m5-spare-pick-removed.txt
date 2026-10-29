@@ -1,0 +1,29 @@
+FAIL tests/tools/cc-docs/search-handler.test.ts
+  ● handler-changelog (D4) › handler-changelog-excluded-before-slice: the changelog takes no maxPages slot; the next page is fetched and the pointer shows the pass-1 score
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 3
+    + Received  + 1
+
+    - Array [
+    -   "https://code.claude.com/docs/en/alpha.md",
+    - ]
+    + Array []
+
+      175 |     const out = await run(world, 1, 5);
+      176 |     const pageUrls = world.stageCalls('page').map(c => c.url.split('?')[0]);
+    > 177 |     expect(pageUrls).toEqual([`${BASE}alpha.md`]);
+          |                      ^
+      178 |     expect(out).toContain('Changelog:');
+      179 |     expect(out).toContain(CC_DOCS_CHANGELOG_URL);
+      180 |     expect(out).toContain('0.900');
+
+      at Object.<anonymous> (tests/tools/cc-docs/search-handler.test.ts:177:22)
+
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 12 skipped, 13 total
+Snapshots:   0 total
+Time:        0.35 s, estimated 1 s
+Ran all test suites matching tests/tools/cc-docs/search-handler.test.ts with tests matching "handler-changelog-excluded-before-slice".
+Force exiting Jest: Have you considered using `--detectOpenHandles` to detect async operations that kept running after all tests finished?

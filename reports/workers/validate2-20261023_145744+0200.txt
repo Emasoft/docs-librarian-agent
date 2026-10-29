@@ -1,0 +1,1 @@
+WARN	LEGACY-REFUSED-FOLDER	(corpus)	design/refused	3 card(s) still sit in the legacy design/refused/ folder — the owner ruled there is no refused folder; refused is a column in proposals/ (Emasoft/ai-maestro-janitor#309). Move them.

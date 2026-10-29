@@ -1,0 +1,14 @@
+m1-local-signal-only | fetch-caller-abort-in-flight | jest exit=1 | restore cmp exit=0 | Tests:       1 failed, 9 skipped, 10 total
+m2-drop-abort-rethrow | fetch-caller-abort-in-flight | jest exit=1 | restore cmp exit=0 | Tests:       1 failed, 9 skipped, 10 total
+m3-selected-find | fetch-names-failing-page | jest exit=0 | restore cmp exit=0 | Tests:       9 skipped, 1 passed, 10 total
+m4-strip-restored | fetch-returns-raw-text | jest exit=0 | restore cmp exit=0 | Tests:       9 skipped, 1 passed, 10 total
+m5-spare-pick-removed | handler-changelog-excluded-before-slice | jest exit=1 | restore cmp exit=0 | Tests:       1 failed, 12 skipped, 13 total
+m6-fetch-changelog | handler-only-changelog | jest exit=1 | restore cmp exit=0 | Tests:       1 failed, 12 skipped, 13 total
+m7-no-race | handler-single-deadline | jest exit=1 | restore cmp exit=0 | Tests:       4 failed, 9 skipped, 13 total
+m8-no-signal-live-index | handler-single-deadline | jest exit=1 | restore cmp exit=0 | Tests:       1 failed, 9 skipped, 3 passed, 13 total
+m9-selected-by-maxresults | handler-maxresults-units | jest exit=1 | restore cmp exit=0 | Tests:       1 failed, 12 skipped, 13 total
+m10-slice-by-maxresults | handler-maxpages-pages | jest exit=1 | restore cmp exit=0 | Tests:       1 failed, 12 skipped, 13 total
+m11-no-pass1-preflight | handler-preflights-fail-before-requests | jest exit=1 | restore cmp exit=0 | Tests:       1 failed, 12 skipped, 13 total
+m12-assembler-raw-text | handler-ids-from-resolve | jest exit=1 | restore cmp exit=0 | Tests:       1 failed, 12 skipped, 13 total
+m13-offhost-continue | handler-offhost-redirect-fails | jest exit=1 | restore cmp exit=0 | Tests:       1 failed, 12 skipped, 13 total
+m14-no-combine-caller-signal | handler-caller-abort | jest exit=1 | restore cmp exit=0 | Tests:       1 failed, 12 skipped, 13 total

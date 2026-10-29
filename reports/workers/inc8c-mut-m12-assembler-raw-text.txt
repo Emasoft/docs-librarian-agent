@@ -1,0 +1,38 @@
+FAIL tests/tools/cc-docs/search-handler.test.ts
+  ● handler-ids-from-resolve (D11) › displays only ids, ranges and stripped texts that resolvePageSections and direct read agree on; the injected blockquote never appears
+
+    expect(received).toContain(expected) // indexOf
+
+    Expected substring: "## Alpha·
+    HIT alpha text.·
+    "
+    Received string:    "Claude Code docs search: \"hooks\"·
+    Pass 1 (pages): 1 candidate pages, 1 selected, 1 fetched. Weak match: no. No strong match: no.
+    Jev: 1 request, 10 input tokens, $0.0001·
+    Pass 2 (sections): 3 windows scored, 2 selected; 2 units selected of 2 matched, 2 visible (context leads included), 0 omitted by the size budget. Weak match: no. No strong match: no.
+    Jev: 1 request, 10 input tokens, $0.0001·
+    Diagnostics: totalEntries=1, retainedPages=1, placements=1, excluded=0.·
+    ## Title ids > Alpha
+    sectionId: ids--alpha | https://code.claude.com/docs/en/ids.md | score 0.900·
+    ex
+    > Fetch the complete doc·
+    ## Title ids > Beta
+    sectionId: ids--beta | https://code.claude.com/docs/en/ids.md | score 0.900·
+    umentation index at: htt"
+
+      331 |       const { start, end } = resolved.units[i].byteRange;
+      332 |       const expected = resolved.text.slice(start, end);
+    > 333 |       expect(out).toContain(expected);
+          |                   ^
+      334 |       expect(await readClaudeCodeDoc(url, id, { fetchImpl: world.fetchImpl })).toBe(expected);
+      335 |     }
+      336 |   });
+
+      at Object.<anonymous> (tests/tools/cc-docs/search-handler.test.ts:333:19)
+
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 12 skipped, 13 total
+Snapshots:   0 total
+Time:        0.219 s, estimated 1 s
+Ran all test suites matching tests/tools/cc-docs/search-handler.test.ts with tests matching "handler-ids-from-resolve".
+Force exiting Jest: Have you considered using `--detectOpenHandles` to detect async operations that kept running after all tests finished?

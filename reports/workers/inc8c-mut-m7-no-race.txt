@@ -1,0 +1,179 @@
+FAIL tests/tools/cc-docs/search-handler.test.ts (20.104 s)
+  ● handler-single-deadline (D9): one deadline reaches every stage › a index that never answers fails with TIMEOUT at the deadline
+
+    thrown: "Exceeded timeout of 5000 ms for a test.
+    Add a timeout value to this test to increase the timeout, if this is a long-running test. See https://jestjs.io/docs/api#testname-fn-timeout."
+
+      at _getError (node_modules/.pnpm/jest-circus@30.5.2_supports-color@8.1.1/node_modules/jest-circus/build/jestAdapterInit.js:1985:12)
+          at Array.map (<anonymous>)
+
+    Cause:
+        thrown: "Exceeded timeout of 5000 ms for a test.
+        Add a timeout value to this test to increase the timeout, if this is a long-running test. See https://jestjs.io/docs/api#testname-fn-timeout."
+
+          200 |
+          201 |   for (const stage of STAGES) {
+        > 202 |     it(`a ${stage} that never answers fails with TIMEOUT at the deadline`, async () => {
+              |     ^
+          203 |       jest.useFakeTimers();
+          204 |       try {
+          205 |         const world = makeWorld({
+
+          at tests/tools/cc-docs/search-handler.test.ts:202:5
+          at Object.<anonymous> (tests/tools/cc-docs/search-handler.test.ts:198:1)
+
+  ● handler-single-deadline (D9): one deadline reaches every stage › a index that never answers fails with TIMEOUT at the deadline
+
+    AppError: Claude Code docs search exceeded the whole-tool deadline (1000 ms)
+
+      56 |   const deadline = new Promise<never>((_, reject) => {
+      57 |     timer = setTimeout(() => {
+    > 58 |       const timeout = new AppError({
+         |                       ^
+      59 |         type: ErrorType.TIMEOUT,
+      60 |         message: `Claude Code docs search exceeded the whole-tool deadline (${deadlineMs} ms)`,
+      61 |         suggestions: ['Retry the search; the deadline bounds the whole tool call and no partial results are returned.'],
+
+      at src/tools/cc-docs/cc-docs-handlers.ts:58:23
+      at callTimer (node_modules/.pnpm/@sinonjs+fake-timers@15.4.0/node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:1525:24)
+      at runTimersInRange (node_modules/.pnpm/@sinonjs+fake-timers@15.4.0/node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:2223:25)
+      at doTickInner (node_modules/.pnpm/@sinonjs+fake-timers@15.4.0/node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:2318:21)
+      at doTick (node_modules/.pnpm/@sinonjs+fake-timers@15.4.0/node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:2334:20)
+      at node_modules/.pnpm/@sinonjs+fake-timers@15.4.0/node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:2424:21
+      at Immediate.<anonymous> (node_modules/.pnpm/@sinonjs+fake-timers@15.4.0/node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:2372:29)
+
+  ● handler-single-deadline (D9): one deadline reaches every stage › a pass1 that never answers fails with TIMEOUT at the deadline
+
+    thrown: "Exceeded timeout of 5000 ms for a test.
+    Add a timeout value to this test to increase the timeout, if this is a long-running test. See https://jestjs.io/docs/api#testname-fn-timeout."
+
+      at _getError (node_modules/.pnpm/jest-circus@30.5.2_supports-color@8.1.1/node_modules/jest-circus/build/jestAdapterInit.js:1985:12)
+          at Array.map (<anonymous>)
+
+    Cause:
+        thrown: "Exceeded timeout of 5000 ms for a test.
+        Add a timeout value to this test to increase the timeout, if this is a long-running test. See https://jestjs.io/docs/api#testname-fn-timeout."
+
+          200 |
+          201 |   for (const stage of STAGES) {
+        > 202 |     it(`a ${stage} that never answers fails with TIMEOUT at the deadline`, async () => {
+              |     ^
+          203 |       jest.useFakeTimers();
+          204 |       try {
+          205 |         const world = makeWorld({
+
+          at tests/tools/cc-docs/search-handler.test.ts:202:5
+          at Object.<anonymous> (tests/tools/cc-docs/search-handler.test.ts:198:1)
+
+  ● handler-single-deadline (D9): one deadline reaches every stage › a pass1 that never answers fails with TIMEOUT at the deadline
+
+    AppError: Claude Code docs search exceeded the whole-tool deadline (1000 ms)
+
+      56 |   const deadline = new Promise<never>((_, reject) => {
+      57 |     timer = setTimeout(() => {
+    > 58 |       const timeout = new AppError({
+         |                       ^
+      59 |         type: ErrorType.TIMEOUT,
+      60 |         message: `Claude Code docs search exceeded the whole-tool deadline (${deadlineMs} ms)`,
+      61 |         suggestions: ['Retry the search; the deadline bounds the whole tool call and no partial results are returned.'],
+
+      at src/tools/cc-docs/cc-docs-handlers.ts:58:23
+      at callTimer (node_modules/.pnpm/@sinonjs+fake-timers@15.4.0/node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:1525:24)
+      at runTimersInRange (node_modules/.pnpm/@sinonjs+fake-timers@15.4.0/node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:2223:25)
+      at doTickInner (node_modules/.pnpm/@sinonjs+fake-timers@15.4.0/node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:2318:21)
+      at doTick (node_modules/.pnpm/@sinonjs+fake-timers@15.4.0/node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:2334:20)
+      at node_modules/.pnpm/@sinonjs+fake-timers@15.4.0/node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:2424:21
+      at Immediate.<anonymous> (node_modules/.pnpm/@sinonjs+fake-timers@15.4.0/node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:2372:29)
+
+  ● handler-single-deadline (D9): one deadline reaches every stage › a page that never answers fails with TIMEOUT at the deadline
+
+    thrown: "Exceeded timeout of 5000 ms for a test.
+    Add a timeout value to this test to increase the timeout, if this is a long-running test. See https://jestjs.io/docs/api#testname-fn-timeout."
+
+      at _getError (node_modules/.pnpm/jest-circus@30.5.2_supports-color@8.1.1/node_modules/jest-circus/build/jestAdapterInit.js:1985:12)
+          at Array.map (<anonymous>)
+
+    Cause:
+        thrown: "Exceeded timeout of 5000 ms for a test.
+        Add a timeout value to this test to increase the timeout, if this is a long-running test. See https://jestjs.io/docs/api#testname-fn-timeout."
+
+          200 |
+          201 |   for (const stage of STAGES) {
+        > 202 |     it(`a ${stage} that never answers fails with TIMEOUT at the deadline`, async () => {
+              |     ^
+          203 |       jest.useFakeTimers();
+          204 |       try {
+          205 |         const world = makeWorld({
+
+          at tests/tools/cc-docs/search-handler.test.ts:202:5
+          at Object.<anonymous> (tests/tools/cc-docs/search-handler.test.ts:198:1)
+
+  ● handler-single-deadline (D9): one deadline reaches every stage › a page that never answers fails with TIMEOUT at the deadline
+
+    AppError: Claude Code docs search exceeded the whole-tool deadline (1000 ms)
+
+      56 |   const deadline = new Promise<never>((_, reject) => {
+      57 |     timer = setTimeout(() => {
+    > 58 |       const timeout = new AppError({
+         |                       ^
+      59 |         type: ErrorType.TIMEOUT,
+      60 |         message: `Claude Code docs search exceeded the whole-tool deadline (${deadlineMs} ms)`,
+      61 |         suggestions: ['Retry the search; the deadline bounds the whole tool call and no partial results are returned.'],
+
+      at src/tools/cc-docs/cc-docs-handlers.ts:58:23
+      at callTimer (node_modules/.pnpm/@sinonjs+fake-timers@15.4.0/node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:1525:24)
+      at runTimersInRange (node_modules/.pnpm/@sinonjs+fake-timers@15.4.0/node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:2223:25)
+      at doTickInner (node_modules/.pnpm/@sinonjs+fake-timers@15.4.0/node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:2318:21)
+      at doTick (node_modules/.pnpm/@sinonjs+fake-timers@15.4.0/node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:2334:20)
+      at node_modules/.pnpm/@sinonjs+fake-timers@15.4.0/node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:2424:21
+      at Immediate.<anonymous> (node_modules/.pnpm/@sinonjs+fake-timers@15.4.0/node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:2372:29)
+
+  ● handler-single-deadline (D9): one deadline reaches every stage › a pass2 that never answers fails with TIMEOUT at the deadline
+
+    thrown: "Exceeded timeout of 5000 ms for a test.
+    Add a timeout value to this test to increase the timeout, if this is a long-running test. See https://jestjs.io/docs/api#testname-fn-timeout."
+
+      at _getError (node_modules/.pnpm/jest-circus@30.5.2_supports-color@8.1.1/node_modules/jest-circus/build/jestAdapterInit.js:1985:12)
+          at Array.map (<anonymous>)
+
+    Cause:
+        thrown: "Exceeded timeout of 5000 ms for a test.
+        Add a timeout value to this test to increase the timeout, if this is a long-running test. See https://jestjs.io/docs/api#testname-fn-timeout."
+
+          200 |
+          201 |   for (const stage of STAGES) {
+        > 202 |     it(`a ${stage} that never answers fails with TIMEOUT at the deadline`, async () => {
+              |     ^
+          203 |       jest.useFakeTimers();
+          204 |       try {
+          205 |         const world = makeWorld({
+
+          at tests/tools/cc-docs/search-handler.test.ts:202:5
+          at Object.<anonymous> (tests/tools/cc-docs/search-handler.test.ts:198:1)
+
+  ● handler-single-deadline (D9): one deadline reaches every stage › a pass2 that never answers fails with TIMEOUT at the deadline
+
+    AppError: Claude Code docs search exceeded the whole-tool deadline (1000 ms)
+
+      56 |   const deadline = new Promise<never>((_, reject) => {
+      57 |     timer = setTimeout(() => {
+    > 58 |       const timeout = new AppError({
+         |                       ^
+      59 |         type: ErrorType.TIMEOUT,
+      60 |         message: `Claude Code docs search exceeded the whole-tool deadline (${deadlineMs} ms)`,
+      61 |         suggestions: ['Retry the search; the deadline bounds the whole tool call and no partial results are returned.'],
+
+      at src/tools/cc-docs/cc-docs-handlers.ts:58:23
+      at callTimer (node_modules/.pnpm/@sinonjs+fake-timers@15.4.0/node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:1525:24)
+      at runTimersInRange (node_modules/.pnpm/@sinonjs+fake-timers@15.4.0/node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:2223:25)
+      at doTickInner (node_modules/.pnpm/@sinonjs+fake-timers@15.4.0/node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:2318:21)
+      at doTick (node_modules/.pnpm/@sinonjs+fake-timers@15.4.0/node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:2334:20)
+      at node_modules/.pnpm/@sinonjs+fake-timers@15.4.0/node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:2424:21
+      at Immediate.<anonymous> (node_modules/.pnpm/@sinonjs+fake-timers@15.4.0/node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:2372:29)
+
+Test Suites: 1 failed, 1 total
+Tests:       4 failed, 9 skipped, 13 total
+Snapshots:   0 total
+Time:        20.21 s
+Ran all test suites matching tests/tools/cc-docs/search-handler.test.ts with tests matching "handler-single-deadline".
+Force exiting Jest: Have you considered using `--detectOpenHandles` to detect async operations that kept running after all tests finished?

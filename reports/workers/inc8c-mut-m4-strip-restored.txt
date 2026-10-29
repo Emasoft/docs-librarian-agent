@@ -1,0 +1,33 @@
+FAIL tests/tools/cc-docs/selected-fetch.test.ts
+  ● fetchSelectedPages (TRDD-WXJTXCAY increment 4) › fetch-returns-raw-text: the returned text still holds the injected Documentation Index blockquote (stripping happens once, in resolvePageSections)
+
+    expect(received).toBe(expected) // Object.is equality
+
+    - Expected  - 4
+    + Received  + 0
+
+    - > ## Documentation Index
+    - > Fetch the complete documentation index at: https://code.claude.com/docs/llms.txt
+    - > Use this file to discover all available pages before exploring further.
+    -
+      # Page 0
+
+      Body.
+      ↵
+
+      183 |     const selected = [{ index: 0, score: 0.9, page: makePages(1)[0] }];
+      184 |     const fetched = await fetchSelectedPages(selected, { fetchPageImpl: fetchPageMock });
+    > 185 |     expect(fetched[0]?.text).toBe(raw);
+          |                              ^
+      186 |     expect(fetched[0]?.text).toContain('Documentation Index');
+      187 |   });
+      188 |   it('rejects an empty selection as invalid input without fetching anything', async () => {
+
+      at Object.<anonymous> (tests/tools/cc-docs/selected-fetch.test.ts:185:30)
+
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 9 skipped, 10 total
+Snapshots:   0 total
+Time:        0.145 s, estimated 1 s
+Ran all test suites matching tests/tools/cc-docs/selected-fetch.test.ts with tests matching "fetch-returns-raw-text".
+Force exiting Jest: Have you considered using `--detectOpenHandles` to detect async operations that kept running after all tests finished?

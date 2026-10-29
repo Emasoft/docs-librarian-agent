@@ -1,0 +1,24 @@
+FAIL tests/tools/cc-docs/selected-fetch.test.ts
+  ● fetchSelectedPages (TRDD-WXJTXCAY increment 4) › fetch-caller-abort-in-flight: a caller abort cancels the request already running and rejects with the caller reason, not NETWORK_ERROR
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: [Error: caller gave up]
+    Received: [AppError: Claude Code docs selected page failed: "Page 0" (https://code.claude.com/docs/en/page-0.md): Claude Code docs page fetch failed for https://code.claude.com/docs/en/page-0.md: caller gave up]
+
+      147 |     const err = await pending.catch((e: unknown) => e);
+      148 |     expect(seen[0]?.aborted).toBe(true);
+    > 149 |     expect(err).toBe(reason);
+          |                 ^
+      150 |   });
+      151 |
+      152 |   it('fetch-names-failing-page: the failure names the page that failed, not a healthy page that never started', async () => {
+
+      at Object.<anonymous> (tests/tools/cc-docs/selected-fetch.test.ts:149:17)
+
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 9 skipped, 10 total
+Snapshots:   0 total
+Time:        0.205 s, estimated 6 s
+Ran all test suites matching tests/tools/cc-docs/selected-fetch.test.ts with tests matching "fetch-caller-abort-in-flight".
+Force exiting Jest: Have you considered using `--detectOpenHandles` to detect async operations that kept running after all tests finished?

@@ -1,0 +1,6 @@
+Test Suites: 1 passed, 1 total
+Tests:       1 passed, 1 total
+Snapshots:   0 total
+Time:        0.298 s, estimated 1 s
+Ran all test suites matching tests/bundle-freshness.test.ts.
+Force exiting Jest: Have you considered using `--detectOpenHandles` to detect async operations that kept running after all tests finished?

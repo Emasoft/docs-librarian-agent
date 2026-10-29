@@ -1,0 +1,30 @@
+FAIL tests/tools/cc-docs/search-handler.test.ts (5.089 s)
+  ● handler-caller-abort › rejects with the caller reason, not TIMEOUT, when the caller aborts an in-flight page fetch
+
+    thrown: "Exceeded timeout of 5000 ms for a test.
+    Add a timeout value to this test to increase the timeout, if this is a long-running test. See https://jestjs.io/docs/api#testname-fn-timeout."
+
+      at _getError (node_modules/.pnpm/jest-circus@30.5.2_supports-color@8.1.1/node_modules/jest-circus/build/jestAdapterInit.js:1985:12)
+          at Array.map (<anonymous>)
+
+    Cause:
+        thrown: "Exceeded timeout of 5000 ms for a test.
+        Add a timeout value to this test to increase the timeout, if this is a long-running test. See https://jestjs.io/docs/api#testname-fn-timeout."
+
+          234 |
+          235 | describe('handler-caller-abort', () => {
+        > 236 |   it('rejects with the caller reason, not TIMEOUT, when the caller aborts an in-flight page fetch', async () => {
+              |   ^
+          237 |     const world = makeWorld({
+          238 |       slugs: ['alpha'],
+          239 |       pages: { alpha: HIT_PAGE('Alpha') },
+
+          at tests/tools/cc-docs/search-handler.test.ts:236:3
+          at Object.<anonymous> (tests/tools/cc-docs/search-handler.test.ts:235:1)
+
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 12 skipped, 13 total
+Snapshots:   0 total
+Time:        5.212 s
+Ran all test suites matching tests/tools/cc-docs/search-handler.test.ts with tests matching "handler-caller-abort".
+Force exiting Jest: Have you considered using `--detectOpenHandles` to detect async operations that kept running after all tests finished?

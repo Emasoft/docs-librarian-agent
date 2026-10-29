@@ -1,0 +1,25 @@
+FAIL tests/tools/cc-docs/search-handler.test.ts
+  ● handler-changelog (D4) › handler-only-changelog: no page request, no pass-2 request, "Pass 2: not run" and the pointer
+
+    expect(received).toHaveLength(expected)
+
+    Expected length: 0
+    Received length: 1
+    Received array:  [{"init": {"headers": {"Cache-Control": "no-cache"}, "redirect": "manual", "signal": {Symbol(kEvents): undefined, Symbol(events.maxEventTargetListeners): 0, Symbol(events.maxEventTargetListenersWarned): false, Symbol(kHandlers): undefined, Symbol(kAborted): true, Symbol(kReason): {}, Symbol(kComposite): true, Symbol(kSourceSignals): Set {{}, {}}, Symbol(kResultSignalWeakRef): {}, Symbol(kFollowing): true}}, "stage": "page", "url": "https://code.claude.com/docs/en/changelog.md?cb=mvkyaj8g-3qupavwg"}]
+
+      188 |     });
+      189 |     const out = await run(world, 3, 5);
+    > 190 |     expect(world.stageCalls('page')).toHaveLength(0);
+          |                                      ^
+      191 |     expect(world.stageCalls('pass2')).toHaveLength(0);
+      192 |     expect(out).toContain('Pass 2: not run');
+      193 |     expect(out).toContain('Changelog:');
+
+      at Object.<anonymous> (tests/tools/cc-docs/search-handler.test.ts:190:38)
+
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 12 skipped, 13 total
+Snapshots:   0 total
+Time:        0.215 s, estimated 1 s
+Ran all test suites matching tests/tools/cc-docs/search-handler.test.ts with tests matching "handler-only-changelog".
+Force exiting Jest: Have you considered using `--detectOpenHandles` to detect async operations that kept running after all tests finished?

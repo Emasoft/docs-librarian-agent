@@ -1,0 +1,22 @@
+FAIL tests/tools/cc-docs/search-handler.test.ts
+  ● handler failures › handler-offhost-redirect-fails: an off-host redirected page fails the whole search and names that page
+
+    expected the call to fail
+
+      157 |     return error;
+      158 |   }
+    > 159 |   throw new Error('expected the call to fail');
+          |         ^
+      160 | }
+      161 |
+      162 | const HIT_PAGE = (title: string): string => pageBody(title, [['Alpha', 'HIT alpha text.'], ['Beta', 'plain beta text.']]);
+
+      at failure (tests/tools/cc-docs/search-handler.test.ts:159:9)
+      at Object.<anonymous> (tests/tools/cc-docs/search-handler.test.ts:301:17)
+
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 12 skipped, 13 total
+Snapshots:   0 total
+Time:        0.212 s, estimated 1 s
+Ran all test suites matching tests/tools/cc-docs/search-handler.test.ts with tests matching "handler-offhost-redirect-fails".
+Force exiting Jest: Have you considered using `--detectOpenHandles` to detect async operations that kept running after all tests finished?

@@ -1,0 +1,25 @@
+FAIL tests/tools/cc-docs/search-handler.test.ts
+  ● handler counts (D5, D10) › handler-maxpages-pages: maxPages cuts PAGES (maxPages + 1 are picked by pass 1, maxPages fetched)
+
+    expect(received).toHaveLength(expected)
+
+    Expected length: 2
+    Received length: 3
+    Received array:  [{"init": {"headers": {"Cache-Control": "no-cache"}, "redirect": "manual", "signal": {Symbol(kEvents): undefined, Symbol(events.maxEventTargetListeners): 0, Symbol(events.maxEventTargetListenersWarned): false, Symbol(kHandlers): undefined, Symbol(kAborted): true, Symbol(kReason): {}, Symbol(kComposite): true, Symbol(kSourceSignals): Set {{}, {}}, Symbol(kResultSignalWeakRef): {}, Symbol(kFollowing): true}}, "stage": "page", "url": "https://code.claude.com/docs/en/a.md?cb=mvkyb157-iv2inyp9"}, {"init": {"headers": {"Cache-Control": "no-cache"}, "redirect": "manual", "signal": {Symbol(kEvents): undefined, Symbol(events.maxEventTargetListeners): 0, Symbol(events.maxEventTargetListenersWarned): false, Symbol(kHandlers): undefined, Symbol(kAborted): true, Symbol(kReason): {}, Symbol(kComposite): true, Symbol(kSourceSignals): Set {{}, {}}, Symbol(kResultSignalWeakRef): {}, Symbol(kFollowing): true}}, "stage": "page", "url": "https://code.claude.com/docs/en/b.md?cb=mvkyb157-x7ov9et4"}, {"init": {"headers": {"Cache-Control": "no-cache"}, "redirect": "manual", "signal": {Symbol(kEvents): undefined, Symbol(events.maxEventTargetListeners): 0, Symbol(events.maxEventTargetListenersWarned): false, Symbol(kHandlers): undefined, Symbol(kAborted): true, Symbol(kReason): {}, Symbol(kComposite): true, Symbol(kSourceSignals): Set {{}, {}}, Symbol(kResultSignalWeakRef): {}, Symbol(kFollowing): true}}, "stage": "page", "url": "https://code.claude.com/docs/en/c.md?cb=mvkyb157-bwibz8dw"}]
+
+      277 |     });
+      278 |     await run(world, 2, 5);
+    > 279 |     expect(world.stageCalls('page')).toHaveLength(2);
+          |                                      ^
+      280 |   });
+      281 | });
+      282 |
+
+      at Object.<anonymous> (tests/tools/cc-docs/search-handler.test.ts:279:38)
+
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 12 skipped, 13 total
+Snapshots:   0 total
+Time:        0.222 s, estimated 1 s
+Ran all test suites matching tests/tools/cc-docs/search-handler.test.ts with tests matching "handler-maxpages-pages".
+Force exiting Jest: Have you considered using `--detectOpenHandles` to detect async operations that kept running after all tests finished?

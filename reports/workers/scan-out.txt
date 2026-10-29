@@ -1,0 +1,2 @@
+retained pages: 203 {"ok":202,"off-host-redirect":1}
+off-host-redirect https://code.claude.com/docs/en/claude-tag.md Claude Code docs URLs must be on code.claude.com, got claude.com | 307 https://claude.com/docs/claude-tag

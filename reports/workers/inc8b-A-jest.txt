@@ -1,0 +1,39 @@
+FAIL tests/bundle-freshness.test.ts
+  ● committed plugin bundle › is byte-identical to a fresh build of src/
+
+    servers/apple-docs/index.js differ from a fresh build: run `pnpm build` and commit the bundle
+
+      34 |       });
+      35 |       if (stale.length > 0) {
+    > 36 |         throw new Error(
+         |               ^
+      37 |           `servers/apple-docs/${stale.join(', ')} differ from a fresh build: run \`pnpm build\` and commit the bundle`,
+      38 |         );
+      39 |       }
+
+      at Object.<anonymous> (tests/bundle-freshness.test.ts:36:15)
+
+
+Summary of all failing tests
+FAIL tests/bundle-freshness.test.ts
+  ● committed plugin bundle › is byte-identical to a fresh build of src/
+
+    servers/apple-docs/index.js differ from a fresh build: run `pnpm build` and commit the bundle
+
+      34 |       });
+      35 |       if (stale.length > 0) {
+    > 36 |         throw new Error(
+         |               ^
+      37 |           `servers/apple-docs/${stale.join(', ')} differ from a fresh build: run \`pnpm build\` and commit the bundle`,
+      38 |         );
+      39 |       }
+
+      at Object.<anonymous> (tests/bundle-freshness.test.ts:36:15)
+
+
+Test Suites: 1 failed, 1 skipped, 65 passed, 66 of 67 total
+Tests:       1 failed, 14 skipped, 963 passed, 978 total
+Snapshots:   0 total
+Time:        19.898 s, estimated 22 s
+Ran all test suites.
+Force exiting Jest: Have you considered using `--detectOpenHandles` to detect async operations that kept running after all tests finished?

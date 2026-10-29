@@ -1,0 +1,24 @@
+FAIL tests/tools/cc-docs/search-handler.test.ts
+  ● handler failures › handler-preflights-fail-before-requests: an index above the candidate cap makes zero Jev requests
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: "INVALID_INPUT"
+    Received: "NETWORK_ERROR"
+
+      287 |     const err = await failure(run(world, 3, 5));
+      288 |     expect(err).toBeInstanceOf(AppError);
+    > 289 |     expect((err as AppError).type).toBe(ErrorType.INVALID_INPUT);
+          |                                    ^
+      290 |     expect(world.stageCalls('pass1')).toHaveLength(0);
+      291 |     expect(world.stageCalls('pass2')).toHaveLength(0);
+      292 |   });
+
+      at Object.<anonymous> (tests/tools/cc-docs/search-handler.test.ts:289:36)
+
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 12 skipped, 13 total
+Snapshots:   0 total
+Time:        0.236 s, estimated 1 s
+Ran all test suites matching tests/tools/cc-docs/search-handler.test.ts with tests matching "handler-preflights-fail-before-requests".
+Force exiting Jest: Have you considered using `--detectOpenHandles` to detect async operations that kept running after all tests finished?

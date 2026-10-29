@@ -25,8 +25,7 @@ venv/
 # Mega-Linter (CI) local reports
 megalinter-reports/
 mega-linter.log
-# local agent reports and janitor state (may contain private paths)
-reports/
+# private or raw agent reports; reports/ itself is git-tracked (sanitize-reports before committing)
 reports_dev/
 .janitor/
 /.trashcan/*

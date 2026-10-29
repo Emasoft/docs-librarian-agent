@@ -1,0 +1,24 @@
+FAIL tests/tools/cc-docs/search-handler.test.ts
+  ● handler-single-deadline (D9): one deadline reaches every stage › a index that never answers fails with TIMEOUT at the deadline
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: true
+    Received: undefined
+
+      219 |         if (stage === 'index' || stage === 'page') {
+      220 |           // The stage's own request was cancelled through the deadline signal.
+    > 221 |           expect(hung[0].init.signal?.aborted).toBe(true);
+          |                                                ^
+      222 |         }
+      223 |         // No later stage started.
+      224 |         const later = STAGES.slice(STAGES.indexOf(stage) + 1);
+
+      at Object.<anonymous> (tests/tools/cc-docs/search-handler.test.ts:221:48)
+
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 9 skipped, 3 passed, 13 total
+Snapshots:   0 total
+Time:        0.269 s, estimated 21 s
+Ran all test suites matching tests/tools/cc-docs/search-handler.test.ts with tests matching "handler-single-deadline".
+Force exiting Jest: Have you considered using `--detectOpenHandles` to detect async operations that kept running after all tests finished?
