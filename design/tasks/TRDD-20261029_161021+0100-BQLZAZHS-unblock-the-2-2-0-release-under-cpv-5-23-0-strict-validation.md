@@ -4,7 +4,7 @@ title: Unblock the 2.2.0 release under CPV 5.23.0 strict validation
 column: dev
 status: tasked
 created: 2026-10-29T16:10:21+0100
-updated: 2026-10-29T16:10:21+0100
+updated: 2026-10-29T16:19:57+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: infra
@@ -15,13 +15,20 @@ mandated-by: none
 approved: true
 approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-10-29T16:10:21+0100
+implementation-commits: [3a447bb, 971bea9]
 ---
 
 # Unblock the 2.2.0 release under CPV 5.23.0 strict validation
 
 ## ⏵ STATE — READ THIS FIRST ON RESUME (authoritative; supersedes the body) — 2026-10-29
 
-NEXT ACTION: increment 1 (CPV validator pin 5.22.0 to 5.23.0) is in a worker; then increment 2, then increment 3, each committed separately. Nothing is pushed; the push needs the user's go-ahead after the release is unblocked.
+NEXT ACTION: increment 3 (reports/) waits on the user's choice: move reports/workers/ (239 subagent output files) to reports_dev/workers/, or keep them tracked and fix their formatting. Increment 4 (CI pre-flight) is next either way. Nothing is pushed; the push needs the user's go-ahead after the release is unblocked.
+
+DONE: increment 1 = 3a447bb (validator pin 5.23.0). Increment 2 = 971bea9 plus a citation follow-up (design notes, work orders, SKILL.md contents list).
+
+NEW BLOCKERS FOUND 2026-10-29: (a) `cpv-remote-validate ci-preflight` at 5.23.0 fails on cspell (about 265 unknown words in the cc-docs code, needs .cspell.json words), bandit (B404/B603 low on scripts/publish.py; .bandit.yml and .ruff.toml are missing although .mega-linter.yml points at them) and trivy (old pnpm-lock.yaml copies inside 16 gitignored agent worktrees under .claude/worktrees/; the root lock is clean; removing them needs the user's approval). (b) markdownlint over reports/ finds 115 errors in 40 files, almost all in reports/workers/; CPV lists only part of them.
+
+RELEASE HAZARDS: the local annotated tag v2.2.0 points at 4906316 (the second "bump version to 2.2.0" commit, on main, one commit after 747ffbd) and was never pushed; check how publish.py's interrupted-publish recovery treats it before the release run. release.yml validates again after a tag push, so a tag can be pushed while that workflow then fails, as happened with v2.1.0 and v2.1.1. (CPV validator pin 5.22.0 to 5.23.0) is in a worker; then increment 2, then increment 3, each committed separately. Nothing is pushed; the push needs the user's go-ahead after the release is unblocked.
 
 ## Goal
 
@@ -37,12 +44,12 @@ The user approved pushing main ("yes do it. all to Emasoft owner.") and then sai
 ## Increments
 
 1. Replace `claude-plugins-validation@v5.22.0` with `@v5.23.0` in scripts/publish.py (822, 1661, 1851, 1871, 1941), .github/workflows/ci.yml:178, release.yml:68. Leave CANON_VERSION at 5.22.0 (no canon migration was done).
-2. design/ and skill docs: code-format `- [title](url)` at increment-traps.md:84; MD012 at 27/133/187; work-order MD012/MD028/MD005 fixes (inc5-slice2-work-order.md must keep its line count: other files cite its line 119); SKILL.md: a list of the 8 examples.md Contents entries right after the link.
+2. design/ and skill docs: code-format the quoted `- [title](url)` llms.txt entry in increment-traps.md; MD012 at 27/133/187; work-order MD012/MD028/MD005 fixes (inc5-slice2-work-order.md must keep its line count: other files cite its line 119); SKILL.md: a list of the 8 examples.md Contents entries right after the link.
 3. reports/: move the 9 raw/intermediate files to reports_dev/ (git rm --cached, same subpath), after a reference sweep; fix markdownlint in the final reports; spell out the elided path at reports/cpv-agent/20261001_024054+0200-restructure-e-findings.md:24.
 
 ## Before the release
 
-The local v2.2.0 tag does not point at the version-bump commit 747ffbd; resolve it before running publish.py.
+The local annotated tag v2.2.0 points at 4906316, the second version-bump commit (one after 747ffbd), and was never pushed; check publish.py's interrupted-publish recovery before the release run.
 
 ## Approval log
 
