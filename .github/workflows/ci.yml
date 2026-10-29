@@ -175,7 +175,7 @@ jobs:
           PLUGIN_REPO_LINT_PHASE_TIMEOUT: "600"
         run: |
           set +e
-          PYTHONUNBUFFERED=1 uvx --from git+https://github.com/Emasoft/claude-plugins-validation@v5.22.0 \
+          PYTHONUNBUFFERED=1 uvx --from git+https://github.com/Emasoft/claude-plugins-validation@v5.23.0 \
               --with pyyaml \
               cpv-remote-validate plugin . --strict \
               2>&1 | tee "$RUNNER_TEMP/cpv-validation-report.txt"
