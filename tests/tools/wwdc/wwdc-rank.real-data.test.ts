@@ -3,6 +3,8 @@
  * APPLE_DOCS_MCP_WWDC_DATA_DIR points at an extracted wwdc-data archive (CI installs the pinned one).
  */
 
+// Deliberate misspelling used as fuzzy-match test input; kept out of the global dictionary.
+// cspell:ignore concurency
 import { handleSearchWWDCContent } from '../../../src/tools/wwdc/wwdc-handlers.js';
 import { WWDC_DATA } from '../../../src/utils/constants.js';
 

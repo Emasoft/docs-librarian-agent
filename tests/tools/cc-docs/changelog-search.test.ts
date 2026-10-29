@@ -7,6 +7,8 @@
  * System One endpoint. The real fetch, strip, split, windowing, scoring and assembly code runs.
  */
 
+// French month name used as a deliberate non-English date test input; kept out of the global dictionary.
+// cspell:ignore Octobre
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { AppError, ErrorType } from '../../../src/types/error.js';

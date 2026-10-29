@@ -3,6 +3,8 @@
  * handleSearchWWDCContent, on a small in-memory corpus.
  */
 
+// Deliberate misspellings and accent-folded inputs used as fuzzy-match test data; kept out of the global dictionary.
+// cspell:ignore concurency observtion actro datas axyz Métal
 import {
   buildCorpus,
   expandTerm,
