@@ -11,10 +11,11 @@ strictDepBuilds: true
 # Transitive (express via the MCP SDK) versions with published CVEs; force the patched releases.
 # path-to-regexp 8.2.0: CVE-2026-4923, CVE-2026-4926 (fixed in 8.4.0).
 # qs 6.14.0: CVE-2025-15284, CVE-2026-82417, CVE-2026-8723, CVE-2026-2391 (fixed in 6.16.0).
+# qs 6.16.0: CVE-2026-110816 (fixed in 6.16.1).
 # Remove an entry once the MCP SDK / express resolve a patched version on their own.
 overrides:
   path-to-regexp: ^8.4.2
-  qs: ^6.16.0
+  qs: ^6.16.1
 
 # Reviewed exceptions for the lockfile as of 2026-10-01 (pnpm install --frozen-lockfile verifies the
 # lockfile against the policy above). Each is a deliberate Dependabot-era upgrade that was published
@@ -22,7 +23,6 @@ overrides:
 # SHOULD be deleted then. The trust-downgrade entries are the only versions the lockfile resolves
 # for an old transitive dev dependency (semver 6.x via babel/jest, undici-types 6.x via @types/node 22).
 minimumReleaseAgeExclude:
-  - '@modelcontextprotocol/sdk@1.31.0'
   - '@hono/node-server@2.1.3'
   - 'hono@4.13.11'
   - 'typescript-eslint@8.71.0'
