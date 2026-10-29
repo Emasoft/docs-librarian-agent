@@ -1,0 +1,49 @@
+---
+trdd-id: BQLZAZHS
+title: Unblock the 2.2.0 release under CPV 5.23.0 strict validation
+column: dev
+status: tasked
+created: 2026-10-29T16:10:21+0100
+updated: 2026-10-29T16:10:21+0100
+current-owner: main-agent@apple-docs-mcp
+created-by: main-agent@apple-docs-mcp
+task-type: infra
+min-approval-requirement: none
+assignee: main-agent@apple-docs-mcp
+mandate: true
+mandated-by: none
+approved: true
+approval-judge: main-agent@apple-docs-mcp
+approval-datetime: 2026-10-29T16:10:21+0100
+---
+
+# Unblock the 2.2.0 release under CPV 5.23.0 strict validation
+
+## ⏵ STATE — READ THIS FIRST ON RESUME (authoritative; supersedes the body) — 2026-10-29
+
+NEXT ACTION: increment 1 (CPV validator pin 5.22.0 to 5.23.0) is in a worker; then increment 2, then increment 3, each committed separately. Nothing is pushed; the push needs the user's go-ahead after the release is unblocked.
+
+## Goal
+
+The user approved pushing main ("yes do it. all to Emasoft owner.") and then said "fix all" and "and open an issue on the cpv plugin repo for the false positives". Pushing main is only possible through scripts/publish.py (pre-push hook), which releases 2.2.0. Its strict CPV validation blocks the release. Clear every finding this repository owns; the remaining blockers are CPV-side.
+
+## Evidence
+
+- CPV 5.22.0 (the pinned version) aborts on its own integrity check: CPV issues #243, #258, #261.
+- CPV 5.23.0 strict baseline: 1 CRITICAL, 8 MAJOR, 9 MINOR, 20 NIT, 10 WARNING. WARNINGs never block, even under --strict (cpv_validation_common.py exit_code_strict).
+- CPV false positives, filed as claude-plugins-validation#271: SUPPLY_CHAIN on TypeScript `Pass2Window[] = []` (cc-docs-assemble.ts:361, cc-docs-changelog-search.ts:306); INDIRECT_PROMPT_INJECT on "CORRECTED RULE:" in design/requirements/ (not in CPV's design exclusion list); RC-164 x3 on fenced commands in reports/workers/20260930_213500+0200-fastedit-jsdoc.md.
+- CPV wants reports/ in .gitignore: claude-plugins-validation#270. The user's rule keeps reports/ tracked, so this finding stays until CPV changes.
+
+## Increments
+
+1. Replace `claude-plugins-validation@v5.22.0` with `@v5.23.0` in scripts/publish.py (822, 1661, 1851, 1871, 1941), .github/workflows/ci.yml:178, release.yml:68. Leave CANON_VERSION at 5.22.0 (no canon migration was done).
+2. design/ and skill docs: code-format `- [title](url)` at increment-traps.md:84; MD012 at 27/133/187; work-order MD012/MD028/MD005 fixes (inc5-slice2-work-order.md must keep its line count: other files cite its line 119); SKILL.md: a list of the 8 examples.md Contents entries right after the link.
+3. reports/: move the 9 raw/intermediate files to reports_dev/ (git rm --cached, same subpath), after a reference sweep; fix markdownlint in the final reports; spell out the elided path at reports/cpv-agent/20261001_024054+0200-restructure-e-findings.md:24.
+
+## Before the release
+
+The local v2.2.0 tag does not point at the version-bump commit 747ffbd; resolve it before running publish.py.
+
+## Approval log
+
+- 2026-10-29T16:10:21+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
