@@ -30,7 +30,7 @@ Moved, not deleted: scripts_dev/ruff.toml.superseded, scripts_dev/setup-hooks.py
 
 | File | Decision | Reason |
 |---|---|---|
-| ci.yml | REPLACE | Canon jobs Lint / Validate / Test (+ Commitlint on PRs, Workflow Security). pnpm via pnpm/action-setup reading `packageManager`, setup-node `node-version-file` + built-in `cache: pnpm`, `pnpm install --frozen-lockfile`, `pnpm test`. No `npm ci`, no `cache: npm`. Old jobs tested Node 18/20 (EOL), used `pnpm audit ... || true` and a `dist/` check that no longer exists |
+| ci.yml | REPLACE | Canon jobs Lint / Validate / Test (+ Commitlint on PRs, Workflow Security). pnpm via pnpm/action-setup reading `packageManager`, setup-node `node-version-file` + built-in `cache: pnpm`, `pnpm install --frozen-lockfile`, `pnpm test`. No `npm ci`, no `cache: npm`. Old jobs tested Node 18/20 (EOL), used `pnpm audit ... \|\| true` and a `dist/` check that no longer exists |
 | release.yml | REPLACE | Ran `npm publish` with NPM_TOKEN and `npm install @kimsungwhee/...` release notes. New one: tag `v*.*.*`, validate + test, tag-equals-manifests check, SBOM, SHA256SUMS, provenance, `gh release`. No registry step, no caches (zizmor cache-poisoning) |
 | pr-check.yml | REMOVE | Redundant with ci.yml, checked `dist/data/wwdc` (no longer produced), hard-coded "434 passing" PR comment, needs pull-requests write it never declared, failed actionlint (shellcheck SC2181) |
 | claude.yml, claude-code-review.yml | REMOVE | Not canon; need a CLAUDE_CODE_OAUTH_TOKEN secret that does not exist, so they would fail on every PR and issue comment; unpinned `@v1`/`@v4` actions. Restorable from git if the user wants them |

@@ -6,8 +6,8 @@ Commit: 7ea0680491f55322fb31f0b43e84b4b050a2d1ca (7ea0680)
 ## Defect reproduced BEFORE the change
 
     $ git check-ignore -v .trashcan/.gitkeep .trashcan/README.txt
-    .gitignore:32:.trashcan/	.trashcan/.gitkeep
-    .gitignore:32:.trashcan/	.trashcan/README.txt
+    .gitignore:32:.trashcan/ .trashcan/.gitkeep
+    .gitignore:32:.trashcan/ .trashcan/README.txt
 
     $ git ls-files .trashcan/
     (empty)
@@ -48,7 +48,7 @@ line-32 fix because `.gitignore` is staged as a whole file by name, as instructe
 Exit 1 = neither path is ignored.
 
     $ git check-ignore -v .trashcan/20261021_053759+0200.txt
-    .gitignore:32:/.trashcan/*	.trashcan/20261021_053759+0200.txt
+    .gitignore:32:/.trashcan/* .trashcan/20261021_053759+0200.txt
     exit=0
 
 The trashcan's own content is still ignored, and the pattern is anchored to the repo

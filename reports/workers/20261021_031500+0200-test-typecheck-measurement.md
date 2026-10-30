@@ -255,7 +255,7 @@ Per-site judgement is required only for **root cause C** (the ~60 bare `jest.fn(
 2. **Preferred**: drop `jest` from the `@jest/globals` import list in the files that use the
    bare `as jest.Mock` cast (19 import lines). This is 1 edit per file, removes 148 `never`
    errors, introduces 0 errors, and preserves the runtime exactly (§6).
-   - Caveat: this only works while `types: ["jest"]` is in the tsconfig — the global
+   * Caveat: this only works while `types: ["jest"]` is in the tsconfig — the global
      `@types/jest` namespace is what supplies the permissive `jest.Mock`. If the project ever
      drops `@types/jest` in favour of `@jest/globals` only, this route closes and the
      `as jest.Mock<typeof X>` route becomes the correct one.

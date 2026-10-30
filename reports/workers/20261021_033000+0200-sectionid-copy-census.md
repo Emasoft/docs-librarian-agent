@@ -180,9 +180,9 @@ grep -rIn --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=dist --exc
 
 Hit count for the combined command: **29 matching lines across 3 files** —
 
-* `design/tasks/WXJTXCAY-inc5-slice2-work-order.md` — 23 lines (the HOME; the definition, not a copy)
-* `design/tasks/TRDD-20261018_233704+0200-WXJTXCAY-add-cc-docs-search-from-the-live-claude-code-documentation-i.md` — 4 lines (25, 26, 41, 69)
-* `design/requirements/WXJTXCAY-cc-docs-increment-traps.md` — 2 lines (40, 142)
+- `design/tasks/WXJTXCAY-inc5-slice2-work-order.md` — 23 lines (the HOME; the definition, not a copy)
+- `design/tasks/TRDD-20261018_233704+0200-WXJTXCAY-add-cc-docs-search-from-the-live-claude-code-documentation-i.md` — 4 lines (25, 26, 41, 69)
+- `design/requirements/WXJTXCAY-cc-docs-increment-traps.md` — 2 lines (40, 142)
 
 ### 5.3 The BROAD sweep (the one that finds the open set)
 

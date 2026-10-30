@@ -140,22 +140,22 @@ Current content (verbatim, line 80):
 
 Reasoning from the home's own wording:
 
-- The home defines a copy as a document "whose own subject is THE FORMAT" (line 132). Line 80's
+* The home defines a copy as a document "whose own subject is THE FORMAT" (line 132). Line 80's
   subject is the MODULE (`section-tree.ts`): it tells a reader where the derivation lives, not what
   the format is. It states **no clause**: no `<pageSlug>`, no `--`, no `~`, no slug rule, no
   reserved markers, no ordinal scope. Under the subject test it fails half one.
-- The home's enumeration names "the implementing module's comment (created by the implementation
+* The home's enumeration names "the implementing module's comment (created by the implementation
   step)" — but qualifies: "IF THE IMPLEMENTATION HAS NOT LANDED YET, the comment does not exist and
   there is nothing to find: it is then a copy TO BE WRITTEN by that implementation, and the
   definition edit must be handed to the implementation step rather than assumed to have reached it
   — the enumeration names a copy that is not there yet, and that is a fact about the implementation's
   state, not about the copy's membership."
-- The card's NEXT ACTION field (line 26) states the same fact independently: "the implementing
+* The card's NEXT ACTION field (line 26) states the same fact independently: "the implementing
   module's comment — the LAST OF WHICH DOES NOT EXIST YET (VERIFIED 2026-10-20:
   src/tools/cc-docs/section-tree.ts CARRIES ONLY THE ONE-LINE POINTER 'The sectionId derivation is a
   later increment (see TRDD-WXJTXCAY)' AND NO COPY OF THE FORMAT): IT IS A COPY TO BE WRITTEN BY
   (5a)".
-- The home names the module as a CATEGORY, not a file: "it is WHATEVER MODULE the implementation
+* The home names the module as a CATEGORY, not a file: "it is WHATEVER MODULE the implementation
   puts the format's rule in — if the implementation puts the rule in a `section-id.ts` rather than in
   `section-tree.ts`, that comment is the copy; a session editing the definition MUST CHECK WHERE
   THE IMPLEMENTATION PUT IT, and treat that comment as a copy either way."
