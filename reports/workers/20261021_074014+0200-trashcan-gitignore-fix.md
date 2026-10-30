@@ -1,3 +1,4 @@
+<!-- markdownlint-disable MD010 -->
 # Trashcan .gitignore fix
 
 Repo: $CLAUDE_PROJECT_DIR
@@ -5,12 +6,14 @@ Commit: 7ea0680491f55322fb31f0b43e84b4b050a2d1ca (7ea0680)
 
 ## Defect reproduced BEFORE the change
 
+```text
     $ git check-ignore -v .trashcan/.gitkeep .trashcan/README.txt
-    .gitignore:32:.trashcan/ .trashcan/.gitkeep
-    .gitignore:32:.trashcan/ .trashcan/README.txt
+    .gitignore:32:.trashcan/	.trashcan/.gitkeep
+    .gitignore:32:.trashcan/	.trashcan/README.txt
 
     $ git ls-files .trashcan/
     (empty)
+```
 
 The `dir/` pattern on line 32 excluded the directory itself, so git never descended into
 it and the `!` negations on lines 43-44 were dead. The two marker files were untracked,
@@ -47,9 +50,11 @@ line-32 fix because `.gitignore` is staged as a whole file by name, as instructe
 
 Exit 1 = neither path is ignored.
 
+```text
     $ git check-ignore -v .trashcan/20261021_053759+0200.txt
-    .gitignore:32:/.trashcan/* .trashcan/20261021_053759+0200.txt
+    .gitignore:32:/.trashcan/*	.trashcan/20261021_053759+0200.txt
     exit=0
+```
 
 The trashcan's own content is still ignored, and the pattern is anchored to the repo
 root so a nested `.trashcan/` is unaffected.
