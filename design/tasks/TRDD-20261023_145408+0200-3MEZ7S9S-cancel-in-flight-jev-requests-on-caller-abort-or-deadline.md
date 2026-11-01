@@ -1,10 +1,10 @@
 ---
 trdd-id: 3MEZ7S9S
 title: Cancel in-flight Jev requests on caller abort or deadline
-column: backburner
+column: ai_review
 status: tasked
 created: 2026-10-23T14:54:08+0200
-updated: 2026-10-23T14:57:38+0200
+updated: 2026-11-01T03:37:27+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: bugfix
@@ -29,3 +29,4 @@ src/utils/jev-select.ts gives each attempt only AbortSignal.timeout (~line 222) 
 
 Done when: a test aborts the caller signal while a Jev request is pending and asserts that request's init.signal is aborted (the current suite cannot assert this).
 Trap: once the caller signal is combined in, jev-select's retry and error classification must rethrow the caller's or deadline's reason, never wrap it as a provider failure or retry it (same bug class as the page-fetch abort wrapping fixed in TRDD-WXJTXCAY 8c, a415721).
+Implemented 2026-11-01: src/utils/jev-select.ts postBatch takes opts.signal; per attempt AbortSignal.any([timeout, caller]); catch rethrows the caller's reason via throwIfAborted (no retry, no provider wrapping); retry sleep ends on abort (sleepUnlessAborted). Tests in tests/utils/jev-select.test.ts: in-flight signals all aborted + rejects with reason + no retry; sleep abort; per-attempt timeout without caller signal. Mutation (timeout-only signal) turned the in-flight test red, restored. Checks green: typecheck, eslint (0 errors; 3 pre-existing warnings), build, jest on 8 jev-importing suites (271 passed, 1 skipped).

@@ -232,6 +232,7 @@ async function postBatch(
   backend: Backend,
   fetchImpl: typeof fetch,
   sleep: (ms: number) => Promise<void>,
+  signal?: AbortSignal,
 ): Promise<BatchOutcome> {
   const questions: Record<string, unknown> = {};
   rows.forEach((_, i) => {
@@ -263,12 +264,16 @@ async function postBatch(
     }
     let detail: string;
     let retryAfterMs: number | undefined;
+    // WHY (TRDD-3MEZ7S9S): the caller's signal must reach the request itself, not only the check between batches,
+    // or an aborted search / expired deadline leaves up to MAX_CONCURRENT_BATCHES requests running and billed.
+    signal?.throwIfAborted();
+    const attemptSignal = withCallerSignal(Math.min(JEV_CONFIG.ATTEMPT_TIMEOUT_MS, remaining), signal);
     try {
       const res = await fetchImpl(backend.url, {
         method: 'POST',
         headers,
         body,
-        signal: AbortSignal.timeout(Math.max(1, Math.floor(Math.min(JEV_CONFIG.ATTEMPT_TIMEOUT_MS, remaining)))),
+        signal: attemptSignal,
       });
       const text = await res.text();
       if (res.ok) {
@@ -284,6 +289,8 @@ async function postBatch(
       }
       retryAfterMs = parseRetryAfter(res.headers.get('retry-after'));
     } catch (err) {
+      // WHY (TRDD-3MEZ7S9S): a caller abort surfaces from fetch as an AbortError; it is the caller's reason, never a retryable provider failure.
+      signal?.throwIfAborted();
       if (err instanceof AppError) {
         throw err;
       }
@@ -298,10 +305,39 @@ async function postBatch(
     if (delay >= deadline - Date.now()) {
       throw timedOut(`next retry in ${Math.round(delay)} ms does not fit (${detail})`);
     }
-    await sleep(delay);
+    await sleepUnlessAborted(sleep, delay, signal);
   }
 }
 
+/** Per-attempt timeout, combined with the caller's signal when there is one (TRDD-3MEZ7S9S). */
+function withCallerSignal(timeoutMs: number, signal: AbortSignal | undefined): AbortSignal {
+  const attemptTimeout = AbortSignal.timeout(Math.max(1, Math.floor(timeoutMs)));
+  return signal === undefined ? attemptTimeout : AbortSignal.any([attemptTimeout, signal]);
+}
+/** Retry sleep that ends the moment the caller aborts, then raises the caller's reason (TRDD-3MEZ7S9S). */
+async function sleepUnlessAborted(
+  sleep: (ms: number) => Promise<void>,
+  ms: number,
+  signal: AbortSignal | undefined,
+): Promise<void> {
+  if (signal === undefined) {
+    await sleep(ms);
+    return;
+  }
+  signal.throwIfAborted();
+  let onAbort: (() => void) | undefined;
+  const aborted = new Promise<never>((_, reject) => {
+    onAbort = () => reject(signal.reason as Error);
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+  try {
+    await Promise.race([sleep(ms), aborted]);
+  } finally {
+    if (onAbort) {
+      signal.removeEventListener('abort', onAbort);
+    }
+  }
+}
 /** Relative cutoff, gap stop and no-strong-match rule over scores (see TRDD-UM1PQWDB). */
 export function pickTop(scores: number[], maxResults: number): { selected: JevSelection[]; noStrongMatch: boolean } {
   const sorted = scores
@@ -380,7 +416,7 @@ export async function selectWithJev(query: string, candidates: JevRow[], opts: J
       const b = next++;
       const idx = batches[b];
       try {
-        const out = await postBatch(idx.map(i => rows[i]), statement, backend, fetchImpl, sleep);
+        const out = await postBatch(idx.map(i => rows[i]), statement, backend, fetchImpl, sleep, opts.signal);
         idx.forEach((rowIdx, j) => {
           scores[rowIdx] = out.scores[j];
           jevScoreCache.set(cacheKey(backend.model, statement, rows[rowIdx]), out.scores[j]);

@@ -72,6 +72,63 @@ describe('selectWithJev batching', () => {
     expect(fetchImpl.mock.calls.length).toBeLessThanOrEqual(16);
   });
 
+  it('aborts every in-flight request when the caller signal aborts, and does not retry (TRDD-3MEZ7S9S)', async () => {
+    const controller = new AbortController();
+    const signals: AbortSignal[] = [];
+    // Never resolves until its own request signal aborts, like a real fetch; rejects with that signal's reason.
+    const fetchImpl = jest.fn((_url: string | URL | Request, init?: RequestInit) => {
+      const s = init?.signal as AbortSignal;
+      signals.push(s);
+      return new Promise<Response>((_resolve, reject) => {
+        s.addEventListener('abort', () => reject(s.reason as Error), { once: true });
+      });
+    });
+    const sleep = jest.fn(noSleep);
+
+    const pending = selectWithJev('q', rows(48), { env: OPENROUTER_ENV, fetchImpl, sleep, signal: controller.signal });
+    const outcome = pending.catch((e: unknown) => e);
+    await new Promise(resolve => setImmediate(resolve));
+    expect(signals).toHaveLength(3);
+    expect(signals.every(s => !s.aborted)).toBe(true);
+
+    const reason = new Error('deadline');
+    controller.abort(reason);
+
+    expect(await outcome).toBe(reason);
+    expect(signals.every(s => s.aborted)).toBe(true);
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+    expect(sleep).not.toHaveBeenCalled();
+  });
+
+  it('ends the retry sleep on abort with the caller reason and sends no further attempt (TRDD-3MEZ7S9S)', async () => {
+    const controller = new AbortController();
+    const fetchImpl = fakeFetch(() => new Response('down', { status: 503 }));
+    const reason = new Error('deadline');
+    const sleep = jest.fn(() => {
+      controller.abort(reason);
+      return new Promise<void>(() => undefined); // never resolves: only the abort can end the wait
+    });
+
+    const err = await selectWithJev('q', rows(2), { env: OPENROUTER_ENV, fetchImpl, sleep, signal: controller.signal }).catch((e: unknown) => e);
+
+    expect(err).toBe(reason);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(sleep).toHaveBeenCalledTimes(1);
+  });
+
+  it('still bounds each attempt with the per-attempt timeout when there is no caller signal', async () => {
+    const timeoutSignal = AbortSignal.timeout(60_000);
+    const timeoutSpy = jest.spyOn(AbortSignal, 'timeout').mockReturnValue(timeoutSignal);
+    try {
+      const fetchImpl = fakeFetch(byNumber);
+      await selectWithJev('q', rows(3), { env: OPENROUTER_ENV, fetchImpl });
+      expect(timeoutSpy).toHaveBeenCalledTimes(1);
+      expect((fetchImpl.mock.calls[0] as [string, RequestInit])[1].signal).toBe(timeoutSignal);
+    } finally {
+      timeoutSpy.mockRestore();
+    }
+  });
+
   it('caps candidates at 1024 (64 requests)', async () => {
     const fetchImpl = fakeFetch(byNumber);
     const res = await selectWithJev('q', rows(1100), { env: OPENROUTER_ENV, fetchImpl });
