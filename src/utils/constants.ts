@@ -207,6 +207,14 @@ export const CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES = 4;
 // selects it, the response carries only a pointer line with its pass-1 score.
 export const CC_DOCS_CHANGELOG_URL = 'https://code.claude.com/docs/en/changelog.md';
 
+// WHY 4 (user directive 3, TRDD-WVPL9C17): the newest 4 changelog versions are often edited in the days after a release, so
+// they are never written to the cache and are always parsed from a page downloaded in the same call.
+export const CC_CHANGELOG_CACHE_KEEP_FRESH = 4;
+/** Directory name of the per-version changelog cache under the platform cache root. */
+export const CC_CHANGELOG_CACHE_DIR_NAME = 'cc-changelog';
+/** Env override of the whole changelog cache directory (tests/setup.ts points it at a temp dir; the cacheDir option wins). */
+export const CC_CHANGELOG_CACHE_DIR_ENV = 'APPLE_DOCS_MCP_CC_CHANGELOG_CACHE_DIR';
+
 // WHY 50: search_claude_code_changelog searches the newest 50 version blocks unless the caller widens the scope. Measured
 // 2026-10-27: 50 versions are 74 scoring windows, about USD 0.0056 per search; all 432 versions are 458 windows, about USD
 // 0.0128. User directive 4 asks not to check every block every time. The user may change this number.

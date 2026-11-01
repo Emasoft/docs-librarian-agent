@@ -380,6 +380,11 @@ export interface FetchOptions {
    * can abort it).
    */
   signal?: AbortSignal;
+  /**
+   * Conditional page fetch (TRDD-WVPL9C17 increment 4): sent as If-Modified-Since on the first hop only. A 304 then
+   * returns { notModified: true, text: '' }. Honoured by fetchClaudeCodeDocPage only; the index fetch ignores it.
+   */
+  ifModifiedSince?: string;
 }
 
 /**
@@ -435,7 +440,7 @@ async function fetchTextWithLimits(
   init: RequestInit,
   maxBytes: number,
   fetchImpl: typeof fetch,
-): Promise<{ text: string; finalUrl: string; redirected: boolean }> {
+): Promise<{ text: string; finalUrl: string; redirected: boolean; lastModified: string | null }> {
   const response = await fetchImpl(url, init);
   if (!response.ok) {
     throw new AppError({
@@ -484,7 +489,7 @@ async function fetchTextWithLimits(
       message: `Claude Code docs response redirected away from HTTPS: ${finalUrl}`,
     });
   }
-  return { text, finalUrl, redirected: response.redirected };
+  return { text, finalUrl, redirected: response.redirected, lastModified: response.headers.get('Last-Modified') };
 }
 
 function noCacheHeaders(): Record<string, string> {
@@ -498,7 +503,7 @@ function noCacheHeaders(): Record<string, string> {
 export async function fetchLiveIndex(options: FetchOptions = {}): Promise<LiveIndex> {
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
   const url = `${INDEX_URL}?cb=${cacheBuster()}`;
-  let result: { text: string; finalUrl: string; redirected: boolean };
+  let result: { text: string; finalUrl: string; redirected: boolean; lastModified: string | null };
   try {
     result = await fetchTextWithLimits(url, { headers: noCacheHeaders(), redirect: 'follow', signal: options.signal }, options.maxBytes ?? MAX_INDEX_BYTES, fetchImpl);
   } catch (error) {
@@ -520,6 +525,10 @@ export interface FetchedDocPage {
   url: string;
   /** Page body as text. */
   text: string;
+  /** The Last-Modified header of the final 200 response, verbatim; null when absent. On a 304 it is the value that was sent. */
+  lastModified: string | null;
+  /** True when the server answered 304 to a conditional request; `text` is then ''. */
+  notModified: boolean;
 }
 
 /**
@@ -548,13 +557,16 @@ export async function fetchClaudeCodeDocPage(
     const bustUrl = `${canonical}?cb=${cacheBuster()}`;
     let currentUrl = bustUrl;
     let text: string | undefined;
+    let lastModified: string | null = null;
     // Bounded redirect hops: every hop is revalidated; the final URL must be allowlisted.
     for (let hop = 0; hop < 5; hop++) {
       let response: Response;
       options.signal?.throwIfAborted();
       try {
         response = await fetchImpl(currentUrl, {
-          headers: noCacheHeaders(),
+          // WHY If-Modified-Since only on hop 0: a redirect resolves to a different URL, whose Last-Modified is unrelated.
+          // WHY If-Modified-Since only on hop 0: a redirect resolves to a different URL, whose Last-Modified is unrelated.
+          headers: hop === 0 && options.ifModifiedSince !== undefined ? { ...noCacheHeaders(), 'If-Modified-Since': options.ifModifiedSince } : noCacheHeaders(),
           redirect: 'manual',
           signal: options.signal,
         });
@@ -562,6 +574,19 @@ export async function fetchClaudeCodeDocPage(
         throw new AppError({
           type: ErrorType.NETWORK_ERROR,
           message: `Claude Code docs page fetch failed for ${canonical}: ${error instanceof Error ? error.message : String(error)}`,
+          suggestions: ['Retry the request; no cached or stale fallback is used.'],
+        });
+      }
+      // WHY the 304 check precedes the redirect branch and fetchTextWithLimits: a 304 has no body and no Location, and
+      // fetchTextWithLimits throws on !response.ok. It is a valid answer only to the FIRST hop of a conditional request;
+      // anywhere else (no If-Modified-Since sent, or a later redirect hop) it is a protocol error, failed fast.
+      if (response.status === 304) {
+        if (hop === 0 && options.ifModifiedSince !== undefined) {
+          return { url: canonical, text: '', lastModified: options.ifModifiedSince, notModified: true };
+        }
+        throw new AppError({
+          type: ErrorType.NETWORK_ERROR,
+          message: `Claude Code docs page ${canonical} answered 304 Not Modified to a request that was not a first-hop conditional request.`,
           suggestions: ['Retry the request; no cached or stale fallback is used.'],
         });
       }
@@ -577,10 +602,11 @@ export async function fetchClaudeCodeDocPage(
         currentUrl = next.toString();
         continue;
       }
-      const { text: bodyText, finalUrl } = await fetchTextWithLimits(currentUrl, { headers: noCacheHeaders(), redirect: 'follow' }, maxBytes, () => Promise.resolve(response));
+      const { text: bodyText, finalUrl, lastModified: finalLastModified } = await fetchTextWithLimits(currentUrl, { headers: noCacheHeaders(), redirect: 'follow' }, maxBytes, () => Promise.resolve(response));
       // Revalidate the final URL after following redirects.
       validateRedirectTarget(finalUrl);
       text = bodyText;
+      lastModified = finalLastModified;
       break;
     }
     // WHY: fail fast. Falling out of the loop with no body means every hop was a
@@ -593,7 +619,7 @@ export async function fetchClaudeCodeDocPage(
         suggestions: ['Retry later; the docs host is redirecting in a loop.', 'Check the URL with the cc-docs index for the page current location.'],
       });
     }
-    return { url: canonical, text };
+    return { url: canonical, text, lastModified, notModified: false };
   })();
   options.inflight?.set(canonical, promise);
   try {

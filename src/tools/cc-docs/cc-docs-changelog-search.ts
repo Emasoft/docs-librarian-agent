@@ -32,14 +32,12 @@ import {
   hasDateBound,
   invalidInput,
   select,
-  splitChangelog,
   type BulletFilters,
   type ChangelogBlock,
   type ChangelogRequest,
 } from './cc-docs-changelog.js';
-import { fetchResolvedCcDocPage } from './cc-docs-direct-read.js';
+import { assertSelectedHaveText, loadChangelogBlocks } from './cc-docs-changelog-cache.js';
 import { measureRow, scoreJevPool, windowToJevRow, type JevPoolMessages, type Pass2Options } from './cc-docs-pass2.js';
-import { validateCcDocsUrl } from './live-index.js';
 import { buildScoringWindows, DEFAULT_ROW_CAP_BYTES } from './scoring-windows.js';
 
 const SEPARATOR = CC_DOCS_RESPONSE_SEPARATOR;
@@ -54,6 +52,8 @@ export interface ChangelogSearchRequest extends ChangelogRequest {
 export interface ChangelogSearchOptions extends Pass2Options {
   /** Defaults to CC_DOCS_RESPONSE_CHAR_LIMIT; injectable so boundary tests need no 50,000-character fixture. */
   charLimit?: number;
+  /** Test seam: replaces the platform changelog cache directory. */
+  cacheDir?: string;
 }
 
 /** The window the pool carries through scoring; the row and its measured bytes travel beside it, not inside it. */
@@ -345,11 +345,10 @@ export async function searchClaudeCodeChangelog(
   opts.signal?.throwIfAborted();
   validateSearchRequest(request);
   const maxResults = request.maxResults ?? JEV_CONFIG.DEFAULT_MAX_RESULTS;
-  const canonical = validateCcDocsUrl(CC_DOCS_CHANGELOG_URL);
-  const resolved = await fetchResolvedCcDocPage(canonical, { fetchImpl: opts.fetchImpl, signal: opts.signal });
-  const { blocks } = splitChangelog(resolved.text);
+  const { blocks } = await loadChangelogBlocks(selectionOf(request), { fetchImpl: opts.fetchImpl, signal: opts.signal, cacheDir: opts.cacheDir });
   // A version, range or empty-range error is raised here, before any Jev call.
   const selected = select(blocks, selectionOf(request));
+  assertSelectedHaveText(selected);
   // Card R8 step 3: the bullet filters run on the chosen versions only, so the rows below are built from kept text and Jev never sees a dropped bullet.
   const { kept, notes } = applyBulletFilters(selected, request);
 

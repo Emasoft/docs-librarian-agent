@@ -330,6 +330,8 @@ describe('cc-docs handler registration and dispatch (TRDD-WXJTXCAY increment 2)'
     mockedFetchClaudeCodeDocPage.mockResolvedValue({
       url: 'https://code.claude.com/docs/en/hooks.md',
       text: '# Hooks\n\nPage body text.',
+      lastModified: null,
+      notModified: false,
     });
 
     const result = await handleToolCall(CONTENT_TOOL, { url: 'https://code.claude.com/docs/en/hooks.md' }, mockServer);

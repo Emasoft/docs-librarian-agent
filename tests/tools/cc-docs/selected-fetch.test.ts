@@ -40,7 +40,7 @@ describe('fetchSelectedPages (TRDD-WXJTXCAY increment 4)', () => {
 
   it('fetches ONLY the selected pages: unselected pages are never fetched', async () => {
     const pages = makePages(6);
-    fetchPageMock.mockImplementation(async (url: string) => ({ url, text: PAGE_TEXT(url) }));
+    fetchPageMock.mockImplementation(async (url: string) => ({ url, text: PAGE_TEXT(url), lastModified: null, notModified: false }));
     const selected = [
       { index: 1, score: 0.9, page: pages[1] },
       { index: 4, score: 0.8, page: pages[4] },
@@ -63,7 +63,7 @@ describe('fetchSelectedPages (TRDD-WXJTXCAY increment 4)', () => {
       if (url === 'https://code.claude.com/docs/en/page-2.md') {
         throw new AppError({ type: ErrorType.NETWORK_ERROR, message: 'page fetch failed for page-2' });
       }
-      return { url, text: PAGE_TEXT(url) };
+      return { url, text: PAGE_TEXT(url), lastModified: null, notModified: false };
     });
     const selected = [
       { index: 0, score: 0.9, page: pages[0] },
@@ -85,7 +85,7 @@ describe('fetchSelectedPages (TRDD-WXJTXCAY increment 4)', () => {
       maxInFlight = Math.max(maxInFlight, inFlight);
       await new Promise(resolve => setTimeout(resolve, 5));
       inFlight--;
-      return { url, text: PAGE_TEXT(url) };
+      return { url, text: PAGE_TEXT(url), lastModified: null, notModified: false };
     });
     const selected = pages.map((page, index) => ({ index, score: 1 - index / 100, page }));
     await fetchSelectedPages(selected, { fetchPageImpl: fetchPageMock });
@@ -109,7 +109,7 @@ describe('fetchSelectedPages (TRDD-WXJTXCAY increment 4)', () => {
       }
       // Surface the caller's abort like a signal-aware fetch would.
       options?.signal?.throwIfAborted();
-      return { url, text: PAGE_TEXT(url) };
+      return { url, text: PAGE_TEXT(url), lastModified: null, notModified: false };
     });
     const selected = pages.map((page, index) => ({ index, score: 1 - index / 100, page }));
     const err = await fetchSelectedPages(selected, {
@@ -165,7 +165,7 @@ describe('fetchSelectedPages (TRDD-WXJTXCAY increment 4)', () => {
           late.reject = reject;
         });
       }
-      return { url, text: PAGE_TEXT(url) };
+      return { url, text: PAGE_TEXT(url), lastModified: null, notModified: false };
     });
     const selected = pages.map((page, index) => ({ index, score: 1 - index / 100, page }));
     const pending = fetchSelectedPages(selected, { fetchPageImpl: fetchPageMock });
@@ -200,7 +200,7 @@ describe('fetchSelectedPages (TRDD-WXJTXCAY increment 4)', () => {
   }, 2000);
   it('fetch-returns-raw-text: the returned text still holds the injected Documentation Index blockquote (stripping happens once, in resolvePageSections)', async () => {
     const raw = '> ## Documentation Index\n> Fetch the complete documentation index at: https://code.claude.com/docs/llms.txt\n> Use this file to discover all available pages before exploring further.\n\n# Page 0\n\nBody.\n';
-    fetchPageMock.mockImplementation(async (url: string) => ({ url, text: raw }));
+    fetchPageMock.mockImplementation(async (url: string) => ({ url, text: raw, lastModified: null, notModified: false }));
     const selected = [{ index: 0, score: 0.9, page: makePages(1)[0] }];
     const { fetched } = await fetchSelectedPages(selected, { fetchPageImpl: fetchPageMock });
     expect(fetched[0]?.text).toBe(raw);
@@ -252,7 +252,7 @@ describe('fetchSelectedPages (TRDD-WXJTXCAY increment 4)', () => {
           release = resolve;
         });
       }
-      return { url, text: PAGE_TEXT(url) };
+      return { url, text: PAGE_TEXT(url), lastModified: null, notModified: false };
     });
     const selected = pages.map((page, index) => ({ index, score: 1 - index / 100, page }));
     const pending = fetchSelectedPages(selected, { fetchPageImpl: fetchPageMock });
@@ -277,7 +277,7 @@ describe('fetchSelectedPages (TRDD-WXJTXCAY increment 4)', () => {
       if (url.endsWith('page-1.md')) {
         throw new AppError({ type: ErrorType.NETWORK_ERROR, message: 'boom-1' });
       }
-      return { url, text: PAGE_TEXT(url) };
+      return { url, text: PAGE_TEXT(url), lastModified: null, notModified: false };
     });
     const selected = pages.map((page, index) => ({ index, score: 1 - index / 100, page }));
     const err = await fetchSelectedPages(selected, { fetchPageImpl: fetchPageMock }).catch((e: unknown) => e);

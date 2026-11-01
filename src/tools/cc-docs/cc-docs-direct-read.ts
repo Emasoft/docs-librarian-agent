@@ -36,12 +36,20 @@ import { deriveSectionId } from './section-id.js';
 
 export type CcDocsReadOptions = Omit<FetchOptions, 'maxBytes'> & { deadlineMs?: number };
 
+export interface FetchedAndResolved {
+  /** The stripped page sections; null on a 304 (no body). */
+  resolved: ResolvedPageSections | null;
+  /** The Last-Modified of the 200 response, verbatim; on a 304 the value that was sent. */
+  lastModified: string | null;
+  notModified: boolean;
+}
+
 /**
  * Index, membership, page fetch and stripping under one whole-call deadline. Shared by the direct read and by
  * get_claude_code_changelog so both fetch and strip through the single code path (no second copy of the stripping
  * logic or of the deadline). `canonical` must already have passed validateCcDocsUrl.
  */
-export async function fetchResolvedCcDocPage(canonical: string, options: CcDocsReadOptions = {}): Promise<ResolvedPageSections> {
+async function fetchWithinDeadline(canonical: string, options: CcDocsReadOptions, ifModifiedSince: string | undefined): Promise<FetchedAndResolved> {
   const deadlineMs = options.deadlineMs ?? WIDE_RECALL_CONFIG.DEADLINE_MS;
 
   const controller = new AbortController();
@@ -60,7 +68,7 @@ export async function fetchResolvedCcDocPage(canonical: string, options: CcDocsR
     }, deadlineMs);
   });
 
-  const run = async (): Promise<ResolvedPageSections> => {
+  const run = async (): Promise<FetchedAndResolved> => {
     const fetchOptions = { fetchImpl: options.fetchImpl, signal };
     const index = await fetchLiveIndex(fetchOptions);
     if (!index.pages.some(page => page.url === canonical)) {
@@ -70,8 +78,14 @@ export async function fetchResolvedCcDocPage(canonical: string, options: CcDocsR
         suggestions: ['Re-run search_claude_code_docs to get a page URL that is in the current index.'],
       });
     }
-    const fetched = await fetchClaudeCodeDocPage(canonical, fetchOptions);
-    return resolvePageSections(canonical, fetched.text);
+    // WHY ifModifiedSince reaches ONLY the page fetch: the index fetch is always unconditional (membership must be current).
+    const fetched = await fetchClaudeCodeDocPage(canonical, { ...fetchOptions, ifModifiedSince });
+    // A 304 has no body to strip: resolved is null and the caller serves its own stored copy.
+    return {
+      resolved: fetched.notModified ? null : resolvePageSections(canonical, fetched.text),
+      lastModified: fetched.lastModified,
+      notModified: fetched.notModified,
+    };
   };
 
   try {
@@ -79,6 +93,24 @@ export async function fetchResolvedCcDocPage(canonical: string, options: CcDocsR
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** The direct read is never conditional, so its page is always a 200 body. */
+export async function fetchResolvedCcDocPage(canonical: string, options: CcDocsReadOptions = {}): Promise<ResolvedPageSections> {
+  const { resolved } = await fetchWithinDeadline(canonical, options, undefined);
+  if (resolved === null) {
+    throw new AppError({ type: ErrorType.UNKNOWN, message: `Claude Code docs page ${canonical}: an unconditional fetch returned no body (internal invariant).` });
+  }
+  return resolved;
+}
+
+/**
+ * The changelog cache's page fetch (TRDD-WVPL9C17 increment 4): the same index, membership, deadline and stripping as
+ * fetchResolvedCcDocPage, plus the conditional request. `options.ifModifiedSince` makes the page request conditional;
+ * on a 304 `resolved` is null. Sharing fetchWithinDeadline keeps one copy of the deadline.
+ */
+export function fetchChangelogPage(canonical: string, options: CcDocsReadOptions = {}): Promise<FetchedAndResolved> {
+  return fetchWithinDeadline(canonical, options, options.ifModifiedSince);
 }
 
 export async function readClaudeCodeDoc(

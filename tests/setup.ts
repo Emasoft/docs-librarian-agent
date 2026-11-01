@@ -2,11 +2,21 @@
  * Jest test setup file
  */
 
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 // Set test environment
 process.env.NODE_ENV = 'test';
+
+// Hermetic changelog cache (TRDD-WVPL9C17 increment 4): without this, any test that reads the changelog through the default
+// directory would write the developer's real ~/Library/Caches/apple-docs-mcp/cc-changelog. One temp dir per test file,
+// removed after it; tests that assert on cache files pass their own cacheDir option, which wins over this variable.
+const ccChangelogCacheDir = mkdtempSync(path.join(os.tmpdir(), 'apple-docs-cc-changelog-setup-'));
+process.env.APPLE_DOCS_MCP_CC_CHANGELOG_CACHE_DIR = ccChangelogCacheDir;
+afterAll(() => {
+  rmSync(ccChangelogCacheDir, { recursive: true, force: true });
+});
 
 // Hermetic Jev: selection is on by default when a provider key is in the environment (src/utils/jev-select.ts resolveJevBackend),
 // so a developer shell with OPENROUTER_API_KEY would send tests to a live backend. Tests that need Jev set these variables

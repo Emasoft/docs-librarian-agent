@@ -3271,8 +3271,8 @@ var require_utils = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path4) {
-      let input2 = path4;
+    function removeDotSegments(path5) {
+      let input2 = path5;
       const output2 = [];
       let nextSlash = -1;
       let len = 0;
@@ -3346,11 +3346,11 @@ var require_utils = __commonJS({
       }
       return output2.join("");
     }
-    function removeDotSegmentsRelative(path4) {
-      if (path4 === "" || path4[0] === "/") {
-        return removeDotSegments(path4);
+    function removeDotSegmentsRelative(path5) {
+      if (path5 === "" || path5[0] === "/") {
+        return removeDotSegments(path5);
       }
-      const segments = path4.split("/");
+      const segments = path5.split("/");
       const last2 = segments.length - 1;
       const output2 = [];
       let trailingDirectory = false;
@@ -3713,8 +3713,8 @@ var require_schemes = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path4 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path4 && path4 !== "/" ? path4 : void 0;
+        const path5 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path5 && path5 !== "/" ? path5 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -7265,7 +7265,7 @@ var require_dist = __commonJS({
 });
 
 // src/utils/constants.ts
-var API_LIMITS, SEARCH_DEPTH_LIMITS, CACHE_TTL, CACHE_SIZE, JEV_CONFIG, RANKING_CONFIG, WIDE_RECALL_CONFIG, PASS2_PAYLOAD_CAP_BYTES, CC_DOCS_RESPONSE_CHAR_LIMIT, CC_DOCS_MOVED_TARGET_DISPLAY_CHARS, CC_DOCS_QUERY_RESERVE_CHARS, CC_DOCS_SEARCH_HEADER_PREFIX, CC_DOCS_RESPONSE_SEPARATOR, CC_DOCS_QUERY_RESPONSE_CEILING_CHARS, CC_DOCS_QUERY_COST_CAP_CHARS, CC_DOCS_MAX_ENCODED_QUERY_CHARS, CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES, CC_DOCS_CHANGELOG_URL, CC_CHANGELOG_SEARCH_DEFAULT_LATEST, WWDC_RANK_CONFIG, SAFARI_USER_AGENTS, SAFARI_USER_AGENT_CATEGORIES, REQUEST_CONFIG, STDIN_EOF_BACKSTOP_MS, RATE_LIMIT, PROCESSING_LIMITS, ASSET_REFERENCE_TYPES, APPLE_URLS, WWDC_CONFIG, WWDC_DATA, ERROR_MESSAGES;
+var API_LIMITS, SEARCH_DEPTH_LIMITS, CACHE_TTL, CACHE_SIZE, JEV_CONFIG, RANKING_CONFIG, WIDE_RECALL_CONFIG, PASS2_PAYLOAD_CAP_BYTES, CC_DOCS_RESPONSE_CHAR_LIMIT, CC_DOCS_MOVED_TARGET_DISPLAY_CHARS, CC_DOCS_QUERY_RESERVE_CHARS, CC_DOCS_SEARCH_HEADER_PREFIX, CC_DOCS_RESPONSE_SEPARATOR, CC_DOCS_QUERY_RESPONSE_CEILING_CHARS, CC_DOCS_QUERY_COST_CAP_CHARS, CC_DOCS_MAX_ENCODED_QUERY_CHARS, CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES, CC_DOCS_CHANGELOG_URL, CC_CHANGELOG_CACHE_KEEP_FRESH, CC_CHANGELOG_CACHE_DIR_NAME, CC_CHANGELOG_CACHE_DIR_ENV, CC_CHANGELOG_SEARCH_DEFAULT_LATEST, WWDC_RANK_CONFIG, SAFARI_USER_AGENTS, SAFARI_USER_AGENT_CATEGORIES, REQUEST_CONFIG, STDIN_EOF_BACKSTOP_MS, RATE_LIMIT, PROCESSING_LIMITS, ASSET_REFERENCE_TYPES, APPLE_URLS, WWDC_CONFIG, WWDC_DATA, ERROR_MESSAGES;
 var init_constants = __esm({
   "src/utils/constants.ts"() {
     "use strict";
@@ -7409,6 +7409,9 @@ var init_constants = __esm({
     CC_DOCS_MAX_ENCODED_QUERY_CHARS = Math.min(CC_DOCS_QUERY_COST_CAP_CHARS, CC_DOCS_QUERY_RESPONSE_CEILING_CHARS);
     CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES = 4;
     CC_DOCS_CHANGELOG_URL = "https://code.claude.com/docs/en/changelog.md";
+    CC_CHANGELOG_CACHE_KEEP_FRESH = 4;
+    CC_CHANGELOG_CACHE_DIR_NAME = "cc-changelog";
+    CC_CHANGELOG_CACHE_DIR_ENV = "APPLE_DOCS_MCP_CC_CHANGELOG_CACHE_DIR";
     CC_CHANGELOG_SEARCH_DEFAULT_LATEST = 50;
     WWDC_RANK_CONFIG = {
       WEIGHTS: { title: 6, topics: 2, code: 1.5, transcript: 1 },
@@ -8409,7 +8412,7 @@ var init_browser_headers = __esm({
 function parseUserAgent(userAgentString) {
   let browserType = "chrome";
   let version2 = "unknown";
-  let os2 = "unknown";
+  let os3 = "unknown";
   let osVersion = "unknown";
   let architecture;
   if (userAgentString.includes("Safari/") && userAgentString.includes("Version/")) {
@@ -8425,7 +8428,7 @@ function parseUserAgent(userAgentString) {
     }
     const macOSMatch = userAgentString.match(/Mac OS X (\d+)_(\d+)(?:_(\d+))?/);
     if (macOSMatch) {
-      os2 = "macOS";
+      os3 = "macOS";
       osVersion = macOSMatch[3] ? `${macOSMatch[1]}.${macOSMatch[2]}.${macOSMatch[3]}` : `${macOSMatch[1]}.${macOSMatch[2]}`;
     }
   } else if (userAgentString.includes("Chrome/") && !userAgentString.includes("Edg/")) {
@@ -8449,32 +8452,32 @@ function parseUserAgent(userAgentString) {
   }
   if (browserType !== "safari") {
     if (userAgentString.includes("Windows NT")) {
-      os2 = "Windows";
+      os3 = "Windows";
       const winMatch = userAgentString.match(/Windows NT ([\d.]+)/);
       if (winMatch) {
         osVersion = winMatch[1];
       }
     } else if (userAgentString.includes("Mac OS X")) {
-      os2 = "macOS";
+      os3 = "macOS";
       const macMatch = userAgentString.match(/Mac OS X ([\d_.]+)/);
       if (macMatch) {
         osVersion = macMatch[1].replace(/_/g, ".");
       }
     } else if (userAgentString.includes("Intel Mac OS X")) {
-      os2 = "macOS";
+      os3 = "macOS";
       const macMatch = userAgentString.match(/Intel Mac OS X ([\d.]+)/);
       if (macMatch) {
         osVersion = macMatch[1];
       }
     } else if (userAgentString.includes("Linux")) {
-      os2 = "Linux";
+      os3 = "Linux";
     }
   }
   return {
     userAgent: userAgentString,
     browserType,
     version: version2,
-    os: os2,
+    os: os3,
     osVersion,
     architecture
   };
@@ -10581,8 +10584,8 @@ function getSectionCategory(title) {
   }
   return "other";
 }
-function extractTechnologyFromPath(path4) {
-  const match = path4.match(/\/documentation\/updates\/([^/]+)/i);
+function extractTechnologyFromPath(path5) {
+  const match = path5.match(/\/documentation\/updates\/([^/]+)/i);
   if (match?.[1]) {
     return match[1].replace(/-/g, " ").split(" ").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
   }
@@ -12263,10 +12266,10 @@ function mergeDefs(...defs) {
 function cloneDef(schema) {
   return mergeDefs(schema._zod.def);
 }
-function getElementAtPath(obj, path4) {
-  if (!path4)
+function getElementAtPath(obj, path5) {
+  if (!path5)
     return obj;
-  return path4.reduce((acc, key) => acc?.[key], obj);
+  return path5.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -12606,11 +12609,11 @@ function explicitlyAborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path4, issues) {
+function prefixIssues(path5, issues) {
   return issues.map((iss) => {
     var _a7;
     (_a7 = iss).path ?? (_a7.path = []);
-    iss.path.unshift(path4);
+    iss.path.unshift(path5);
     return iss;
   });
 }
@@ -13060,16 +13063,16 @@ function flattenError(error62, mapper = (issue2) => issue2.message) {
 }
 function formatError(error62, mapper = (issue2) => issue2.message) {
   const fieldErrors = { _errors: [] };
-  const processError = (error63, path4 = []) => {
+  const processError = (error63, path5 = []) => {
     for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path4, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path5, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path4, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path5, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path4, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path5, ...issue2.path]);
       } else {
-        const fullpath = [...path4, ...issue2.path];
+        const fullpath = [...path5, ...issue2.path];
         if (fullpath.length === 0) {
           fieldErrors._errors.push(mapper(issue2));
         } else {
@@ -13108,17 +13111,17 @@ function formatError(error62, mapper = (issue2) => issue2.message) {
 }
 function treeifyError(error62, mapper = (issue2) => issue2.message) {
   const result = { errors: [] };
-  const processError = (error63, path4 = []) => {
+  const processError = (error63, path5 = []) => {
     var _a7;
     for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path4, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path5, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path4, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path5, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path4, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path5, ...issue2.path]);
       } else {
-        const fullpath = [...path4, ...issue2.path];
+        const fullpath = [...path5, ...issue2.path];
         if (fullpath.length === 0) {
           result.errors.push(mapper(issue2));
           continue;
@@ -13157,8 +13160,8 @@ function treeifyError(error62, mapper = (issue2) => issue2.message) {
 }
 function toDotPath(_path) {
   const segs = [];
-  const path4 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
-  for (const seg of path4) {
+  const path5 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
+  for (const seg of path5) {
     if (typeof seg === "number")
       segs.push(`[${seg}]`);
     else if (typeof seg === "symbol")
@@ -30741,13 +30744,13 @@ function resolveRef(ref, ctx) {
   if (!ref.startsWith("#")) {
     throw new Error("External $ref is not supported, only local refs (#/...) are allowed");
   }
-  const path4 = ref.slice(1).split("/").filter(Boolean);
-  if (path4.length === 0) {
+  const path5 = ref.slice(1).split("/").filter(Boolean);
+  if (path5.length === 0) {
     return ctx.rootSchema;
   }
   const defsKey = ctx.version === "draft-2020-12" ? "$defs" : "definitions";
-  if (path4[0] === defsKey) {
-    const key = path4[1] === void 0 ? void 0 : decodeJSONPointerSegment(path4[1]);
+  if (path5[0] === defsKey) {
+    const key = path5[1] === void 0 ? void 0 : decodeJSONPointerSegment(path5[1]);
     if (!key || !ctx.defs[key]) {
       throw new Error(`Reference not found: ${ref}`);
     }
@@ -34782,16 +34785,16 @@ function convertToJsonApiUrl(webUrl) {
     if (designJsonUrl) {
       return designJsonUrl;
     }
-    let path4 = urlObj.pathname;
-    if (path4.endsWith("/")) {
-      path4 = path4.slice(0, -1);
+    let path5 = urlObj.pathname;
+    if (path5.endsWith("/")) {
+      path5 = path5.slice(0, -1);
     }
-    if (path4.includes("/documentation/")) {
-      path4 = path4.replace("/documentation/", "");
-      return `https://developer.apple.com/tutorials/data/documentation/${path4}.json`;
+    if (path5.includes("/documentation/")) {
+      path5 = path5.replace("/documentation/", "");
+      return `https://developer.apple.com/tutorials/data/documentation/${path5}.json`;
     }
-    if (path4.includes("/tutorials/")) {
-      return `https://developer.apple.com/tutorials/data${path4}.json`;
+    if (path5.includes("/tutorials/")) {
+      return `https://developer.apple.com/tutorials/data${path5}.json`;
     }
     return webUrl;
   } catch {
@@ -34804,14 +34807,14 @@ function convertToDesignJsonApiUrl(webUrl) {
     if (urlObj.hostname !== "developer.apple.com") {
       return null;
     }
-    let path4 = urlObj.pathname;
-    if (path4.endsWith("/")) {
-      path4 = path4.slice(0, -1);
+    let path5 = urlObj.pathname;
+    if (path5.endsWith("/")) {
+      path5 = path5.slice(0, -1);
     }
-    if (path4 !== "/design/human-interface-guidelines" && !path4.startsWith("/design/human-interface-guidelines/")) {
+    if (path5 !== "/design/human-interface-guidelines" && !path5.startsWith("/design/human-interface-guidelines/")) {
       return null;
     }
-    const designPath = path4.replace("/design/", "");
+    const designPath = path5.replace("/design/", "");
     return `https://developer.apple.com/tutorials/data/design/${designPath}.json`;
   } catch {
     return null;
@@ -37215,7 +37218,7 @@ var toolDefinitions = [
   },
   {
     name: "get_claude_code_changelog",
-    description: `Read the live Claude Code changelog (https://code.claude.com/docs/en/changelog.md) and return ONLY the version blocks you choose, verbatim, newest first. No Jev and no cost: a deterministic read. Use exactly one mode (or a date bound): latest N (the newest N versions, 1 to ${JEV_CONFIG.MAX_RESULTS}), version (one exact X.Y.Z), or fromVersion/toVersion (an inclusive range of X.Y.Z or X.Y bounds; a partial X.Y covers every X.Y.z; either bound may be omitted). fromDate/toDate (YYYY-MM-DD, inclusive, release dates as printed on the changelog) are a scope on their own or narrow any one mode as an AND (latest then counts inside the dates: the newest N versions released in them); a call with only dates returns every version released in them. tags and categories keep only the matching bullets of the chosen versions: a tag is the bracketed word at the start of a bullet (VSCode, Claude Tag, Cloud sessions, Code Review, Claude Code on the web, Remote Control, SDK, IDE, Windows as of 2026-10-27), matched as a whole word ignoring case; a category is Added, Changed, Improved or Fixed, where Fixed also covers the page headings "N bug fixes" and Improved covers "N improvements". They are not modes and need one: they run after the scope and the latest cut, so latest 10 with tags is the matching bullets of the newest 10 versions (versions with none are dropped), and a version without category headings, which is most older versions and a few recent ones (253 of 432 on 2026-10-27), never matches a category filter (the response says how many such versions were in scope). The response is limited to ${CC_DOCS_RESPONSE_CHAR_LIMIT.toLocaleString("en-US")} characters and a version block is never truncated: versions that do not fit are named in a closing line with a ready get_claude_code_changelog {"fromVersion", "toVersion"} call that also carries any dates, tags and categories, so a large latest value is paged through that call. The page is fetched in full on every call (about 1.1 MB; the server does the split). Any read of the changelog page with get_claude_code_doc_content is refused; use this tool.`,
+    description: `Read the live Claude Code changelog (https://code.claude.com/docs/en/changelog.md) and return ONLY the version blocks you choose, verbatim, newest first. No Jev and no cost: a deterministic read. Older versions are cached per version on disk and re-validated with a conditional request (an unchanged page answers 304 with no download); the newest 4 versions are never cached and are always parsed from a freshly downloaded page, so a request that includes any of them downloads the whole page. Use exactly one mode (or a date bound): latest N (the newest N versions, 1 to ${JEV_CONFIG.MAX_RESULTS}), version (one exact X.Y.Z), or fromVersion/toVersion (an inclusive range of X.Y.Z or X.Y bounds; a partial X.Y covers every X.Y.z; either bound may be omitted). fromDate/toDate (YYYY-MM-DD, inclusive, release dates as printed on the changelog) are a scope on their own or narrow any one mode as an AND (latest then counts inside the dates: the newest N versions released in them); a call with only dates returns every version released in them. tags and categories keep only the matching bullets of the chosen versions: a tag is the bracketed word at the start of a bullet (VSCode, Claude Tag, Cloud sessions, Code Review, Claude Code on the web, Remote Control, SDK, IDE, Windows as of 2026-10-27), matched as a whole word ignoring case; a category is Added, Changed, Improved or Fixed, where Fixed also covers the page headings "N bug fixes" and Improved covers "N improvements". They are not modes and need one: they run after the scope and the latest cut, so latest 10 with tags is the matching bullets of the newest 10 versions (versions with none are dropped), and a version without category headings, which is most older versions and a few recent ones (253 of 432 on 2026-10-27), never matches a category filter (the response says how many such versions were in scope). The response is limited to ${CC_DOCS_RESPONSE_CHAR_LIMIT.toLocaleString("en-US")} characters and a version block is never truncated: versions that do not fit are named in a closing line with a ready get_claude_code_changelog {"fromVersion", "toVersion"} call that also carries any dates, tags and categories, so a large latest value is paged through that call. The page is fetched in full on every call (about 1.1 MB; the server does the split). Any read of the changelog page with get_claude_code_doc_content is refused; use this tool.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -37268,7 +37271,7 @@ var toolDefinitions = [
   },
   {
     name: "search_claude_code_changelog",
-    description: `Search the live Claude Code changelog (https://code.claude.com/docs/en/changelog.md) by meaning and return the best matching VERSIONS with their release notes verbatim. By default only the newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} versions are searched; the first line of the response says which versions were searched, and to search older ones pass allVersions: true or a fromVersion/toVersion range of X.Y.Z or X.Y bounds, where a partial X.Y covers every X.Y.z (use at most one of latest, version, fromVersion/toVersion, allVersions). fromDate/toDate (YYYY-MM-DD, inclusive) restrict the search to versions released in those dates: a date bound is a scope on its own, so it replaces the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} cut, and it narrows any one version mode as an AND. tags and categories narrow the search to the matching bullets: a tag is the bracketed word at the start of a bullet (VSCode, Claude Tag, Cloud sessions, Code Review, Claude Code on the web, Remote Control, SDK, IDE, Windows as of 2026-10-27), matched as a whole word ignoring case; a category is Added, Changed, Improved or Fixed, where Fixed also covers the page headings "N bug fixes" and Improved covers "N improvements". They are not modes: they run after the scope, so with the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} only those versions are filtered (the response says how many matched; pass allVersions or a range for older ones), Jev scores only the kept bullets, and a version without category headings, which is most older versions and a few recent ones (253 of 432 on 2026-10-27), never matches a category filter (the response says how many such versions were in scope; search them without categories). maxResults counts VERSIONS (1 to ${JEV_CONFIG.MAX_RESULTS}, default ${JEV_CONFIG.DEFAULT_MAX_RESULTS}): Jev scores windows of each version and the best windows are grouped per version, so fewer versions can come back when Jev's selected windows cover fewer distinct versions. A version that fits the remaining response budget is shown whole; an over-budget version is shown by its selected windows, whole windows only, each labelled with its window number and score; every version not shown whole is listed with a ready get_claude_code_changelog {"version": "X.Y.Z"} call. To read specific versions without searching use get_claude_code_changelog. Latency: one live page fetch (about 1.1 MB) and one Jev pass; the whole call has a ${WIDE_RECALL_CONFIG.DEADLINE_MS / 1e3} s deadline and fails as a whole with TIMEOUT, never partially. There is no unranked fallback. Requires Jev, which is on by default when OPENROUTER_API_KEY or TYPESAFE_API_KEY (or APPLE_DOCS_MCP_JEV_PROVIDER and its key) is set; APPLE_DOCS_MCP_JEV_RERANK=0 turns it off, and then this search fails before any request. Cost, measured 2026-10-27: about 0.6 cents per search with the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} versions, about 1.3 to 1.5 cents with allVersions: true.`,
+    description: `Search the live Claude Code changelog (https://code.claude.com/docs/en/changelog.md) by meaning and return the best matching VERSIONS with their release notes verbatim. Versions older than the newest 4 are cached per version on disk and re-validated with a conditional request; the newest 4 are always read fresh from a downloaded page. By default only the newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} versions are searched; the first line of the response says which versions were searched, and to search older ones pass allVersions: true or a fromVersion/toVersion range of X.Y.Z or X.Y bounds, where a partial X.Y covers every X.Y.z (use at most one of latest, version, fromVersion/toVersion, allVersions). fromDate/toDate (YYYY-MM-DD, inclusive) restrict the search to versions released in those dates: a date bound is a scope on its own, so it replaces the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} cut, and it narrows any one version mode as an AND. tags and categories narrow the search to the matching bullets: a tag is the bracketed word at the start of a bullet (VSCode, Claude Tag, Cloud sessions, Code Review, Claude Code on the web, Remote Control, SDK, IDE, Windows as of 2026-10-27), matched as a whole word ignoring case; a category is Added, Changed, Improved or Fixed, where Fixed also covers the page headings "N bug fixes" and Improved covers "N improvements". They are not modes: they run after the scope, so with the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} only those versions are filtered (the response says how many matched; pass allVersions or a range for older ones), Jev scores only the kept bullets, and a version without category headings, which is most older versions and a few recent ones (253 of 432 on 2026-10-27), never matches a category filter (the response says how many such versions were in scope; search them without categories). maxResults counts VERSIONS (1 to ${JEV_CONFIG.MAX_RESULTS}, default ${JEV_CONFIG.DEFAULT_MAX_RESULTS}): Jev scores windows of each version and the best windows are grouped per version, so fewer versions can come back when Jev's selected windows cover fewer distinct versions. A version that fits the remaining response budget is shown whole; an over-budget version is shown by its selected windows, whole windows only, each labelled with its window number and score; every version not shown whole is listed with a ready get_claude_code_changelog {"version": "X.Y.Z"} call. To read specific versions without searching use get_claude_code_changelog. Latency: one live page fetch (about 1.1 MB) and one Jev pass; the whole call has a ${WIDE_RECALL_CONFIG.DEADLINE_MS / 1e3} s deadline and fails as a whole with TIMEOUT, never partially. There is no unranked fallback. Requires Jev, which is on by default when OPENROUTER_API_KEY or TYPESAFE_API_KEY (or APPLE_DOCS_MCP_JEV_PROVIDER and its key) is set; APPLE_DOCS_MCP_JEV_RERANK=0 turns it off, and then this search fails before any request. Cost, measured 2026-10-27: about 0.6 cents per search with the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} versions, about 1.3 to 1.5 cents with allVersions: true.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -37703,7 +37706,7 @@ function installError(dir, url2, reason2, cause) {
     originalError: cause instanceof Error ? cause : void 0
   });
 }
-async function installWWDCData(dir, { url: url2 = WWDC_DATA.URL, sha256 = WWDC_DATA.SHA256 } = {}) {
+async function installWWDCData(dir, { url: url2 = WWDC_DATA.URL, sha256: sha2562 = WWDC_DATA.SHA256 } = {}) {
   const marker = path2.join(dir, WWDC_DATA.MARKER_FILE);
   if (await pathExists(marker)) {
     return dir;
@@ -37721,8 +37724,8 @@ async function installWWDCData(dir, { url: url2 = WWDC_DATA.URL, sha256 = WWDC_D
     throw error62 instanceof AppError ? error62 : fail2(error62 instanceof Error ? error62.message : String(error62), error62);
   }
   const actual = createHash2("sha256").update(archive).digest("hex");
-  if (actual !== sha256) {
-    throw fail2(`sha256 mismatch (expected ${sha256}, got ${actual})`);
+  if (actual !== sha2562) {
+    throw fail2(`sha256 mismatch (expected ${sha2562}, got ${actual})`);
   }
   const tempDir = `${dir}.tmp-${process.pid}-${Date.now()}`;
   const archivePath = `${tempDir}.tar.gz`;
@@ -37737,7 +37740,7 @@ async function installWWDCData(dir, { url: url2 = WWDC_DATA.URL, sha256 = WWDC_D
     if (!await pathExists(path2.join(tempDir, "index.json"))) {
       throw fail2("the archive has no index.json at its top level");
     }
-    await fs.writeFile(path2.join(tempDir, WWDC_DATA.MARKER_FILE), sha256, "utf-8");
+    await fs.writeFile(path2.join(tempDir, WWDC_DATA.MARKER_FILE), sha2562, "utf-8");
     if (!await pathExists(marker)) {
       await fs.rm(dir, { recursive: true, force: true });
     }
@@ -38990,13 +38993,13 @@ function hasControlChar(text3) {
   }
   return false;
 }
-function assertUsableTopicPath(path4) {
-  if (!path4.includes(TOPIC_PATH_SEPARATOR) && !hasControlChar(path4)) {
+function assertUsableTopicPath(path5) {
+  if (!path5.includes(TOPIC_PATH_SEPARATOR) && !hasControlChar(path5)) {
     return;
   }
   throw new AppError({
     type: "PARSE_ERROR" /* PARSE_ERROR */,
-    message: `Claude Code docs index contains a malformed topic path: ${JSON.stringify(path4)}`,
+    message: `Claude Code docs index contains a malformed topic path: ${JSON.stringify(path5)}`,
     suggestions: [
       `A topic path must not contain the ${JSON.stringify(TOPIC_PATH_SEPARATOR)} separator: it would merge two topics into one.`,
       "A topic path must not contain control characters: they break the Jev prompt line structure.",
@@ -39052,17 +39055,17 @@ function parseLiveIndex(body) {
     }
     placements++;
     const topicParts = [h2, h3].filter((p) => p !== null);
-    const path4 = topicParts.join("/");
-    assertUsableTopicPath(path4);
+    const path5 = topicParts.join("/");
+    assertUsableTopicPath(path5);
     const index2 = h3 === null ? -1 : h3Index;
     const existing = byUrl.get(canonical);
     if (existing) {
-      existing.placements.push({ h2, h3, path: path4, h3Index: index2 });
+      existing.placements.push({ h2, h3, path: path5, h3Index: index2 });
       continue;
     }
     byUrl.set(canonical, {
       page: { url: canonical, title, topic: "", summary },
-      placements: [{ h2, h3, path: path4, h3Index: index2 }]
+      placements: [{ h2, h3, path: path5, h3Index: index2 }]
     });
     seen.add(canonical);
   }
@@ -39180,7 +39183,7 @@ async function fetchTextWithLimits(url2, init, maxBytes, fetchImpl) {
       message: `Claude Code docs response redirected away from HTTPS: ${finalUrl}`
     });
   }
-  return { text: text3, finalUrl, redirected: response.redirected };
+  return { text: text3, finalUrl, redirected: response.redirected, lastModified: response.headers.get("Last-Modified") };
 }
 function noCacheHeaders() {
   return { "Cache-Control": "no-cache" };
@@ -39216,12 +39219,15 @@ async function fetchClaudeCodeDocPage(rawUrl, options = {}) {
     const bustUrl = `${canonical}?cb=${cacheBuster()}`;
     let currentUrl = bustUrl;
     let text3;
+    let lastModified = null;
     for (let hop = 0; hop < 5; hop++) {
       let response;
       options.signal?.throwIfAborted();
       try {
         response = await fetchImpl(currentUrl, {
-          headers: noCacheHeaders(),
+          // WHY If-Modified-Since only on hop 0: a redirect resolves to a different URL, whose Last-Modified is unrelated.
+          // WHY If-Modified-Since only on hop 0: a redirect resolves to a different URL, whose Last-Modified is unrelated.
+          headers: hop === 0 && options.ifModifiedSince !== void 0 ? { ...noCacheHeaders(), "If-Modified-Since": options.ifModifiedSince } : noCacheHeaders(),
           redirect: "manual",
           signal: options.signal
         });
@@ -39229,6 +39235,16 @@ async function fetchClaudeCodeDocPage(rawUrl, options = {}) {
         throw new AppError({
           type: "NETWORK_ERROR" /* NETWORK_ERROR */,
           message: `Claude Code docs page fetch failed for ${canonical}: ${error62 instanceof Error ? error62.message : String(error62)}`,
+          suggestions: ["Retry the request; no cached or stale fallback is used."]
+        });
+      }
+      if (response.status === 304) {
+        if (hop === 0 && options.ifModifiedSince !== void 0) {
+          return { url: canonical, text: "", lastModified: options.ifModifiedSince, notModified: true };
+        }
+        throw new AppError({
+          type: "NETWORK_ERROR" /* NETWORK_ERROR */,
+          message: `Claude Code docs page ${canonical} answered 304 Not Modified to a request that was not a first-hop conditional request.`,
           suggestions: ["Retry the request; no cached or stale fallback is used."]
         });
       }
@@ -39241,9 +39257,10 @@ async function fetchClaudeCodeDocPage(rawUrl, options = {}) {
         currentUrl = next2.toString();
         continue;
       }
-      const { text: bodyText, finalUrl } = await fetchTextWithLimits(currentUrl, { headers: noCacheHeaders(), redirect: "follow" }, maxBytes, () => Promise.resolve(response));
+      const { text: bodyText, finalUrl, lastModified: finalLastModified } = await fetchTextWithLimits(currentUrl, { headers: noCacheHeaders(), redirect: "follow" }, maxBytes, () => Promise.resolve(response));
       validateRedirectTarget(finalUrl);
       text3 = bodyText;
+      lastModified = finalLastModified;
       break;
     }
     if (text3 === void 0) {
@@ -39253,7 +39270,7 @@ async function fetchClaudeCodeDocPage(rawUrl, options = {}) {
         suggestions: ["Retry later; the docs host is redirecting in a loop.", "Check the URL with the cc-docs index for the page current location."]
       });
     }
-    return { url: canonical, text: text3 };
+    return { url: canonical, text: text3, lastModified, notModified: false };
   })();
   options.inflight?.set(canonical, promise2);
   try {
@@ -40116,7 +40133,7 @@ function resolvePageSections(canonicalUrl, rawText) {
 }
 
 // src/tools/cc-docs/cc-docs-direct-read.ts
-async function fetchResolvedCcDocPage(canonical, options = {}) {
+async function fetchWithinDeadline(canonical, options, ifModifiedSince) {
   const deadlineMs = options.deadlineMs ?? WIDE_RECALL_CONFIG.DEADLINE_MS;
   const controller = new AbortController();
   const signal = options.signal ? AbortSignal.any([controller.signal, options.signal]) : controller.signal;
@@ -40143,14 +40160,28 @@ async function fetchResolvedCcDocPage(canonical, options = {}) {
         suggestions: ["Re-run search_claude_code_docs to get a page URL that is in the current index."]
       });
     }
-    const fetched = await fetchClaudeCodeDocPage(canonical, fetchOptions);
-    return resolvePageSections(canonical, fetched.text);
+    const fetched = await fetchClaudeCodeDocPage(canonical, { ...fetchOptions, ifModifiedSince });
+    return {
+      resolved: fetched.notModified ? null : resolvePageSections(canonical, fetched.text),
+      lastModified: fetched.lastModified,
+      notModified: fetched.notModified
+    };
   };
   try {
     return await Promise.race([run(), deadline]);
   } finally {
     clearTimeout(timer);
   }
+}
+async function fetchResolvedCcDocPage(canonical, options = {}) {
+  const { resolved } = await fetchWithinDeadline(canonical, options, void 0);
+  if (resolved === null) {
+    throw new AppError({ type: "UNKNOWN" /* UNKNOWN */, message: `Claude Code docs page ${canonical}: an unconditional fetch returned no body (internal invariant).` });
+  }
+  return resolved;
+}
+function fetchChangelogPage(canonical, options = {}) {
+  return fetchWithinDeadline(canonical, options, options.ifModifiedSince);
 }
 async function readClaudeCodeDoc(url2, sectionId, options = {}) {
   const canonical = validateCcDocsUrl(url2);
@@ -40193,6 +40224,224 @@ async function readClaudeCodeDoc(url2, sectionId, options = {}) {
 // src/tools/cc-docs/cc-docs-changelog.ts
 init_error();
 init_constants();
+
+// src/tools/cc-docs/cc-docs-changelog-cache.ts
+init_error();
+init_constants();
+init_logger();
+import { createHash as createHash3, randomBytes } from "node:crypto";
+import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
+import os2 from "node:os";
+import path3 from "node:path";
+var MANIFEST_FILE = "manifest.json";
+var VERSION_RE = /^\d+\.\d+\.\d+$/;
+var sha256 = (text3) => createHash3("sha256").update(text3, "utf8").digest("hex");
+function resolveChangelogCacheDir(override) {
+  if (override !== void 0) {
+    return override;
+  }
+  const fromEnv = process.env[CC_CHANGELOG_CACHE_DIR_ENV];
+  if (fromEnv !== void 0 && fromEnv !== "") {
+    return fromEnv;
+  }
+  let root2;
+  if (process.platform === "darwin") {
+    root2 = path3.join(os2.homedir(), "Library", "Caches");
+  } else {
+    const xdg = process.env.XDG_CACHE_HOME;
+    root2 = xdg !== void 0 && xdg !== "" ? xdg : path3.join(os2.homedir(), ".cache");
+  }
+  return path3.join(root2, "apple-docs-mcp", CC_CHANGELOG_CACHE_DIR_NAME);
+}
+function blockFileName(version2) {
+  return `ver_${version2.replaceAll(".", "_")}.md`;
+}
+function cacheError(message, error62) {
+  return new AppError({
+    type: "CACHE_ERROR" /* CACHE_ERROR */,
+    message: `${message}: ${error62 instanceof Error ? error62.message : String(error62)}`,
+    originalError: error62 instanceof Error ? error62 : void 0,
+    suggestions: ["The changelog cache directory holds only regenerable files; it can be deleted and is rebuilt on the next call."]
+  });
+}
+var isEnoent = (error62) => error62?.code === "ENOENT";
+function parseManifest(raw) {
+  let value;
+  try {
+    value = JSON.parse(raw);
+  } catch (error62) {
+    return `manifest does not parse (${error62 instanceof Error ? error62.message : String(error62)})`;
+  }
+  const m = value;
+  if (typeof m !== "object" || m === null || m.lastModified !== null && typeof m.lastModified !== "string" || typeof m.bodySha256 !== "string" || !Array.isArray(m.versions) || m.versions.length === 0) {
+    return "manifest has the wrong shape";
+  }
+  for (const e of m.versions) {
+    const entry = e;
+    if (typeof entry !== "object" || entry === null || typeof entry.version !== "string" || !VERSION_RE.test(entry.version) || typeof entry.dateLine !== "string" || typeof entry.sha256 !== "string") {
+      return "manifest has a malformed version entry";
+    }
+  }
+  return m;
+}
+async function readManifest(dir) {
+  let raw;
+  try {
+    raw = await readFile(path3.join(dir, MANIFEST_FILE), "utf8");
+  } catch (error62) {
+    if (isEnoent(error62)) {
+      return { manifest: null, badReason: null };
+    }
+    return { manifest: null, badReason: `manifest is unreadable (${error62 instanceof Error ? error62.message : String(error62)})` };
+  }
+  const parsed = parseManifest(raw);
+  return typeof parsed === "string" ? { manifest: null, badReason: parsed } : { manifest: parsed, badReason: null };
+}
+function stubOf(entry) {
+  const [major, minor, patch] = entry.version.split(".").map(Number);
+  return { version: entry.version, major, minor, patch, dateLine: entry.dateLine, text: "" };
+}
+function coldStart(reason2) {
+  logger.warn(`changelog cache: ${reason2}; cold start (one unconditional request, cache rewritten, nothing cached is served)`);
+  return { conditional: false };
+}
+async function planRequest(dir, manifest, selection) {
+  if (manifest.lastModified === null) {
+    return coldStart("manifest has no Last-Modified");
+  }
+  const stubs = manifest.versions.map(stubOf);
+  let planned;
+  try {
+    planned = select(stubs, selection);
+  } catch {
+    return { conditional: false };
+  }
+  const fresh = new Set(stubs.slice(0, CC_CHANGELOG_CACHE_KEEP_FRESH).map((s) => s.version));
+  if (planned.some((b) => fresh.has(b.version))) {
+    return { conditional: false };
+  }
+  const texts = /* @__PURE__ */ new Map();
+  for (const b of planned) {
+    const file2 = path3.join(dir, blockFileName(b.version));
+    let text3;
+    try {
+      text3 = await readFile(file2, "utf8");
+    } catch (error62) {
+      return coldStart(`${file2} cannot be read (${error62 instanceof Error ? error62.message : String(error62)})`);
+    }
+    const expected = manifest.versions.find((v) => v.version === b.version)?.sha256;
+    if (sha256(text3) !== expected) {
+      return coldStart(`${file2} does not match the manifest sha256`);
+    }
+    texts.set(b.version, text3);
+  }
+  return { conditional: true, stubs, texts };
+}
+async function atomicWrite(file2, content) {
+  const tmp = `${file2}.tmp-${process.pid}-${randomBytes(4).toString("hex")}`;
+  try {
+    await writeFile(tmp, content, "utf8");
+    await rename(tmp, file2);
+  } catch (error62) {
+    try {
+      await unlink(tmp);
+    } catch {
+    }
+    throw cacheError(`Cannot write changelog cache file ${file2}`, error62);
+  }
+}
+async function refreshCache(dir, old, blocks, bodyText, lastModified) {
+  try {
+    await mkdir(dir, { recursive: true });
+  } catch (error62) {
+    throw cacheError(`Cannot create the changelog cache directory ${dir}`, error62);
+  }
+  const entries = blocks.map((b) => ({ version: b.version, dateLine: b.dateLine, sha256: sha256(b.text) }));
+  for (let i = CC_CHANGELOG_CACHE_KEEP_FRESH; i < blocks.length; i++) {
+    const file2 = path3.join(dir, blockFileName(blocks[i].version));
+    let existing = null;
+    try {
+      existing = await readFile(file2, "utf8");
+    } catch (error62) {
+      if (!isEnoent(error62)) {
+        throw cacheError(`Cannot read changelog cache file ${file2}`, error62);
+      }
+    }
+    if (existing === null || sha256(existing) !== entries[i].sha256) {
+      await atomicWrite(file2, blocks[i].text);
+    }
+  }
+  const bodySha256 = sha256(bodyText);
+  let storedLastModified = lastModified;
+  if (old !== null && old.lastModified !== null && old.lastModified === lastModified && old.bodySha256 !== bodySha256) {
+    storedLastModified = null;
+    logger.warn(
+      `changelog body changed but Last-Modified did not advance (${lastModified}; body sha256 ${old.bodySha256} -> ${bodySha256}); conditional fetches disabled until the next full download. Cache directory: ${dir}`
+    );
+  }
+  const manifest = { lastModified: storedLastModified, bodySha256, versions: entries };
+  await atomicWrite(path3.join(dir, MANIFEST_FILE), `${JSON.stringify(manifest, null, 2)}
+`);
+}
+function parseCachedBlock(file2, version2, text3) {
+  const { blocks } = splitChangelog(text3);
+  if (blocks.length !== 1 || blocks[0].version !== version2) {
+    throw new AppError({
+      type: "PARSE_ERROR" /* PARSE_ERROR */,
+      message: `Changelog cache file ${file2} does not hold exactly the block of ${version2}.`,
+      suggestions: ["Delete the cc-changelog cache directory; it is rebuilt on the next call."]
+    });
+  }
+  return blocks[0];
+}
+async function loadChangelogBlocks(selection, options = {}) {
+  const canonical = validateCcDocsUrl(CC_DOCS_CHANGELOG_URL);
+  const dir = resolveChangelogCacheDir(options.cacheDir);
+  const { manifest, badReason } = await readManifest(dir);
+  let plan = { conditional: false };
+  if (badReason !== null) {
+    plan = coldStart(badReason);
+  } else if (manifest !== null) {
+    plan = await planRequest(dir, manifest, selection);
+  }
+  const fetched = await fetchChangelogPage(canonical, {
+    fetchImpl: options.fetchImpl,
+    signal: options.signal,
+    deadlineMs: options.deadlineMs,
+    ifModifiedSince: plan.conditional && manifest !== null ? manifest.lastModified ?? void 0 : void 0
+  });
+  if (fetched.notModified) {
+    if (!plan.conditional) {
+      throw new AppError({
+        type: "NETWORK_ERROR" /* NETWORK_ERROR */,
+        message: `The changelog page answered 304 to an unconditional request for ${canonical}.`,
+        suggestions: ["Retry the request; no cached or stale fallback is used."]
+      });
+    }
+    const blocks2 = plan.stubs.map((stub) => {
+      const text3 = plan.texts.get(stub.version);
+      return text3 === void 0 ? stub : parseCachedBlock(path3.join(dir, blockFileName(stub.version)), stub.version, text3);
+    });
+    return { blocks: blocks2, total: blocks2.length, newestOnPage: blocks2[0].version };
+  }
+  if (fetched.resolved === null) {
+    throw new AppError({ type: "UNKNOWN" /* UNKNOWN */, message: "Changelog cache: a 200 response carried no page body (internal invariant)." });
+  }
+  const { blocks } = splitChangelog(fetched.resolved.text);
+  await refreshCache(dir, manifest, blocks, fetched.resolved.text, fetched.lastModified);
+  return { blocks, total: blocks.length, newestOnPage: blocks[0].version };
+}
+function assertSelectedHaveText(selected) {
+  const stub = selected.find((b) => b.text === "");
+  if (stub !== void 0) {
+    throw new AppError({
+      type: "UNKNOWN" /* UNKNOWN */,
+      message: `Changelog cache: internal invariant: the selected block ${stub.version} has no text (a manifest stub reached the output).`
+    });
+  }
+}
+
+// src/tools/cc-docs/cc-docs-changelog.ts
 var VERSION_LINE = /^\*\*(\d+)\.(\d+)\.(\d+)\*\*$/gm;
 var LOOSE_VERSION_LINE = /^\s*\*\*\s*\d+\.\d+\.\d+\s*\*\*\s*$/gm;
 var VERSION_ARG = /^\d+\.\d+\.\d+$/;
@@ -40640,12 +40889,12 @@ ${renderNotShown(selected.slice(k2), request)}`;
 }
 async function readClaudeCodeChangelog(request, options = {}) {
   validateRequest(request);
-  const canonical = validateCcDocsUrl(CC_DOCS_CHANGELOG_URL);
   const { charLimit = CC_DOCS_RESPONSE_CHAR_LIMIT, ...readOptions } = options;
-  const resolved = await fetchResolvedCcDocPage(canonical, readOptions);
-  const { blocks } = splitChangelog(resolved.text);
-  const { kept, notes } = applyBulletFilters(select(blocks, request), request);
-  return render(kept, blocks.length, blocks[0].version, charLimit, request, notes);
+  const { blocks, total, newestOnPage } = await loadChangelogBlocks(request, readOptions);
+  const selected = select(blocks, request);
+  assertSelectedHaveText(selected);
+  const { kept, notes } = applyBulletFilters(selected, request);
+  return render(kept, total, newestOnPage, charLimit, request, notes);
 }
 
 // src/tools/cc-docs/cc-docs-changelog-search.ts
@@ -41356,10 +41605,9 @@ async function searchClaudeCodeChangelog(query, request, opts = {}) {
   opts.signal?.throwIfAborted();
   validateSearchRequest(request);
   const maxResults = request.maxResults ?? JEV_CONFIG.DEFAULT_MAX_RESULTS;
-  const canonical = validateCcDocsUrl(CC_DOCS_CHANGELOG_URL);
-  const resolved = await fetchResolvedCcDocPage(canonical, { fetchImpl: opts.fetchImpl, signal: opts.signal });
-  const { blocks } = splitChangelog(resolved.text);
+  const { blocks } = await loadChangelogBlocks(selectionOf(request), { fetchImpl: opts.fetchImpl, signal: opts.signal, cacheDir: opts.cacheDir });
   const selected = select(blocks, selectionOf(request));
+  assertSelectedHaveText(selected);
   const { kept, notes } = applyBulletFilters(selected, request);
   const pool = [];
   for (const block of kept) {
@@ -43002,8 +43250,8 @@ function processSampleCodeNodes(nodes, sampleCodes, frameworkMap, featuredIds, c
     }
   }
 }
-function extractFrameworkFromPath(path4) {
-  const match = path4.match(/^\/documentation\/([^\/]+)\//);
+function extractFrameworkFromPath(path5) {
+  const match = path5.match(/^\/documentation\/([^\/]+)\//);
   if (match) {
     const framework = match[1];
     if (framework === "samplecode" || framework === "documentation") {
@@ -43013,8 +43261,8 @@ function extractFrameworkFromPath(path4) {
   }
   return null;
 }
-function pathToDocUrl(path4) {
-  return `doc://com.apple.documentation${path4}`;
+function pathToDocUrl(path5) {
+  return `doc://com.apple.documentation${path5}`;
 }
 function applySampleCodeFilters(sampleCodes, filters2) {
   return sampleCodes.filter((code) => {
@@ -57488,11 +57736,11 @@ var load = getLoad(parse9, (dom, options) => options._useHtmlParser2 ? esm_defau
 init_cache();
 init_constants();
 init_http_client();
-import { createHash as createHash3, randomUUID } from "node:crypto";
+import { createHash as createHash4, randomUUID } from "node:crypto";
 import { mkdtempSync } from "node:fs";
-import { mkdir, open as open2, readFile, readdir, rm, stat } from "node:fs/promises";
+import { mkdir as mkdir2, open as open2, readFile as readFile2, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import path3 from "node:path";
+import path4 from "node:path";
 var APPLE_DESIGN_DOWNLOAD_HOSTS = /* @__PURE__ */ new Set([
   "developer.apple.com",
   "docs-assets.developer.apple.com",
@@ -57783,7 +58031,7 @@ async function listCachedDesignResources() {
 }
 async function readCachedDesignResource(uri) {
   const cachedResource = await getCachedResourceForRead(uri);
-  const data2 = await readFile(cachedResource.filePath);
+  const data2 = await readFile2(cachedResource.filePath);
   return {
     contents: [
       {
@@ -57811,10 +58059,10 @@ async function resolvePersistedCachedResource(uri) {
   if (!parsedUri) {
     return void 0;
   }
-  const cacheDirectory = path3.resolve(getDesignCacheDirectory());
-  const filePath = path3.resolve(cacheDirectory, parsedUri.cacheFilename);
-  const relativePath = path3.relative(cacheDirectory, filePath);
-  if (relativePath.startsWith("..") || path3.isAbsolute(relativePath)) {
+  const cacheDirectory = path4.resolve(getDesignCacheDirectory());
+  const filePath = path4.resolve(cacheDirectory, parsedUri.cacheFilename);
+  const relativePath = path4.relative(cacheDirectory, filePath);
+  if (relativePath.startsWith("..") || path4.isAbsolute(relativePath)) {
     return void 0;
   }
   let fileStats;
@@ -57854,7 +58102,7 @@ function parseCachedResourceUri(uri) {
   if (!hash2 || !/^[a-f0-9]{64}$/.test(hash2)) {
     return void 0;
   }
-  if (!cacheFilename || cacheFilename.includes("\\") || cacheFilename.includes("\0") || cacheFilename === "." || cacheFilename === ".." || cacheFilename !== path3.basename(cacheFilename) || !cacheFilename.startsWith(`${hash2}-`)) {
+  if (!cacheFilename || cacheFilename.includes("\\") || cacheFilename.includes("\0") || cacheFilename === "." || cacheFilename === ".." || cacheFilename !== path4.basename(cacheFilename) || !cacheFilename.startsWith(`${hash2}-`)) {
     return void 0;
   }
   return {
@@ -58213,7 +58461,7 @@ async function downloadDesignResourceToCache(resource, byteLimit, normalizedSour
     cacheFilename,
     filePath
   } = await withDesignCacheWriteLock(async () => {
-    await mkdir(cacheDirectory, { recursive: true, mode: 448 });
+    await mkdir2(cacheDirectory, { recursive: true, mode: 448 });
     await assertDesignCacheCapacity(cacheDirectory, data2.length);
     return await writeExclusiveDesignCacheFile(cacheDirectory, hash2, filename, data2);
   });
@@ -58243,7 +58491,7 @@ async function createDownloadedResourceContent(cachedResource) {
     )
   ];
   if (isImageMimeType(cachedResource.mimeType) && cachedResource.size <= DEFAULT_INLINE_DOWNLOAD_IMAGE_MAX_BYTES) {
-    const data2 = await readFile(cachedResource.filePath);
+    const data2 = await readFile2(cachedResource.filePath);
     content.push({
       type: "image",
       data: data2.toString("base64"),
@@ -58838,7 +59086,7 @@ function isResourceCatalogLink(link, href, label) {
   }
   const parsedUrl = safeUrl(href);
   const pathname = parsedUrl?.pathname ?? href;
-  const extension = path3.extname(pathname).toLowerCase();
+  const extension = path4.extname(pathname).toLowerCase();
   if (DIRECT_RESOURCE_EXTENSIONS.has(extension)) {
     return true;
   }
@@ -59076,7 +59324,7 @@ function inferFormat(url2, label) {
     return "sketch";
   }
   const parsedUrl = safeUrl(url2);
-  const extension = path3.extname(parsedUrl?.pathname ?? url2).replace(".", "").toLowerCase();
+  const extension = path4.extname(parsedUrl?.pathname ?? url2).replace(".", "").toLowerCase();
   if (extension) {
     return extension;
   }
@@ -59087,7 +59335,7 @@ function detectMimeType(contentType, url2) {
     return contentType.split(";")[0].trim().toLowerCase();
   }
   const parsedUrl = safeUrl(url2);
-  const extension = path3.extname(parsedUrl?.pathname ?? url2).toLowerCase();
+  const extension = path4.extname(parsedUrl?.pathname ?? url2).toLowerCase();
   switch (extension) {
     case ".dmg":
       return "application/x-apple-diskimage";
@@ -59169,7 +59417,7 @@ async function assertDesignCacheCapacity(cacheDirectory, incomingBytes) {
 async function writeExclusiveDesignCacheFile(cacheDirectory, hash2, filename, data2) {
   for (let attemptCount = 0; attemptCount < 3; attemptCount++) {
     const cacheFilename = createCacheFilename(hash2, filename);
-    const filePath = path3.join(cacheDirectory, cacheFilename);
+    const filePath = path4.join(cacheDirectory, cacheFilename);
     try {
       const fileHandle = await open2(filePath, "wx", 384);
       let writeError;
@@ -59239,7 +59487,7 @@ async function getDirectoryFileBytes(directory) {
   let totalBytes = 0;
   for (const entry of entries) {
     if (entry.isFile()) {
-      totalBytes += await getFileSize(path3.join(directory, entry.name));
+      totalBytes += await getFileSize(path4.join(directory, entry.name));
     }
   }
   return totalBytes;
@@ -59271,7 +59519,7 @@ function getDesignCacheDirectory() {
     return configuredCacheDirectory;
   }
   if (!defaultDesignCacheDirectory) {
-    defaultDesignCacheDirectory = mkdtempSync(path3.join(tmpdir(), "apple-docs-mcp-design-"));
+    defaultDesignCacheDirectory = mkdtempSync(path4.join(tmpdir(), "apple-docs-mcp-design-"));
   }
   return defaultDesignCacheDirectory;
 }
@@ -59305,7 +59553,7 @@ function resourceMatchesPlatform(resource, platform) {
 }
 function getFilenameFromUrl(url2) {
   const parsedUrl = safeUrl(url2);
-  const basename = path3.basename(parsedUrl?.pathname ?? url2);
+  const basename = path4.basename(parsedUrl?.pathname ?? url2);
   return basename || "apple-design-resource";
 }
 function sanitizeFilename(filename) {
@@ -59320,10 +59568,10 @@ function normalizeWhitespace(value) {
   return value.replace(/\s+/g, " ").trim();
 }
 function hashString(value) {
-  return createHash3("sha256").update(value).digest("hex");
+  return createHash4("sha256").update(value).digest("hex");
 }
 function hashBuffer(value) {
-  return createHash3("sha256").update(value).digest("hex");
+  return createHash4("sha256").update(value).digest("hex");
 }
 function getIdentifierTitle(identifier) {
   return identifier.split("/").pop() ?? identifier;

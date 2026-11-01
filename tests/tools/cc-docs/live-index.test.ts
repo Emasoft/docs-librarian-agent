@@ -712,4 +712,54 @@ describe('TRDD-WXJTXCAY increment 1 — live-index fetch safety', () => {
       expect(page.text).toBe('# Hi');
     });
   });
+
+  describe('TRDD-WVPL9C17 increment 4 — conditional page fetch', () => {
+    const PAGE_URL = 'https://code.claude.com/docs/en/changelog.md';
+    const LM = 'Fri, 30 Oct 2026 10:00:00 GMT';
+
+    it('sends If-Modified-Since on the first hop and returns notModified with empty text on a 304', async () => {
+      fetchMock.mockResolvedValueOnce(makeResponse({ status: 304, url: PAGE_URL, body: '' }));
+      const page = await fetchClaudeCodeDocPage(PAGE_URL, { fetchImpl: fetchMock as unknown as typeof fetch, ifModifiedSince: LM });
+      expect(page).toEqual({ url: PAGE_URL, text: '', lastModified: LM, notModified: true });
+      const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect((init.headers as Record<string, string>)['If-Modified-Since']).toBe(LM);
+      expect((init.headers as Record<string, string>)['Cache-Control']).toBe('no-cache');
+    });
+
+    it('returns the Last-Modified header of a 200 and sends no If-Modified-Since when the option is absent', async () => {
+      const response = makeResponse({ url: PAGE_URL, body: '# Changelog' });
+      response.headers.set('Last-Modified', LM);
+      fetchMock.mockResolvedValueOnce(response);
+      const page = await fetchClaudeCodeDocPage(PAGE_URL, { fetchImpl: fetchMock as unknown as typeof fetch });
+      expect(page.lastModified).toBe(LM);
+      expect(page.notModified).toBe(false);
+      const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect((init.headers as Record<string, string>)['If-Modified-Since']).toBeUndefined();
+    });
+
+    it('returns lastModified null when a 200 carries no Last-Modified', async () => {
+      fetchMock.mockResolvedValueOnce(makeResponse({ url: PAGE_URL, body: '# Changelog' }));
+      const page = await fetchClaudeCodeDocPage(PAGE_URL, { fetchImpl: fetchMock as unknown as typeof fetch });
+      expect(page.lastModified).toBeNull();
+    });
+
+    it('fails fast with NETWORK_ERROR on a 304 to a request that sent no If-Modified-Since', async () => {
+      fetchMock.mockResolvedValueOnce(makeResponse({ status: 304, url: PAGE_URL, body: '' }));
+      const error = await fetchClaudeCodeDocPage(PAGE_URL, { fetchImpl: fetchMock as unknown as typeof fetch }).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(AppError);
+      expect((error as AppError).type).toBe(ErrorType.NETWORK_ERROR);
+      expect((error as AppError).message).toContain('304');
+    });
+
+    it('sends If-Modified-Since on the first hop only and treats a 304 on a later hop as an error', async () => {
+      const redirect = makeResponse({ status: 302, url: PAGE_URL });
+      redirect.headers.set('Location', 'https://code.claude.com/docs/en/renamed.md');
+      fetchMock.mockResolvedValueOnce(redirect).mockResolvedValueOnce(makeResponse({ status: 304, url: 'https://code.claude.com/docs/en/renamed.md', body: '' }));
+      const error = await fetchClaudeCodeDocPage(PAGE_URL, { fetchImpl: fetchMock as unknown as typeof fetch, ifModifiedSince: LM }).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(AppError);
+      expect((error as AppError).type).toBe(ErrorType.NETWORK_ERROR);
+      const [, second] = fetchMock.mock.calls[1] as [string, RequestInit];
+      expect((second.headers as Record<string, string>)['If-Modified-Since']).toBeUndefined();
+    });
+  });
 });

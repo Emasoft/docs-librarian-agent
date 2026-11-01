@@ -1,8 +1,8 @@
 /**
  * TRDD-WVPL9C17 increment 1 — get_claude_code_changelog, a deterministic reader.
  *
- * No Jev, no cost, no cache: the live changelog page is fetched and stripped through the same path as the direct read
- * (fetchResolvedCcDocPage), split into version blocks, and only the requested blocks are returned verbatim
+ * No Jev, no cost: the live changelog page is fetched and stripped through the same path as the direct read
+ * (fetchChangelogPage, via the per-version cache in cc-docs-changelog-cache.ts, increment 4), split into version blocks, and only the requested blocks are returned verbatim
  * (user directive 5: "make it to return only the requested versions changelog.").
  *
  * The whole page is validated on every call (zero blocks, duplicate version, versions not strictly descending are
@@ -10,9 +10,9 @@
  */
 
 import { AppError, ErrorType } from '../../types/error.js';
-import { CC_DOCS_CHANGELOG_URL, CC_DOCS_RESPONSE_CHAR_LIMIT, JEV_CONFIG } from '../../utils/constants.js';
-import { fetchResolvedCcDocPage, type CcDocsReadOptions } from './cc-docs-direct-read.js';
-import { validateCcDocsUrl } from './live-index.js';
+import { CC_DOCS_RESPONSE_CHAR_LIMIT, JEV_CONFIG } from '../../utils/constants.js';
+import { assertSelectedHaveText, loadChangelogBlocks } from './cc-docs-changelog-cache.js';
+import { type CcDocsReadOptions } from './cc-docs-direct-read.js';
 
 export interface ChangelogBlock {
   version: string;
@@ -44,7 +44,7 @@ export interface ChangelogRequest {
   categories?: string[];
 }
 
-export type ChangelogReadOptions = CcDocsReadOptions & { charLimit?: number };
+export type ChangelogReadOptions = CcDocsReadOptions & { charLimit?: number; cacheDir?: string };
 
 // WHY the line must be exactly **X.Y.Z**: lines such as **16 improvements** or **Added** sit INSIDE blocks.
 const VERSION_LINE = /^\*\*(\d+)\.(\d+)\.(\d+)\*\*$/gm;
@@ -631,10 +631,11 @@ function render(selected: ChangelogBlock[], total: number, newestOnPage: string,
 
 export async function readClaudeCodeChangelog(request: ChangelogRequest, options: ChangelogReadOptions = {}): Promise<string> {
   validateRequest(request);
-  const canonical = validateCcDocsUrl(CC_DOCS_CHANGELOG_URL);
   const { charLimit = CC_DOCS_RESPONSE_CHAR_LIMIT, ...readOptions } = options;
-  const resolved = await fetchResolvedCcDocPage(canonical, readOptions);
-  const { blocks } = splitChangelog(resolved.text);
-  const { kept, notes } = applyBulletFilters(select(blocks, request), request);
-  return render(kept, blocks.length, blocks[0].version, charLimit, request, notes);
+  // WHY the whole request is the selection: the cache plans from it, and a request that selects the newest 4 is sent unconditionally.
+  const { blocks, total, newestOnPage } = await loadChangelogBlocks(request, readOptions);
+  const selected = select(blocks, request);
+  assertSelectedHaveText(selected);
+  const { kept, notes } = applyBulletFilters(selected, request);
+  return render(kept, total, newestOnPage, charLimit, request, notes);
 }
