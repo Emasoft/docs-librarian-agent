@@ -137,7 +137,55 @@ describe('splitChangelog', () => {
     expect(run).toThrow(/"\*\*2\.1\.3\.1\*\*"/);
   });
 
-  it('a fence left open swallows later version lines, and a fence closes only on a matching marker (TRDD-7A2WHAHV)', () => {
+  it('a CRLF page parses and its block text carries no carriage return (TRDD-7A2WHAHV)', () => {
+    const page = `${block('2.1.5')}\n${block('2.1.4')}`.replace(/\n/g, '\r\n');
+    const { blocks, intro } = splitChangelog(page);
+    expect(blocks.map(b => b.version)).toEqual(['2.1.5', '2.1.4']);
+    expect(blocks.every(b => !b.text.includes('\r') && !b.dateLine.includes('\r'))).toBe(true);
+    expect(intro).not.toContain('\r');
+  });
+
+  it('an unclosed code fence throws and names the line it opened on (TRDD-7A2WHAHV)', () => {
+    const page = `${block('2.1.5')}\n${block('2.1.4', '\n\n```\n**9.9.9**\n')}\n${block('2.1.3')}`;
+    const run = () => splitChangelog(page);
+    expect(run).toThrow(AppError);
+    expect(run).toThrow(/code fence opened at line 13 is never closed/);
+  });
+
+  it('an inline "```foo``` text" line is not a fence, so a following version line still starts a block (TRDD-7A2WHAHV)', () => {
+    const page = `${block('2.1.5', '\n\n```foo``` text\n')}\n${block('2.1.4')}`;
+    expect(splitChangelog(page).blocks.map(b => b.version)).toEqual(['2.1.5', '2.1.4']);
+  });
+
+  it('a backtick fence is not closed by a tilde fence (TRDD-7A2WHAHV)', () => {
+    const page = `${block('2.1.5', '\n\n```\n~~~\n**9.9.9**\n```\n')}\n${block('2.1.4')}`;
+    const { blocks } = splitChangelog(page);
+    expect(blocks.map(b => b.version)).toEqual(['2.1.5', '2.1.4']);
+    expect(blocks[0].text).toContain('**9.9.9**');
+  });
+
+  it('in-block bold lines that merely start with a number or are category labels do not throw (TRDD-7A2WHAHV)', () => {
+    const page = `${block('2.1.5', '\n\n**1.5x faster startup**\n\n**16 improvements**\n\n**Added**\n')}\n${block('2.1.4')}`;
+    expect(splitChangelog(page).blocks.map(b => b.version)).toEqual(['2.1.5', '2.1.4']);
+  });
+
+  it.each(['**v2.2.0**', '**2.2**', '**2.2.0 (beta)**', '**2.1.3.1**', '**2.2.0-beta.1**'])('a version-shaped line %s throws (TRDD-7A2WHAHV)', line => {
+    const run = () => splitChangelog(`${block('2.1.5')}\n${line}\n\nOctober 1, 2026\n\n- x\n`);
+    expect(run).toThrow(AppError);
+    expect(run).toThrow(/version line format changed/);
+  });
+
+  it('a version rendered as a heading throws instead of being glued onto the previous block (TRDD-7A2WHAHV)', () => {
+    const run = () => splitChangelog(`${block('2.1.5')}\n## 2.1.4\n\nOctober 1, 2026\n\n- x\n`);
+    expect(run).toThrow(/version line format changed/);
+  });
+
+  it('parses the recorded live changelog page (2026-11-01) with no error and at least 434 blocks (TRDD-7A2WHAHV)', () => {
+    const live = readFileSync(path.join(__dirname, '../../fixtures/cc-docs/changelog-20261101.md'), 'utf8');
+    const { blocks } = splitChangelog(live);
+    expect(blocks.length).toBeGreaterThanOrEqual(434);
+  });
+  it('a longer backtick fence is not closed by a shorter one inside it (TRDD-7A2WHAHV)', () => {
     const page = `${block('2.1.5', '\n\n````\n```\n**9.9.9**\n````\n')}\n${block('2.1.4')}`;
     expect(splitChangelog(page).blocks.map(b => b.version)).toEqual(['2.1.5', '2.1.4']);
   });

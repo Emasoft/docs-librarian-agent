@@ -48,8 +48,11 @@ export type ChangelogReadOptions = CcDocsReadOptions & { charLimit?: number; cac
 
 // WHY the line must be exactly **X.Y.Z**: lines such as **16 improvements** or **Added** sit INSIDE blocks. A line that merely LOOKS like a version fails fast instead (TRDD-7A2WHAHV).
 const VERSION_LINE = /^\*\*(\d+)\.(\d+)\.(\d+)\*\*$/;
-// Version-SHAPED: a bold line that starts with a digit and a dot (optionally a v prefix, whitespace around). Anything of this shape that is not VERSION_LINE is a format change (pre-release, 4-part, trailing spaces) and fails fast.
-const VERSION_SHAPED_LINE = /^\s*\*\*\s*v?\d+\.\d+[^*]*\*\*\s*$/;
+// Version-SHAPED: a bold line holding ONLY a version (optional v prefix, 2-4 numeric parts, optional pre-release/build suffix, optional parenthesised note), or an ATX heading starting with one. Anything of this shape that is not VERSION_LINE is a format change and fails fast.
+// WHY narrow (TRDD-7A2WHAHV review): the earlier `[^*]*` also matched in-block bold lines like **1.5x faster startup**, which would have made the whole page unreadable.
+const VERSION_SHAPED_LINE = /^\s*\*\*\s*v?\d+(?:\.\d+){1,3}(?:[-+][0-9A-Za-z.-]+)?(?:\s*\([^)]*\))?\s*\*\*\s*$/;
+// WHY (TRDD-7A2WHAHV): a version rendered as a heading would otherwise be glued onto the previous block silently. Measured 0 such lines outside fences on the live page 2026-11-01.
+const VERSION_HEADING_LINE = /^ {0,3}#{1,6}\s+v?\d+\.\d+/;
 // Opening or closing code fence: up to 3 spaces of indent, then 3 or more backticks or tildes.
 const FENCE_LINE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 // Exported: the changelog cache validates manifest versions with this same grammar (splitChangelog only ever yields X.Y.Z versions).
@@ -422,13 +425,13 @@ interface VersionStart {
  */
 function scanVersionStarts(text: string): VersionStart[] {
   const starts: VersionStart[] = [];
-  let fence: { char: string; length: number } | undefined;
+  let fence: { char: string; length: number; line: number } | undefined;
   let offset = 0;
   const lines = text.split('\n');
   for (let n = 0; n < lines.length; n++) {
-    const line = lines[n].replace(/\r$/, '');
+    const line = lines[n];
     const lineStart = offset;
-    offset += lines[n].length + 1;
+    offset += line.length + 1;
     const fenceMatch = FENCE_LINE.exec(line);
     if (fence !== undefined) {
       // A closing fence uses the same character, at least as long as the opener, with nothing after it.
@@ -437,14 +440,15 @@ function scanVersionStarts(text: string): VersionStart[] {
       }
       continue;
     }
-    if (fenceMatch !== null) {
-      fence = { char: fenceMatch[1][0], length: fenceMatch[1].length };
+    // WHY (CommonMark, TRDD-7A2WHAHV): a backtick opener whose info string contains a backtick is inline code, not a fence ("```foo``` text").
+    if (fenceMatch !== null && !(fenceMatch[1][0] === '`' && fenceMatch[2].includes('`'))) {
+      fence = { char: fenceMatch[1][0], length: fenceMatch[1].length, line: n + 1 };
       continue;
     }
     const strict = VERSION_LINE.exec(line);
     if (strict !== null) {
       starts.push({ index: lineStart, version: `${strict[1]}.${strict[2]}.${strict[3]}`, major: Number(strict[1]), minor: Number(strict[2]), patch: Number(strict[3]) });
-    } else if (VERSION_SHAPED_LINE.test(line)) {
+    } else if (VERSION_SHAPED_LINE.test(line) || VERSION_HEADING_LINE.test(line)) {
       throw new AppError({
         type: ErrorType.PARSE_ERROR,
         message: `The Claude Code changelog page has a version line that does not match **X.Y.Z** exactly, at line ${n + 1}: ${JSON.stringify(line.trim())}; the version line format changed.`,
@@ -452,10 +456,20 @@ function scanVersionStarts(text: string): VersionStart[] {
       });
     }
   }
+  // WHY (TRDD-7A2WHAHV review): an unclosed fence would swallow every later version line and silently drop those blocks; fail fast instead.
+  if (fence !== undefined) {
+    throw new AppError({
+      type: ErrorType.PARSE_ERROR,
+      message: `The Claude Code changelog page is malformed: code fence opened at line ${fence.line} is never closed.`,
+      suggestions: ['The full page is at https://code.claude.com/docs/en/changelog; report it.'],
+    });
+  }
   return starts;
 }
 
-export function splitChangelog(text: string): SplitChangelog {
+export function splitChangelog(rawText: string): SplitChangelog {
+  // WHY (TRDD-7A2WHAHV review): normalise CRLF once, before scanning, so block text and offsets never carry "\r".
+  const text = rawText.replace(/\r\n/g, '\n');
   const starts = scanVersionStarts(text);
   if (starts.length === 0) {
     throw new AppError({
