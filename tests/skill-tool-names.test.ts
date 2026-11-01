@@ -144,7 +144,7 @@ describe.each(appleSdkSkills)('%s skill', (name, platform) => {
     const exists = (v: string): boolean => (v.includes('.') ? keys.has(pad(v.split('.'))) : majors.has(v));
     const versionLike = /^\d+(?:\.\d+){0,2}$/;
     const description = /^description: (.*)$/m.exec(text)?.[1] ?? '';
-    const listed = /with (?:an Xcode version: )?(.+?), latest 3/.exec(description)?.[1].split(', ') ?? [];
+    const listed = /with (?:an Xcode version such as )?(.+?), latest 3/.exec(description)?.[1].split(', ') ?? [];
     const tokens = [...text.matchAll(/`([^`]+)`/g)].map((m) => m[1]).filter((t) => /^[0-9][0-9.-]*$/.test(t));
     const versions = [...listed, ...tokens].flatMap((t) => t.split('-'));
     expect(listed.length).toBeGreaterThan(0);

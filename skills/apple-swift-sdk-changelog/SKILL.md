@@ -1,6 +1,6 @@
 ---
 name: apple-swift-sdk-changelog
-description: Reads the Swift toolchain notes (compiler, SwiftPM, standard library) of Apple's Xcode release notes for one Xcode version (not a Swift version), a series, an interval or the newest, via the apple-docs MCP server. Invoke as /emasoft-apple-documentation-plugin:apple-swift-sdk-changelog with an Xcode version: 26, 26.4, 16-26, latest 3 or nothing. Use when asked what changed in the Swift compiler, SwiftPM or standard library in an Xcode release. Not for whole Xcode notes (apple-xcode-sdk-changelog), API docs (apple-docs-search), Claude Code (cc-changelog) or other platforms.
+description: Reads the Swift toolchain notes (compiler, SwiftPM, standard library) of Apple's Xcode release notes for one Xcode version (not a Swift version), a series, an interval or the newest, via the apple-docs MCP server. Invoke as /emasoft-apple-documentation-plugin:apple-swift-sdk-changelog with an Xcode version such as 26, 26.4, 16-26, latest 3 or nothing. Use when asked what changed in the Swift compiler, SwiftPM or standard library in an Xcode release. Not for whole Xcode notes (apple-xcode-sdk-changelog), API docs (apple-docs-search), Claude Code (cc-changelog) or other platforms.
 argument-hint: <Xcode version x | x.y | x.y.z | from-to interval | latest N, empty = latest>
 ---
 

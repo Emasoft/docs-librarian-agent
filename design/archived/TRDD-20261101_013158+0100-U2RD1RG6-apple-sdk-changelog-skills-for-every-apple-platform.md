@@ -1,10 +1,10 @@
 ---
 trdd-id: U2RD1RG6
 title: Apple SDK changelog skills for every Apple platform
-column: design
-status: tasked
+column: complete
+status: archived
 created: 2026-11-01T01:31:58+0100
-updated: 2026-11-01T05:12:34+0100
+updated: 2026-11-01T05:20:45+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -15,6 +15,7 @@ mandated-by: none
 approved: true
 approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-11-01T01:31:58+0100
+implementation-commits: [0d7085e, e6f6010, d95a99e, bdbccea, df43527, 5abb19e, acb1fdb, f3e22c8, 4e0e93b, 00352d9, b27f9f5]
 ---
 
 # Apple SDK changelog skills for every Apple platform
@@ -26,6 +27,15 @@ Increment 2 (parser) built with the contract fixes of "Decisions 2026-11-01 (rev
 ## Approval log
 
 - 2026-11-01T01:31:58+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-11-01T05:20:31+0100 — column → todo. accepted 2026-11-01: all increments committed and reviewed; full suite, CPV and live smoke green
+- 2026-11-01T05:20:35+0100 — column → verify_assumptions. accepted 2026-11-01: all increments committed and reviewed; full suite, CPV and live smoke green
+- 2026-11-01T05:20:35+0100 — column → plan. accepted 2026-11-01: all increments committed and reviewed; full suite, CPV and live smoke green
+- 2026-11-01T05:20:36+0100 — column → dispatch. accepted 2026-11-01: all increments committed and reviewed; full suite, CPV and live smoke green
+- 2026-11-01T05:20:36+0100 — column → dev. accepted 2026-11-01: all increments committed and reviewed; full suite, CPV and live smoke green
+- 2026-11-01T05:20:37+0100 — column → testing. accepted 2026-11-01: all increments committed and reviewed; full suite, CPV and live smoke green
+- 2026-11-01T05:20:37+0100 — column → ai_review. accepted 2026-11-01: all increments committed and reviewed; full suite, CPV and live smoke green
+- 2026-11-01T05:20:38+0100 — column → human_review. accepted 2026-11-01: all increments committed and reviewed; full suite, CPV and live smoke green
+- 2026-11-01T05:20:45+0100 — COMPLETE by main-agent@apple-docs-mcp. accepted 2026-11-01: all increments committed and reviewed; full suite, CPV and live smoke green.
 
 ## Goal
 
@@ -87,3 +97,12 @@ Built per the contract-change section: notes, NO_FRAMEWORK_HEADING, level-2 sect
 (orchestrator, 2026-11-01; built by lean-worker) CORRECTION: iOS & iPadOS 27.2 is NOT a beta. Evidence: its Overview has no 'beta' (it reads 'bundled with Xcode 27.2'), and the Safari 27.2 index abstract says 'Released October 26, 2026'. The STATE block and D-PRERELEASE (review of acb1fdb) that call it a beta were wrong.
 D-PRERELEASE v3 (replaces v2): 1. Signals are the title or the first Overview paragraph only; the entry-text 'this beta' signal is removed entirely. 2. The label '(beta)' / '(release candidate)' goes only on (a) the newest page of platformPages(list, platform) if flagged, or (b) the newest page of an older major if flagged AND the platform's newest page is selected and flagged too (a concurrent x.6 beta beside an (x+1).0 beta; the newest page's text is read from the selection, so no extra request is made). 3. Every other flagged page gets no label and no note; the 'may be stale' branch is removed. 4. Safari: a page abstract starting 'Released ' (ParsedPage.released) means final and overrides a flag. Tests: real ios-27_2 newest has no label; visionos-1_3 no label and no note; synthetic concurrent x.6-beta beside (x+1).0-beta labels both; safari 'Released' overrides. Mutation check done: re-adding the entry signal turned 3 tests red (27.2 changelog test, 27.2 parse test, synthetic entry test); restored.
 A2: a selection of ONE page too large alone no longer throws INVALID_INPUT. It returns normal output: the header ('0 pages of 1 selected'), the line 'The page is too large to show whole (a page is never cut). Read it with:', the page's frameworks with character sizes, and ready per-framework (or per-kind) calls, the same listing as the multi-page too-large-alone case. Live: ios version 27.0 returns this listing (isError=false). The Part A skill items (A1, A3-A12) belong to the skills worker.
+CLOSE 2026-11-01: commit 00352d9 shipped apple-swift-sdk-changelog with an unquoted description containing 'Xcode version: 26' (colon plus space = invalid YAML, CPV CRITICAL); that worker's 0-finding claim used a minimal parser. Fixed by rewording to 'Xcode version such as 26'; new tests/skill-frontmatter.test.ts (no YAML parser is a repo dependency, so it checks the plain-scalar rule: no ': ' or ' #' in unquoted values, key: value lines, name equals directory; mutation with the colon restored turned it red). CPV --strict 0 findings on all twelve skills: reports_dev/lean-worker/u2rd1rg6-yaml-cpv.txt. jest 94 pass, typecheck 0, eslint 0.
+
+## Acceptance checklist
+
+- [x] typecheck, eslint --quiet and build exit 0 on HEAD b27f9f5; servers/ clean after build (reports_dev/lean-worker/acc-typecheck.txt, acc-eslint.txt, acc-build.txt, acc-servers-status.txt, 2026-11-01)
+- [x] Full jest suite green: 78 suites passed, 1585 tests passed, 14 skipped (acc-test.txt, 2026-11-01)
+- [x] get_apple_sdk_changelog live through the built server: ios, ipados, macos, watchos, tvos, visionos, safari, xcode latest 1 and xcode swiftToolchain latest 1 all isError=false, header 27.2, zero (beta) labels (acc-smoke.txt, scripts_dev/apple-sdk-smoke/accept-20261101_051434.mjs)
+- [x] Nine skills exist, one per Apple SDK (ios, ipados, macos, watchos, tvos, visionos, xcode, swift, safari), names apple-OS-sdk-changelog, with the tool and platform pinned by tests/skill-tool-names.test.ts (in the passing full suite)
+- [x] CPV validate_skill.py --strict on all nine: MET 2026-11-01 (swift description reworded, 0 findings on all twelve skills, reports_dev/lean-worker/u2rd1rg6-yaml-cpv.txt). Former defect: skills/apple-swift-sdk-changelog/SKILL.md line 3 has an unquoted description containing 'Xcode version: 26' (colon plus space), invalid YAML (yaml.safe_load: mapping values are not allowed here, line 3 column 321); CPV 5.23.0 under uv reports CRITICAL malformed frontmatter. The other eight pass with 0 findings. The earlier 0-findings run used the minimal frontmatter parser (pyyaml absent). Fix: quote the description or drop the colon; needs a skill edit, out of this acceptance's scope (acc-cpv.txt)
