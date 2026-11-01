@@ -158,11 +158,15 @@ export interface InlineReference {
   type?: string;
   /** For a topic: 'symbol', 'article', 'technologies', ... */
   kind?: string;
+  /** For a topic: the DocC role ('symbol', 'article', 'collection', 'collectionGroup', 'overview', ...); real symbol entries carry kind and role both. */
+  role?: string;
   /** For a topic: a site-relative path; for a link: an absolute URL. */
   url?: string;
 }
 export type InlineReferences = Record<string, InlineReference | undefined>;
 
+/** Role or kind values of a topic entry that is a page to open, not an API name: articles, collections, overviews (and the technologies landing pages, which are overviews). */
+const LINKED_PAGE_KINDS = new Set(['article', 'collection', 'collectionGroup', 'overview', 'technologies']);
 const APPLE_SITE = 'https://developer.apple.com';
 
 /**
@@ -171,6 +175,10 @@ const APPLE_SITE = 'https://developer.apple.com';
  * on each side, so padding is added when the code starts or ends with a backtick.
  */
 function inlineCode(code: string): string {
+  // WHY empty stays empty (TRDD-U2RD1RG6 review of df43527): '' would be a one-character code span that renders as a lone backtick pair.
+  if (code === '') {
+    return '';
+  }
   const longest = Math.max(0, ...(code.match(/`+/g) ?? []).map((run) => run.length));
   const delimiter = '`'.repeat(longest + 1);
   const pad = code.startsWith('`') || code.endsWith('`') ? ' ' : '';
@@ -178,28 +186,32 @@ function inlineCode(code: string): string {
 }
 
 /**
- * Render a `reference` inline node by the type and kind of its table entry (TRDD-U2RD1RG6): a symbol is code; an article, topic
- * or other page is `title (absolute url)` because the bare title hides that it is a link; an external link is `title (url)`.
+ * Render a `reference` inline node by the type, kind and role of its table entry (TRDD-U2RD1RG6): a symbol (kind or role) is code; an article,
+ * collection or overview page is `title (absolute url)` because the bare title hides that it is a link; a link entry is `title (url)`; any other topic stays code.
  * overridingTitle (on the node or on the entry) wins over the entry title. With no entry the last path segment is code.
  */
 function renderReference(n: Record<string, unknown>, references?: InlineReferences): string {
   const identifier = typeof n.identifier === 'string' ? n.identifier : '';
   const entry = references?.[identifier];
   const title = (typeof n.overridingTitle === 'string' ? n.overridingTitle : undefined) ?? entry?.overridingTitle ?? entry?.title;
+  const fallback = title ?? (identifier.split('/').pop() ?? identifier);
   if (entry === undefined || entry.type === undefined) {
-    return inlineCode(title ?? (identifier.split('/').pop() ?? identifier));
+    return inlineCode(fallback);
   }
-  // WHY absolute for both kinds (TRDD-U2RD1RG6 scan): 'link' entries to other Apple pages also carry a site-relative url (/documentation/...).
+  // WHY resolve with URL (TRDD-U2RD1RG6 review of df43527): it handles '/path', '//host/path' and relative forms; 'link' entries to other Apple pages also carry a site-relative url.
   const raw = typeof entry.url === 'string' ? entry.url : '';
-  const url = raw.startsWith('/') ? APPLE_SITE + raw : raw;
+  const url = raw === '' ? '' : new URL(raw, APPLE_SITE).href;
   if (entry.type === 'link') {
     return url === '' || title === undefined || title === url ? (title ?? url) : `${title} (${url})`;
   }
-  if (entry.type === 'topic' && entry.kind !== 'symbol') {
-    const label = title ?? (identifier.split('/').pop() ?? identifier);
-    return url === '' ? label : `${label} (${url})`;
+  // WHY the symbol test comes first and anything not clearly a page stays code: a symbol is code by its role or its kind, and an
+  // entry with neither (a symbol-like entry whose kind is missing) must not turn into a link.
+  const isSymbol = entry.role === 'symbol' || entry.kind === 'symbol';
+  const isPage = !isSymbol && (LINKED_PAGE_KINDS.has(entry.kind ?? '') || LINKED_PAGE_KINDS.has(entry.role ?? ''));
+  if (entry.type === 'topic' && isPage) {
+    return url === '' ? fallback : `${fallback} (${url})`;
   }
-  return inlineCode(title ?? (identifier.split('/').pop() ?? identifier));
+  return inlineCode(fallback);
 }
 
 /** Visible stand-in for a node renderInline or the release-notes parser cannot render (never a silent drop). */

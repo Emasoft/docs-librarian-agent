@@ -1,11 +1,12 @@
 /**
  * TRDD-U2RD1RG6 increment 2 - parser for one Apple release-notes page (DocC JSON).
  *
- * Structure (measured over all 122 Xcode and iOS pages on 2026-11-01): primaryContentSections[0].content is a flat array:
+ * Structure (measured over all 351 listed pages of the 7 sources on 2026-11-01): primaryContentSections[0].content is a flat array:
  * H2 "Overview" and its paragraphs, then H3 (framework or area), H4 (kind), then lists. Blocks seen: paragraph,
  * unorderedList, orderedList, aside, thematicBreak; list items hold paragraph, codeListing, nested lists and aside. Non-list blocks
- * directly under a kind (paragraph, aside, codeListing: 79 over 351 pages) are kept as the kind's notes, not as bullets; Safari 16.5
- * uses H2 for the area and H3 for the kind (section level 2).
+ * directly under a kind (paragraph, aside, codeListing: 79 over 351 pages) are kept as the kind's "note" entries, not as bullets.
+ * Safari 16.5 uses H2 for the area and H3 for the kind (section level 2); an H3 under an H2 is a kind only when no H4 follows it
+ * before the next H2 or H3, otherwise it is a framework section tagged with that H2 as its area.
  * Sections are keyed by heading text, never by anchor (anchors repeat). The parser fails only when
  * primaryContentSections is missing; every node it does not know is kept as text or as a visible marker, never dropped.
  */
@@ -14,16 +15,22 @@ import { AppError, ErrorType } from '../../types/error.js';
 import { renderInline, unsupportedNodeMarker, type InlineReferences } from '../doc-formatter.js';
 import { logger } from '../../utils/logger.js';
 
+/**
+ * One block under a kind, in page order. WHY one ordered list (TRDD-U2RD1RG6 review of df43527): separate notes and bullets
+ * arrays lost the position of a note that followed a bullet (macos-13_1, SwiftUI Navigation). A bullet is a list item; a note is
+ * any other block (paragraph, aside, codeListing, H5/H6 sub-label).
+ */
+export interface ParsedEntry {
+  type: 'note' | 'bullet';
+  /** Rendered Markdown; several paragraphs of a list item are joined by a blank line. */
+  text: string;
+}
+
 export interface ParsedKind {
   /** H4 text exactly as found (not limited to the four known kinds). */
   kind: string;
-  /**
-   * Non-list blocks found directly under the kind (paragraph, aside, codeListing, ...), rendered, in page order.
-   * WHY apart from bullets (TRDD-U2RD1RG6): the live scan found 79 such blocks; counted as bullets they inflated the item counts.
-   */
-  notes: string[];
-  /** One rendered Markdown string per list item; several paragraphs of an item are joined by a blank line. */
-  bullets: string[];
+  /** Everything under the kind in page order; counts and filters derive from this one list. */
+  entries: ParsedEntry[];
 }
 
 export interface ParsedSection {
@@ -31,14 +38,19 @@ export interface ParsedSection {
   framework: string;
   /** 3 for an H3 section; 2 for an H2 other than Overview (Safari 16.5 uses H2 for the area and H3 for the kind). */
   level: 2 | 3;
+  /** For a level-3 section opened under an H2 other than Overview: that H2 text. */
+  area?: string;
   kinds: ParsedKind[];
 }
+
+/** A page published before its final release. */
+export type Prerelease = 'beta' | 'release-candidate';
 
 export interface ParsedPage {
   title: string;
   overview: string;
-  /** True when the title or the Overview says beta. */
-  isBeta: boolean;
+  /** Set when the title or the first sentence of the Overview announces a beta or a release candidate. */
+  prerelease: Prerelease | null;
   sections: ParsedSection[];
 }
 
@@ -49,11 +61,19 @@ export const NO_KIND_HEADING = '(no kind heading)';
 export const NO_FRAMEWORK_HEADING = '(no framework heading)';
 
 /**
- * A beta announcement in the first sentence of the Overview, e.g. "iOS 27.3 beta includes ...".
+ * A version followed by beta or by Release Candidate / RC, e.g. "iOS 27.3 beta includes ..." or "Xcode 15 RC".
  * WHY the first sentence only (TRDD-U2RD1RG6 live scan, 351 pages): the whole Overview matched two FINAL releases, watchOS 6
  * ("bundled with Xcode 11 beta", sentence 2) and Xcode 13.4.1 ("Xcode 14 beta" in a parenthetical, sentence 3).
  */
 const BETA_ANNOUNCEMENT = /\b\d+(\.\d+)*\s+beta\b/i;
+const RELEASE_CANDIDATE_ANNOUNCEMENT = /\b\d+(\.\d+)*\s+(?:release\s+candidate|rc)\b/i;
+
+function detectPrerelease(text: string): Prerelease | null {
+  if (BETA_ANNOUNCEMENT.test(text)) {
+    return 'beta';
+  }
+  return RELEASE_CANDIDATE_ANNOUNCEMENT.test(text) ? 'release-candidate' : null;
+}
 
 type Node = Record<string, unknown>;
 
@@ -122,6 +142,23 @@ function renderBlock(block: unknown, references: InlineReferences): string {
   }
 }
 
+/** True when an H4 occurs after blocks[from] and before the next H2 or H3. */
+function h4FollowsBeforeNextH2OrH3(blocks: unknown[], from: number): boolean {
+  for (let index = from + 1; index < blocks.length; index += 1) {
+    const node = asNode(blocks[index]);
+    if (node.type !== 'heading') {
+      continue;
+    }
+    if (node.level === 4) {
+      return true;
+    }
+    if (node.level === 2 || node.level === 3) {
+      return false;
+    }
+  }
+  return false;
+}
+
 export function parseReleaseNotesPage(json: unknown, slug: string): ParsedPage {
   const root = asNode(json);
   if (!Array.isArray(root.primaryContentSections)) {
@@ -138,18 +175,23 @@ export function parseReleaseNotesPage(json: unknown, slug: string): ParsedPage {
   let firstOverviewParagraph: string | undefined;
   const sections: ParsedSection[] = [];
   // WHY one state object: the helpers below assign these, and TypeScript does not track assignments made inside closures on plain `let`s.
-  const open: { section?: ParsedSection; kind?: ParsedKind } = {};
+  // area is the text of the open H2 other than Overview; it tags the level-3 sections opened under it.
+  const open: { section?: ParsedSection; kind?: ParsedKind; area?: string } = {};
   let inOverview = true;
 
-  const openSection = (framework: string, level: 2 | 3): ParsedSection => {
-    const section: ParsedSection = { framework, level, kinds: [] };
+  const openSection = (framework: string, level: 2 | 3, area?: string): ParsedSection => {
+    // An H2 that turned out to be a container of framework H3s (no kind, no content of its own) is not a section.
+    if (level === 3 && open.section?.level === 2 && open.section.kinds.length === 0) {
+      sections.splice(sections.indexOf(open.section), 1);
+    }
+    const section: ParsedSection = area === undefined ? { framework, level, kinds: [] } : { framework, level, area, kinds: [] };
     sections.push(section);
     open.section = section;
     open.kind = undefined;
     return section;
   };
   const openKind = (section: ParsedSection, kind: string): ParsedKind => {
-    const opened: ParsedKind = { kind, notes: [], bullets: [] };
+    const opened: ParsedKind = { kind, entries: [] };
     section.kinds.push(opened);
     open.kind = opened;
     return opened;
@@ -165,18 +207,32 @@ export function parseReleaseNotesPage(json: unknown, slug: string): ParsedPage {
       overview.push(unsupportedNodeMarker(`section:${String(partNode.kind)}`));
       continue;
     }
-    for (const block of asArray(partNode.content)) {
+    const blocks = asArray(partNode.content);
+    for (let index = 0; index < blocks.length; index += 1) {
+      const block = blocks[index];
       const node = asNode(block);
       if (node.type === 'heading' && typeof node.text === 'string' && typeof node.level === 'number' && node.level >= 2 && node.level <= 6) {
         const text = node.text.trim();
         if (node.level === 2 && text === 'Overview') {
+          // WHY reset (TRDD-U2RD1RG6 review of df43527): content after a second Overview must not attach to the previous section or kind.
           inOverview = true;
+          open.section = undefined;
+          open.kind = undefined;
+          open.area = undefined;
         } else if (node.level === 2) {
-          // An H2 other than Overview opens a level-2 section; its H3 and H4 headings are kinds (Safari 16.5).
+          // An H2 other than Overview opens a level-2 section; its H3 headings are kinds unless an H4 follows (see below).
           inOverview = false;
+          open.area = text;
           openSection(text, 2);
-        } else if (node.level === 3 && open.section?.level === 2) {
-          openKind(open.section, text);
+        } else if (node.level === 3 && open.area !== undefined) {
+          inOverview = false;
+          // WHY structural (TRDD-U2RD1RG6 review of df43527): Safari 16.5 puts kinds on H3 under an H2 area, but a future page may put
+          // framework H3s with kind H4s under an H2; an H4 before the next H2 or H3 tells the two layouts apart without a title list.
+          if (open.section?.level === 2 && !h4FollowsBeforeNextH2OrH3(blocks, index)) {
+            openKind(open.section, text);
+          } else {
+            openSection(text, 3, open.area);
+          }
         } else if (node.level === 3) {
           inOverview = false;
           openSection(text, 3);
@@ -187,7 +243,7 @@ export function parseReleaseNotesPage(json: unknown, slug: string): ParsedPage {
           // H5 and H6 are sub-labels, not structure: a bold note on the current kind (or in the Overview).
           overview.push(`**${text}**`);
         } else {
-          currentKind().notes.push(`**${text}**`);
+          currentKind().entries.push({ type: 'note', text: `**${text}**` });
         }
         continue;
       }
@@ -204,12 +260,14 @@ export function parseReleaseNotesPage(json: unknown, slug: string): ParsedPage {
       }
       const kind = currentKind();
       if (node.type === 'unorderedList' || node.type === 'orderedList') {
-        kind.bullets.push(...asArray(node.items).map((item) => renderBlocks(asNode(item).content, references)));
+        for (const item of asArray(node.items)) {
+          kind.entries.push({ type: 'bullet', text: renderBlocks(asNode(item).content, references) });
+        }
       } else {
-        kind.notes.push(renderBlock(block, references));
+        kind.entries.push({ type: 'note', text: renderBlock(block, references) });
       }
     }
   }
   const firstSentence = (firstOverviewParagraph ?? '').split(/(?<=[.!?])\s/)[0];
-  return { title, overview: overview.join('\n\n'), isBeta: /\bbeta\b/i.test(title) || BETA_ANNOUNCEMENT.test(firstSentence), sections };
+  return { title, overview: overview.join('\n\n'), prerelease: detectPrerelease(title) ?? detectPrerelease(firstSentence), sections };
 }
