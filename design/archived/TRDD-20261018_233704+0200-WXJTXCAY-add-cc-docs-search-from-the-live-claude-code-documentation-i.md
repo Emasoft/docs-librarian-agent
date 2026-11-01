@@ -1,10 +1,10 @@
 ---
 trdd-id: WXJTXCAY
 title: Add cc-docs-search from the live Claude Code documentation index
-column: human_review
-status: tasked
+column: complete
+status: archived
 created: 2026-10-18T23:37:04+0200
-updated: 2026-11-01T03:15:01+0100
+updated: 2026-11-01T03:24:53+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -65,6 +65,7 @@ INC-7-DECISIONS=2026-10-23: increment 7 started; work order design/tasks/WXJTXCA
 - 2026-10-19T19:42:00+0200 — column → dev. increments 1-3 landed and verified (812d94c latest); implementation in progress
 - 2026-11-01T02:53:37+0100 — column → blocked. EHT TRDD-WVPL9C17 still in dev (review 2026-11-01)
 - 2026-11-01T03:15:01+0100 — column → human_review by main-agent@apple-docs-mcp. WVPL9C17 complete; blocker cleared, restored to pre-block-column Cleared blocked-by (--clear-blocker override).
+- 2026-11-01T03:24:53+0100 — COMPLETE by main-agent@apple-docs-mcp. reviewed 2026-11-01 under the user's delegation; all derived tasks terminal.
 
 ## User decisions
 
@@ -127,3 +128,4 @@ Bound latency/cost with page/result limits, bounded concurrency, one deadline, r
 ## Review 2026-11-01
 
 Reviewed under the user's instruction "do the reviews yourself." (2026-11-01). Done-work claims verified (reports_dev/lean-worker/20261101_024538+0100-review-WXJTXCAY.md). Not complete: EHT TRDD-WVPL9C17 is in dev; TRDD-224NHLVB has no open findings left (F1 guidance fixed 2026-11-01).
+Acceptance verified 2026-11-01 by cheap-worker: all ten boxes mapped to test file:line (standalone-bundle.test.ts:103; bundle-freshness.test.ts:18; tool-registration.test.ts:107,130,244,287,325,350; live-index.test.ts:92,106,265,281,288,358,366,374,542,553; jev-pass1.test.ts:159,216; selected-fetch.test.ts:41,60; search-handler.test.ts:363; direct-read.test.ts:108,126,132,184; section-tree.test.ts:26,78,144,164,350,631,683,721,753; scoring-windows.test.ts:137,255; cc-docs-assemble.test.ts:152,193,200,274,336,426,889; cc-docs-assemble-mixed-golden.txt:10,33,56; classic-golden.test.ts:44; skill-tool-names.test.ts:28). Full suite 1292 passed and 14 skipped with typecheck, eslint and build exit 0 at e58dc00, an ancestor of HEAD fdac8b3; no cc-docs source, schema, test or skill path changed since e58dc00. Box 10 exclusions read as scope lines, the same form as apple-docs-search; the What's New exclusion is not named in the skill or README (docs nit).
