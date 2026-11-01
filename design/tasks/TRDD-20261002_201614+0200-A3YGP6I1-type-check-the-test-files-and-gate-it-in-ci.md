@@ -4,7 +4,7 @@ title: Type-check the test files and gate it in CI
 column: human_review
 status: tasked
 created: 2026-10-02T20:16:14+0200
-updated: 2026-10-23T23:52:42+0200
+updated: 2026-11-01T02:48:00+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: infra
@@ -56,3 +56,8 @@ implementation-commits: [1ccdf92, c71ad09, ace1f67]
 - 2026-10-02T20:16:14+0200 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
 - 2026-10-21T03:21:13+0200 — column → dev by main-agent@apple-docs-mcp. Blocker premise stale: fastedit 0.5.0 anchored edits verified working; root cause established by measurement; fix under way
 - 2026-10-23T23:52:42+0200 — column → human_review. work complete and re-verified 2026-10-23; awaiting user sign-off
+
+## Review 2026-11-01
+
+Reviewed by the main agent under the user's instruction "do the reviews yourself." (2026-11-01). Evidence: /Volumes/EmaUITEK4TBSSD/PROJECTS/apple-docs-mcp/reports_dev/lean-worker/20261101_024428+0100-review-A3YGP6I1.md. Decision: complete.
+Full jest count re-confirmed by the 2026-11-01 run at 7768899 (1290 passed, 14 skipped).

@@ -4,7 +4,7 @@ title: Unblock the 2.2.0 release under CPV 5.23.0 strict validation
 column: blocked
 status: tasked
 created: 2026-10-29T16:10:21+0100
-updated: 2026-11-01T01:43:34+0100
+updated: 2026-11-01T02:48:09+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: infra
@@ -80,3 +80,4 @@ Authority (2026-11-01): USER: "i gave you full autonomy. decide by yourself. bas
 2026-11-01 incident: the janitor's reports-purge detector (ai-maestro-janitor 3.8.13, scripts/detectors/reports-purge.py lines 92-118) unlinked 72 git-tracked reports older than 30 days by mtime at 01:37:07 (log: .janitor/logs/reports-purge.log). All 72 were restored with git restore; their mtime is now 2026-11-01, so they are safe until about 2026-12-01. Other tracked reports age out daily. Mitigation (plugin option CLAUDE_PLUGIN_OPTION_REPORTS_MAX_AGE_DAYS=0) and an upstream issue (skip git-tracked files, safe-delete instead of unlink) await the user's go-ahead.
 TRDD-8LL4DKX5 close note (the archived card refuses appends): D-REL's 41-example comparison was a single run, and Apple's result order varies between runs; the acceptance anchors were re-verified at close with no regression (reports_dev/lean-worker/20261101_013815+0100-bff9f4a-review-fixes.md).
 The trivy check after the worktree removal ran trivy fs directly with the pre-flight's argv, not through cpv-remote-validate; the release run re-checks it.
+Carried from TRDD-SJW3ALXF (its Release notes section differs from the summary, so it is quoted verbatim): The next publish must carry the behaviour-change list of commit 7f12c1f in its release notes by hand (no BREAKING CHANGE footer reached git-cliff): any OPENROUTER_API_KEY or TYPESAFE_API_KEY in the environment now makes searches spend Jev credit; an explicit APPLE_DOCS_MCP_JEV_PROVIDER turns Jev on without RERANK; RERANK values other than 0 or 1 are errors; a PROVIDER without its key fails every search that would use Jev. Set APPLE_DOCS_MCP_JEV_RERANK=0 to keep Jev off.
