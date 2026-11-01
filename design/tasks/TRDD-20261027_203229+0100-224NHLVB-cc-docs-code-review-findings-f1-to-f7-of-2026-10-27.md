@@ -4,7 +4,7 @@ title: cc-docs code review findings F1 to F7 of 2026-10-27
 column: dev
 status: tasked
 created: 2026-10-27T20:32:29+0100
-updated: 2026-11-01T01:17:53+0100
+updated: 2026-11-01T01:37:57+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: bugfix
@@ -25,7 +25,7 @@ approval-datetime: 2026-10-27T20:32:29+0100
 
 ## Findings
 
-- F1: pass-2 window cap 1,024 fails maxPages >= 6 (6 largest pages = 1,070 windows). DECIDED 2026-11-01 (D-F1): by measurement; raise the cap to 2,048 if the worst case fits, else keep failing and fix the skill guidance; never drop pages silently.
+- F1: pass-2 window cap 1,024 fails maxPages >= 6 (6 largest pages = 1,070 windows). DECIDED 2026-11-01 (D-F1), MEASURED 2026-11-01 (see D-F1 measured under Decisions 2026-11-01: worst case 4,527,823 B exceeds the 4 MiB cap, so the cap stays and the skill guidance is fixed); rule was: by measurement; raise the cap to 2,048 if the worst case fits, else keep failing and fix the skill guidance; never drop pages silently.
 - F2: large context lead hides a child that fits. WON'T FIX: deliberate tested rule (tests cc-docs-assemble.test.ts :309 :322) because a level-3 section shown without its level-2 intro can mislead; the child stays listed with a ready read call.
 - F3: redirect loop returned an empty page. FIXED (this change): fetchClaudeCodeDocPage now throws NETWORK_ERROR after 5 same-host redirects.
 - F4: FIXED (increment 5): the widget stripper uses opensFence/closesFence, so it misreads fences exactly as the section parser does (a widget read as inside a fence is kept). Corpus check: cached 202 pages and live 202 of 203 (claude-tag.md off-host redirect): 0 pages differ old vs new. Known limitation pinned by a test: a rejected unbalanced opener's body still feeds fence tracking (a later balanced widget is kept, not stripped); no live page has one.
@@ -39,3 +39,4 @@ approval-datetime: 2026-10-27T20:32:29+0100
 Authority (2026-11-01): USER: "i gave you full autonomy. decide by yourself. base your decisions on verified facts." and, about the human_review cards, USER: "do the reviews yourself." Decided by main-agent@apple-docs-mcp under that grant.
 - D-F1: decided by measurement, not by preference. For maxPages at its schema maximum, measure the window count and the bytes of the N largest live pages. If the worst case is within 2,048 windows and within the response byte budget, raise the pass-2 window cap to 2,048 (no behaviour change). Otherwise keep failing and fix the skill guidance. Never drop pages silently.
 - D-F5: WON'T FIX. 0 live occurrences (measured 2026-10-27), and failing is the fail-fast behaviour the user's rules require.
+- D-F1 measured 2026-11-01 (reports_dev/lean-worker/20261101_013353+0100-f1-worst-case.md): maxPages schema max 20; worst case 1,820 windows (fits 2,048) but 4,527,823 B, over the 4 MiB pass-2 payload cap (4,194,304 B). Largest maxPages that fits: 5 at the 1,024 cap, 17 at 4 MiB. Per D-F1: the cap stays and the search keeps failing; the skill guidance is fixed (next increment).
