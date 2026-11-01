@@ -311,7 +311,8 @@ describe('TRDD-WXJTXCAY increment 5a — sectionId derivation', () => {
       'design/requirements/WXJTXCAY-cc-docs-increment-traps.md',
     );
     const cardText = read(
-      'design/tasks/TRDD-20261018_233704+0200-WXJTXCAY-add-cc-docs-search-from-the-live-claude-code-documentation-i.md',
+      // WHY archived/: the card completed on 2026-11-01 (b78c383); archived cards are frozen, so this path is final.
+      'design/archived/TRDD-20261018_233704+0200-WXJTXCAY-add-cc-docs-search-from-the-live-claude-code-documentation-i.md',
     );
     const workOrderText = read('design/tasks/WXJTXCAY-inc5a-work-order.md');
 
