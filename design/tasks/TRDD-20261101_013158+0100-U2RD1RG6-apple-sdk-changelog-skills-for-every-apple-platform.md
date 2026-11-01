@@ -4,7 +4,7 @@ title: Apple SDK changelog skills for every Apple platform
 column: design
 status: tasked
 created: 2026-11-01T01:31:58+0100
-updated: 2026-11-01T02:53:35+0100
+updated: 2026-11-01T03:09:35+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -34,3 +34,7 @@ Queued 2026-11-01 while BQLZAZHS/224NHLVB/WVPL9C17 work was in flight; design no
 Checked 2026-11-01: grep -rln cc-changelog found no match under /Volumes/EmaUITEK4TBSSD/PROJECTS/apple-docs-mcp/skills or /Volumes/EmaUITEK4TBSSD/PROJECTS/apple-docs-mcp/.claude-plugin, and /Volumes/EmaUITEK4TBSSD/PROJECTS/apple-docs-mcp/commands does not exist; no /cc-changelog skill exists in this repo yet.
 Model also covers the /cc-changelog companion skill: TRDD-WVPL9C17 increment 5.
 Work order: design/tasks/U2RD1RG6-work-order.md (2026-11-01)
+
+## Decisions 2026-11-01
+
+(orchestrator, 2026-11-01, after the review of f297e68; work order U2RD1RG6-work-order.md revised accordingly) 1. NO disk cache; increment 3 dropped. Every call fetches the index and each selected page fresh, `Cache-Control: no-cache`, concurrency cap 4. Basis: pages are 15 to 46 KB and a 304 saves only the body, not the round trip. The user's words "the same optimized parsing to pick the changelog of each version" are met by the per-version pages. cc-docs-changelog-cache.ts untouched. 2. Version key: full numeric (major, minor, patch), missing parts 0; an exact x.y.z matches a listed patch page. 3. `framework` = case-insensitive EXACT match on the H3 title, not a prefix; the swift skill passes the explicit toolchain list measured over all 61 Xcode pages (12 toolchain titles, 4 non-toolchain: SwiftData, SwiftUI, SwiftUI Previews, Swift Splash); a test fails on any unclassified "Swift..." title. 4. The parser renders codeListing (fenced), aside ("> Note:"), every paragraph of an item; an unknown node renders its text or a visible `[unsupported Apple node: <type>]` marker plus a logged warning; it fails only when primaryContentSections is missing. 5. Minor: beta pages labelled; grammar as cc-changelog (x = whole series, x.0 = major page); NOT_FOUND wording "Apple published no notes page for 26.7.2; the nearest earlier page is 26.6, and it does not cover 26.7.x."; tolerant slug parse with an all-slug test (parsed or excluded with a named reason, excluded count reported); no version bump in the last increment (publish.py does); never cut silently, omitted pages listed with ready calls. Increments renumbered: 1 fetcher+index (built 2026-11-01, uncommitted), 2 parser, 3 selection+tool, 4 skills, 5 docs.
