@@ -3,6 +3,7 @@
  */
 
 import type { AppleDocJSON } from '../types/apple-docs.js';
+import { logger } from '../utils/logger.js';
 
 /**
  * Format document header with title and status
@@ -147,4 +148,60 @@ export function isSpecificAPIDocument(jsonData: AppleDocJSON): boolean {
   return jsonData.primaryContentSections?.some(
     (section) => (section as { kind?: string })?.kind === 'declarations',
   ) ?? false;
+}
+
+/** Reference table entry used by renderInline: only the title is read. */
+export type InlineReferences = Record<string, { title?: string } | undefined>;
+
+/** Visible stand-in for a node renderInline or the release-notes parser cannot render (never a silent drop). */
+export function unsupportedNodeMarker(type: unknown): string {
+  return `[unsupported Apple node: ${typeof type === 'string' ? type : '(no type)'}]`;
+}
+
+/**
+ * Render DocC inline content (an array of inline nodes) to Markdown.
+ * WHY a new renderer: formatAPICollectionContent in doc-fetcher.ts renders only text and reference, so it drops codeVoice and
+ * strong, which carry the API names in the release notes. Known nodes: text verbatim, codeVoice and reference as backtick code
+ * (a reference shows references[identifier].title, else the last path segment of the identifier), strong as bold, emphasis as
+ * italic, link as `text (url)`. An unknown node renders its text if it has any, else a visible marker plus a logged warning.
+ */
+export function renderInline(inlineContent: unknown, references?: InlineReferences): string {
+  if (!Array.isArray(inlineContent)) {
+    return '';
+  }
+  return inlineContent.map((node) => renderInlineNode(node, references)).join('');
+}
+
+function renderInlineNode(node: unknown, references?: InlineReferences): string {
+  const n = (node ?? {}) as Record<string, unknown>;
+  const type = n.type;
+  switch (type) {
+    case 'text':
+      return typeof n.text === 'string' ? n.text : '';
+    case 'codeVoice':
+      return typeof n.code === 'string' ? `\`${n.code}\`` : '';
+    case 'reference': {
+      const identifier = typeof n.identifier === 'string' ? n.identifier : '';
+      const title = references?.[identifier]?.title;
+      return `\`${title ?? (identifier.split('/').pop() ?? identifier)}\``;
+    }
+    case 'strong':
+      return `**${renderInline(n.inlineContent, references)}**`;
+    case 'emphasis':
+      return `*${renderInline(n.inlineContent, references)}*`;
+    case 'link': {
+      const destination = typeof n.destination === 'string' ? n.destination : '';
+      const text = Array.isArray(n.inlineContent) ? renderInline(n.inlineContent, references) : typeof n.title === 'string' ? n.title : destination;
+      return destination === '' || text === destination ? text : `${text} (${destination})`;
+    }
+    default: {
+      // Unknown node: keep whatever text it carries; only a node with none gets the marker.
+      const text = typeof n.text === 'string' ? n.text : typeof n.code === 'string' ? n.code : Array.isArray(n.inlineContent) ? renderInline(n.inlineContent, references) : '';
+      if (text !== '') {
+        return text;
+      }
+      logger.warn(`apple-sdk: unsupported inline node type ${String(type)}; rendered as a marker`);
+      return unsupportedNodeMarker(type);
+    }
+  }
 }

@@ -4,7 +4,7 @@ title: Apple SDK changelog skills for every Apple platform
 column: design
 status: tasked
 created: 2026-11-01T01:31:58+0100
-updated: 2026-11-01T03:15:58+0100
+updated: 2026-11-01T03:36:41+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -42,3 +42,7 @@ Work order: design/tasks/U2RD1RG6-work-order.md (2026-11-01)
 ## Decisions 2026-11-01 (increment-1 review)
 
 (orchestrator, 2026-11-01) D-VARIANT: each page has a variant: shared (title 'iOS & iPadOS ...' or plain 'iOS ...'), ios-only, or ipados-only (title or slug starting 'iPadOS'/'ipados-'). Version keys are unique WITHIN a variant. Platform ipados: prefer an ipados-only page on a key, else the shared page; pages below 13.1 are labelled 'iPadOS did not exist before 13.1; this is the iOS page'. Platform ios: never serves an ipados-only page. Fact verified 2026-11-01: ipados-16-release-notes has 21 H3 sections versus 19 on ios-16; it is the only iPadOS-only page in the index. D-SWIFT-REFACTOR: 'Swift Refactoring' is NON-toolchain (an Xcode IDE feature, not the language, compiler or package tooling). Deferred to step 3: the 404-on-a-listed-page wording; printing '26.0' not '26'; the visible marker for unclassified Swift sections in the output.
+
+## STATE - increment 2 built (2026-11-01, uncommitted)
+
+Dedup commit: src/utils/bounded-body.ts (shared readBoundedText with a caller message), used by cc-docs/live-index.ts and apple-sdk/apple-sdk-fetch.ts; apple fetch now fails fast on a null body. Parser commit: src/tools/apple-sdk/apple-sdk-parse.ts, renderInline in src/tools/doc-formatter.ts, tests/tools/apple-sdk/apple-sdk-parse.test.ts (22 tests), six trimmed real fixtures tests/fixtures/apple-sdk/*.page.json. Mutations (codeVoice dropped, unknown nodes throw) turned named tests red. NEXT ACTION: increment 3 (selection, output, tool wiring, constants, schema, definitions/handlers, tool-count pins).
