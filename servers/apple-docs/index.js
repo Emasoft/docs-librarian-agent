@@ -35672,7 +35672,7 @@ function callerAbortError(signal) {
     return reason2;
   }
   const text3 = String(reason2);
-  return jevError(/timeout|timed out|deadline/i.test(text3) ? "TIMEOUT" /* TIMEOUT */ : "UNKNOWN" /* UNKNOWN */, `aborted by the caller: ${text3}`);
+  return jevError(/timeout|timed out|deadline/i.test(text3) ? "TIMEOUT" /* TIMEOUT */ : "UNKNOWN" /* UNKNOWN */, `cancelled by the caller: ${text3}`);
 }
 function throwIfCallerAborted(signal) {
   if (signal?.aborted) {
