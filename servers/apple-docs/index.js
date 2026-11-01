@@ -36407,7 +36407,7 @@ init_search_framework_symbols();
 init_constants();
 var CC_DOCS_QUERY_TEXT = `Search query for the Claude Code documentation. Examples: "hooks", "subagents", "settings", "MCP configuration". The query must contain non-whitespace text; a blank query is rejected with an error. Limit: ${CC_DOCS_MAX_ENCODED_QUERY_CHARS.toLocaleString("en-US")} characters of JSON-encoded length: escaped characters (quotes, backslashes, newlines, tabs) count twice, other control characters six times. A longer query is rejected with an error before any request is made.`;
 var CC_DOCS_SECTION_ID_TEXT = "Exact sectionId returned by search_claude_code_docs (format <page-slug>--<heading-slug>[--...][~N]); omit it to read the whole page. The sectionId of a level-2 heading that has level-3 subsections returns only its lead (the text before the first subsection); each subsection has its own sectionId.";
-var CC_DOCS_MAX_PAGES_TEXT = `Maximum number of documentation PAGES fetched and searched by section (1 to ${JEV_CONFIG.MAX_RESULTS}, default 5); a larger value is rejected with an error. Counts pages, not sections; the changelog is never searched by section and does not use one of these slots except when maxPages is ${JEV_CONFIG.MAX_RESULTS}.`;
+var CC_DOCS_MAX_PAGES_TEXT = `Maximum number of documentation PAGES fetched and searched by section (1 to ${JEV_CONFIG.MAX_RESULTS}, default 5); a larger value is rejected with an error. Up to 5 always fits; a higher value may fail with a pool-cap error (too many scoring windows or too large a payload): then retry with fewer pages or a narrower query. Counts pages, not sections; the changelog is never searched by section and does not use one of these slots except when maxPages is ${JEV_CONFIG.MAX_RESULTS}.`;
 var CC_DOCS_MAX_RESULTS_TEXT = `Maximum number of SECTIONS (units) returned (1 to ${JEV_CONFIG.MAX_RESULTS}, default 5); a larger value is rejected with an error. Counts sections, not pages; a context lead shown with a section does not count.`;
 var searchClaudeCodeDocsSchema = external_exports.object({
   query: external_exports.string().min(1).describe(CC_DOCS_QUERY_TEXT),
@@ -41356,7 +41356,8 @@ var PASS2_POOL_MESSAGES = {
   entryNoun: "windows",
   payloadWhat: "the pool payload",
   dropSentence: "Scoring fewer than every window would silently drop sections Jev must see.",
-  suggestion: "Select fewer pages (lower maxPages) or narrow the query."
+  // WHY (D-F1, TRDD-224NHLVB): the caps stay and the search fails fast, so the error itself must tell the agent to lower maxPages (5 always fits).
+  suggestion: "Select fewer pages (lower maxPages; 5 or fewer always fits) or narrow the query."
 };
 function overCap(opts, what, observed, cap) {
   const { messages } = opts;

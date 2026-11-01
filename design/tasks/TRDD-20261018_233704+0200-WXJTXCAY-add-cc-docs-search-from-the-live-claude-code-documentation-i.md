@@ -1,10 +1,10 @@
 ---
 trdd-id: WXJTXCAY
 title: Add cc-docs-search from the live Claude Code documentation index
-column: human_review
+column: blocked
 status: tasked
 created: 2026-10-18T23:37:04+0200
-updated: 2026-10-27T16:24:16+0100
+updated: 2026-11-01T02:54:17+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -17,6 +17,10 @@ approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-10-18T23:37:04+0200
 implementation-commits: [d6c2d28, 0e6b4a4, a385f6e, 812d94c, 69651da, 6e31549, 522f7b9, 256dd5b, 3b703de, df50575, ca3988f, 26517c3, 271fae7, feb5557, 5ca7fb5, 5adda11, ed1e5be, 546c5bd, 527603c, 9969657, b8797c4, 18b45ba, a415721, a77a14b, 0dd00af, 2ae37ab, 4e7a704, 110eb28, 769008e, 8fd5e42, 965e0d4, 09fcd08, 1830459, c8a0d1e, 99f2991, dcdab69]
 eht: [WVPL9C17]
+blocked-by: [TRDD-WVPL9C17]
+pre-block-column: human_review
+blocker-probe: sh -c 'trddgrep --design-dir /Volumes/EmaUITEK4TBSSD/PROJECTS/apple-docs-mcp/design --porcelain show WVPL9C17 | cut -f3'
+blocker-holds-if: not-match:^(complete|completed|published|live)$
 ---
 
 # Add cc-docs-search from the live Claude Code documentation index
@@ -59,6 +63,7 @@ INC-7-DECISIONS=2026-10-23: increment 7 started; work order design/tasks/WXJTXCA
 
 - 2026-10-18T23:37:04+0200 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
 - 2026-10-19T19:42:00+0200 — column → dev. increments 1-3 landed and verified (812d94c latest); implementation in progress
+- 2026-11-01T02:53:37+0100 — column → blocked. EHT TRDD-WVPL9C17 still in dev (review 2026-11-01)
 
 ## User decisions
 
@@ -117,3 +122,7 @@ Localized indexes; pages absent from the live index; body-link crawling; What's 
 
 Bound latency/cost with page/result limits, bounded concurrency, one deadline, row/payload caps, complete-row score caching, and separate usage. Validate mutable upstream structure rather than counts. Cover section tails with safe windows. Use stable IDs and only verified/fallback citations. Fail selected-page and Jev work all-or-nothing. Keep source inert and isolate Apple behavior with golden tests.
 2026-10-27: cost measured, under 1.5 cents per search (median 0.6 to 0.8 cents), call 1.5 to 4.5 s, one run of 9 queries; see STATE COST-MEASURED.
+
+## Review 2026-11-01
+
+Reviewed under the user's instruction "do the reviews yourself." (2026-11-01). Done-work claims verified (reports_dev/lean-worker/20261101_024538+0100-review-WXJTXCAY.md). Not complete: EHT TRDD-WVPL9C17 is in dev; TRDD-224NHLVB has no open findings left (F1 guidance fixed 2026-11-01).

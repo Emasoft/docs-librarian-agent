@@ -333,7 +333,7 @@ export APPLE_DOCS_MCP_WWDC_DATA_DIR=/path/to/wwdc-data
 `search_claude_code_docs`는 Claude Code 문서의 라이브 인덱스 https://code.claude.com/docs/llms.txt(호출할 때마다 다시 읽고 페이지도 실시간으로 가져옴)를 검색하여 sectionId가 있는 섹션을 반환합니다. `get_claude_code_doc_content`는 페이지 URL(https://code.claude.com/docs/en/....md) 또는 sectionId로 지정한 섹션 하나를 읽습니다. `get_claude_code_changelog`는 라이브 변경 이력을 읽어 요청한 버전 블록만(`latest` N, 단일 `version` 또는 `fromVersion`/`toVersion` 범위) 반환합니다. `get_claude_code_doc_content`로 변경 이력 페이지를 읽는 것(페이지 전체든 sectionId 지정이든)은 거부됩니다.
 `search_claude_code_changelog`는 Jev 한 번의 점수 계산으로 변경 이력을 의미 기반으로 검색하여 가장 잘 맞는 버전을 반환합니다(기본값은 최신 50개 버전이며, `allVersions: true` 또는 `fromVersion`/`toVersion` 범위로 넓힐 수 있고, `maxResults`는 버전 수를 셉니다). 2026-10-27 측정으로 기본 검색은 약 0.6센트, 전체 버전은 약 1.3~1.5센트입니다. `search_claude_code_docs`와 마찬가지로 Jev가 필요합니다.
 
-- `maxResults`는 섹션 수, `maxPages`는 페이지 수를 셉니다. 둘 다 1에서 20 사이의 정수이며 기본값은 5입니다. 이를 넘는 값은 오류입니다. 쿼리는 JSON 인코딩 후 2,000자로 제한됩니다.
+- `maxResults`는 섹션 수, `maxPages`는 페이지 수를 셉니다. 둘 다 1에서 20 사이의 정수이며 기본값은 5입니다. 이를 넘는 값은 오류입니다. `maxPages`는 5까지는 항상 처리되며, 그보다 크면 풀 한도 오류로 실패할 수 있습니다. 이 경우 페이지 수를 줄이거나 쿼리를 좁혀 다시 시도하세요. 쿼리는 JSON 인코딩 후 2,000자로 제한됩니다.
 - 이 검색에는 Jev가 필요합니다. `OPENROUTER_API_KEY` 또는 `TYPESAFE_API_KEY`(또는 `APPLE_DOCS_MCP_JEV_PROVIDER`와 해당 키)가 설정되어 있으면 Jev는 기본으로 켜집니다(위의 Jev 섹션 참조). `APPLE_DOCS_MCP_JEV_RERANK=0`이거나 키가 없으면 검색은 요청을 보내기 전에 즉시 실패합니다. Jev 없이 사용하는 대체 경로는 없습니다.
 - 2026-10-27 실측(쿼리 9개): 검색 1회당 1.5센트 미만(중앙값 0.6~0.8센트), 호출 1회당 약 1.5~4.5초입니다.
 - code.claude.com 밖으로 리디렉션되는 페이지는 이동된 것으로 나열되고 검색은 계속됩니다.

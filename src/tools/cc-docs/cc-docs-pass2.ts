@@ -148,7 +148,8 @@ const PASS2_POOL_MESSAGES: JevPoolMessages = {
   entryNoun: 'windows',
   payloadWhat: 'the pool payload',
   dropSentence: 'Scoring fewer than every window would silently drop sections Jev must see.',
-  suggestion: 'Select fewer pages (lower maxPages) or narrow the query.',
+  // WHY (D-F1, TRDD-224NHLVB): the caps stay and the search fails fast, so the error itself must tell the agent to lower maxPages (5 always fits).
+  suggestion: 'Select fewer pages (lower maxPages; 5 or fewer always fits) or narrow the query.',
 };
 
 function overCap(opts: JevPoolOptions, what: string, observed: string, cap: string): AppError {

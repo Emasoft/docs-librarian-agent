@@ -34,6 +34,17 @@ describe('apple-docs-search skill', () => {
 const changelogSkill = readFileSync(path.resolve(__dirname, '..', 'skills', 'cc-changelog', 'SKILL.md'), 'utf8');
 const changelogSchema = readFileSync(path.resolve(__dirname, '..', 'src', 'schemas', 'cc-docs.schema.ts'), 'utf8');
 
+describe('cc-docs-search maxPages guidance (D-F1)', () => {
+  const docsSkill = readFileSync(path.resolve(__dirname, '..', 'skills', 'cc-docs-search', 'SKILL.md'), 'utf8');
+  it('SKILL.md says maxPages up to 5 always fits and no longer says up to 20', () => {
+    expect(docsSkill).toContain('`maxPages` up to 5 always fits');
+    expect(docsSkill).not.toContain('(up to 20) only when');
+  });
+  it('the maxPages schema text says up to 5 always fits', () => {
+    expect(changelogSchema).toContain('Up to 5 always fits');
+  });
+});
+
 describe('cc-changelog skill', () => {
   it('mentions only existing tools and calls get_claude_code_changelog', () => {
     const mentioned = [...changelogSkill.matchAll(toolLike)].map((m) => m[1]);

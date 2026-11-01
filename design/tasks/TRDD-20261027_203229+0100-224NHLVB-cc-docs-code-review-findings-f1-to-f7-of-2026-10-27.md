@@ -4,7 +4,7 @@ title: cc-docs code review findings F1 to F7 of 2026-10-27
 column: dev
 status: tasked
 created: 2026-10-27T20:32:29+0100
-updated: 2026-11-01T01:43:34+0100
+updated: 2026-11-01T02:53:25+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: bugfix
@@ -41,3 +41,4 @@ Authority (2026-11-01): USER: "i gave you full autonomy. decide by yourself. bas
 - D-F5: WON'T FIX. 0 live occurrences (measured 2026-10-27), and failing is the fail-fast behaviour the user's rules require.
 - D-F1 measured 2026-11-01 (reports_dev/lean-worker/20261101_013353+0100-f1-worst-case.md): maxPages schema max 20; worst case 1,820 windows (fits 2,048) but 4,527,823 B, over the 4 MiB pass-2 payload cap (4,194,304 B). Largest maxPages that fits: 5 at the 1,024 cap, 17 at 4 MiB. Per D-F1: the cap stays and the search keeps failing; the skill guidance is fixed (next increment).
 D-F1 consequence (review 2026-11-01): a 2,048 cap would let maxPages 6 to 17 succeed, still failing fast at 18 to 20 on the 4 MiB limit. The 1,024 cap is kept under the rule set before measuring; the Jev scoring cost of 2,048 windows was not measured. Revisit if that cost is measured.
+- F1 DONE 2026-11-01 (D-F1 guidance fixed): skills/cc-docs-search/SKILL.md (lines 29, 51 and a new Error recovery entry), CC_DOCS_MAX_PAGES_TEXT in src/schemas/cc-docs.schema.ts (feeds the tool definition and zod schema), the pass-2 error suggestion in src/tools/cc-docs/cc-docs-pass2.ts:152, README.md, README.ko.md, README.ja.md, README.zh-CN.md; test in tests/skill-tool-names.test.ts asserts 'maxPages up to 5 always fits'. Status of F1 to F7 after this: all closed; F2, F5, F7c WON'T FIX; F3, F4, F6, F7a, F7b, F1 FIXED. No open finding remains.
