@@ -4,7 +4,7 @@ title: Claude Code changelog search by version blocks with a semver range and a 
 column: dev
 status: tasked
 created: 2026-10-23T04:00:11+0200
-updated: 2026-11-01T02:33:12+0100
+updated: 2026-11-01T03:12:09+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -15,14 +15,14 @@ mandated-by: none
 approved: true
 approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-10-23T04:00:11+0200
-implementation-commits: [9b5b809, 7dae0ac]
+implementation-commits: [9b5b809, 7dae0ac, 76df9b9, 7768899]
 ---
 
 # Claude Code changelog search by version blocks with a semver range and a per-version cache
 
 ## ⏵ STATE — READ THIS FIRST ON RESUME (authoritative; supersedes the body) — 2026-10-23
 
-NEXT ACTION: increment 4 done (live smoke passed; review fixed in 7dae0ac; mutation checks red then green). Next is increment 5 (the /cc-changelog skill, skills/cc-changelog/SKILL.md, uncommitted pending review). Earlier: increments 1, 2a-2d, 3a (b69775c) and 3b (tag and category filters) are done. Decisions D1-D4 are REPLACED by E1-E7 as amended by R1-R8 (below).
+NEXT ACTION: all increments done; ready for acceptance (2026-11-01, verified against git). Increment 1 f29137e; 2a c4fed69; 2b ef126a2; 2c fdb189b; 2d b760e1d; 3a b69775c; 3b 6cd83eb; 4 (per-version cache, conditional fetch) 9b5b809 + review fixes 7dae0ac; 5 (/cc-changelog skill, skills/cc-changelog/SKILL.md) 76df9b9 + 7768899, reviewed, CPV skill validation 0 findings, full suite green at 7768899 (1290 passed, 14 skipped). The only open step is the acceptance review and the move out of dev (this card has no acceptance checklist yet; add one first). Decisions D1-D4 are REPLACED by E1-E7 as amended by R1-R8 (below).
 
 ## User directives (verbatim, 2026-10-23)
 
