@@ -35587,7 +35587,7 @@ function parseBatch(text3, n, backend) {
   const costUsd = reported ?? inputTokens * JEV_CONFIG.DEFAULT_PRICE_PER_MTOK / 1e6;
   return { scores, inputTokens, costUsd, costEstimated: reported === void 0 };
 }
-async function postBatch(rows, statement, backend, fetchImpl, sleep) {
+async function postBatch(rows, statement, backend, fetchImpl, sleep, signal) {
   const questions = {};
   rows.forEach((_, i) => {
     questions[`r${i}.match`] = { type: "noul", instructions: `Look only at the row with id "r${i}". ${statement}` };
@@ -35615,12 +35615,14 @@ async function postBatch(rows, statement, backend, fetchImpl, sleep) {
     }
     let detail;
     let retryAfterMs;
+    throwIfCallerAborted(signal);
+    const attemptTimeout = attemptSignal(Math.min(JEV_CONFIG.ATTEMPT_TIMEOUT_MS, remaining), signal);
     try {
       const res = await fetchImpl(backend.url, {
         method: "POST",
         headers,
         body,
-        signal: AbortSignal.timeout(Math.max(1, Math.floor(Math.min(JEV_CONFIG.ATTEMPT_TIMEOUT_MS, remaining))))
+        signal: attemptTimeout.signal
       });
       const text3 = await res.text();
       if (res.ok) {
@@ -35636,10 +35638,13 @@ async function postBatch(rows, statement, backend, fetchImpl, sleep) {
       }
       retryAfterMs = parseRetryAfter(res.headers.get("retry-after"));
     } catch (err) {
+      throwIfCallerAborted(signal);
       if (err instanceof AppError) {
         throw err;
       }
       detail = err instanceof Error ? err.message : String(err);
+    } finally {
+      attemptTimeout.dispose();
     }
     if (attempt >= JEV_CONFIG.MAX_RETRIES) {
       throw jevError("API_ERROR" /* API_ERROR */, `${backend.name} ${detail} (after ${attempt + 1} attempts)`);
@@ -35649,7 +35654,65 @@ async function postBatch(rows, statement, backend, fetchImpl, sleep) {
     if (delay >= deadline - Date.now()) {
       throw timedOut(`next retry in ${Math.round(delay)} ms does not fit (${detail})`);
     }
-    await sleep(delay);
+    await sleepUnlessAborted(sleep, delay, signal);
+  }
+}
+function attemptSignal(timeoutMs, signal) {
+  const controller = new AbortController();
+  const ms = Math.max(1, Math.floor(timeoutMs));
+  const timer = setTimeout(() => controller.abort(new DOMException(`The operation timed out after ${ms} ms`, "TimeoutError")), ms);
+  return {
+    signal: signal === void 0 ? controller.signal : AbortSignal.any([controller.signal, signal]),
+    dispose: () => clearTimeout(timer)
+  };
+}
+function callerAbortError(signal) {
+  const reason2 = signal.reason;
+  if (reason2 instanceof Error || reason2 instanceof DOMException) {
+    return reason2;
+  }
+  const text3 = String(reason2);
+  return jevError(/timeout|timed out|deadline/i.test(text3) ? "TIMEOUT" /* TIMEOUT */ : "UNKNOWN" /* UNKNOWN */, `aborted by the caller: ${text3}`);
+}
+function throwIfCallerAborted(signal) {
+  if (signal?.aborted) {
+    throw callerAbortError(signal);
+  }
+}
+function timerSleep(ms, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(callerAbortError(signal));
+      return;
+    }
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(callerAbortError(signal));
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+async function sleepUnlessAborted(sleep, ms, signal) {
+  if (signal === void 0) {
+    await sleep(ms);
+    return;
+  }
+  throwIfCallerAborted(signal);
+  let onAbort;
+  const aborted2 = new Promise((_, reject) => {
+    onAbort = () => reject(callerAbortError(signal));
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+  try {
+    await Promise.race([sleep(ms, signal), aborted2]);
+  } finally {
+    if (onAbort) {
+      signal.removeEventListener("abort", onAbort);
+    }
   }
 }
 function pickTop(scores, maxResults) {
@@ -35685,7 +35748,7 @@ async function selectWithJev(query, candidates, opts = {}) {
     throw jevError("INVALID_INPUT" /* INVALID_INPUT */, `Jev is off: ${JEV_OFF_REASON}.`, ["Set select: false to skip Jev."]);
   }
   const fetchImpl = opts.fetchImpl ?? globalThis.fetch;
-  const sleep = opts.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+  const sleep = opts.sleep ?? timerSleep;
   const statement = matchStatement(query, opts.source);
   const rows = candidates.slice(0, WIDE_RECALL_CONFIG.MAX_CANDIDATES);
   const scores = new Array(rows.length).fill(NaN);
@@ -35707,11 +35770,11 @@ async function selectWithJev(query, candidates, opts = {}) {
   let failed = false;
   const worker = async () => {
     while (!failed && next2 < batches.length) {
-      opts.signal?.throwIfAborted();
+      throwIfCallerAborted(opts.signal);
       const b = next2++;
       const idx = batches[b];
       try {
-        const out = await postBatch(idx.map((i) => rows[i]), statement, backend, fetchImpl, sleep);
+        const out = await postBatch(idx.map((i) => rows[i]), statement, backend, fetchImpl, sleep, opts.signal);
         idx.forEach((rowIdx, j) => {
           scores[rowIdx] = out.scores[j];
           jevScoreCache.set(cacheKey(backend.model, statement, rows[rowIdx]), out.scores[j]);
@@ -35878,6 +35941,7 @@ init_logger();
 init_constants();
 
 // src/tools/doc-formatter.ts
+init_logger();
 function formatDocumentHeader(jsonData) {
   let content = "";
   const title = jsonData.metadata?.title ?? jsonData.title ?? "Documentation";
@@ -38901,6 +38965,42 @@ init_constants();
 
 // src/tools/cc-docs/live-index.ts
 init_error();
+
+// src/utils/bounded-body.ts
+init_error();
+async function readBoundedText(body, maxBytes, tooLargeMessage) {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  const parts = [];
+  let total = 0;
+  let completed = false;
+  try {
+    for (; ; ) {
+      const { done, value } = await reader.read();
+      if (done) {
+        completed = true;
+        break;
+      }
+      total += value.byteLength;
+      if (total > maxBytes) {
+        throw new AppError({ type: "NETWORK_ERROR" /* NETWORK_ERROR */, message: tooLargeMessage });
+      }
+      parts.push(decoder.decode(value, { stream: true }));
+    }
+    parts.push(decoder.decode());
+    return parts.join("");
+  } finally {
+    if (!completed) {
+      try {
+        await reader.cancel();
+      } catch {
+      }
+    }
+    reader.releaseLock();
+  }
+}
+
+// src/tools/cc-docs/live-index.ts
 var INDEX_URL = "https://code.claude.com/docs/llms.txt";
 var CC_DOCS_HOST = "code.claude.com";
 var CC_DOCS_BASE_PATH = "/docs/en/";
@@ -39103,40 +39203,6 @@ function parseLiveIndex(body) {
     }
   };
 }
-async function readBoundedText(body, maxBytes, url2) {
-  const reader = body.getReader();
-  const decoder = new TextDecoder();
-  const parts = [];
-  let total = 0;
-  let completed = false;
-  try {
-    for (; ; ) {
-      const { done, value } = await reader.read();
-      if (done) {
-        completed = true;
-        break;
-      }
-      total += value.byteLength;
-      if (total > maxBytes) {
-        throw new AppError({
-          type: "NETWORK_ERROR" /* NETWORK_ERROR */,
-          message: `Claude Code docs response exceeds the ${maxBytes} byte limit (more than ${maxBytes} bytes received) for ${url2}`
-        });
-      }
-      parts.push(decoder.decode(value, { stream: true }));
-    }
-    parts.push(decoder.decode());
-    return parts.join("");
-  } finally {
-    if (!completed) {
-      try {
-        await reader.cancel();
-      } catch {
-      }
-    }
-    reader.releaseLock();
-  }
-}
 async function fetchTextWithLimits(url2, init, maxBytes, fetchImpl) {
   const response = await fetchImpl(url2, init);
   if (!response.ok) {
@@ -39174,7 +39240,11 @@ async function fetchTextWithLimits(url2, init, maxBytes, fetchImpl) {
       });
     }
   } else {
-    text3 = await readBoundedText(response.body, maxBytes, url2);
+    text3 = await readBoundedText(
+      response.body,
+      maxBytes,
+      `Claude Code docs response exceeds the ${maxBytes} byte limit (more than ${maxBytes} bytes received) for ${url2}`
+    );
   }
   const finalUrl = response.url || url2;
   if (new URL(finalUrl).protocol !== "https:") {
@@ -40470,7 +40540,8 @@ function assertSelectedHaveText(selected) {
 
 // src/tools/cc-docs/cc-docs-changelog.ts
 var VERSION_LINE = /^\*\*(\d+)\.(\d+)\.(\d+)\*\*$/;
-var VERSION_SHAPED_LINE = /^\s*\*\*\s*v?\d+\.\d+[^*]*\*\*\s*$/;
+var VERSION_SHAPED_LINE = /^\s*\*\*\s*v?\d+(?:\.\d+){1,3}(?:[-+][0-9A-Za-z.-]+)?(?:\s*\([^)]*\))?\s*\*\*\s*$/;
+var VERSION_HEADING_LINE = /^ {0,3}#{1,6}\s+v?\d+\.\d+/;
 var FENCE_LINE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 var VERSION_ARG = /^\d+\.\d+\.\d+$/;
 var PARTIAL_ARG = /^\d+\.\d+$/;
@@ -40716,9 +40787,9 @@ function scanVersionStarts(text3) {
   let offset = 0;
   const lines = text3.split("\n");
   for (let n = 0; n < lines.length; n++) {
-    const line = lines[n].replace(/\r$/, "");
+    const line = lines[n];
     const lineStart = offset;
-    offset += lines[n].length + 1;
+    offset += line.length + 1;
     const fenceMatch = FENCE_LINE.exec(line);
     if (fence !== void 0) {
       if (fenceMatch !== null && fenceMatch[1][0] === fence.char && fenceMatch[1].length >= fence.length && fenceMatch[2].trim() === "") {
@@ -40726,14 +40797,14 @@ function scanVersionStarts(text3) {
       }
       continue;
     }
-    if (fenceMatch !== null) {
-      fence = { char: fenceMatch[1][0], length: fenceMatch[1].length };
+    if (fenceMatch !== null && !(fenceMatch[1][0] === "`" && fenceMatch[2].includes("`"))) {
+      fence = { char: fenceMatch[1][0], length: fenceMatch[1].length, line: n + 1 };
       continue;
     }
     const strict = VERSION_LINE.exec(line);
     if (strict !== null) {
       starts.push({ index: lineStart, version: `${strict[1]}.${strict[2]}.${strict[3]}`, major: Number(strict[1]), minor: Number(strict[2]), patch: Number(strict[3]) });
-    } else if (VERSION_SHAPED_LINE.test(line)) {
+    } else if (VERSION_SHAPED_LINE.test(line) || VERSION_HEADING_LINE.test(line)) {
       throw new AppError({
         type: "PARSE_ERROR" /* PARSE_ERROR */,
         message: `The Claude Code changelog page has a version line that does not match **X.Y.Z** exactly, at line ${n + 1}: ${JSON.stringify(line.trim())}; the version line format changed.`,
@@ -40741,9 +40812,17 @@ function scanVersionStarts(text3) {
       });
     }
   }
+  if (fence !== void 0) {
+    throw new AppError({
+      type: "PARSE_ERROR" /* PARSE_ERROR */,
+      message: `The Claude Code changelog page is malformed: code fence opened at line ${fence.line} is never closed.`,
+      suggestions: ["The full page is at https://code.claude.com/docs/en/changelog; report it."]
+    });
+  }
   return starts;
 }
-function splitChangelog(text3) {
+function splitChangelog(rawText) {
+  const text3 = rawText.replace(/\r\n/g, "\n");
   const starts = scanVersionStarts(text3);
   if (starts.length === 0) {
     throw new AppError({
