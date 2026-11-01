@@ -4,10 +4,10 @@
  */
 
 import { toolDefinitions } from '../../../src/tools/definitions.js';
-import { toolHandlers } from '../../../src/tools/handlers.js';
+import { handleToolCall, toolHandlers } from '../../../src/tools/handlers.js';
 import { APPLE_SDK_KINDS, APPLE_SDK_PLATFORMS, getAppleSdkChangelogSchema } from '../../../src/schemas/apple-sdk-changelog.schema.js';
 import { APPLE_SDK_PLATFORM_SOURCE } from '../../../src/tools/apple-sdk/apple-sdk-index.js';
-import { APPLE_SDK_MAX_PAGES } from '../../../src/utils/constants.js';
+import { APPLE_SDK_MAX_PAGES, APPLE_SDK_RESPONSE_CHAR_LIMIT } from '../../../src/utils/constants.js';
 
 const TOOL = 'get_apple_sdk_changelog';
 const def = toolDefinitions.find(t => t.name === TOOL);
@@ -31,13 +31,20 @@ describe('get_apple_sdk_changelog registration', () => {
     }
   });
 
-  it('platform and kind enums, and the latest limits, match the zod schema and the constants', () => {
+  it('the platform enum, the kind text and the latest limits match the zod schema and the constants', () => {
     expect(props.platform.enum).toEqual([...APPLE_SDK_PLATFORMS]);
     expect(APPLE_SDK_PLATFORMS).toEqual(Object.keys(APPLE_SDK_PLATFORM_SOURCE));
-    expect(props.kind.enum).toEqual([...APPLE_SDK_KINDS]);
-    expect(props.latest).toMatchObject({ type: 'number', minimum: 1, maximum: APPLE_SDK_MAX_PAGES });
-    expect(getAppleSdkChangelogSchema.safeParse({ platform: 'ios', latest: APPLE_SDK_MAX_PAGES }).success).toBe(true);
-    expect(getAppleSdkChangelogSchema.safeParse({ platform: 'ios', latest: APPLE_SDK_MAX_PAGES + 1 }).success).toBe(false);
+    // kind is a free string (review m3): no enum, and the description lists the usual values and the no-heading kind.
+    expect(props.kind.enum).toBeUndefined();
+    expect(props.kind.type).toBe('string');
+    for (const kind of [...APPLE_SDK_KINDS, '(no kind heading)']) {
+      expect(props.kind.description).toContain(kind);
+    }
+    expect(props.latest).toMatchObject({ type: 'integer', minimum: 1, maximum: APPLE_SDK_MAX_PAGES });
+    // The upper limit is answered by validateRequest, not by zod (review m1); the lower limit and integers stay in zod.
+    expect(getAppleSdkChangelogSchema.safeParse({ platform: 'ios', latest: APPLE_SDK_MAX_PAGES + 1 }).success).toBe(true);
+    expect(getAppleSdkChangelogSchema.safeParse({ platform: 'ios', latest: 0 }).success).toBe(false);
+    expect(getAppleSdkChangelogSchema.safeParse({ platform: 'ios', latest: 1.5 }).success).toBe(false);
   });
 
   it('framework takes a string or a non-empty array of strings, in both schemas', () => {
@@ -50,7 +57,32 @@ describe('get_apple_sdk_changelog registration', () => {
 
   it('the handler is registered and rejects bad arguments before any request', async () => {
     expect(typeof toolHandlers[TOOL]).toBe('function');
-    await expect(toolHandlers[TOOL]({ platform: 'ios', latest: APPLE_SDK_MAX_PAGES + 1 }, null)).rejects.toBeDefined();
+    await expect(toolHandlers[TOOL]({ platform: 'ios', latest: APPLE_SDK_MAX_PAGES + 1 }, null)).rejects.toThrow('not clamped');
     await expect(toolHandlers[TOOL]({ latest: 1 }, null)).rejects.toBeDefined();
+  });
+
+  // WHY (TRDD-U2RD1RG6 review of acb1fdb, m1): zod's .max() answered first and MCP showed a raw zod JSON dump instead of this message.
+  it('through the MCP entry point, latest above the limit answers with the bespoke not-clamped text, not a zod dump', async () => {
+    const result = await handleToolCall(TOOL, { platform: 'ios', latest: APPLE_SDK_MAX_PAGES + 1 }, null);
+    const text = (result.content[0] as { text: string }).text;
+    expect(result.isError).toBe(true);
+    expect(text).toContain(`latest ${APPLE_SDK_MAX_PAGES + 1} is above the limit of ${APPLE_SDK_MAX_PAGES} pages`);
+    expect(text).toContain('not clamped');
+    expect(text).not.toContain('too_big');
+  });
+
+  it('the description states the response limit from the constant and points to no skill that does not exist', () => {
+    expect(def?.description).toContain(APPLE_SDK_RESPONSE_CHAR_LIMIT.toLocaleString('en-US'));
+    for (const text of [def?.description, ...Object.values(props).map(p => p.description)]) {
+      expect(text).not.toContain('apple-swift-changelog');
+    }
+  });
+
+  it('swiftToolchain is a boolean in both schemas; framework and kind are trimmed', () => {
+    expect(props.swiftToolchain.type).toBe('boolean');
+    expect(getAppleSdkChangelogSchema.safeParse({ platform: 'xcode', swiftToolchain: true }).success).toBe(true);
+    expect(getAppleSdkChangelogSchema.safeParse({ platform: 'xcode', swiftToolchain: 'yes' }).success).toBe(false);
+    expect(getAppleSdkChangelogSchema.safeParse({ platform: 'xcode', framework: '   ' }).success).toBe(false);
+    expect(getAppleSdkChangelogSchema.parse({ platform: 'xcode', framework: ' SwiftUI ', kind: ' New Features ' })).toMatchObject({ framework: 'SwiftUI', kind: 'New Features' });
   });
 });

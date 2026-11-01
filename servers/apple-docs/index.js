@@ -36967,16 +36967,21 @@ var APPLE_SDK_LATEST_TEXT = `Mode 1: the newest N versions (1 to ${APPLE_SDK_MAX
 var APPLE_SDK_VERSION_TEXT = "Mode 2: X is the whole series (every X.* page, newest first); X.0 is the major page only; X.Y and X.Y.Z are the exact page with that version. Apple lists a patch page only when it published one: a missing page is an error naming the nearest earlier page. Beta suffixes, words and dates are rejected. Use exactly one mode.";
 var APPLE_SDK_FROM_TEXT = "Mode 3: oldest version of an inclusive range over the listed pages, X or X.Y (X means the whole series: from 26 starts at 26.0). Omit it to start at the oldest listed page. Must be <= toVersion. Use exactly one mode.";
 var APPLE_SDK_TO_TEXT = "Mode 3: newest version of an inclusive range over the listed pages, X or X.Y (X means the whole series: to 26 ends after the last 26.x page). Omit it to end at the newest listed page. Use exactly one mode.";
-var APPLE_SDK_FRAMEWORK_TEXT = 'Keep only the sections whose heading (the framework or area, e.g. "SwiftUI") equals this title, ignoring case; an exact match, not a prefix. A string or an array of titles. Passing every Swift toolchain title (see the apple-swift-changelog skill) also shows toolchain titles such as "Swift 6" and marks any unclassified "Swift..." section.';
-var APPLE_SDK_KIND_TEXT = `Keep only one kind of entry: ${APPLE_SDK_KINDS.join(", ")}. Matched against the heading under each section, ignoring case. Applied after the version selection.`;
+var APPLE_SDK_FRAMEWORK_TEXT = 'Keep only the sections whose heading (the framework or area, e.g. "SwiftUI") equals this title, ignoring case and surrounding spaces; an exact match, not a prefix. A string or an array of titles. For the Swift toolchain sections of Xcode use swiftToolchain.';
+var APPLE_SDK_SWIFT_TOOLCHAIN_TEXT = 'Set true to also keep the Swift toolchain sections (Swift Compiler, Swift Package Manager, Swift Standard Library, versioned titles such as "Swift 6", and the other toolchain titles); a "Swift..." section that is in neither the toolchain list nor the Swift framework list is kept and marked unclassified. Combines with framework as a union.';
+var APPLE_SDK_KIND_TEXT = `Keep only one kind of entry, matched against the heading under each section, ignoring case and surrounding spaces. The usual values are ${APPLE_SDK_KINDS.join(", ")}, and "(no kind heading)" for entries under a section with no kind heading; any other heading text found on a page also works. Applied after the version selection.`;
 var getAppleSdkChangelogSchema = external_exports.object({
   platform: external_exports.enum(APPLE_SDK_PLATFORMS).describe(APPLE_SDK_PLATFORM_TEXT),
-  latest: external_exports.number().int().min(1).max(APPLE_SDK_MAX_PAGES).optional().describe(APPLE_SDK_LATEST_TEXT),
+  // WHY no .max() (TRDD-U2RD1RG6 review of acb1fdb, m1): zod would reject latest > the page limit first and MCP would show a raw zod JSON dump;
+  // validateRequest in apple-sdk-changelog.ts answers with the "not clamped" message and its suggestion instead.
+  latest: external_exports.number().int().min(1).optional().describe(APPLE_SDK_LATEST_TEXT),
   version: external_exports.string().optional().describe(APPLE_SDK_VERSION_TEXT),
   fromVersion: external_exports.string().optional().describe(APPLE_SDK_FROM_TEXT),
   toVersion: external_exports.string().optional().describe(APPLE_SDK_TO_TEXT),
-  framework: external_exports.union([external_exports.string().min(1), external_exports.array(external_exports.string().min(1)).min(1)]).optional().describe(APPLE_SDK_FRAMEWORK_TEXT),
-  kind: external_exports.enum(APPLE_SDK_KINDS).optional().describe(APPLE_SDK_KIND_TEXT)
+  // WHY trim (review n2): a whitespace-only title would match nothing and print an empty filter.
+  framework: external_exports.union([external_exports.string().trim().min(1), external_exports.array(external_exports.string().trim().min(1)).min(1)]).optional().describe(APPLE_SDK_FRAMEWORK_TEXT),
+  swiftToolchain: external_exports.boolean().optional().describe(APPLE_SDK_SWIFT_TOOLCHAIN_TEXT),
+  kind: external_exports.string().trim().min(1).optional().describe(APPLE_SDK_KIND_TEXT)
 });
 
 // src/tools/definitions.ts
@@ -37850,7 +37855,7 @@ var toolDefinitions = [
   },
   {
     name: "get_apple_sdk_changelog",
-    description: `Read Apple's live SDK release notes (developer.apple.com release-notes pages) for one platform (ios, ipados, macos, watchos, tvos, visionos, xcode incl. Swift toolchain notes, safari) and return ONLY the versions you choose, newest first, as Markdown: Overview, then framework sections, then New Features / Resolved Issues / Known Issues / Deprecations. No Jev and no cost: a deterministic read. Every call fetches the index and only the selected pages fresh (1 + k requests, no cache). Use exactly one mode: latest N (1 to ${APPLE_SDK_MAX_PAGES}, larger is an error), version (X = whole series, X.0 = major page, X.Y or X.Y.Z = exact page; a missing page is NOT_FOUND naming the nearest earlier page), or fromVersion/toVersion (inclusive range; either bound may be omitted); none means latest 1. framework (exact section title or an array) and kind narrow the entries. The answer is capped at 50,000 characters: a page that does not fit is never cut, it is listed with a ready call. Beta suffixes, dates and words are not accepted; a beta is an in-place edit of the X.Y page.`,
+    description: `Read Apple's live SDK release notes (developer.apple.com release-notes pages) for one platform (ios, ipados, macos, watchos, tvos, visionos, xcode incl. Swift toolchain notes, safari) and return ONLY the versions you choose, newest first, as Markdown: Overview, then framework sections, then New Features / Resolved Issues / Known Issues / Deprecations. No Jev and no cost: a deterministic read. Every call fetches the index and only the selected pages fresh (1 + k requests, no cache). Use exactly one mode: latest N (1 to ${APPLE_SDK_MAX_PAGES}, larger is an error), version (X = whole series, X.0 = major page, X.Y or X.Y.Z = exact page; a missing page is NOT_FOUND naming the nearest earlier page), or fromVersion/toVersion (inclusive range; either bound may be omitted); none means latest 1. framework (exact section title or an array), swiftToolchain (the Swift toolchain sections) and kind narrow the entries. The answer is capped at ${APPLE_SDK_RESPONSE_CHAR_LIMIT.toLocaleString("en-US")} characters: a page that does not fit is never cut; pages that fit are shown, the others are listed with ready calls (a page too large alone is listed framework by framework). A page marked beta or release candidate is the newest one; an older page whose text mentions a beta is only noted as possibly stale. Beta suffixes, dates and words are not accepted as versions; a beta is an in-place edit of the X.Y page.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -37860,7 +37865,7 @@ var toolDefinitions = [
           description: APPLE_SDK_PLATFORM_TEXT
         },
         latest: {
-          type: "number",
+          type: "integer",
           minimum: 1,
           maximum: APPLE_SDK_MAX_PAGES,
           description: APPLE_SDK_LATEST_TEXT
@@ -37881,9 +37886,13 @@ var toolDefinitions = [
           oneOf: [{ type: "string", minLength: 1 }, { type: "array", items: { type: "string", minLength: 1 }, minItems: 1 }],
           description: APPLE_SDK_FRAMEWORK_TEXT
         },
+        swiftToolchain: {
+          type: "boolean",
+          description: APPLE_SDK_SWIFT_TOOLCHAIN_TEXT
+        },
         kind: {
           type: "string",
-          enum: [...APPLE_SDK_KINDS],
+          minLength: 1,
           description: APPLE_SDK_KIND_TEXT
         }
       },
@@ -42681,8 +42690,9 @@ init_error();
 init_logger();
 var NO_KIND_HEADING = "(no kind heading)";
 var NO_FRAMEWORK_HEADING = "(no framework heading)";
-var BETA_ANNOUNCEMENT = /\b\d+(\.\d+)*\s+beta\b/i;
+var BETA_ANNOUNCEMENT = /\b(?:\d+(?:\.\d+)*\s+beta|this beta)\b/i;
 var RELEASE_CANDIDATE_ANNOUNCEMENT = /\b\d+(\.\d+)*\s+(?:release\s+candidate|rc)\b/i;
+var THIS_BETA = /\bthis beta\b/i;
 function detectPrerelease(text3) {
   if (BETA_ANNOUNCEMENT.test(text3)) {
     return "beta";
@@ -42851,8 +42861,9 @@ function parseReleaseNotesPage(json2, slug) {
       }
     }
   }
-  const firstSentence = (firstOverviewParagraph ?? "").split(/(?<=[.!?])\s/)[0];
-  return { title, overview: overview.join("\n\n"), prerelease: detectPrerelease(title) ?? detectPrerelease(firstSentence), sections };
+  const inEntries = sections.some((s) => s.kinds.some((k) => k.entries.some((e) => THIS_BETA.test(e.text))));
+  const prerelease = detectPrerelease(title) ?? detectPrerelease(firstOverviewParagraph ?? "") ?? (inEntries ? "beta" : null);
+  return { title, overview: overview.join("\n\n"), prerelease, sections };
 }
 
 // src/tools/apple-sdk/apple-sdk-swift-titles.ts
@@ -42942,18 +42953,24 @@ function indentContinuation(text3, width) {
 }
 function frameworkFilterOf(request) {
   const list = frameworkList(request);
-  if (list.length === 0) {
+  const swiftToolchain = request.swiftToolchain === true;
+  if (list.length === 0 && !swiftToolchain) {
     return null;
   }
   const titles = new Set(list.map((t) => t.trim().toLowerCase()));
-  return { titles, swiftList: SWIFT_TOOLCHAIN_TITLES.every((t) => titles.has(t.toLowerCase())) };
+  if (swiftToolchain) {
+    for (const title of SWIFT_TOOLCHAIN_TITLES) {
+      titles.add(title.toLowerCase());
+    }
+  }
+  return { titles, swiftToolchain };
 }
 function matchSection(section, filter4) {
   const lower = section.framework.trim().toLowerCase();
   if (filter4.titles.has(lower)) {
     return "match";
   }
-  if (filter4.swiftList && lower.startsWith("swift")) {
+  if (filter4.swiftToolchain && lower.startsWith("swift")) {
     const kind = classifySwiftTitle(section.framework);
     if (kind === "toolchain") {
       return "match";
@@ -42975,8 +42992,9 @@ function renderSection(section, match, kindFilter) {
   if (match === "unclassified-swift") {
     lines.push(`[unclassified Swift section: "${section.framework}" is in neither the Swift toolchain list nor the Swift framework list; shown because the toolchain list was used]`);
   }
+  const renderedKinds = [];
   for (const kind of kinds) {
-    lines.push(`#### ${kind.kind}`);
+    const kindLines = [`#### ${kind.kind}`];
     let previous = null;
     const body = [];
     for (const entry of kind.entries) {
@@ -42987,18 +43005,22 @@ ${text3}` : `
 ${text3}`);
       previous = entry.type;
     }
-    lines.push(body.join("").replace(/^\n+/, ""));
+    kindLines.push(body.join("").replace(/^\n+/, ""));
+    const kindText = kindLines.join("\n\n");
+    renderedKinds.push({ kind: kind.kind, text: kindText });
+    lines.push(kindText);
   }
-  return lines.join("\n\n");
+  return { name: section.framework, text: lines.join("\n\n"), kinds: renderedKinds };
 }
-function prereleaseLabel(prerelease, isNewest) {
-  if (prerelease === null || !isNewest) {
+function prereleaseSuffix(prerelease, isNewest) {
+  if (prerelease === null) {
     return "";
   }
-  return prerelease === "beta" ? " (beta)" : " (release candidate)";
+  const word = prerelease === "beta" ? "beta" : "release candidate";
+  return isNewest ? ` (${word})` : ` (page text mentions a ${word}; may be stale)`;
 }
 function renderPage(page, parsed, newestSlug, request, filter4) {
-  const parts = [`## ${parsed.title}${prereleaseLabel(parsed.prerelease, page.slug === newestSlug)}`, `Source: ${page.pageUrl}`];
+  const parts = [`## ${parsed.title}${prereleaseSuffix(parsed.prerelease, page.slug === newestSlug)}`, `Source: ${page.pageUrl}`];
   if (page.note !== void 0) {
     parts.push(`Note: ${page.note}.`);
   }
@@ -43016,22 +43038,28 @@ function renderPage(page, parsed, newestSlug, request, filter4) {
       sections.push(rendered);
     }
   }
+  const head = parts.join("\n\n");
   if (sections.length === 0) {
     parts.push(filter4 === null && request.kind === void 0 ? "This page has no framework sections." : "No section of this page matches the framework or kind filter.");
   }
-  return [...parts, ...sections].join("\n\n");
+  return { head, sections, text: [...parts, ...sections.map((s) => s.text)].join("\n\n") };
 }
 function filtersClause2(request) {
   const frameworks = frameworkList(request);
-  return `${frameworks.length > 0 ? `; framework: ${frameworks.join(", ")}` : ""}${request.kind === void 0 ? "" : `; kind: ${request.kind}`}`;
+  return `${frameworks.length > 0 ? `; framework: ${frameworks.join(", ")}` : ""}${request.swiftToolchain === true ? "; swiftToolchain: true" : ""}${request.kind === void 0 ? "" : `; kind: ${request.kind}`}`;
 }
-function readyCall(page, request) {
+function readyCall(page, request, narrow = {}) {
   const args = [`"platform":"${request.platform}"`, `"version":"${formatExactKey(page.key)}"`];
-  if (request.framework !== void 0) {
-    args.push(`"framework":${JSON.stringify(request.framework)}`);
+  const framework = narrow.framework ?? request.framework;
+  if (framework !== void 0) {
+    args.push(`"framework":${JSON.stringify(framework)}`);
   }
-  if (request.kind !== void 0) {
-    args.push(`"kind":${JSON.stringify(request.kind)}`);
+  if (request.swiftToolchain === true && narrow.framework === void 0) {
+    args.push('"swiftToolchain":true');
+  }
+  const kind = narrow.kind ?? request.kind;
+  if (kind !== void 0) {
+    args.push(`"kind":${JSON.stringify(kind)}`);
   }
   return `get_apple_sdk_changelog {${args.join(",")}}`;
 }
@@ -43047,31 +43075,61 @@ function platformLine(platform) {
 function renderHeader2(shown, total, list, request) {
   const label = PLATFORM_LABEL[request.platform];
   const excluded = list.excluded.length;
-  const base = `${label} release notes, ${shown.length} page${shown.length === 1 ? "" : "s"}${total > shown.length ? ` of ${total} selected` : ""}: ${shown.map((p) => formatKey(p.key)).join(", ")}; source: https://developer.apple.com/documentation/${APPLE_SDK_PLATFORM_SOURCE[request.platform]}-release-notes; ${excluded} index ${excluded === 1 ? "entry" : "entries"} excluded${filtersClause2(request)}.`;
+  const keys = shown.length === 0 ? "" : `: ${shown.map((p) => formatKey(p.key)).join(", ")}`;
+  const base = `${label} release notes, ${shown.length} page${shown.length === 1 ? "" : "s"}${total > shown.length ? ` of ${total} selected` : ""}${keys}; source: https://developer.apple.com/documentation/${APPLE_SDK_PLATFORM_SOURCE[request.platform]}-release-notes; ${excluded} index ${excluded === 1 ? "entry" : "entries"} excluded${filtersClause2(request)}.`;
   const line = platformLine(request.platform);
   return line === "" ? base : `${base}
 ${line}`;
 }
-function assemble(selected, sections, list, request, charLimit) {
-  const build = (k) => {
-    const parts = [renderHeader2(selected.slice(0, k), selected.length, list, request), ...sections.slice(0, k)];
-    if (k < selected.length) {
-      const omitted = selected.slice(k);
+function narrowingLines(page, rendered, header, request, charLimit) {
+  const fixed = header.length + rendered.head.length + 4;
+  const count2 = (n) => `${n.toLocaleString("en-US")} characters`;
+  return rendered.sections.flatMap((section) => {
+    if (fixed + section.text.length <= charLimit || request.kind !== void 0) {
+      return [`  - ${section.name} (${count2(section.text.length)}): ${readyCall(page, request, { framework: section.name })}`];
+    }
+    return section.kinds.map((k) => `  - ${section.name} / ${k.kind} (${count2(k.text.length)}): ${readyCall(page, request, { framework: section.name, kind: k.kind })}`);
+  });
+}
+function assemble(selected, rendered, list, request, charLimit) {
+  const total = selected.length;
+  const tooLarge = selected.map((page, i) => renderHeader2([page], total, list, request).length + 2 + rendered[i].text.length > charLimit);
+  const omittedLine = (i) => {
+    const key = formatExactKey(selected[i].key);
+    if (!tooLarge[i]) {
+      return `- ${key}: ${readyCall(selected[i], request)}`;
+    }
+    const header = renderHeader2([selected[i]], total, list, request);
+    return [`- ${key} (too large alone: ${rendered[i].text.length.toLocaleString("en-US")} characters; read it one framework at a time):`, ...narrowingLines(selected[i], rendered[i], header, request, charLimit)].join("\n");
+  };
+  const build = (shown2) => {
+    const parts = [renderHeader2(shown2.map((i) => selected[i]), total, list, request), ...shown2.map((i) => rendered[i].text)];
+    const omitted = selected.map((_, i) => i).filter((i) => !shown2.includes(i));
+    if (omitted.length > 0) {
       parts.push(`Not shown (size limit): ${omitted.length} page${omitted.length === 1 ? "" : "s"}. Read each with:
-${omitted.map((p) => `- ${formatExactKey(p.key)}: ${readyCall(p, request)}`).join("\n")}`);
+${omitted.map(omittedLine).join("\n")}`);
     }
     return parts.join("\n\n");
   };
-  for (let k = selected.length; k >= 1; k -= 1) {
-    const out = build(k);
-    if (out.length <= charLimit) {
-      return out;
+  const shown = [];
+  for (let i = 0; i < total; i += 1) {
+    if (!tooLarge[i] && build([...shown, i]).length <= charLimit) {
+      shown.push(i);
     }
   }
-  throw invalid(
-    `The newest selected page (${formatKey(selected[0].key)}), together with the header and the not-shown list, does not fit the ${charLimit.toLocaleString("en-US")}-character response limit; a page is never cut.`,
-    ['Narrow it with framework or kind, e.g. {"platform":"' + request.platform + '","version":"' + formatExactKey(selected[0].key) + '","kind":"New Features"}.']
-  );
+  if (total === 1 && shown.length === 0) {
+    const key = formatExactKey(selected[0].key);
+    const lines = narrowingLines(selected[0], rendered[0], renderHeader2(selected, total, list, request), request, charLimit);
+    throw invalid(`The ${PLATFORM_LABEL[request.platform]} ${key} page does not fit the ${charLimit.toLocaleString("en-US")}-character response limit on its own; a page is never cut.`, [
+      lines.length > 0 ? `Read it one framework at a time:
+${lines.join("\n")}` : "The filters already given are the narrowest this page allows."
+    ]);
+  }
+  const out = build(shown);
+  if (out.length > charLimit) {
+    throw invalid(`The not-shown list of ${total} pages alone does not fit the ${charLimit.toLocaleString("en-US")}-character response limit.`, ["Narrow the version selection, or add framework and kind."]);
+  }
+  return out;
 }
 async function fetchPages(selected, request, options, signal) {
   const inner = new AbortController();
@@ -43100,8 +43158,8 @@ async function fetchPages(selected, request, options, signal) {
 }
 async function readAppleSdkChangelog(request, options = {}) {
   validateRequest2(request);
-  const { charLimit = APPLE_SDK_RESPONSE_CHAR_LIMIT } = options;
-  const deadline = AbortSignal.timeout(REQUEST_CONFIG.TIMEOUT);
+  const { charLimit = APPLE_SDK_RESPONSE_CHAR_LIMIT, timeoutMs = REQUEST_CONFIG.TIMEOUT } = options;
+  const deadline = AbortSignal.timeout(timeoutMs);
   const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
   try {
     const list = await loadPageList(request.platform, { fetchImpl: options.fetchImpl, signal });
@@ -43114,12 +43172,12 @@ async function readAppleSdkChangelog(request, options = {}) {
     }
     const parsed = await fetchPages(selected, request, options, signal);
     const filter4 = frameworkFilterOf(request);
-    const newestSlug = list.pages[0].slug;
-    const sections = selected.map((page, index2) => renderPage(page, parsed[index2], newestSlug, request, filter4));
-    return assemble(selected, sections, list, request, charLimit);
+    const newestSlug = platformPages(list, request.platform)[0].slug;
+    const rendered = selected.map((page, index2) => renderPage(page, parsed[index2], newestSlug, request, filter4));
+    return assemble(selected, rendered, list, request, charLimit);
   } catch (error62) {
     if (deadline.aborted && !options.signal?.aborted) {
-      throw new AppError({ type: "TIMEOUT" /* TIMEOUT */, message: `The Apple release notes read did not finish within ${REQUEST_CONFIG.TIMEOUT / 1e3} seconds.`, suggestions: ["Retry the request."], originalError: error62 instanceof Error ? error62 : void 0 });
+      throw new AppError({ type: "TIMEOUT" /* TIMEOUT */, message: `The Apple release notes read did not finish within ${timeoutMs / 1e3} seconds.`, suggestions: ["Retry the request."], originalError: error62 instanceof Error ? error62 : void 0 });
     }
     throw error62;
   }

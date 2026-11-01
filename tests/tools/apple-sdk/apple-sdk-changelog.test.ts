@@ -55,14 +55,21 @@ function makeServer(spec: FakeSpec): { fetchImpl: typeof fetch; urls: string[]; 
   const urls: string[] = [];
   let inFlight = 0;
   let max = 0;
-  const fetchImpl = (async (input: string | URL) => {
+  const fetchImpl = (async (input: string | URL, init?: RequestInit) => {
     const url = String(input);
     urls.push(url);
     inFlight += 1;
     max = Math.max(max, inFlight);
     try {
       if (spec.delayMs) {
-        await new Promise(resolve => setTimeout(resolve, spec.delayMs));
+        // WHY the signal is honoured: a real fetch rejects when its signal aborts, which is what stops queued and in-flight pages after a failure or a deadline.
+        await new Promise<void>((resolve, reject) => {
+          const timer = setTimeout(resolve, spec.delayMs);
+          init?.signal?.addEventListener('abort', () => {
+            clearTimeout(timer);
+            reject(new DOMException('aborted', 'AbortError'));
+          }, { once: true });
+        });
       }
       if (url === `${APPLE_SDK_DATA_BASE}${dir}.json`) {
         return new Response(JSON.stringify(index), { status: 200 });
@@ -206,6 +213,30 @@ describe('modes on a fake source of 8 pages (request count = 1 + k)', () => {
     const server = makeServer({ slugs: VERSIONS.map(v => ({ slug: slugOf(v), title: `Xcode ${v} Release Notes` })), pages });
     expect((await errorOf(run(server, { version: '26.0' }))).message).toContain('the index lists 26.0, but its page answered 404');
   });
+
+  // WHY (TRDD-U2RD1RG6 review of acb1fdb, m2): removing the inner abort left every other test green, because nothing counted the requests after a failure.
+  it('after the first page fails, the queued pages are not requested (latest 8 fetches fewer than 9 URLs)', async () => {
+    const pages = Object.fromEntries(VERSIONS.filter(v => v !== '27').map(v => [slugOf(v), pageJson(`Xcode ${v} Release Notes`, 'x.', defaultSections(v))]));
+    const server = makeServer({ slugs: VERSIONS.map(v => ({ slug: slugOf(v), title: `Xcode ${v} Release Notes` })), pages, delayMs: 30 });
+    const error = await errorOf(run(server, { latest: 8 }));
+    expect(error.type).toBe(ErrorType.NOT_FOUND);
+    expect(error.message).toContain('the index lists 27.0, but its page answered 404');
+    // The index plus the 4 pages in flight when the first answered; the other 4 stayed queued.
+    expect(server.urls.length).toBeLessThan(9);
+    expect(server.urls).toHaveLength(1 + APPLE_SDK_MAX_CONCURRENT_PAGE_FETCHES);
+  });
+
+  it('a call that outlives its total deadline fails with TIMEOUT, never a partial answer', async () => {
+    const server = xcodeServer({}, 300);
+    let error: AppError | undefined;
+    try {
+      await readAppleSdkChangelog({ platform: 'xcode', latest: 3 }, { fetchImpl: server.fetchImpl, timeoutMs: 40 });
+    } catch (e) {
+      error = e as AppError;
+    }
+    expect(error?.type).toBe(ErrorType.TIMEOUT);
+    expect(error?.message).toContain('did not finish within 0.04 seconds');
+  });
 });
 
 describe('framework and kind filters', () => {
@@ -248,7 +279,7 @@ describe('framework and kind filters', () => {
       { framework: 'Swift Refactoring', kinds: { 'New Features': [[para('ide entry')]] } },
     ];
     const extra = { [slugOf('27')]: pageJson('Xcode 27 Release Notes', 'Xcode 27 includes updates.', sections) };
-    const out = await run(xcodeServer(extra), { latest: 1, framework: [...SWIFT_TOOLCHAIN_TITLES] });
+    const out = await run(xcodeServer(extra), { latest: 1, swiftToolchain: true });
     expect(out).toContain('### Swift Compiler');
     expect(out).toContain('### Swift 6');
     expect(out).toContain('versioned toolchain entry');
@@ -259,6 +290,31 @@ describe('framework and kind filters', () => {
     const plain = await run(xcodeServer(extra), { latest: 1, framework: ['Swift Zebra'] });
     expect(plain).toContain('### Swift Zebra');
     expect(plain).not.toContain('unclassified Swift section');
+  });
+
+  // WHY (TRDD-U2RD1RG6 review of acb1fdb, m4): the flag replaced the old trigger "the caller passed all 12 toolchain titles".
+  it('swiftToolchain is a flag: eleven of the twelve titles passed as framework give no versioned titles and no marker', async () => {
+    const sections: Section[] = [...defaultSections('27'), { framework: 'Swift 6', kinds: { 'New Features': [[para('versioned toolchain entry')]] } }];
+    const extra = { [slugOf('27')]: pageJson('Xcode 27 Release Notes', 'Xcode 27 includes updates.', sections) };
+    const out = await run(xcodeServer(extra), { latest: 1, framework: SWIFT_TOOLCHAIN_TITLES.slice(1) });
+    expect(out).toContain('### Swift Compiler');
+    expect(out).not.toContain('### Swift 6');
+    const union = await run(xcodeServer(extra), { latest: 1, swiftToolchain: true, framework: 'SwiftUI' });
+    expect(union).toContain('### Swift 6');
+    expect(union).toContain('### SwiftUI');
+    expect(union).toContain('; swiftToolchain: true');
+  });
+
+  it('kind is a free string matched ignoring case and spaces, including a kind the four usual ones do not cover', async () => {
+    const extra = { [slugOf('27')]: pageJson('Xcode 27 Release Notes', 'Overview.', [{ framework: 'SwiftUI', kinds: { 'New Features': [[para('feature')]], Notes: [[para('odd kind entry')]] } }]) };
+    const odd = await run(xcodeServer(extra), { latest: 1, kind: '  nOtEs ' });
+    expect(odd).toContain('odd kind entry');
+    expect(odd).not.toContain('- feature');
+    expect(await run(xcodeServer(extra), { latest: 1, kind: 'new features' })).toContain('- feature');
+  });
+
+  it('a framework title with surrounding spaces still matches', async () => {
+    expect(await run(xcodeServer(), { latest: 1, framework: ' SwiftUI ' })).toContain('### SwiftUI');
   });
 });
 
@@ -290,11 +346,96 @@ describe('size cap and omitted pages', () => {
     expect(out).not.toContain('Not shown');
   });
 
-  it('a first page that cannot fit even alone is INVALID_INPUT telling how to narrow, not a cut page', async () => {
+  it('a single page that cannot fit alone is INVALID_INPUT worded for one page: exact key, framework calls, no not-shown list, no cut page', async () => {
     const error = await errorOf(run(bigServer(), { latest: 1 }, 500));
     expect(error.type).toBe(ErrorType.INVALID_INPUT);
+    expect(error.message).toContain('Xcode 27.0 page does not fit');
     expect(error.message).toContain('a page is never cut');
-    expect(error.suggestions?.join(' ')).toContain('"version":"27.0"');
+    expect(error.message).not.toContain('not-shown');
+    const suggestions = error.suggestions?.join(' ') ?? '';
+    expect(suggestions).toContain('"version":"27.0"');
+    expect(suggestions).toContain('"framework":"SwiftUI"');
+    expect(suggestions).toContain('"kind":"New Features"');
+  });
+
+  it('the single-page error never suggests a kind the caller already gave', async () => {
+    const error = await errorOf(run(bigServer(), { latest: 1, kind: 'New Features' }, 500));
+    const suggestions = error.suggestions?.join(' ') ?? '';
+    expect(suggestions).toContain('"framework":"SwiftUI"');
+    // The kind in the call is the caller's own; no other kind is offered.
+    expect(suggestions.match(/"kind":"[^"]*"/g)).toEqual(['"kind":"New Features"']);
+  });
+
+  // WHY (TRDD-U2RD1RG6 review of acb1fdb, M1): the tests above use pages of equal size; real pages differ 30x (x.0 majors against point releases).
+  describe('pages of very different sizes', () => {
+    const hugeSections = (v: string): Section[] => ['SwiftUI', 'Metal'].map(framework => ({ framework, kinds: { 'New Features': longBullet(v) } }));
+    const smallSections = (v: string): Section[] => [{ framework: 'SwiftUI', kinds: { 'New Features': [[para(`small ${v}`)]] } }];
+    /** Runs every ready call found in the output with the same server and limit, and returns the outputs. */
+    const runListedCalls = async (out: string, server: ReturnType<typeof makeServer>, limit: number): Promise<string[]> => {
+      const calls = [...out.matchAll(/get_apple_sdk_changelog (\{.*\})$/gm)].map(m => JSON.parse(m[1]) as AppleSdkChangelogRequest);
+      expect(calls.length).toBeGreaterThan(0);
+      return Promise.all(calls.map(call => readAppleSdkChangelog(call, { fetchImpl: server.fetchImpl, charLimit: limit })));
+    };
+
+    it('a small page is not hidden behind a big one: it is shown, the big page is listed too large alone with working framework calls', async () => {
+      const extra = {
+        [slugOf('27')]: pageJson('Xcode 27 Release Notes', 'Overview.', smallSections('27')),
+        [slugOf('26.4')]: pageJson('Xcode 26.4 Release Notes', 'Overview.', hugeSections('26.4')),
+        [slugOf('26.3')]: pageJson('Xcode 26.3 Release Notes', 'Overview.', smallSections('26.3')),
+      };
+      const server = xcodeServer(extra);
+      const out = await run(server, { latest: 3 }, 5000);
+      expect(out.length).toBeLessThanOrEqual(5000);
+      expect(titlesIn(out)).toEqual(['Xcode 27 Release Notes', 'Xcode 26.3 Release Notes']);
+      expect(out).toContain('2 pages of 3 selected: 27, 26.3;');
+      expect(out).toContain('- 26.4 (too large alone:');
+      expect(out).toMatch(/ {2}- SwiftUI \([\d,]+ characters\): get_apple_sdk_changelog \{"platform":"xcode","version":"26.4","framework":"SwiftUI"\}/);
+      expect(out).toMatch(/ {2}- Metal \([\d,]+ characters\): /);
+      const outputs = await runListedCalls(out, server, 5000);
+      expect(outputs).toHaveLength(2);
+      for (const call of outputs) {
+        expect(titlesIn(call)).toEqual(['Xcode 26.4 Release Notes']);
+        expect(call.length).toBeLessThanOrEqual(5000);
+      }
+    });
+
+    it('ios latest 2 with a huge 27.0 shows 27.2 and lists 27.0 with calls that work', async () => {
+      const slugs = [
+        { slug: 'ios-ipados-27_2-release-notes', title: 'iOS & iPadOS 27.2 Release Notes' },
+        { slug: 'ios-ipados-27-release-notes', title: 'iOS & iPadOS 27 Release Notes' },
+      ];
+      const pages = {
+        'ios-ipados-27_2-release-notes': pageJson('iOS & iPadOS 27.2 Release Notes', 'Overview.', smallSections('27.2')),
+        'ios-ipados-27-release-notes': pageJson('iOS & iPadOS 27 Release Notes', 'Overview.', hugeSections('27.0')),
+      };
+      const server = makeServer({ source: 'ios-ipados', slugs, pages });
+      const out = await run(server, { platform: 'ios', latest: 2 }, 5000);
+      expect(titlesIn(out)).toEqual(['iOS & iPadOS 27.2 Release Notes']);
+      expect(out).toContain('1 page of 2 selected: 27.2;');
+      expect(out).toContain('- 27.0 (too large alone:');
+      for (const call of await runListedCalls(out, server, 5000)) {
+        expect(titlesIn(call)).toEqual(['iOS & iPadOS 27 Release Notes']);
+      }
+    });
+
+    it('a framework still too large alone is offered kind by kind', async () => {
+      const extra = { [slugOf('27')]: pageJson('Xcode 27 Release Notes', 'Overview.', [{ framework: 'SwiftUI', kinds: { 'New Features': longBullet('27'), 'Known Issues': longBullet('27') } }]) };
+      const server = xcodeServer(extra);
+      const out = await run(server, { latest: 2 }, 5000);
+      expect(out).toMatch(/ {2}- SwiftUI \/ New Features \([\d,]+ characters\): .*"kind":"New Features"/);
+      expect(out).toMatch(/ {2}- SwiftUI \/ Known Issues \([\d,]+ characters\): .*"kind":"Known Issues"/);
+      for (const call of await runListedCalls(out, server, 5000)) {
+        expect(call.length).toBeLessThanOrEqual(5000);
+      }
+    });
+
+    it('when no selected page fits, the call still answers with the listing', async () => {
+      const extra = Object.fromEntries(['27', '26.4'].map(v => [slugOf(v), pageJson(`Xcode ${v} Release Notes`, 'Overview.', hugeSections(v))]));
+      const out = await run(xcodeServer(extra), { latest: 2 }, 5000);
+      expect(out).toContain('0 pages of 2 selected;');
+      expect(out).toContain('- 27.0 (too large alone:');
+      expect(out).toContain('- 26.4 (too large alone:');
+    });
   });
 });
 
@@ -309,11 +450,29 @@ describe('prerelease label (D-PRERELEASE)', () => {
     expect(out).toContain('## Xcode 27 Release Notes (beta)');
   });
 
-  it('gives a flagged OLDER page no label', async () => {
+  // WHY (TRDD-U2RD1RG6 review of acb1fdb, M2): an older flagged page keeps a visible note instead of silently losing the flag.
+  it('gives a flagged OLDER page the "may be stale" note, never the label', async () => {
     const out = await run(xcodeServer(extra), { version: '25' });
-    expect(out).toContain('## Xcode 25 Release Notes\n');
+    expect(out).toContain('## Xcode 25 Release Notes (page text mentions a release candidate; may be stale)\n');
     expect(out).not.toContain('(release candidate)');
     expect(out).not.toContain('(beta)');
+    const both = await run(xcodeServer(extra), { fromVersion: '25' });
+    expect(both).toContain('## Xcode 27 Release Notes (beta)\n');
+    expect(both).toContain('## Xcode 25 Release Notes (page text mentions a release candidate; may be stale)\n');
+    expect(both).not.toContain('Xcode 25 Release Notes (release candidate)');
+  });
+
+  it('the newest page is judged among the pages the PLATFORM is served: ios ignores a newer iPadOS-only page', async () => {
+    const slugs = [
+      { slug: 'ipados-17-release-notes', title: 'iPadOS 17 Release Notes' },
+      { slug: 'ios-ipados-16-release-notes', title: 'iOS & iPadOS 16 Release Notes' },
+    ];
+    const pages = {
+      'ipados-17-release-notes': pageJson('iPadOS 17 Release Notes', 'Overview.', defaultSections('17')),
+      'ios-ipados-16-release-notes': pageJson('iOS & iPadOS 16 Release Notes', 'The iOS 16.1 beta includes new SDKs.', defaultSections('16')),
+    };
+    const out = await readAppleSdkChangelog({ platform: 'ios' }, { fetchImpl: makeServer({ source: 'ios-ipados', slugs, pages }).fetchImpl });
+    expect(out).toContain('## iOS & iPadOS 16 Release Notes (beta)');
   });
 
   it('labels a release candidate on the newest page', async () => {

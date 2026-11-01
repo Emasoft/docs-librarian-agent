@@ -49,7 +49,7 @@ export type Prerelease = 'beta' | 'release-candidate';
 export interface ParsedPage {
   title: string;
   overview: string;
-  /** Set when the title or the first sentence of the Overview announces a beta or a release candidate. */
+  /** Set when the title or the first Overview paragraph announces a beta or a release candidate, or an entry says "this beta". */
   prerelease: Prerelease | null;
   sections: ParsedSection[];
 }
@@ -59,14 +59,20 @@ export const NO_KIND_HEADING = '(no kind heading)';
 
 /** Section label for an H4 that appears before any H3 (TRDD-U2RD1RG6: the H4 text is the kind, not a framework name). */
 export const NO_FRAMEWORK_HEADING = '(no framework heading)';
-
 /**
- * A version followed by beta or by Release Candidate / RC, e.g. "iOS 27.3 beta includes ..." or "Xcode 15 RC".
- * WHY the first sentence only (TRDD-U2RD1RG6 live scan, 351 pages): the whole Overview matched two FINAL releases, watchOS 6
- * ("bundled with Xcode 11 beta", sentence 2) and Xcode 13.4.1 ("Xcode 14 beta" in a parenthetical, sentence 3).
+ * A version followed by beta or by Release Candidate / RC, e.g. "iOS 27.3 beta includes ..." or "Xcode 15 RC", or the words "this beta".
+ * WHY the first Overview paragraph (TRDD-U2RD1RG6 review of acb1fdb, M2): the first SENTENCE alone missed a page whose beta
+ * wording sits later. The cost is a flag on some final releases (watchOS 6 "bundled with Xcode 11 beta"); that is safe because the
+ * tool labels only the newest page and gives every other flagged page a "may be stale" note instead of a label.
  */
-const BETA_ANNOUNCEMENT = /\b\d+(\.\d+)*\s+beta\b/i;
+const BETA_ANNOUNCEMENT = /\b(?:\d+(?:\.\d+)*\s+beta|this beta)\b/i;
 const RELEASE_CANDIDATE_ANNOUNCEMENT = /\b\d+(\.\d+)*\s+(?:release\s+candidate|rc)\b/i;
+/**
+ * WHY also the section entries (live check 2026-11-01): the newest iOS page (27.2) never says beta in its Overview; only its Known
+ * Issues say "not included in this beta". "this beta" is specific enough to look for outside the Overview; a number followed by beta is not
+ * (final pages mention other products betas in their entries).
+ */
+const THIS_BETA = /\bthis beta\b/i;
 
 function detectPrerelease(text: string): Prerelease | null {
   if (BETA_ANNOUNCEMENT.test(text)) {
@@ -268,6 +274,7 @@ export function parseReleaseNotesPage(json: unknown, slug: string): ParsedPage {
       }
     }
   }
-  const firstSentence = (firstOverviewParagraph ?? '').split(/(?<=[.!?])\s/)[0];
-  return { title, overview: overview.join('\n\n'), prerelease: detectPrerelease(title) ?? detectPrerelease(firstSentence), sections };
+  const inEntries = sections.some((s) => s.kinds.some((k) => k.entries.some((e) => THIS_BETA.test(e.text))));
+  const prerelease = detectPrerelease(title) ?? detectPrerelease(firstOverviewParagraph ?? '') ?? (inEntries ? 'beta' : null);
+  return { title, overview: overview.join('\n\n'), prerelease, sections };
 }

@@ -15,6 +15,7 @@ import {
   formatKey,
   loadPageList,
   parseVersionSpec,
+  platformPages,
   selectLatest,
   selectRange,
   selectVersion,
@@ -33,6 +34,8 @@ export interface AppleSdkChangelogRequest {
   toVersion?: string;
   /** Exact title (case-insensitive) or a list of titles. */
   framework?: string | string[];
+  /** Also keep the Swift toolchain sections and mark an unclassified "Swift..." one (TRDD-U2RD1RG6 review of acb1fdb, m4). */
+  swiftToolchain?: boolean;
   kind?: string;
 }
 
@@ -42,6 +45,8 @@ export interface AppleSdkChangelogOptions {
   signal?: AbortSignal;
   /** Defaults to APPLE_SDK_RESPONSE_CHAR_LIMIT. */
   charLimit?: number;
+  /** Total deadline for the whole call; defaults to REQUEST_CONFIG.TIMEOUT. Test seam so the TIMEOUT path can run without waiting a minute. */
+  timeoutMs?: number;
 }
 
 const PLATFORM_LABEL: Record<AppleSdkPlatform, string> = {
@@ -123,17 +128,24 @@ type SectionMatch = 'match' | 'unclassified-swift';
 
 interface FrameworkFilter {
   titles: Set<string>;
-  /** True when the caller passed every Swift toolchain title: the apple-swift-changelog skill's list. */
-  swiftList: boolean;
+  /** True when the caller asked for the Swift toolchain sections (swiftToolchain). */
+  swiftToolchain: boolean;
 }
 
 function frameworkFilterOf(request: AppleSdkChangelogRequest): FrameworkFilter | null {
   const list = frameworkList(request);
-  if (list.length === 0) {
+  const swiftToolchain = request.swiftToolchain === true;
+  if (list.length === 0 && !swiftToolchain) {
     return null;
   }
   const titles = new Set(list.map(t => t.trim().toLowerCase()));
-  return { titles, swiftList: SWIFT_TOOLCHAIN_TITLES.every(t => titles.has(t.toLowerCase())) };
+  if (swiftToolchain) {
+    // WHY an explicit flag (TRDD-U2RD1RG6 review of acb1fdb, m4): the previous trigger was "the caller passed all 12 toolchain titles", which 11 of 12 silently missed.
+    for (const title of SWIFT_TOOLCHAIN_TITLES) {
+      titles.add(title.toLowerCase());
+    }
+  }
+  return { titles, swiftToolchain };
 }
 
 function matchSection(section: ParsedSection, filter: FrameworkFilter): SectionMatch | null {
@@ -141,7 +153,7 @@ function matchSection(section: ParsedSection, filter: FrameworkFilter): SectionM
   if (filter.titles.has(lower)) {
     return 'match';
   }
-  if (filter.swiftList && lower.startsWith('swift')) {
+  if (filter.swiftToolchain && lower.startsWith('swift')) {
     // WHY here: toolchain titles that are versioned ("Swift 6") are not in the list; an unclassified title must be visible, never dropped or guessed.
     const kind = classifySwiftTitle(section.framework);
     if (kind === 'toolchain') {
@@ -154,7 +166,21 @@ function matchSection(section: ParsedSection, filter: FrameworkFilter): SectionM
   return null;
 }
 
-function renderSection(section: ParsedSection, match: SectionMatch | null, kindFilter: string | undefined): string | null {
+/** One rendered section, kept apart so a page too large alone can be offered framework by framework. */
+interface RenderedSection {
+  name: string;
+  text: string;
+  kinds: { kind: string; text: string }[];
+}
+
+interface RenderedPage {
+  /** Title, source, note and Overview: what every call for this page carries. */
+  head: string;
+  sections: RenderedSection[];
+  text: string;
+}
+
+function renderSection(section: ParsedSection, match: SectionMatch | null, kindFilter: string | undefined): RenderedSection | null {
   const wanted = kindFilter?.trim().toLowerCase();
   const kinds = section.kinds.filter(k => wanted === undefined || k.kind.trim().toLowerCase() === wanted);
   if (kinds.length === 0) {
@@ -165,8 +191,9 @@ function renderSection(section: ParsedSection, match: SectionMatch | null, kindF
   if (match === 'unclassified-swift') {
     lines.push(`[unclassified Swift section: "${section.framework}" is in neither the Swift toolchain list nor the Swift framework list; shown because the toolchain list was used]`);
   }
+  const renderedKinds: { kind: string; text: string }[] = [];
   for (const kind of kinds) {
-    lines.push(`#### ${kind.kind}`);
+    const kindLines = [`#### ${kind.kind}`];
     let previous: 'bullet' | 'note' | null = null;
     const body: string[] = [];
     for (const entry of kind.entries) {
@@ -175,28 +202,34 @@ function renderSection(section: ParsedSection, match: SectionMatch | null, kindF
       body.push(previous === 'bullet' && entry.type === 'bullet' ? `\n${text}` : `\n\n${text}`);
       previous = entry.type;
     }
-    lines.push(body.join('').replace(/^\n+/, ''));
+    kindLines.push(body.join('').replace(/^\n+/, ''));
+    const kindText = kindLines.join('\n\n');
+    renderedKinds.push({ kind: kind.kind, text: kindText });
+    lines.push(kindText);
   }
-  return lines.join('\n\n');
+  return { name: section.framework, text: lines.join('\n\n'), kinds: renderedKinds };
 }
 
-function prereleaseLabel(prerelease: Prerelease | null, isNewest: boolean): string {
-  // WHY the newest-page rule (D-PRERELEASE): a flagged older page (visionos-1_3 says "1.3 RC SDK") is stale wording, not a prerelease; only the newest page of a source can still be one.
-  if (prerelease === null || !isNewest) {
+function prereleaseSuffix(prerelease: Prerelease | null, isNewest: boolean): string {
+  if (prerelease === null) {
     return '';
   }
-  return prerelease === 'beta' ? ' (beta)' : ' (release candidate)';
+  const word = prerelease === 'beta' ? 'beta' : 'release candidate';
+  // WHY the label only on the newest page of the platform (D-PRERELEASE revised, TRDD-U2RD1RG6 review of acb1fdb, M2): only that page can still be a
+  // prerelease; an older flagged page (visionos-1_3 says "1.3 RC SDK") has stale wording, but dropping its flag would hide a real x.6 beta beside an
+  // (x+1).0 beta, so it keeps a visible "may be stale" note instead.
+  return isNewest ? ` (${word})` : ` (page text mentions a ${word}; may be stale)`;
 }
 
-function renderPage(page: AppleSdkPage, parsed: ParsedPage, newestSlug: string, request: AppleSdkChangelogRequest, filter: FrameworkFilter | null): string {
-  const parts = [`## ${parsed.title}${prereleaseLabel(parsed.prerelease, page.slug === newestSlug)}`, `Source: ${page.pageUrl}`];
+function renderPage(page: AppleSdkPage, parsed: ParsedPage, newestSlug: string, request: AppleSdkChangelogRequest, filter: FrameworkFilter | null): RenderedPage {
+  const parts = [`## ${parsed.title}${prereleaseSuffix(parsed.prerelease, page.slug === newestSlug)}`, `Source: ${page.pageUrl}`];
   if (page.note !== undefined) {
     parts.push(`Note: ${page.note}.`);
   }
   if (parsed.overview !== '') {
     parts.push(parsed.overview);
   }
-  const sections: string[] = [];
+  const sections: RenderedSection[] = [];
   for (const section of parsed.sections) {
     const match = filter === null ? null : matchSection(section, filter);
     if (filter !== null && match === null) {
@@ -207,24 +240,32 @@ function renderPage(page: AppleSdkPage, parsed: ParsedPage, newestSlug: string, 
       sections.push(rendered);
     }
   }
+  const head = parts.join('\n\n');
   if (sections.length === 0) {
     parts.push(filter === null && request.kind === undefined ? 'This page has no framework sections.' : 'No section of this page matches the framework or kind filter.');
   }
-  return [...parts, ...sections].join('\n\n');
+  return { head, sections, text: [...parts, ...sections.map(s => s.text)].join('\n\n') };
 }
 
 function filtersClause(request: AppleSdkChangelogRequest): string {
   const frameworks = frameworkList(request);
-  return `${frameworks.length > 0 ? `; framework: ${frameworks.join(', ')}` : ''}${request.kind === undefined ? '' : `; kind: ${request.kind}`}`;
+  return `${frameworks.length > 0 ? `; framework: ${frameworks.join(', ')}` : ''}${request.swiftToolchain === true ? '; swiftToolchain: true' : ''}${request.kind === undefined ? '' : `; kind: ${request.kind}`}`;
 }
 
-function readyCall(page: AppleSdkPage, request: AppleSdkChangelogRequest): string {
+/** A call that reads one page with the caller's filters; narrow replaces the framework and/or kind to make a too-large page fit. */
+function readyCall(page: AppleSdkPage, request: AppleSdkChangelogRequest, narrow: { framework?: string; kind?: string } = {}): string {
   const args = [`"platform":"${request.platform}"`, `"version":"${formatExactKey(page.key)}"`];
-  if (request.framework !== undefined) {
-    args.push(`"framework":${JSON.stringify(request.framework)}`);
+  const framework = narrow.framework ?? request.framework;
+  if (framework !== undefined) {
+    args.push(`"framework":${JSON.stringify(framework)}`);
   }
-  if (request.kind !== undefined) {
-    args.push(`"kind":${JSON.stringify(request.kind)}`);
+  // WHY dropped when a framework is named: the section is then selected by its own title, and the flag would add the toolchain sections back.
+  if (request.swiftToolchain === true && narrow.framework === undefined) {
+    args.push('"swiftToolchain":true');
+  }
+  const kind = narrow.kind ?? request.kind;
+  if (kind !== undefined) {
+    args.push(`"kind":${JSON.stringify(kind)}`);
   }
   return `get_apple_sdk_changelog {${args.join(',')}}`;
 }
@@ -242,31 +283,67 @@ function platformLine(platform: AppleSdkPlatform): string {
 function renderHeader(shown: AppleSdkPage[], total: number, list: AppleSdkPageList, request: AppleSdkChangelogRequest): string {
   const label = PLATFORM_LABEL[request.platform];
   const excluded = list.excluded.length;
-  const base = `${label} release notes, ${shown.length} page${shown.length === 1 ? '' : 's'}${total > shown.length ? ` of ${total} selected` : ''}: ${shown.map(p => formatKey(p.key)).join(', ')}; source: https://developer.apple.com/documentation/${APPLE_SDK_PLATFORM_SOURCE[request.platform]}-release-notes; ${excluded} index ${excluded === 1 ? 'entry' : 'entries'} excluded${filtersClause(request)}.`;
+  const keys = shown.length === 0 ? '' : `: ${shown.map(p => formatKey(p.key)).join(', ')}`;
+  const base = `${label} release notes, ${shown.length} page${shown.length === 1 ? '' : 's'}${total > shown.length ? ` of ${total} selected` : ''}${keys}; source: https://developer.apple.com/documentation/${APPLE_SDK_PLATFORM_SOURCE[request.platform]}-release-notes; ${excluded} index ${excluded === 1 ? 'entry' : 'entries'} excluded${filtersClause(request)}.`;
   const line = platformLine(request.platform);
   return line === '' ? base : `${base}\n${line}`;
 }
 
-/** Page sections newest first under the character budget; the header and the not-shown list count against it. */
-function assemble(selected: AppleSdkPage[], sections: string[], list: AppleSdkPageList, request: AppleSdkChangelogRequest, charLimit: number): string {
-  const build = (k: number): string => {
-    const parts = [renderHeader(selected.slice(0, k), selected.length, list, request), ...sections.slice(0, k)];
-    if (k < selected.length) {
-      const omitted = selected.slice(k);
-      parts.push(`Not shown (size limit): ${omitted.length} page${omitted.length === 1 ? '' : 's'}. Read each with:\n${omitted.map(p => `- ${formatExactKey(p.key)}: ${readyCall(p, request)}`).join('\n')}`);
+/** Ready calls that read one too-large page framework by framework; a framework still too large alone is offered kind by kind (unless the caller already chose a kind). */
+function narrowingLines(page: AppleSdkPage, rendered: RenderedPage, header: string, request: AppleSdkChangelogRequest, charLimit: number): string[] {
+  const fixed = header.length + rendered.head.length + 4;
+  const count = (n: number): string => `${n.toLocaleString('en-US')} characters`;
+  return rendered.sections.flatMap(section => {
+    if (fixed + section.text.length <= charLimit || request.kind !== undefined) {
+      return [`  - ${section.name} (${count(section.text.length)}): ${readyCall(page, request, { framework: section.name })}`];
+    }
+    return section.kinds.map(k => `  - ${section.name} / ${k.kind} (${count(k.text.length)}): ${readyCall(page, request, { framework: section.name, kind: k.kind })}`);
+  });
+}
+
+/**
+ * Page by page under the character budget, newest first. WHY not a newest-first prefix (TRDD-U2RD1RG6 review of acb1fdb, M1): one large page
+ * (iOS 27.0 is 153 KB) hid every small page behind it, and its own "ready call" failed. A page that does not fit is skipped and the next one is tried;
+ * a page too large even alone is listed with its frameworks and sizes and calls that add framework (and kind). The header and the not-shown list
+ * count against the budget. Each decision builds the output with every undecided page counted as not shown, so the last accepted build is the answer.
+ */
+function assemble(selected: AppleSdkPage[], rendered: RenderedPage[], list: AppleSdkPageList, request: AppleSdkChangelogRequest, charLimit: number): string {
+  const total = selected.length;
+  const tooLarge = selected.map((page, i) => renderHeader([page], total, list, request).length + 2 + rendered[i].text.length > charLimit);
+  const omittedLine = (i: number): string => {
+    const key = formatExactKey(selected[i].key);
+    if (!tooLarge[i]) {
+      return `- ${key}: ${readyCall(selected[i], request)}`;
+    }
+    const header = renderHeader([selected[i]], total, list, request);
+    return [`- ${key} (too large alone: ${rendered[i].text.length.toLocaleString('en-US')} characters; read it one framework at a time):`, ...narrowingLines(selected[i], rendered[i], header, request, charLimit)].join('\n');
+  };
+  const build = (shown: number[]): string => {
+    const parts = [renderHeader(shown.map(i => selected[i]), total, list, request), ...shown.map(i => rendered[i].text)];
+    const omitted = selected.map((_, i) => i).filter(i => !shown.includes(i));
+    if (omitted.length > 0) {
+      parts.push(`Not shown (size limit): ${omitted.length} page${omitted.length === 1 ? '' : 's'}. Read each with:\n${omitted.map(omittedLine).join('\n')}`);
     }
     return parts.join('\n\n');
   };
-  for (let k = selected.length; k >= 1; k -= 1) {
-    const out = build(k);
-    if (out.length <= charLimit) {
-      return out;
+  const shown: number[] = [];
+  for (let i = 0; i < total; i += 1) {
+    if (!tooLarge[i] && build([...shown, i]).length <= charLimit) {
+      shown.push(i);
     }
   }
-  throw invalid(
-    `The newest selected page (${formatKey(selected[0].key)}), together with the header and the not-shown list, does not fit the ${charLimit.toLocaleString('en-US')}-character response limit; a page is never cut.`,
-    ['Narrow it with framework or kind, e.g. {"platform":"' + request.platform + '","version":"' + formatExactKey(selected[0].key) + '","kind":"New Features"}.'],
-  );
+  if (total === 1 && shown.length === 0) {
+    const key = formatExactKey(selected[0].key);
+    const lines = narrowingLines(selected[0], rendered[0], renderHeader(selected, total, list, request), request, charLimit);
+    throw invalid(`The ${PLATFORM_LABEL[request.platform]} ${key} page does not fit the ${charLimit.toLocaleString('en-US')}-character response limit on its own; a page is never cut.`, [
+      lines.length > 0 ? `Read it one framework at a time:\n${lines.join('\n')}` : 'The filters already given are the narrowest this page allows.',
+    ]);
+  }
+  const out = build(shown);
+  if (out.length > charLimit) {
+    throw invalid(`The not-shown list of ${total} pages alone does not fit the ${charLimit.toLocaleString('en-US')}-character response limit.`, ['Narrow the version selection, or add framework and kind.']);
+  }
+  return out;
 }
 
 async function fetchPages(selected: AppleSdkPage[], request: AppleSdkChangelogRequest, options: AppleSdkChangelogOptions, signal: AbortSignal): Promise<ParsedPage[]> {
@@ -298,9 +375,9 @@ async function fetchPages(selected: AppleSdkPage[], request: AppleSdkChangelogRe
 
 export async function readAppleSdkChangelog(request: AppleSdkChangelogRequest, options: AppleSdkChangelogOptions = {}): Promise<string> {
   validateRequest(request);
-  const { charLimit = APPLE_SDK_RESPONSE_CHAR_LIMIT } = options;
+  const { charLimit = APPLE_SDK_RESPONSE_CHAR_LIMIT, timeoutMs = REQUEST_CONFIG.TIMEOUT } = options;
   // WHY one total deadline: 1 + k requests at a cap of 4 in flight could otherwise run for several per-request timeouts in a row.
-  const deadline = AbortSignal.timeout(REQUEST_CONFIG.TIMEOUT);
+  const deadline = AbortSignal.timeout(timeoutMs);
   const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
   try {
     const list = await loadPageList(request.platform, { fetchImpl: options.fetchImpl, signal });
@@ -313,12 +390,13 @@ export async function readAppleSdkChangelog(request: AppleSdkChangelogRequest, o
     }
     const parsed = await fetchPages(selected, request, options, signal);
     const filter = frameworkFilterOf(request);
-    const newestSlug = list.pages[0].slug;
-    const sections = selected.map((page, index) => renderPage(page, parsed[index], newestSlug, request, filter));
-    return assemble(selected, sections, list, request, charLimit);
+    // WHY the platform's own newest page, not list.pages[0] (review M2): an ipados-only page can head the source list yet never be served to ios.
+    const newestSlug = platformPages(list, request.platform)[0].slug;
+    const rendered = selected.map((page, index) => renderPage(page, parsed[index], newestSlug, request, filter));
+    return assemble(selected, rendered, list, request, charLimit);
   } catch (error) {
     if (deadline.aborted && !options.signal?.aborted) {
-      throw new AppError({ type: ErrorType.TIMEOUT, message: `The Apple release notes read did not finish within ${REQUEST_CONFIG.TIMEOUT / 1000} seconds.`, suggestions: ['Retry the request.'], originalError: error instanceof Error ? error : undefined });
+      throw new AppError({ type: ErrorType.TIMEOUT, message: `The Apple release notes read did not finish within ${timeoutMs / 1000} seconds.`, suggestions: ['Retry the request.'], originalError: error instanceof Error ? error : undefined });
     }
     throw error;
   }

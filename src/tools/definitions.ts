@@ -33,7 +33,7 @@ import {
   APPLE_SDK_FRAMEWORK_TEXT,
   APPLE_SDK_FROM_TEXT,
   APPLE_SDK_KIND_TEXT,
-  APPLE_SDK_KINDS,
+  APPLE_SDK_SWIFT_TOOLCHAIN_TEXT,
   APPLE_SDK_LATEST_TEXT,
   APPLE_SDK_PLATFORM_TEXT,
   APPLE_SDK_PLATFORMS,
@@ -42,6 +42,7 @@ import {
 } from '../schemas/apple-sdk-changelog.schema.js';
 import {
   CC_CHANGELOG_SEARCH_DEFAULT_LATEST,
+  APPLE_SDK_RESPONSE_CHAR_LIMIT,
   APPLE_SDK_MAX_PAGES,
   CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES,
   CC_DOCS_RESPONSE_CHAR_LIMIT,
@@ -921,7 +922,7 @@ export const toolDefinitions: Tool[] = [
   },
   {
     name: 'get_apple_sdk_changelog',
-    description: `Read Apple's live SDK release notes (developer.apple.com release-notes pages) for one platform (ios, ipados, macos, watchos, tvos, visionos, xcode incl. Swift toolchain notes, safari) and return ONLY the versions you choose, newest first, as Markdown: Overview, then framework sections, then New Features / Resolved Issues / Known Issues / Deprecations. No Jev and no cost: a deterministic read. Every call fetches the index and only the selected pages fresh (1 + k requests, no cache). Use exactly one mode: latest N (1 to ${APPLE_SDK_MAX_PAGES}, larger is an error), version (X = whole series, X.0 = major page, X.Y or X.Y.Z = exact page; a missing page is NOT_FOUND naming the nearest earlier page), or fromVersion/toVersion (inclusive range; either bound may be omitted); none means latest 1. framework (exact section title or an array) and kind narrow the entries. The answer is capped at 50,000 characters: a page that does not fit is never cut, it is listed with a ready call. Beta suffixes, dates and words are not accepted; a beta is an in-place edit of the X.Y page.`,
+    description: `Read Apple's live SDK release notes (developer.apple.com release-notes pages) for one platform (ios, ipados, macos, watchos, tvos, visionos, xcode incl. Swift toolchain notes, safari) and return ONLY the versions you choose, newest first, as Markdown: Overview, then framework sections, then New Features / Resolved Issues / Known Issues / Deprecations. No Jev and no cost: a deterministic read. Every call fetches the index and only the selected pages fresh (1 + k requests, no cache). Use exactly one mode: latest N (1 to ${APPLE_SDK_MAX_PAGES}, larger is an error), version (X = whole series, X.0 = major page, X.Y or X.Y.Z = exact page; a missing page is NOT_FOUND naming the nearest earlier page), or fromVersion/toVersion (inclusive range; either bound may be omitted); none means latest 1. framework (exact section title or an array), swiftToolchain (the Swift toolchain sections) and kind narrow the entries. The answer is capped at ${APPLE_SDK_RESPONSE_CHAR_LIMIT.toLocaleString('en-US')} characters: a page that does not fit is never cut; pages that fit are shown, the others are listed with ready calls (a page too large alone is listed framework by framework). A page marked beta or release candidate is the newest one; an older page whose text mentions a beta is only noted as possibly stale. Beta suffixes, dates and words are not accepted as versions; a beta is an in-place edit of the X.Y page.`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -931,7 +932,7 @@ export const toolDefinitions: Tool[] = [
           description: APPLE_SDK_PLATFORM_TEXT,
         },
         latest: {
-          type: 'number',
+          type: 'integer',
           minimum: 1,
           maximum: APPLE_SDK_MAX_PAGES,
           description: APPLE_SDK_LATEST_TEXT,
@@ -952,9 +953,13 @@ export const toolDefinitions: Tool[] = [
           oneOf: [{ type: 'string', minLength: 1 }, { type: 'array', items: { type: 'string', minLength: 1 }, minItems: 1 }],
           description: APPLE_SDK_FRAMEWORK_TEXT,
         },
+        swiftToolchain: {
+          type: 'boolean',
+          description: APPLE_SDK_SWIFT_TOOLCHAIN_TEXT,
+        },
         kind: {
           type: 'string',
-          enum: [...APPLE_SDK_KINDS],
+          minLength: 1,
           description: APPLE_SDK_KIND_TEXT,
         },
       },
