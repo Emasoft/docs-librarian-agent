@@ -30,7 +30,19 @@ import {
   CC_DOCS_SECTION_ID_TEXT,
 } from '../schemas/cc-docs.schema.js';
 import {
+  APPLE_SDK_FRAMEWORK_TEXT,
+  APPLE_SDK_FROM_TEXT,
+  APPLE_SDK_KIND_TEXT,
+  APPLE_SDK_KINDS,
+  APPLE_SDK_LATEST_TEXT,
+  APPLE_SDK_PLATFORM_TEXT,
+  APPLE_SDK_PLATFORMS,
+  APPLE_SDK_TO_TEXT,
+  APPLE_SDK_VERSION_TEXT,
+} from '../schemas/apple-sdk-changelog.schema.js';
+import {
   CC_CHANGELOG_SEARCH_DEFAULT_LATEST,
+  APPLE_SDK_MAX_PAGES,
   CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES,
   CC_DOCS_RESPONSE_CHAR_LIMIT,
   JEV_CONFIG,
@@ -904,6 +916,52 @@ export const toolDefinitions: Tool[] = [
     },
     annotations: {
       title: 'Search Claude Code Changelog',
+      readOnlyHint: true,
+    },
+  },
+  {
+    name: 'get_apple_sdk_changelog',
+    description: `Read Apple's live SDK release notes (developer.apple.com release-notes pages) for one platform (ios, ipados, macos, watchos, tvos, visionos, xcode incl. Swift toolchain notes, safari) and return ONLY the versions you choose, newest first, as Markdown: Overview, then framework sections, then New Features / Resolved Issues / Known Issues / Deprecations. No Jev and no cost: a deterministic read. Every call fetches the index and only the selected pages fresh (1 + k requests, no cache). Use exactly one mode: latest N (1 to ${APPLE_SDK_MAX_PAGES}, larger is an error), version (X = whole series, X.0 = major page, X.Y or X.Y.Z = exact page; a missing page is NOT_FOUND naming the nearest earlier page), or fromVersion/toVersion (inclusive range; either bound may be omitted); none means latest 1. framework (exact section title or an array) and kind narrow the entries. The answer is capped at 50,000 characters: a page that does not fit is never cut, it is listed with a ready call. Beta suffixes, dates and words are not accepted; a beta is an in-place edit of the X.Y page.`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        platform: {
+          type: 'string',
+          enum: [...APPLE_SDK_PLATFORMS],
+          description: APPLE_SDK_PLATFORM_TEXT,
+        },
+        latest: {
+          type: 'number',
+          minimum: 1,
+          maximum: APPLE_SDK_MAX_PAGES,
+          description: APPLE_SDK_LATEST_TEXT,
+        },
+        version: {
+          type: 'string',
+          description: APPLE_SDK_VERSION_TEXT,
+        },
+        fromVersion: {
+          type: 'string',
+          description: APPLE_SDK_FROM_TEXT,
+        },
+        toVersion: {
+          type: 'string',
+          description: APPLE_SDK_TO_TEXT,
+        },
+        framework: {
+          oneOf: [{ type: 'string', minLength: 1 }, { type: 'array', items: { type: 'string', minLength: 1 }, minItems: 1 }],
+          description: APPLE_SDK_FRAMEWORK_TEXT,
+        },
+        kind: {
+          type: 'string',
+          enum: [...APPLE_SDK_KINDS],
+          description: APPLE_SDK_KIND_TEXT,
+        },
+      },
+      required: ['platform'],
+    },
+    annotations: {
+      title: 'Get Apple SDK Changelog',
       readOnlyHint: true,
     },
   },

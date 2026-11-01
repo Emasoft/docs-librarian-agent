@@ -23,6 +23,7 @@ import {
   searchClaudeCodeDocsSchema,
   getClaudeCodeDocContentSchema,
   getClaudeCodeChangelogSchema,
+  getAppleSdkChangelogSchema,
   searchClaudeCodeChangelogSchema,
 } from '../schemas/index.js';
 import {
@@ -48,6 +49,7 @@ import {
   handleGetClaudeCodeChangelog,
   handleSearchClaudeCodeChangelog,
 } from './cc-docs/cc-docs-handlers.js';
+import { readAppleSdkChangelog } from './apple-sdk/apple-sdk-changelog.js';
 
 /**
  * Tool handler function type
@@ -405,6 +407,11 @@ export const toolHandlers: Record<string, ToolHandler> = {
     return { content: [{ type: 'text', text: result }] };
   },
 
+  get_apple_sdk_changelog: async (args, _server) => {
+    const validatedArgs = getAppleSdkChangelogSchema.parse(args);
+    const result = await readAppleSdkChangelog(validatedArgs);
+    return { content: [{ type: 'text', text: result }] };
+  },
   search_claude_code_changelog: async (args, _server) => {
     const validatedArgs = searchClaudeCodeChangelogSchema.parse(args);
     const { query, ...request } = validatedArgs;

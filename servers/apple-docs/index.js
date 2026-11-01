@@ -5119,8 +5119,8 @@ var require_multipleOf = __commonJS({
         const { gen, data: data2, schemaCode, it } = cxt;
         const prec = it.opts.multipleOfPrecision;
         const res = gen.let("res");
-        const invalid = prec ? (0, codegen_1._)`Math.abs(Math.round(${res}) - ${res}) > 1e-${prec}` : (0, codegen_1._)`${res} !== parseInt(${res})`;
-        cxt.fail$data((0, codegen_1._)`(${schemaCode} === 0 || (${res} = ${data2}/${schemaCode}, ${invalid}))`);
+        const invalid2 = prec ? (0, codegen_1._)`Math.abs(Math.round(${res}) - ${res}) > 1e-${prec}` : (0, codegen_1._)`${res} !== parseInt(${res})`;
+        cxt.fail$data((0, codegen_1._)`(${schemaCode} === 0 || (${res} = ${data2}/${schemaCode}, ${invalid2}))`);
       }
     };
     exports.default = def;
@@ -7265,7 +7265,7 @@ var require_dist = __commonJS({
 });
 
 // src/utils/constants.ts
-var API_LIMITS, SEARCH_DEPTH_LIMITS, CACHE_TTL, CACHE_SIZE, JEV_CONFIG, RANKING_CONFIG, WIDE_RECALL_CONFIG, PASS2_PAYLOAD_CAP_BYTES, CC_DOCS_RESPONSE_CHAR_LIMIT, CC_DOCS_MOVED_TARGET_DISPLAY_CHARS, CC_DOCS_QUERY_RESERVE_CHARS, CC_DOCS_SEARCH_HEADER_PREFIX, CC_DOCS_RESPONSE_SEPARATOR, CC_DOCS_QUERY_RESPONSE_CEILING_CHARS, CC_DOCS_QUERY_COST_CAP_CHARS, CC_DOCS_MAX_ENCODED_QUERY_CHARS, CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES, CC_DOCS_CHANGELOG_URL, CC_CHANGELOG_CACHE_KEEP_FRESH, CC_CHANGELOG_CACHE_DIR_NAME, CC_CHANGELOG_CACHE_DIR_ENV, CC_CHANGELOG_SEARCH_DEFAULT_LATEST, WWDC_RANK_CONFIG, SAFARI_USER_AGENTS, SAFARI_USER_AGENT_CATEGORIES, REQUEST_CONFIG, STDIN_EOF_BACKSTOP_MS, RATE_LIMIT, PROCESSING_LIMITS, ASSET_REFERENCE_TYPES, APPLE_URLS, WWDC_CONFIG, WWDC_DATA, ERROR_MESSAGES;
+var API_LIMITS, SEARCH_DEPTH_LIMITS, CACHE_TTL, CACHE_SIZE, JEV_CONFIG, RANKING_CONFIG, WIDE_RECALL_CONFIG, PASS2_PAYLOAD_CAP_BYTES, CC_DOCS_RESPONSE_CHAR_LIMIT, CC_DOCS_MOVED_TARGET_DISPLAY_CHARS, CC_DOCS_QUERY_RESERVE_CHARS, CC_DOCS_SEARCH_HEADER_PREFIX, CC_DOCS_RESPONSE_SEPARATOR, CC_DOCS_QUERY_RESPONSE_CEILING_CHARS, CC_DOCS_QUERY_COST_CAP_CHARS, CC_DOCS_MAX_ENCODED_QUERY_CHARS, CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES, APPLE_SDK_MAX_PAGES, APPLE_SDK_MAX_CONCURRENT_PAGE_FETCHES, APPLE_SDK_RESPONSE_CHAR_LIMIT, CC_DOCS_CHANGELOG_URL, CC_CHANGELOG_CACHE_KEEP_FRESH, CC_CHANGELOG_CACHE_DIR_NAME, CC_CHANGELOG_CACHE_DIR_ENV, CC_CHANGELOG_SEARCH_DEFAULT_LATEST, WWDC_RANK_CONFIG, SAFARI_USER_AGENTS, SAFARI_USER_AGENT_CATEGORIES, REQUEST_CONFIG, STDIN_EOF_BACKSTOP_MS, RATE_LIMIT, PROCESSING_LIMITS, ASSET_REFERENCE_TYPES, APPLE_URLS, WWDC_CONFIG, WWDC_DATA, ERROR_MESSAGES;
 var init_constants = __esm({
   "src/utils/constants.ts"() {
     "use strict";
@@ -7408,6 +7408,9 @@ var init_constants = __esm({
     CC_DOCS_QUERY_COST_CAP_CHARS = 2e3;
     CC_DOCS_MAX_ENCODED_QUERY_CHARS = Math.min(CC_DOCS_QUERY_COST_CAP_CHARS, CC_DOCS_QUERY_RESPONSE_CEILING_CHARS);
     CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES = 4;
+    APPLE_SDK_MAX_PAGES = 20;
+    APPLE_SDK_MAX_CONCURRENT_PAGE_FETCHES = 4;
+    APPLE_SDK_RESPONSE_CHAR_LIMIT = 5e4;
     CC_DOCS_CHANGELOG_URL = "https://code.claude.com/docs/en/changelog.md";
     CC_CHANGELOG_CACHE_KEEP_FRESH = 4;
     CC_CHANGELOG_CACHE_DIR_NAME = "cc-changelog";
@@ -35999,17 +36002,17 @@ function formatPlatformLine(platform) {
   if (platform.unavailable) {
     platformStatus.push("Unavailable");
   }
-  let platformLine = `- **${platform.name}** ${platform.introducedAt ?? "Unknown"}+`;
+  let platformLine2 = `- **${platform.name}** ${platform.introducedAt ?? "Unknown"}+`;
   if (platform.deprecatedAt) {
-    platformLine += ` | Deprecated in ${platform.deprecatedAt}`;
+    platformLine2 += ` | Deprecated in ${platform.deprecatedAt}`;
   }
   if (platform.obsoletedAt) {
-    platformLine += ` | Obsoleted in ${platform.obsoletedAt}`;
+    platformLine2 += ` | Obsoleted in ${platform.obsoletedAt}`;
   }
   if (platformStatus.length > 0) {
-    platformLine += ` | Status: ${platformStatus.join(", ")}`;
+    platformLine2 += ` | Status: ${platformStatus.join(", ")}`;
   }
-  return `${platformLine}
+  return `${platformLine2}
 `;
 }
 function formatSeeAlsoSection(jsonData) {
@@ -36042,6 +36045,75 @@ function isSpecificAPIDocument(jsonData) {
   return jsonData.primaryContentSections?.some(
     (section) => section?.kind === "declarations"
   ) ?? false;
+}
+var LINKED_PAGE_KINDS = /* @__PURE__ */ new Set(["article", "collection", "collectionGroup", "overview", "technologies"]);
+var APPLE_SITE = "https://developer.apple.com";
+function inlineCode(code) {
+  if (code === "") {
+    return "";
+  }
+  const longest = Math.max(0, ...(code.match(/`+/g) ?? []).map((run) => run.length));
+  const delimiter = "`".repeat(longest + 1);
+  const pad = code.startsWith("`") || code.endsWith("`") ? " " : "";
+  return `${delimiter}${pad}${code}${pad}${delimiter}`;
+}
+function renderReference(n, references) {
+  const identifier = typeof n.identifier === "string" ? n.identifier : "";
+  const entry = references?.[identifier];
+  const title = (typeof n.overridingTitle === "string" ? n.overridingTitle : void 0) ?? entry?.overridingTitle ?? entry?.title;
+  const fallback = title ?? (identifier.split("/").pop() ?? identifier);
+  if (entry === void 0 || entry.type === void 0) {
+    return inlineCode(fallback);
+  }
+  const raw = typeof entry.url === "string" ? entry.url : "";
+  const url2 = raw === "" ? "" : new URL(raw, APPLE_SITE).href;
+  if (entry.type === "link") {
+    return url2 === "" || title === void 0 || title === url2 ? title ?? url2 : `${title} (${url2})`;
+  }
+  const isSymbol = entry.role === "symbol" || entry.kind === "symbol";
+  const isPage = !isSymbol && (LINKED_PAGE_KINDS.has(entry.kind ?? "") || LINKED_PAGE_KINDS.has(entry.role ?? ""));
+  if (entry.type === "topic" && isPage) {
+    return url2 === "" ? fallback : `${fallback} (${url2})`;
+  }
+  return inlineCode(fallback);
+}
+function unsupportedNodeMarker(type) {
+  return `[unsupported Apple node: ${typeof type === "string" ? type : "(no type)"}]`;
+}
+function renderInline(inlineContent, references) {
+  if (!Array.isArray(inlineContent)) {
+    return "";
+  }
+  return inlineContent.map((node2) => renderInlineNode(node2, references)).join("");
+}
+function renderInlineNode(node2, references) {
+  const n = node2 ?? {};
+  const type = n.type;
+  switch (type) {
+    case "text":
+      return typeof n.text === "string" ? n.text : "";
+    case "codeVoice":
+      return typeof n.code === "string" ? inlineCode(n.code) : "";
+    case "reference":
+      return renderReference(n, references);
+    case "strong":
+      return `**${renderInline(n.inlineContent, references)}**`;
+    case "emphasis":
+      return `*${renderInline(n.inlineContent, references)}*`;
+    case "link": {
+      const destination = typeof n.destination === "string" ? n.destination : "";
+      const text3 = Array.isArray(n.inlineContent) ? renderInline(n.inlineContent, references) : typeof n.title === "string" ? n.title : destination;
+      return destination === "" || text3 === destination ? text3 : `${text3} (${destination})`;
+    }
+    default: {
+      const text3 = typeof n.text === "string" ? n.text : typeof n.code === "string" ? n.code : Array.isArray(n.inlineContent) ? renderInline(n.inlineContent, references) : "";
+      if (text3 !== "") {
+        return text3;
+      }
+      logger.warn(`apple-sdk: unsupported inline node type ${String(type)}; rendered as a marker`);
+      return unsupportedNodeMarker(type);
+    }
+  }
 }
 
 // src/tools/doc-fetcher.ts
@@ -36529,6 +36601,382 @@ var searchClaudeCodeChangelogSchema = external_exports.object({
   categories: external_exports.array(external_exports.string().min(1)).min(1).max(20).optional().describe(CC_DOCS_CHANGELOG_SEARCH_CATEGORIES_TEXT),
   allVersions: external_exports.boolean().optional().describe(CC_DOCS_CHANGELOG_SEARCH_ALL_TEXT),
   maxResults: external_exports.number().int().min(1).max(JEV_CONFIG.MAX_RESULTS).default(JEV_CONFIG.DEFAULT_MAX_RESULTS).describe(CC_DOCS_CHANGELOG_SEARCH_MAX_RESULTS_TEXT)
+});
+
+// src/tools/apple-sdk/apple-sdk-index.ts
+init_error();
+init_logger();
+
+// src/tools/apple-sdk/apple-sdk-fetch.ts
+init_error();
+
+// src/utils/bounded-body.ts
+init_error();
+async function readBoundedText(body, maxBytes, tooLargeMessage) {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  const parts = [];
+  let total = 0;
+  let completed = false;
+  try {
+    for (; ; ) {
+      const { done, value } = await reader.read();
+      if (done) {
+        completed = true;
+        break;
+      }
+      total += value.byteLength;
+      if (total > maxBytes) {
+        throw new AppError({ type: "NETWORK_ERROR" /* NETWORK_ERROR */, message: tooLargeMessage });
+      }
+      parts.push(decoder.decode(value, { stream: true }));
+    }
+    parts.push(decoder.decode());
+    return parts.join("");
+  } finally {
+    if (!completed) {
+      try {
+        await reader.cancel();
+      } catch {
+      }
+    }
+    reader.releaseLock();
+  }
+}
+
+// src/tools/apple-sdk/apple-sdk-fetch.ts
+init_constants();
+var APPLE_SDK_DATA_BASE = "https://developer.apple.com/tutorials/data/documentation/";
+var MAX_BYTES = 4 * 1024 * 1024;
+function validateAppleSdkUrl(rawUrl) {
+  let url2;
+  try {
+    url2 = new URL(rawUrl);
+  } catch {
+    throw new AppError({ type: "INVALID_INPUT" /* INVALID_INPUT */, message: `Not a valid URL: ${rawUrl}` });
+  }
+  const ok = url2.protocol === "https:" && url2.hostname === "developer.apple.com" && url2.port === "" && url2.username === "" && url2.password === "" && url2.search === "" && url2.hash === "" && url2.pathname.startsWith("/tutorials/data/documentation/") && url2.pathname.endsWith(".json") && !url2.pathname.includes("..");
+  if (!ok) {
+    throw new AppError({
+      type: "INVALID_INPUT" /* INVALID_INPUT */,
+      message: `Refusing to fetch ${rawUrl}: only ${APPLE_SDK_DATA_BASE}<path>.json is allowed.`
+    });
+  }
+  return url2.toString();
+}
+async function fetchAppleSdkJson(rawUrl, options = {}) {
+  const url2 = validateAppleSdkUrl(rawUrl);
+  options.signal?.throwIfAborted();
+  const fetchImpl = options.fetchImpl ?? globalThis.fetch;
+  const timeout = AbortSignal.timeout(options.timeoutMs ?? REQUEST_CONFIG.TIMEOUT);
+  const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
+  const failTimeout = () => new AppError({ type: "TIMEOUT" /* TIMEOUT */, message: `Apple release notes request for ${url2} timed out.`, suggestions: ["Retry the request."] });
+  let response;
+  try {
+    response = await fetchImpl(url2, {
+      // WHY no-cache: Apple's CDN serves max-age=300; the notes are edited in place during betas and the user wants current text.
+      headers: { "Cache-Control": "no-cache" },
+      // WHY manual: a redirect would leave the allowlisted path unchecked; it is reported as a named error below.
+      redirect: "manual",
+      signal
+    });
+  } catch (error62) {
+    if (timeout.aborted) {
+      throw failTimeout();
+    }
+    throw new AppError({
+      type: "NETWORK_ERROR" /* NETWORK_ERROR */,
+      message: `Apple release notes fetch failed for ${url2}: ${error62 instanceof Error ? error62.message : String(error62)}`,
+      suggestions: ["Retry the request; no cached or stale fallback is used."]
+    });
+  }
+  if (response.status >= 300 && response.status < 400) {
+    throw new AppError({
+      type: "NETWORK_ERROR" /* NETWORK_ERROR */,
+      message: `Apple redirected ${url2} to ${response.headers.get("Location") ?? "(no Location header)"}; not followed.`
+    });
+  }
+  if (response.status !== 200) {
+    throw new AppError({
+      type: response.status === 404 ? "NOT_FOUND" /* NOT_FOUND */ : "NETWORK_ERROR" /* NETWORK_ERROR */,
+      message: `Apple release notes request for ${url2} answered HTTP ${response.status}, expected 200.`,
+      suggestions: ["Retry the request; no cached or stale fallback is used."]
+    });
+  }
+  const declared = Number(response.headers.get("Content-Length"));
+  if (Number.isFinite(declared) && declared > MAX_BYTES) {
+    throw new AppError({ type: "NETWORK_ERROR" /* NETWORK_ERROR */, message: `Apple release notes response for ${url2} declares ${declared} bytes, over the ${MAX_BYTES} byte limit.` });
+  }
+  let text3;
+  try {
+    if (response.body === null) {
+      throw new AppError({ type: "NETWORK_ERROR" /* NETWORK_ERROR */, message: `Apple release notes response for ${url2} has no body.` });
+    }
+    text3 = await readBoundedText(response.body, MAX_BYTES, `Apple release notes response for ${url2} exceeds the ${MAX_BYTES} byte limit.`);
+  } catch (error62) {
+    if (timeout.aborted) {
+      throw failTimeout();
+    }
+    throw error62;
+  }
+  if (Buffer.byteLength(text3, "utf8") > MAX_BYTES) {
+    throw new AppError({ type: "NETWORK_ERROR" /* NETWORK_ERROR */, message: `Apple release notes response for ${url2} exceeds the ${MAX_BYTES} byte limit.` });
+  }
+  try {
+    return JSON.parse(text3);
+  } catch (error62) {
+    throw new AppError({
+      type: "PARSE_ERROR" /* PARSE_ERROR */,
+      message: `Apple release notes response for ${url2} is not valid JSON.`,
+      originalError: error62 instanceof Error ? error62 : void 0
+    });
+  }
+}
+
+// src/tools/apple-sdk/apple-sdk-index.ts
+var APPLE_SDK_SOURCES = {
+  "ios-ipados": {
+    prefix: "ios-ipados|ios|ipados",
+    // WHY: ios-ipados-16_1 and ios-16_1 can name one version; the iOS & iPadOS page is the source's own convention.
+    primaryPrefix: "ios-ipados-",
+    excludes: []
+  },
+  macos: {
+    // WHY any codename ([a-z-]+): Apple names a new one every year (big-sur, monterey, ...); a fixed list would silently drop the next release.
+    prefix: "macos(?:[-_][a-z]+(?:-[a-z]+)*)?",
+    excludes: [
+      // WHY: the AppKit and Foundation sections are per-framework topic pages, not macOS versions.
+      { test: /^(appkit|foundation)-/, reason: "AppKit/Foundation topic page, not an OS version" },
+      // WHY: these two hang off macOS 11.0.1 and would otherwise collide with its page on key 11.0.1.
+      { test: /^macos-big-sur-11_0_1-(universal-apps|ios-ipados-apps-on-mac)-/, reason: "sub-topic page of macOS 11.0.1, which has its own page" }
+    ]
+  },
+  watchos: { prefix: "watchos", excludes: [] },
+  tvos: {
+    prefix: "tvos",
+    // WHY: Apple lists this typo slug (tvos-26_6_beat) under the "Articles" section; tvOS 26.6 has its own regular page.
+    excludes: [{ test: /_beat-/, reason: "typo slug listed under Articles, not a tvOS version page" }]
+  },
+  visionos: {
+    prefix: "visionos",
+    // WHY: visionOS 1.0 has no version in its slug (its page says the SDK ships with Xcode 15.2).
+    bareSlugs: { "visionos-release-notes": { major: 1, minor: 0, patch: 0 } },
+    excludes: []
+  },
+  xcode: { prefix: "xcode", excludes: [] },
+  safari: { prefix: "safari", excludes: [] }
+};
+var APPLE_SDK_PLATFORM_SOURCE = {
+  ios: "ios-ipados",
+  ipados: "ios-ipados",
+  macos: "macos",
+  watchos: "watchos",
+  tvos: "tvos",
+  visionos: "visionos",
+  xcode: "xcode",
+  safari: "safari"
+};
+function appleSdkIndexUrl(source) {
+  return `${APPLE_SDK_DATA_BASE}${source}-release-notes.json`;
+}
+function parseSlug(source, slug) {
+  const def = APPLE_SDK_SOURCES[source];
+  const lower = slug.toLowerCase();
+  const bare = def.bareSlugs?.[lower];
+  if (bare) {
+    return { kind: "page", key: bare };
+  }
+  for (const rule of def.excludes) {
+    if (rule.test.test(lower)) {
+      return { kind: "excluded", reason: rule.reason };
+    }
+  }
+  const match = new RegExp(`^(?:${def.prefix})[-_](\\d+(?:_\\d+){0,2})[-_]release[-_]notes$`).exec(lower);
+  if (!match) {
+    return { kind: "unparsed" };
+  }
+  const [major, minor = 0, patch = 0] = match[1].split("_").map(Number);
+  return { kind: "page", key: { major, minor, patch } };
+}
+function formatKey(key) {
+  if (key.patch !== 0) {
+    return `${key.major}.${key.minor}.${key.patch}`;
+  }
+  return key.minor !== 0 ? `${key.major}.${key.minor}` : `${key.major}`;
+}
+function formatExactKey(key) {
+  return key.patch !== 0 ? `${key.major}.${key.minor}.${key.patch}` : `${key.major}.${key.minor}`;
+}
+function compareKeys(a, b) {
+  return a.major - b.major || a.minor - b.minor || a.patch - b.patch;
+}
+function parseVersionSpec(text3) {
+  const match = /^(\d+)(?:\.(\d+))?(?:\.(\d+))?$/.exec(text3.trim());
+  if (!match) {
+    throw new AppError({
+      type: "INVALID_INPUT" /* INVALID_INPUT */,
+      message: `"${text3}" is not a version. Accepted forms: X, X.Y or X.Y.Z (digits only).`,
+      suggestions: ["Beta suffixes are not accepted: a beta is an in-place edit of the X.Y page, so ask for X.Y."]
+    });
+  }
+  return { major: Number(match[1]), minor: match[2] === void 0 ? null : Number(match[2]), patch: match[3] === void 0 ? null : Number(match[3]) };
+}
+function variantOf(slug, title) {
+  return /^ipados-/i.test(slug) || /^ipados\b/i.test(title) ? "ipados-only" : "shared";
+}
+function isRecord(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function parseFail(source, detail) {
+  return new AppError({ type: "PARSE_ERROR" /* PARSE_ERROR */, message: `Apple ${source} release-notes index has an unexpected shape: ${detail}.` });
+}
+function extractPageList(source, indexJson) {
+  if (!isRecord(indexJson) || !Array.isArray(indexJson.topicSections) || !isRecord(indexJson.references)) {
+    throw parseFail(source, "topicSections or references missing");
+  }
+  const def = APPLE_SDK_SOURCES[source];
+  const references = indexJson.references;
+  const kept = /* @__PURE__ */ new Map();
+  const excluded = [];
+  const seenIds = /* @__PURE__ */ new Set();
+  for (const section of indexJson.topicSections) {
+    if (!isRecord(section) || !Array.isArray(section.identifiers)) {
+      logger.warn(`apple-sdk: a topic section of the ${source} index has no identifiers list; skipped`);
+      continue;
+    }
+    for (const id of section.identifiers) {
+      const idText = String(id);
+      if (seenIds.has(idText)) {
+        continue;
+      }
+      seenIds.add(idText);
+      const ref = typeof id === "string" ? references[id] : void 0;
+      const urlMatch = isRecord(ref) && typeof ref.url === "string" ? /^\/documentation\/([^/]+)\/([^/]+)$/.exec(ref.url) : null;
+      if (!isRecord(ref) || !urlMatch || typeof ref.title !== "string") {
+        logger.warn(`apple-sdk: identifier ${idText} in the ${source} index has no usable reference; skipped`);
+        excluded.push({ slug: idText, reason: "unusable reference" });
+        continue;
+      }
+      const [, dir, slug] = urlMatch;
+      const parsed = parseSlug(source, slug);
+      if (parsed.kind === "excluded") {
+        excluded.push({ slug, reason: parsed.reason });
+      } else if (parsed.kind === "unparsed") {
+        logger.warn(`apple-sdk: slug "${slug}" in the ${source} index is not a recognised version page; skipped`);
+        excluded.push({ slug, reason: "unparsed slug" });
+      } else {
+        const page = {
+          slug,
+          key: parsed.key,
+          title: ref.title,
+          variant: variantOf(slug, ref.title),
+          pageUrl: `https://developer.apple.com/documentation/${dir}/${slug}`,
+          dataUrl: `${APPLE_SDK_DATA_BASE}${dir}/${slug}.json`
+        };
+        const slotKey = `${page.variant}:${formatKey(page.key)}`;
+        const current = kept.get(slotKey);
+        if (!current) {
+          kept.set(slotKey, page);
+        } else if (!current.slug.startsWith(def.primaryPrefix ?? "\0") && page.slug.startsWith(def.primaryPrefix ?? "\0")) {
+          kept.set(slotKey, page);
+          excluded.push({ slug: current.slug, reason: `duplicate of ${page.slug} on ${formatKey(page.key)}` });
+        } else {
+          excluded.push({ slug: page.slug, reason: `duplicate of ${current.slug} on ${formatKey(page.key)}` });
+        }
+      }
+    }
+  }
+  const pages = [...kept.values()].sort((a, b) => compareKeys(b.key, a.key));
+  return { source, pages, excluded };
+}
+async function loadPageList(platform, options = {}) {
+  const source = APPLE_SDK_PLATFORM_SOURCE[platform];
+  return extractPageList(source, await fetchAppleSdkJson(appleSdkIndexUrl(source), options));
+}
+function platformPages(list, platform) {
+  if (platform !== "ios" && platform !== "ipados") {
+    return list.pages;
+  }
+  if (platform === "ios") {
+    return list.pages.filter((p) => p.variant !== "ipados-only");
+  }
+  const own2 = new Set(list.pages.filter((p) => p.variant === "ipados-only").map((p) => formatKey(p.key)));
+  const first13_1 = { major: 13, minor: 1, patch: 0 };
+  return list.pages.filter((p) => p.variant === "ipados-only" || !own2.has(formatKey(p.key))).map((p) => p.variant === "shared" && compareKeys(p.key, first13_1) < 0 ? { ...p, note: "iPadOS did not exist before 13.1; this is the iOS page" } : p);
+}
+function selectLatest(list, count2, platform) {
+  return platformPages(list, platform).slice(0, count2);
+}
+function span(pages) {
+  return pages.length === 0 ? "no pages are listed" : `listed pages span ${formatKey(pages[pages.length - 1].key)} to ${formatKey(pages[0].key)}`;
+}
+function notFound(message, suggestions) {
+  return new AppError({ type: "NOT_FOUND" /* NOT_FOUND */, message, suggestions });
+}
+function selectVersion(list, spec, platform) {
+  const pages = platformPages(list, platform);
+  if (spec.minor === null) {
+    const series = pages.filter((p) => p.key.major === spec.major);
+    if (series.length === 0) {
+      throw notFound(`Apple published no ${platform} notes pages for ${spec.major}; ${span(pages)}.`, [`Ask for a listed version, e.g. {"platform":"${platform}","latest":1}.`]);
+    }
+    return series;
+  }
+  const key = { major: spec.major, minor: spec.minor, patch: spec.patch ?? 0 };
+  const exact = pages.find((p) => compareKeys(p.key, key) === 0);
+  if (exact) {
+    return [exact];
+  }
+  const wanted = formatExactKey(key);
+  const earlier = pages.find((p) => compareKeys(p.key, key) < 0);
+  if (!earlier) {
+    throw notFound(`Apple published no notes page for ${wanted}, and no earlier page is listed; ${span(pages)}.`, [`Ask for a listed version, e.g. {"platform":"${platform}","latest":1}.`]);
+  }
+  const nearest = formatExactKey(earlier.key);
+  const sameMinor = earlier.key.major === key.major && earlier.key.minor === key.minor;
+  const message = sameMinor ? `Apple published no notes page for ${wanted}; the nearest earlier page is ${nearest}, which belongs to the same ${key.major}.${key.minor} series (patch releases usually have no notes page of their own).` : `Apple published no notes page for ${wanted}; the nearest earlier page is ${nearest}, and it does not cover ${key.major}.${key.minor}.x.`;
+  throw notFound(message, [`Ask for the nearest page: {"platform":"${platform}","version":"${nearest}"}.`]);
+}
+function selectRange(list, from, to, platform) {
+  const pages = platformPages(list, platform);
+  const lower = from && { major: from.major, minor: from.minor ?? 0, patch: from.patch ?? 0 };
+  const upper = to && { major: to.major, minor: to.minor ?? Number.MAX_SAFE_INTEGER, patch: to.patch ?? Number.MAX_SAFE_INTEGER };
+  if (from && to && lower && upper && compareKeys(lower, upper) > 0) {
+    throw new AppError({
+      type: "INVALID_INPUT" /* INVALID_INPUT */,
+      message: `The range is reversed: from ${formatSpec(from)} is newer than to ${formatSpec(to)}.`,
+      suggestions: ['Swap the bounds: "from" is the older version, "to" the newer one.']
+    });
+  }
+  const picked = pages.filter((p) => (lower === null || compareKeys(p.key, lower) >= 0) && (upper === null || compareKeys(p.key, upper) <= 0));
+  if (picked.length === 0) {
+    throw notFound(`No ${platform} notes page falls in the requested range; ${span(pages)}.`, [`Ask for a range inside the listed span, e.g. {"platform":"${platform}","latest":3}.`]);
+  }
+  return picked;
+}
+function formatSpec(spec) {
+  return [spec.major, spec.minor, spec.patch].filter((part) => part !== null).join(".");
+}
+
+// src/schemas/apple-sdk-changelog.schema.ts
+init_constants();
+var APPLE_SDK_PLATFORMS = Object.keys(APPLE_SDK_PLATFORM_SOURCE);
+var APPLE_SDK_KINDS = ["New Features", "Resolved Issues", "Known Issues", "Deprecations"];
+var APPLE_SDK_PLATFORM_TEXT = `Which Apple release notes to read: ${APPLE_SDK_PLATFORMS.join(", ")}. ios and ipados read the same Apple pages (Apple publishes one "iOS & iPadOS" notes page per version); ipados prefers an iPadOS-only page when one exists. xcode includes the Swift toolchain sections (see framework). Required.`;
+var APPLE_SDK_LATEST_TEXT = `Mode 1: the newest N versions (1 to ${APPLE_SDK_MAX_PAGES}); a larger value is rejected with an error, never clamped. Use exactly one mode; with none given, latest 1 is used.`;
+var APPLE_SDK_VERSION_TEXT = "Mode 2: X is the whole series (every X.* page, newest first); X.0 is the major page only; X.Y and X.Y.Z are the exact page with that version. Apple lists a patch page only when it published one: a missing page is an error naming the nearest earlier page. Beta suffixes, words and dates are rejected. Use exactly one mode.";
+var APPLE_SDK_FROM_TEXT = "Mode 3: oldest version of an inclusive range over the listed pages, X or X.Y (X means the whole series: from 26 starts at 26.0). Omit it to start at the oldest listed page. Must be <= toVersion. Use exactly one mode.";
+var APPLE_SDK_TO_TEXT = "Mode 3: newest version of an inclusive range over the listed pages, X or X.Y (X means the whole series: to 26 ends after the last 26.x page). Omit it to end at the newest listed page. Use exactly one mode.";
+var APPLE_SDK_FRAMEWORK_TEXT = 'Keep only the sections whose heading (the framework or area, e.g. "SwiftUI") equals this title, ignoring case; an exact match, not a prefix. A string or an array of titles. Passing every Swift toolchain title (see the apple-swift-changelog skill) also shows toolchain titles such as "Swift 6" and marks any unclassified "Swift..." section.';
+var APPLE_SDK_KIND_TEXT = `Keep only one kind of entry: ${APPLE_SDK_KINDS.join(", ")}. Matched against the heading under each section, ignoring case. Applied after the version selection.`;
+var getAppleSdkChangelogSchema = external_exports.object({
+  platform: external_exports.enum(APPLE_SDK_PLATFORMS).describe(APPLE_SDK_PLATFORM_TEXT),
+  latest: external_exports.number().int().min(1).max(APPLE_SDK_MAX_PAGES).optional().describe(APPLE_SDK_LATEST_TEXT),
+  version: external_exports.string().optional().describe(APPLE_SDK_VERSION_TEXT),
+  fromVersion: external_exports.string().optional().describe(APPLE_SDK_FROM_TEXT),
+  toVersion: external_exports.string().optional().describe(APPLE_SDK_TO_TEXT),
+  framework: external_exports.union([external_exports.string().min(1), external_exports.array(external_exports.string().min(1)).min(1)]).optional().describe(APPLE_SDK_FRAMEWORK_TEXT),
+  kind: external_exports.enum(APPLE_SDK_KINDS).optional().describe(APPLE_SDK_KIND_TEXT)
 });
 
 // src/tools/definitions.ts
@@ -37397,6 +37845,52 @@ var toolDefinitions = [
     },
     annotations: {
       title: "Search Claude Code Changelog",
+      readOnlyHint: true
+    }
+  },
+  {
+    name: "get_apple_sdk_changelog",
+    description: `Read Apple's live SDK release notes (developer.apple.com release-notes pages) for one platform (ios, ipados, macos, watchos, tvos, visionos, xcode incl. Swift toolchain notes, safari) and return ONLY the versions you choose, newest first, as Markdown: Overview, then framework sections, then New Features / Resolved Issues / Known Issues / Deprecations. No Jev and no cost: a deterministic read. Every call fetches the index and only the selected pages fresh (1 + k requests, no cache). Use exactly one mode: latest N (1 to ${APPLE_SDK_MAX_PAGES}, larger is an error), version (X = whole series, X.0 = major page, X.Y or X.Y.Z = exact page; a missing page is NOT_FOUND naming the nearest earlier page), or fromVersion/toVersion (inclusive range; either bound may be omitted); none means latest 1. framework (exact section title or an array) and kind narrow the entries. The answer is capped at 50,000 characters: a page that does not fit is never cut, it is listed with a ready call. Beta suffixes, dates and words are not accepted; a beta is an in-place edit of the X.Y page.`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        platform: {
+          type: "string",
+          enum: [...APPLE_SDK_PLATFORMS],
+          description: APPLE_SDK_PLATFORM_TEXT
+        },
+        latest: {
+          type: "number",
+          minimum: 1,
+          maximum: APPLE_SDK_MAX_PAGES,
+          description: APPLE_SDK_LATEST_TEXT
+        },
+        version: {
+          type: "string",
+          description: APPLE_SDK_VERSION_TEXT
+        },
+        fromVersion: {
+          type: "string",
+          description: APPLE_SDK_FROM_TEXT
+        },
+        toVersion: {
+          type: "string",
+          description: APPLE_SDK_TO_TEXT
+        },
+        framework: {
+          oneOf: [{ type: "string", minLength: 1 }, { type: "array", items: { type: "string", minLength: 1 }, minItems: 1 }],
+          description: APPLE_SDK_FRAMEWORK_TEXT
+        },
+        kind: {
+          type: "string",
+          enum: [...APPLE_SDK_KINDS],
+          description: APPLE_SDK_KIND_TEXT
+        }
+      },
+      required: ["platform"]
+    },
+    annotations: {
+      title: "Get Apple SDK Changelog",
       readOnlyHint: true
     }
   }
@@ -38965,42 +39459,6 @@ init_constants();
 
 // src/tools/cc-docs/live-index.ts
 init_error();
-
-// src/utils/bounded-body.ts
-init_error();
-async function readBoundedText(body, maxBytes, tooLargeMessage) {
-  const reader = body.getReader();
-  const decoder = new TextDecoder();
-  const parts = [];
-  let total = 0;
-  let completed = false;
-  try {
-    for (; ; ) {
-      const { done, value } = await reader.read();
-      if (done) {
-        completed = true;
-        break;
-      }
-      total += value.byteLength;
-      if (total > maxBytes) {
-        throw new AppError({ type: "NETWORK_ERROR" /* NETWORK_ERROR */, message: tooLargeMessage });
-      }
-      parts.push(decoder.decode(value, { stream: true }));
-    }
-    parts.push(decoder.decode());
-    return parts.join("");
-  } finally {
-    if (!completed) {
-      try {
-        await reader.cancel();
-      } catch {
-      }
-    }
-    reader.releaseLock();
-  }
-}
-
-// src/tools/cc-docs/live-index.ts
 var INDEX_URL = "https://code.claude.com/docs/llms.txt";
 var CC_DOCS_HOST = "code.claude.com";
 var CC_DOCS_BASE_PATH = "/docs/en/";
@@ -41308,7 +41766,7 @@ var Splitter = class {
     const cutLines = [];
     for (let k = a + 1; k <= b; k++) {
       const offset = this.lines[k].start;
-      if (!spans.some((span) => span.start < offset && offset < span.end)) {
+      if (!spans.some((span2) => span2.start < offset && offset < span2.end)) {
         cutLines.push(k);
       }
     }
@@ -41410,16 +41868,16 @@ function buildScoringWindows(text3, range, options) {
       `the unit at offset ${range.start} needs ${spans.length} windows, more than the ${MAX_WINDOW_COUNT} the label template supports`
     );
   }
-  return spans.map((span, k) => {
+  return spans.map((span2, k) => {
     const label = windowLabel(k + 1, spans.length);
-    const evidence = span.prefix + text3.slice(span.start, span.end);
+    const evidence = span2.prefix + text3.slice(span2.start, span2.end);
     const size = measure(evidence, label);
     if (size > cap) {
-      return fail(`window ${k + 1} at offset ${span.start} measures ${size} B with label "${label}", over the cap of ${cap} B`);
+      return fail(`window ${k + 1} at offset ${span2.start} measures ${size} B with label "${label}", over the cap of ${cap} B`);
     }
     return {
-      range: { start: span.start, end: span.end },
-      prefix: span.prefix,
+      range: { start: span2.start, end: span2.end },
+      prefix: span2.prefix,
       text: evidence,
       windowIndex: k + 1,
       windowCount: spans.length,
@@ -41595,27 +42053,27 @@ function scopeSentence(request, selected, total) {
   const withClauses = (sentence) => clauses === "" ? sentence : `${sentence.slice(0, -1)}${clauses}.`;
   const newest = selected[0].version;
   const oldest = selected[selected.length - 1].version;
-  const span = `${newest} to ${oldest}`;
+  const span2 = `${newest} to ${oldest}`;
   if (request.version !== void 0) {
     return withClauses(`Searched version ${newest}.`);
   }
   const isRange = request.fromVersion !== void 0 || request.toVersion !== void 0;
   if (isRange) {
-    return withClauses(`Searched versions ${span} (${selected.length} of ${total}, fromVersion ${request.fromVersion ?? "oldest"} to toVersion ${request.toVersion ?? "newest"}).`);
+    return withClauses(`Searched versions ${span2} (${selected.length} of ${total}, fromVersion ${request.fromVersion ?? "oldest"} to toVersion ${request.toVersion ?? "newest"}).`);
   }
   if (request.allVersions === true && !hasDateBound(request) || selected.length === total) {
-    return withClauses(`Searched all ${total} versions, ${span}.`);
+    return withClauses(`Searched all ${total} versions, ${span2}.`);
   }
   if (request.latest !== void 0) {
     if (hasDateBound(request) && selected.length < request.latest) {
-      return withClauses(`Searched versions ${span} (${selected.length} in the dates, latest ${request.latest} requested, of ${total}).`);
+      return withClauses(`Searched versions ${span2} (${selected.length} in the dates, latest ${request.latest} requested, of ${total}).`);
     }
-    return withClauses(`Searched versions ${span} (latest ${request.latest} of ${total}).`);
+    return withClauses(`Searched versions ${span2} (latest ${request.latest} of ${total}).`);
   }
   if (hasDateBound(request)) {
-    return withClauses(`Searched versions ${span} (${selected.length} of ${total}).`);
+    return withClauses(`Searched versions ${span2} (${selected.length} of ${total}).`);
   }
-  return `Searched versions ${span} (latest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} of ${total})${clauses}; pass allVersions: true or a range to search older versions.`;
+  return `Searched versions ${span2} (latest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} of ${total})${clauses}; pass allVersions: true or a range to search older versions.`;
 }
 function groupByVersion(input2) {
   const groups = /* @__PURE__ */ new Map();
@@ -42214,6 +42672,459 @@ async function handleGetClaudeCodeChangelog(request) {
   return readClaudeCodeChangelog(request);
 }
 
+// src/tools/apple-sdk/apple-sdk-changelog.ts
+init_error();
+init_constants();
+
+// src/tools/apple-sdk/apple-sdk-parse.ts
+init_error();
+init_logger();
+var NO_KIND_HEADING = "(no kind heading)";
+var NO_FRAMEWORK_HEADING = "(no framework heading)";
+var BETA_ANNOUNCEMENT = /\b\d+(\.\d+)*\s+beta\b/i;
+var RELEASE_CANDIDATE_ANNOUNCEMENT = /\b\d+(\.\d+)*\s+(?:release\s+candidate|rc)\b/i;
+function detectPrerelease(text3) {
+  if (BETA_ANNOUNCEMENT.test(text3)) {
+    return "beta";
+  }
+  return RELEASE_CANDIDATE_ANNOUNCEMENT.test(text3) ? "release-candidate" : null;
+}
+var asNode = (value) => value !== null && typeof value === "object" ? value : {};
+var asArray = (value) => Array.isArray(value) ? value : [];
+function fenceFor(code) {
+  const longest = Math.max(0, ...(code.match(/`+/g) ?? []).map((run) => run.length));
+  return "`".repeat(Math.max(3, longest + 1));
+}
+function renderBlocks(blocks, references) {
+  return asArray(blocks).map((block) => renderBlock(block, references)).join("\n\n");
+}
+function renderList(node2, references, ordered) {
+  const start = typeof node2.start === "number" && Number.isInteger(node2.start) ? node2.start : 1;
+  return asArray(node2.items).map((item, index2) => {
+    const marker = ordered ? `${start + index2}. ` : "- ";
+    const text3 = renderBlocks(asNode(item).content, references);
+    return marker + text3.split("\n").join("\n" + " ".repeat(marker.length));
+  }).join("\n");
+}
+function renderBlock(block, references) {
+  const node2 = asNode(block);
+  switch (node2.type) {
+    case "paragraph":
+      return renderInline(node2.inlineContent, references);
+    case "codeListing": {
+      const code = asArray(node2.code).join("\n");
+      const fence = fenceFor(code);
+      const syntax = typeof node2.syntax === "string" ? node2.syntax : "";
+      return `${fence}${syntax}
+${code}
+${fence}`;
+    }
+    case "aside": {
+      const style = typeof node2.style === "string" ? node2.style : "";
+      const label = typeof node2.name === "string" && node2.name !== "" ? node2.name : style !== "" ? style.charAt(0).toUpperCase() + style.slice(1) : "Note";
+      return `${label}: ${renderBlocks(node2.content, references)}`.split("\n").map((line) => line === "" ? ">" : `> ${line}`).join("\n");
+    }
+    case "unorderedList":
+      return renderList(node2, references, false);
+    case "orderedList":
+      return renderList(node2, references, true);
+    case "thematicBreak":
+      return "---";
+    default: {
+      const text3 = Array.isArray(node2.inlineContent) ? renderInline(node2.inlineContent, references) : typeof node2.text === "string" ? node2.text : "";
+      if (text3 !== "") {
+        return text3;
+      }
+      logger.warn(`apple-sdk: unsupported block node type ${String(node2.type)}; rendered as a marker`);
+      return unsupportedNodeMarker(node2.type);
+    }
+  }
+}
+function h4FollowsBeforeNextH2OrH3(blocks, from) {
+  for (let index2 = from + 1; index2 < blocks.length; index2 += 1) {
+    const node2 = asNode(blocks[index2]);
+    if (node2.type !== "heading") {
+      continue;
+    }
+    if (node2.level === 4) {
+      return true;
+    }
+    if (node2.level === 2 || node2.level === 3) {
+      return false;
+    }
+  }
+  return false;
+}
+function parseReleaseNotesPage(json2, slug) {
+  const root2 = asNode(json2);
+  if (!Array.isArray(root2.primaryContentSections)) {
+    throw new AppError({
+      type: "PARSE_ERROR" /* PARSE_ERROR */,
+      message: `Apple release notes page ${slug} has no primaryContentSections; the page format changed.`,
+      suggestions: ["Open the page on developer.apple.com and report the format change."]
+    });
+  }
+  const references = asNode(root2.references);
+  const title = typeof asNode(root2.metadata).title === "string" ? asNode(root2.metadata).title : slug;
+  const overview = [];
+  let firstOverviewParagraph;
+  const sections = [];
+  const open3 = {};
+  let inOverview = true;
+  const openSection = (framework, level, area) => {
+    if (level === 3 && open3.section?.level === 2 && open3.section.kinds.length === 0) {
+      sections.splice(sections.indexOf(open3.section), 1);
+    }
+    const section = area === void 0 ? { framework, level, kinds: [] } : { framework, level, area, kinds: [] };
+    sections.push(section);
+    open3.section = section;
+    open3.kind = void 0;
+    return section;
+  };
+  const openKind = (section, kind) => {
+    const opened = { kind, entries: [] };
+    section.kinds.push(opened);
+    open3.kind = opened;
+    return opened;
+  };
+  const currentKind = () => open3.kind ?? openKind(open3.section ?? openSection(NO_FRAMEWORK_HEADING, 3), NO_KIND_HEADING);
+  for (const part of root2.primaryContentSections) {
+    const partNode = asNode(part);
+    if (partNode.kind !== "content") {
+      logger.warn(`apple-sdk: primary content section of kind ${String(partNode.kind)} in ${slug} is not parsed`);
+      overview.push(unsupportedNodeMarker(`section:${String(partNode.kind)}`));
+      continue;
+    }
+    const blocks = asArray(partNode.content);
+    for (let index2 = 0; index2 < blocks.length; index2 += 1) {
+      const block = blocks[index2];
+      const node2 = asNode(block);
+      if (node2.type === "heading" && typeof node2.text === "string" && typeof node2.level === "number" && node2.level >= 2 && node2.level <= 6) {
+        const text3 = node2.text.trim();
+        if (node2.level === 2 && text3 === "Overview") {
+          inOverview = true;
+          open3.section = void 0;
+          open3.kind = void 0;
+          open3.area = void 0;
+        } else if (node2.level === 2) {
+          inOverview = false;
+          open3.area = text3;
+          openSection(text3, 2);
+        } else if (node2.level === 3 && open3.area !== void 0) {
+          inOverview = false;
+          if (open3.section?.level === 2 && !h4FollowsBeforeNextH2OrH3(blocks, index2)) {
+            openKind(open3.section, text3);
+          } else {
+            openSection(text3, 3, open3.area);
+          }
+        } else if (node2.level === 3) {
+          inOverview = false;
+          openSection(text3, 3);
+        } else if (node2.level === 4) {
+          inOverview = false;
+          openKind(open3.section ?? openSection(NO_FRAMEWORK_HEADING, 3), text3);
+        } else if (inOverview) {
+          overview.push(`**${text3}**`);
+        } else {
+          currentKind().entries.push({ type: "note", text: `**${text3}**` });
+        }
+        continue;
+      }
+      if (inOverview) {
+        const rendered = renderBlock(block, references);
+        overview.push(rendered);
+        if (node2.type === "paragraph" && firstOverviewParagraph === void 0) {
+          firstOverviewParagraph = rendered;
+        }
+        continue;
+      }
+      if (node2.type === "thematicBreak") {
+        continue;
+      }
+      const kind = currentKind();
+      if (node2.type === "unorderedList" || node2.type === "orderedList") {
+        for (const item of asArray(node2.items)) {
+          kind.entries.push({ type: "bullet", text: renderBlocks(asNode(item).content, references) });
+        }
+      } else {
+        kind.entries.push({ type: "note", text: renderBlock(block, references) });
+      }
+    }
+  }
+  const firstSentence = (firstOverviewParagraph ?? "").split(/(?<=[.!?])\s/)[0];
+  return { title, overview: overview.join("\n\n"), prerelease: detectPrerelease(title) ?? detectPrerelease(firstSentence), sections };
+}
+
+// src/tools/apple-sdk/apple-sdk-swift-titles.ts
+var SWIFT_TOOLCHAIN_TITLES = [
+  "Swift",
+  "Swift 5.6",
+  "Swift 5.7",
+  "Swift Compiler",
+  "Swift Interoperability with C/C++",
+  "Swift Macros Build Performance",
+  "Swift Package Manager",
+  "Swift Packages",
+  "Swift Standard Library",
+  "Swift and C++ Interoperability",
+  "Swift/C++ Interoperability"
+];
+var SWIFT_PREFIXED_NON_TOOLCHAIN_TITLES = ["SwiftData", "SwiftUI", "SwiftUI Previews", "Swift Splash", "Swift Refactoring"];
+var SWIFT_VERSIONED_TITLE = /^Swift \d+(\.\d+)*$/;
+function classifySwiftTitle(title) {
+  const lower = title.toLowerCase();
+  if (SWIFT_TOOLCHAIN_TITLES.some((t) => t.toLowerCase() === lower) || SWIFT_VERSIONED_TITLE.test(title)) {
+    return "toolchain";
+  }
+  return SWIFT_PREFIXED_NON_TOOLCHAIN_TITLES.some((t) => t.toLowerCase() === lower) ? "framework" : "unclassified";
+}
+
+// src/tools/apple-sdk/apple-sdk-changelog.ts
+var PLATFORM_LABEL = {
+  ios: "iOS",
+  ipados: "iPadOS",
+  macos: "macOS",
+  watchos: "watchOS",
+  tvos: "tvOS",
+  visionos: "visionOS",
+  xcode: "Xcode",
+  safari: "Safari"
+};
+var MODE_SUGGESTION2 = 'Use exactly one mode: {"latest": N}, {"version": "X" | "X.Y" | "X.Y.Z"}, or {"fromVersion": "X", "toVersion": "Y"} (either bound may be omitted); with none, latest 1 is used.';
+function invalid(message, suggestions = [MODE_SUGGESTION2]) {
+  return new AppError({ type: "INVALID_INPUT" /* INVALID_INPUT */, message, suggestions });
+}
+function frameworkList(request) {
+  return request.framework === void 0 ? [] : Array.isArray(request.framework) ? request.framework : [request.framework];
+}
+function validateRequest2(request) {
+  const range = request.fromVersion !== void 0 || request.toVersion !== void 0;
+  const modes = [request.latest !== void 0, request.version !== void 0, range].filter(Boolean).length;
+  if (modes > 1) {
+    throw invalid("Use exactly one of latest, version, or fromVersion/toVersion.");
+  }
+  if (request.latest !== void 0) {
+    if (!Number.isInteger(request.latest) || request.latest < 1) {
+      throw invalid(`latest must be a whole number of at least 1, got ${String(request.latest)}.`);
+    }
+    if (request.latest > APPLE_SDK_MAX_PAGES) {
+      throw invalid(`latest ${request.latest} is above the limit of ${APPLE_SDK_MAX_PAGES} pages (one request per page); it is not clamped.`, [`Ask for latest ${APPLE_SDK_MAX_PAGES} or fewer, or narrow with fromVersion/toVersion.`]);
+    }
+  }
+}
+function selectPages(list, request) {
+  if (request.version !== void 0) {
+    return selectVersion(list, parseVersionSpec(request.version), request.platform);
+  }
+  if (request.fromVersion !== void 0 || request.toVersion !== void 0) {
+    const from = request.fromVersion === void 0 ? null : parseVersionSpec(request.fromVersion);
+    const to = request.toVersion === void 0 ? null : parseVersionSpec(request.toVersion);
+    return selectRange(list, from, to, request.platform);
+  }
+  return selectLatest(list, request.latest ?? 1, request.platform);
+}
+async function mapWithLimit(items, limit, fn) {
+  const results = new Array(items.length);
+  let next2 = 0;
+  const worker = async () => {
+    while (next2 < items.length) {
+      const index2 = next2;
+      next2 += 1;
+      results[index2] = await fn(items[index2]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}
+function indentContinuation(text3, width) {
+  const pad = " ".repeat(width);
+  return text3.split("\n").map((line, index2) => index2 === 0 || line === "" ? line : pad + line).join("\n");
+}
+function frameworkFilterOf(request) {
+  const list = frameworkList(request);
+  if (list.length === 0) {
+    return null;
+  }
+  const titles = new Set(list.map((t) => t.trim().toLowerCase()));
+  return { titles, swiftList: SWIFT_TOOLCHAIN_TITLES.every((t) => titles.has(t.toLowerCase())) };
+}
+function matchSection(section, filter4) {
+  const lower = section.framework.trim().toLowerCase();
+  if (filter4.titles.has(lower)) {
+    return "match";
+  }
+  if (filter4.swiftList && lower.startsWith("swift")) {
+    const kind = classifySwiftTitle(section.framework);
+    if (kind === "toolchain") {
+      return "match";
+    }
+    if (kind === "unclassified") {
+      return "unclassified-swift";
+    }
+  }
+  return null;
+}
+function renderSection(section, match, kindFilter) {
+  const wanted = kindFilter?.trim().toLowerCase();
+  const kinds = section.kinds.filter((k) => wanted === void 0 || k.kind.trim().toLowerCase() === wanted);
+  if (kinds.length === 0) {
+    return null;
+  }
+  const heading = section.area === void 0 ? section.framework : `${section.framework} (${section.area})`;
+  const lines = [`### ${heading}`];
+  if (match === "unclassified-swift") {
+    lines.push(`[unclassified Swift section: "${section.framework}" is in neither the Swift toolchain list nor the Swift framework list; shown because the toolchain list was used]`);
+  }
+  for (const kind of kinds) {
+    lines.push(`#### ${kind.kind}`);
+    let previous = null;
+    const body = [];
+    for (const entry of kind.entries) {
+      const text3 = entry.type === "bullet" ? `- ${indentContinuation(entry.text, 2)}` : entry.text;
+      body.push(previous === "bullet" && entry.type === "bullet" ? `
+${text3}` : `
+
+${text3}`);
+      previous = entry.type;
+    }
+    lines.push(body.join("").replace(/^\n+/, ""));
+  }
+  return lines.join("\n\n");
+}
+function prereleaseLabel(prerelease, isNewest) {
+  if (prerelease === null || !isNewest) {
+    return "";
+  }
+  return prerelease === "beta" ? " (beta)" : " (release candidate)";
+}
+function renderPage(page, parsed, newestSlug, request, filter4) {
+  const parts = [`## ${parsed.title}${prereleaseLabel(parsed.prerelease, page.slug === newestSlug)}`, `Source: ${page.pageUrl}`];
+  if (page.note !== void 0) {
+    parts.push(`Note: ${page.note}.`);
+  }
+  if (parsed.overview !== "") {
+    parts.push(parsed.overview);
+  }
+  const sections = [];
+  for (const section of parsed.sections) {
+    const match = filter4 === null ? null : matchSection(section, filter4);
+    if (filter4 !== null && match === null) {
+      continue;
+    }
+    const rendered = renderSection(section, match, request.kind);
+    if (rendered !== null) {
+      sections.push(rendered);
+    }
+  }
+  if (sections.length === 0) {
+    parts.push(filter4 === null && request.kind === void 0 ? "This page has no framework sections." : "No section of this page matches the framework or kind filter.");
+  }
+  return [...parts, ...sections].join("\n\n");
+}
+function filtersClause2(request) {
+  const frameworks = frameworkList(request);
+  return `${frameworks.length > 0 ? `; framework: ${frameworks.join(", ")}` : ""}${request.kind === void 0 ? "" : `; kind: ${request.kind}`}`;
+}
+function readyCall(page, request) {
+  const args = [`"platform":"${request.platform}"`, `"version":"${formatExactKey(page.key)}"`];
+  if (request.framework !== void 0) {
+    args.push(`"framework":${JSON.stringify(request.framework)}`);
+  }
+  if (request.kind !== void 0) {
+    args.push(`"kind":${JSON.stringify(request.kind)}`);
+  }
+  return `get_apple_sdk_changelog {${args.join(",")}}`;
+}
+function platformLine(platform) {
+  if (platform === "ios") {
+    return "Apple publishes one notes page for iOS and iPadOS; these pages cover both.";
+  }
+  if (platform === "ipados") {
+    return "iPadOS notes are the shared iOS & iPadOS page of each version (an iPadOS-only page is used where Apple published one).";
+  }
+  return "";
+}
+function renderHeader2(shown, total, list, request) {
+  const label = PLATFORM_LABEL[request.platform];
+  const excluded = list.excluded.length;
+  const base = `${label} release notes, ${shown.length} page${shown.length === 1 ? "" : "s"}${total > shown.length ? ` of ${total} selected` : ""}: ${shown.map((p) => formatKey(p.key)).join(", ")}; source: https://developer.apple.com/documentation/${APPLE_SDK_PLATFORM_SOURCE[request.platform]}-release-notes; ${excluded} index ${excluded === 1 ? "entry" : "entries"} excluded${filtersClause2(request)}.`;
+  const line = platformLine(request.platform);
+  return line === "" ? base : `${base}
+${line}`;
+}
+function assemble(selected, sections, list, request, charLimit) {
+  const build = (k) => {
+    const parts = [renderHeader2(selected.slice(0, k), selected.length, list, request), ...sections.slice(0, k)];
+    if (k < selected.length) {
+      const omitted = selected.slice(k);
+      parts.push(`Not shown (size limit): ${omitted.length} page${omitted.length === 1 ? "" : "s"}. Read each with:
+${omitted.map((p) => `- ${formatExactKey(p.key)}: ${readyCall(p, request)}`).join("\n")}`);
+    }
+    return parts.join("\n\n");
+  };
+  for (let k = selected.length; k >= 1; k -= 1) {
+    const out = build(k);
+    if (out.length <= charLimit) {
+      return out;
+    }
+  }
+  throw invalid(
+    `The newest selected page (${formatKey(selected[0].key)}), together with the header and the not-shown list, does not fit the ${charLimit.toLocaleString("en-US")}-character response limit; a page is never cut.`,
+    ['Narrow it with framework or kind, e.g. {"platform":"' + request.platform + '","version":"' + formatExactKey(selected[0].key) + '","kind":"New Features"}.']
+  );
+}
+async function fetchPages(selected, request, options, signal) {
+  const inner = new AbortController();
+  const joined = AbortSignal.any([signal, inner.signal]);
+  try {
+    return await mapWithLimit(selected, APPLE_SDK_MAX_CONCURRENT_PAGE_FETCHES, async (page) => {
+      try {
+        return parseReleaseNotesPage(await fetchAppleSdkJson(page.dataUrl, { fetchImpl: options.fetchImpl, signal: joined }), page.slug);
+      } catch (error62) {
+        if (error62 instanceof AppError && error62.type === "NOT_FOUND" /* NOT_FOUND */) {
+          const version2 = formatExactKey(page.key);
+          throw new AppError({
+            type: "NOT_FOUND" /* NOT_FOUND */,
+            message: `${PLATFORM_LABEL[request.platform]} ${version2} notes could not be read: the index lists ${version2}, but its page answered 404 (${page.dataUrl}).`,
+            suggestions: ["Apple removed or moved the page after listing it; ask for another version."],
+            originalError: error62
+          });
+        }
+        throw error62;
+      }
+    });
+  } catch (error62) {
+    inner.abort();
+    throw error62;
+  }
+}
+async function readAppleSdkChangelog(request, options = {}) {
+  validateRequest2(request);
+  const { charLimit = APPLE_SDK_RESPONSE_CHAR_LIMIT } = options;
+  const deadline = AbortSignal.timeout(REQUEST_CONFIG.TIMEOUT);
+  const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
+  try {
+    const list = await loadPageList(request.platform, { fetchImpl: options.fetchImpl, signal });
+    const selected = selectPages(list, request);
+    if (selected.length === 0) {
+      throw new AppError({ type: "NOT_FOUND" /* NOT_FOUND */, message: `Apple lists no ${PLATFORM_LABEL[request.platform]} release notes pages.` });
+    }
+    if (selected.length > APPLE_SDK_MAX_PAGES) {
+      throw invalid(`The request selects ${selected.length} pages, above the limit of ${APPLE_SDK_MAX_PAGES} (one request per page).`, ["Narrow the version range, or ask for a smaller series."]);
+    }
+    const parsed = await fetchPages(selected, request, options, signal);
+    const filter4 = frameworkFilterOf(request);
+    const newestSlug = list.pages[0].slug;
+    const sections = selected.map((page, index2) => renderPage(page, parsed[index2], newestSlug, request, filter4));
+    return assemble(selected, sections, list, request, charLimit);
+  } catch (error62) {
+    if (deadline.aborted && !options.signal?.aborted) {
+      throw new AppError({ type: "TIMEOUT" /* TIMEOUT */, message: `The Apple release notes read did not finish within ${REQUEST_CONFIG.TIMEOUT / 1e3} seconds.`, suggestions: ["Retry the request."], originalError: error62 instanceof Error ? error62 : void 0 });
+    }
+    throw error62;
+  }
+}
+
 // src/tools/handlers.ts
 var toolHandlers = {
   get_performance_report: async () => {
@@ -42534,6 +43445,11 @@ var toolHandlers = {
   get_claude_code_changelog: async (args, _server) => {
     const validatedArgs = getClaudeCodeChangelogSchema.parse(args);
     const result = await handleGetClaudeCodeChangelog(validatedArgs);
+    return { content: [{ type: "text", text: result }] };
+  },
+  get_apple_sdk_changelog: async (args, _server) => {
+    const validatedArgs = getAppleSdkChangelogSchema.parse(args);
+    const result = await readAppleSdkChangelog(validatedArgs);
     return { content: [{ type: "text", text: result }] };
   },
   search_claude_code_changelog: async (args, _server) => {

@@ -22,3 +22,4 @@ export {
   getClaudeCodeChangelogSchema,
   searchClaudeCodeChangelogSchema,
 } from './cc-docs.schema.js';
+export { getAppleSdkChangelogSchema } from './apple-sdk-changelog.schema.js';

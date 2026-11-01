@@ -202,6 +202,15 @@ export const CC_DOCS_MAX_ENCODED_QUERY_CHARS = Math.min(CC_DOCS_QUERY_COST_CAP_C
 /** How many selected Claude Code doc pages may be in flight at once. */
 export const CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES = 4;
 
+// Apple SDK release-notes tool (TRDD-U2RD1RG6 increment 3). WHY 20: every selected page is one request (a call costs 1 + k
+// requests) and one response carries 50,000 characters, so more pages could never be shown; a larger `latest` or a
+// selection of more pages is an error, never clamped.
+export const APPLE_SDK_MAX_PAGES = 20;
+/** How many selected Apple release-notes pages may be in flight at once. */
+export const APPLE_SDK_MAX_CONCURRENT_PAGE_FETCHES = 4;
+/** Character limit of one get_apple_sdk_changelog response; a page section is never cut, pages that do not fit are listed with a ready call. */
+export const APPLE_SDK_RESPONSE_CHAR_LIMIT = 50_000;
+
 // Claude Code changelog page (work order design/tasks/WXJTXCAY-inc8-work-order.md D4). WHY a constant: the search
 // handler never fetches or scores it in pass 2 (it is huge and has its own planned tool, TRDD-WVPL9C17); when pass 1
 // selects it, the response carries only a pointer line with its pass-1 score.

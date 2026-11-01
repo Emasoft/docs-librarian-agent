@@ -127,6 +127,10 @@ export function formatKey(key: VersionKey): string {
   return key.minor !== 0 ? `${key.major}.${key.minor}` : `${key.major}`;
 }
 
+/** "26.0", "27.2", "26.4.1": always major.minor, patch only when non-zero. WHY: unlike formatKey, "26.0" is never read back as the whole 26 series, so it is safe in messages and ready calls. */
+export function formatExactKey(key: VersionKey): string {
+  return key.patch !== 0 ? `${key.major}.${key.minor}.${key.patch}` : `${key.major}.${key.minor}`;
+}
 export function compareKeys(a: VersionKey, b: VersionKey): number {
   return a.major - b.major || a.minor - b.minor || a.patch - b.patch;
 }
@@ -312,12 +316,13 @@ export function selectVersion(list: AppleSdkPageList, spec: VersionSpec, platfor
   if (exact) {
     return [exact];
   }
-  const wanted = formatKey(key);
+  // WHY the exact form (TRDD-U2RD1RG6 increment 3): formatKey prints the major page as "26", which as a spec means the whole series; a message and a ready call must say "26.0".
+  const wanted = formatExactKey(key);
   const earlier = pages.find(p => compareKeys(p.key, key) < 0);
   if (!earlier) {
     throw notFound(`Apple published no notes page for ${wanted}, and no earlier page is listed; ${span(pages)}.`, [`Ask for a listed version, e.g. {"platform":"${platform}","latest":1}.`]);
   }
-  const nearest = formatKey(earlier.key);
+  const nearest = formatExactKey(earlier.key);
   const sameMinor = earlier.key.major === key.major && earlier.key.minor === key.minor;
   const message = sameMinor
     ? `Apple published no notes page for ${wanted}; the nearest earlier page is ${nearest}, which belongs to the same ${key.major}.${key.minor} series (patch releases usually have no notes page of their own).`
