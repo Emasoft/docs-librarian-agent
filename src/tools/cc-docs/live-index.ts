@@ -18,6 +18,7 @@
  */
 
 import { AppError, ErrorType } from '../../types/error.js';
+import { readBoundedText } from '../../utils/bounded-body.js';
 
 export const INDEX_URL = 'https://code.claude.com/docs/llms.txt';
 export const CC_DOCS_HOST = 'code.claude.com';
@@ -387,53 +388,6 @@ export interface FetchOptions {
   ifModifiedSince?: string;
 }
 
-/**
- * Read a streamed body with a running raw-byte count and stop at maxBytes.
- * WHY: response.text() buffers the whole body before any size check, so a
- * response without Content-Length could be read unbounded into memory. The
- * limit is counted in raw bytes on the wire (stricter than the old re-encoded
- * count by 3 bytes for a BOM and up to 2 per invalid byte). One TextDecoder with
- * Response.text() defaults (utf-8, non-fatal, leading BOM stripped) decodes in streaming
- * mode so multi-byte characters split across chunks decode exactly.
- */
-async function readBoundedText(body: ReadableStream<Uint8Array>, maxBytes: number, url: string): Promise<string> {
-  const reader = body.getReader();
-  const decoder = new TextDecoder();
-  const parts: string[] = [];
-  let total = 0;
-  let completed = false;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) {
-        completed = true;
-        break;
-      }
-      total += value.byteLength;
-      if (total > maxBytes) {
-        throw new AppError({
-          type: ErrorType.NETWORK_ERROR,
-          message: `Claude Code docs response exceeds the ${maxBytes} byte limit (more than ${maxBytes} bytes received) for ${url}`,
-        });
-      }
-      parts.push(decoder.decode(value, { stream: true }));
-    }
-    parts.push(decoder.decode());
-    return parts.join('');
-  } finally {
-    if (!completed) {
-      // WHY: cancel on the size error or any read error to stop the download;
-      // a cancel failure must never replace the error being thrown.
-      try {
-        await reader.cancel();
-      } catch {
-        // intentionally swallowed: see WHY above
-      }
-    }
-    reader.releaseLock();
-  }
-}
-
 /** Shared response-safety gate: status, MIME, byte limits, final URL. */
 async function fetchTextWithLimits(
   url: string,
@@ -480,7 +434,11 @@ async function fetchTextWithLimits(
       });
     }
   } else {
-    text = await readBoundedText(response.body, maxBytes, url);
+    text = await readBoundedText(
+      response.body,
+      maxBytes,
+      `Claude Code docs response exceeds the ${maxBytes} byte limit (more than ${maxBytes} bytes received) for ${url}`,
+    );
   }
   const finalUrl = response.url || url;
   if (new URL(finalUrl).protocol !== 'https:') {

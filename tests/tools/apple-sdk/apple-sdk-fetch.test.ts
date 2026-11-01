@@ -102,6 +102,10 @@ describe('fetchAppleSdkJson', () => {
     await expect(fetchAppleSdkJson(URL_OK, { fetchImpl: impl })).rejects.toMatchObject({ type: ErrorType.PARSE_ERROR });
   });
 
+  it('fails fast on a 200 response without a body stream (no response.text() fallback)', async () => {
+    const impl = (async () => new Response(null, { status: 200 })) as typeof fetch;
+    await expect(fetchAppleSdkJson(URL_OK, { fetchImpl: impl })).rejects.toMatchObject({ type: ErrorType.NETWORK_ERROR, message: expect.stringContaining('has no body') });
+  });
   it('wraps a transport failure as NETWORK_ERROR', async () => {
     const impl = (async () => {
       throw new Error('boom');

@@ -7,6 +7,7 @@
  */
 
 import { AppError, ErrorType } from '../../types/error.js';
+import { readBoundedText } from '../../utils/bounded-body.js';
 import { REQUEST_CONFIG } from '../../utils/constants.js';
 
 /** The only URL prefix this fetcher may request. */
@@ -53,48 +54,6 @@ export function validateAppleSdkUrl(rawUrl: string): string {
     });
   }
   return url.toString();
-}
-
-/**
- * Fetch one Apple release-notes JSON document and parse it. Fails fast: any status other than 200 (a redirect, a 304,
- * a 404, a 5xx), an oversized body or a non-JSON body throws; there is no retry and no stale fallback.
- */
-/**
- * Read a streamed body with a running byte count and stop at the limit. WHY: response.text() buffers the whole body before
- * any size check. (cc-docs/live-index.ts has the same reader but does not export it and is outside this increment's files.)
- */
-async function readBoundedText(body: ReadableStream<Uint8Array>, url: string): Promise<string> {
-  const reader = body.getReader();
-  const decoder = new TextDecoder();
-  const parts: string[] = [];
-  let total = 0;
-  let completed = false;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) {
-        completed = true;
-        break;
-      }
-      total += value.byteLength;
-      if (total > MAX_BYTES) {
-        throw new AppError({ type: ErrorType.NETWORK_ERROR, message: `Apple release notes response for ${url} exceeds the ${MAX_BYTES} byte limit.` });
-      }
-      parts.push(decoder.decode(value, { stream: true }));
-    }
-    parts.push(decoder.decode());
-    return parts.join('');
-  } finally {
-    if (!completed) {
-      // WHY: stop the download on the size error or a read error; a cancel failure must not replace the error being thrown.
-      try {
-        await reader.cancel();
-      } catch {
-        // intentionally swallowed: see WHY above
-      }
-    }
-    reader.releaseLock();
-  }
 }
 
 /**
@@ -149,7 +108,11 @@ export async function fetchAppleSdkJson(rawUrl: string, options: AppleSdkFetchOp
   }
   let text: string;
   try {
-    text = response.body ? await readBoundedText(response.body, url) : await response.text();
+    if (response.body === null) {
+      // WHY fail fast: a 200 without a body stream is not a release-notes document; no response.text() fallback.
+      throw new AppError({ type: ErrorType.NETWORK_ERROR, message: `Apple release notes response for ${url} has no body.` });
+    }
+    text = await readBoundedText(response.body, MAX_BYTES, `Apple release notes response for ${url} exceeds the ${MAX_BYTES} byte limit.`);
   } catch (error) {
     if (timeout.aborted) {
       throw failTimeout();
