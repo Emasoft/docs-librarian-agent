@@ -4,7 +4,7 @@ title: Claude Code changelog search by version blocks with a semver range and a 
 column: dev
 status: tasked
 created: 2026-10-23T04:00:11+0200
-updated: 2026-11-01T02:24:26+0100
+updated: 2026-11-01T02:33:12+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -15,13 +15,14 @@ mandated-by: none
 approved: true
 approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-10-23T04:00:11+0200
+implementation-commits: [9b5b809, 7dae0ac]
 ---
 
 # Claude Code changelog search by version blocks with a semver range and a per-version cache
 
 ## ⏵ STATE — READ THIS FIRST ON RESUME (authoritative; supersedes the body) — 2026-10-23
 
-NEXT ACTION: increments 1, 2a-2d, 3a (b69775c) and 3b (tag and category filters) are done. Next: increment 4 (per-version cache, directives 2 and 3), which is unblocked: the source stays the docs page with a conditional fetch (D-E7), and the default range newest 50 is confirmed (D-RANGE). Increment 4 is next, with the If-Modified-Since test on the fetcher's exact request first. Decisions D1-D4 are REPLACED by E1-E7 as amended by R1-R8 (below).
+NEXT ACTION: increment 4 done (live smoke passed; review fixed in 7dae0ac; mutation checks red then green). Next is increment 5 (the /cc-changelog skill, skills/cc-changelog/SKILL.md, uncommitted pending review). Earlier: increments 1, 2a-2d, 3a (b69775c) and 3b (tag and category filters) are done. Decisions D1-D4 are REPLACED by E1-E7 as amended by R1-R8 (below).
 
 ## User directives (verbatim, 2026-10-23)
 

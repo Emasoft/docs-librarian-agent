@@ -68,3 +68,4 @@ Measured on 2026-10-27, one run of 9 queries at the default and at 20/20 limits:
 - `Jev selection failed: ...` with any other cause (rate limit, server error, timeout after the built-in retries): retry at most once later; if it fails again, report it.
 - `exceeded the whole-tool deadline` (`TIMEOUT`): retry at most once with a smaller `maxPages`; if it times out again, report it.
 - Empty result: not an error; retry with a more specific term or the page name.
+- To read the changelog for one version, an interval or the newest version, the user can invoke the companion skill `/cc-changelog`.
