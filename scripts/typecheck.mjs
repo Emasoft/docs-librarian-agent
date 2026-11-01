@@ -71,6 +71,13 @@ function parseOverrides(argv) {
     if (value === undefined) {
       throw new Error(`${name} requires a path`);
     }
+    if (value.length === 0) {
+      // WHY (TRDD-L2VCKBUH): an empty value is not a path. It passed every other
+      // check (the empty string is not undefined and does not start with two dashes),
+      // then TARGETS tested it for truthiness and silently typechecked the repo default
+      // config under an empty label. Reject it here, before it is stored as an override.
+      throw new Error(`${name} requires a path, not an empty value`);
+    }
     if (value.startsWith('--')) {
       // A flag was passed where the path belongs (`--tsconfig --tsconfig-test x`).
       // Accepting it would set the override to the literal flag name, so the

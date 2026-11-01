@@ -99,11 +99,16 @@ function makeFixture(name: string, srcBody: string, testBody: string, depth = 0)
  * to truncate the tail of the report.
  */
 function runGate(fixture: Fixture) {
-  const result = spawnSync(
-    process.execPath,
-    [scriptPath, '--tsconfig', fixture.srcConfig, '--tsconfig-test', fixture.testConfig],
-    { cwd: repoRoot, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 },
-  );
+  return runGateArgs(['--tsconfig', fixture.srcConfig, '--tsconfig-test', fixture.testConfig]);
+}
+
+/** Run the real gate script with the given CLI arguments; stdout is a pipe, as in runGate. */
+function runGateArgs(args: string[]) {
+  const result = spawnSync(process.execPath, [scriptPath, ...args], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+    maxBuffer: 256 * 1024 * 1024,
+  });
   if (result.error) {
     throw new Error(`failed to run ${scriptPath}: ${result.error.message}`);
   }
@@ -163,6 +168,28 @@ describe('typecheck gate (scripts/typecheck.mjs)', () => {
       throw new Error(
         `expected exit 0 on a clean fixture, got ${result.status}:\n${result.stdout}\n${result.stderr}`,
       );
+    }
+  }, 120_000);
+
+  it('rejects an empty inline --tsconfig= value, not the default config', () => {
+    const result = runGateArgs(['--tsconfig=']);
+
+    if (result.status === 0) {
+      throw new Error('expected a non-zero exit code for an empty --tsconfig= value');
+    }
+    if (!result.stderr.includes('--tsconfig requires a path, not an empty value')) {
+      throw new Error(`no rejection message in the output:\n${result.stderr}`);
+    }
+  }, 120_000);
+
+  it('rejects an empty inline --tsconfig-test= value, not the default config', () => {
+    const result = runGateArgs(['--tsconfig-test=']);
+
+    if (result.status === 0) {
+      throw new Error('expected a non-zero exit code for an empty --tsconfig-test= value');
+    }
+    if (!result.stderr.includes('--tsconfig-test requires a path, not an empty value')) {
+      throw new Error(`no rejection message in the output:\n${result.stderr}`);
     }
   }, 120_000);
 
