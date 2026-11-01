@@ -40469,8 +40469,9 @@ function assertSelectedHaveText(selected) {
 }
 
 // src/tools/cc-docs/cc-docs-changelog.ts
-var VERSION_LINE = /^\*\*(\d+)\.(\d+)\.(\d+)\*\*$/gm;
-var LOOSE_VERSION_LINE = /^\s*\*\*\s*\d+\.\d+\.\d+\s*\*\*\s*$/gm;
+var VERSION_LINE = /^\*\*(\d+)\.(\d+)\.(\d+)\*\*$/;
+var VERSION_SHAPED_LINE = /^\s*\*\*\s*v?\d+\.\d+[^*]*\*\*\s*$/;
+var FENCE_LINE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 var VERSION_ARG = /^\d+\.\d+\.\d+$/;
 var PARTIAL_ARG = /^\d+\.\d+$/;
 function compareBlocks(a, b) {
@@ -40709,24 +40710,41 @@ function applyBulletFilters(selected, request) {
   }
   return { kept, notes };
 }
-function splitChangelog(text3) {
-  const starts = [...text3.matchAll(VERSION_LINE)].map((m) => ({
-    index: m.index,
-    version: `${m[1]}.${m[2]}.${m[3]}`,
-    major: Number(m[1]),
-    minor: Number(m[2]),
-    patch: Number(m[3])
-  }));
-  const strictIndexes = new Set(starts.map((s) => s.index));
-  const looseLines = [...text3.matchAll(LOOSE_VERSION_LINE)];
-  if (looseLines.length !== starts.length) {
-    const odd = looseLines.find((m) => !strictIndexes.has(m.index + m[0].search(/\S/)));
-    throw new AppError({
-      type: "PARSE_ERROR" /* PARSE_ERROR */,
-      message: `The Claude Code changelog page has a version line that does not match **X.Y.Z** exactly: ${JSON.stringify(odd === void 0 ? "" : odd[0].trim())}; the version line format changed.`,
-      suggestions: ["The page format may have changed; report it. The full page is at https://code.claude.com/docs/en/changelog."]
-    });
+function scanVersionStarts(text3) {
+  const starts = [];
+  let fence;
+  let offset = 0;
+  const lines = text3.split("\n");
+  for (let n = 0; n < lines.length; n++) {
+    const line = lines[n].replace(/\r$/, "");
+    const lineStart = offset;
+    offset += lines[n].length + 1;
+    const fenceMatch = FENCE_LINE.exec(line);
+    if (fence !== void 0) {
+      if (fenceMatch !== null && fenceMatch[1][0] === fence.char && fenceMatch[1].length >= fence.length && fenceMatch[2].trim() === "") {
+        fence = void 0;
+      }
+      continue;
+    }
+    if (fenceMatch !== null) {
+      fence = { char: fenceMatch[1][0], length: fenceMatch[1].length };
+      continue;
+    }
+    const strict = VERSION_LINE.exec(line);
+    if (strict !== null) {
+      starts.push({ index: lineStart, version: `${strict[1]}.${strict[2]}.${strict[3]}`, major: Number(strict[1]), minor: Number(strict[2]), patch: Number(strict[3]) });
+    } else if (VERSION_SHAPED_LINE.test(line)) {
+      throw new AppError({
+        type: "PARSE_ERROR" /* PARSE_ERROR */,
+        message: `The Claude Code changelog page has a version line that does not match **X.Y.Z** exactly, at line ${n + 1}: ${JSON.stringify(line.trim())}; the version line format changed.`,
+        suggestions: ["The parser does not support this format yet: read the page with get_claude_code_doc_content (the changelog page) until it does, and report it. The full page is at https://code.claude.com/docs/en/changelog."]
+      });
+    }
   }
+  return starts;
+}
+function splitChangelog(text3) {
+  const starts = scanVersionStarts(text3);
   if (starts.length === 0) {
     throw new AppError({
       type: "PARSE_ERROR" /* PARSE_ERROR */,

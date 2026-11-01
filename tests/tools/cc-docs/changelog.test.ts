@@ -110,6 +110,37 @@ describe('splitChangelog', () => {
     const page = `${block('2.1.5')}\n**2.1.4**\r\n\nOctober 1, 2026\n\n- change in 2.1.4\n`;
     expect(splitChangelog(page).blocks.map(b => b.version)).toEqual(['2.1.5', '2.1.4']);
   });
+  it('treats a version line inside a code fence as content, not a block start (TRDD-7A2WHAHV)', () => {
+    const page = `${block('2.1.5', '\n\n```\n**9.9.9**\n```\n')}\n${block('2.1.4')}`;
+    const { blocks } = splitChangelog(page);
+    expect(blocks.map(b => b.version)).toEqual(['2.1.5', '2.1.4']);
+    expect(blocks[0].text).toContain('**9.9.9**');
+    const tilde = splitChangelog(`${block('2.1.5', '\n\n~~~\n**2.2.0-beta.1**\n~~~\n')}`);
+    expect(tilde.blocks).toHaveLength(1);
+  });
+
+  it('fails on a pre-release version line and names its line number (TRDD-7A2WHAHV)', () => {
+    const page = `${block('2.1.5')}\n**2.2.0-beta.1**\n\nOctober 1, 2026\n\n- beta\n`;
+    expect(() => splitChangelog(page)).toThrow(AppError);
+    expect(() => splitChangelog(page)).toThrow(/at line 7: "\*\*2\.2\.0-beta\.1\*\*"/);
+    try {
+      splitChangelog(page);
+    } catch (error) {
+      expect((error as AppError).type).toBe(ErrorType.PARSE_ERROR);
+      expect((error as AppError).suggestions?.join(' ')).toContain('get_claude_code_doc_content');
+    }
+  });
+
+  it('fails on a 4-part version line (TRDD-7A2WHAHV)', () => {
+    const run = () => splitChangelog(`${block('2.1.5')}\n**2.1.3.1**\n\nOctober 1, 2026\n\n- patch\n`);
+    expect(run).toThrow(AppError);
+    expect(run).toThrow(/"\*\*2\.1\.3\.1\*\*"/);
+  });
+
+  it('a fence left open swallows later version lines, and a fence closes only on a matching marker (TRDD-7A2WHAHV)', () => {
+    const page = `${block('2.1.5', '\n\n````\n```\n**9.9.9**\n````\n')}\n${block('2.1.4')}`;
+    expect(splitChangelog(page).blocks.map(b => b.version)).toEqual(['2.1.5', '2.1.4']);
+  });
 });
 
 describe('readClaudeCodeChangelog selection', () => {

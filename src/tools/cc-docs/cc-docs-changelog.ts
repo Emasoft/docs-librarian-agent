@@ -46,10 +46,12 @@ export interface ChangelogRequest {
 
 export type ChangelogReadOptions = CcDocsReadOptions & { charLimit?: number; cacheDir?: string };
 
-// WHY the line must be exactly **X.Y.Z**: lines such as **16 improvements** or **Added** sit INSIDE blocks.
-const VERSION_LINE = /^\*\*(\d+)\.(\d+)\.(\d+)\*\*$/gm;
-// Loose twin of VERSION_LINE (tolerates surrounding whitespace and a trailing CR); used only to detect version lines the strict one misses.
-const LOOSE_VERSION_LINE = /^\s*\*\*\s*\d+\.\d+\.\d+\s*\*\*\s*$/gm;
+// WHY the line must be exactly **X.Y.Z**: lines such as **16 improvements** or **Added** sit INSIDE blocks. A line that merely LOOKS like a version fails fast instead (TRDD-7A2WHAHV).
+const VERSION_LINE = /^\*\*(\d+)\.(\d+)\.(\d+)\*\*$/;
+// Version-SHAPED: a bold line that starts with a digit and a dot (optionally a v prefix, whitespace around). Anything of this shape that is not VERSION_LINE is a format change (pre-release, 4-part, trailing spaces) and fails fast.
+const VERSION_SHAPED_LINE = /^\s*\*\*\s*v?\d+\.\d+[^*]*\*\*\s*$/;
+// Opening or closing code fence: up to 3 spaces of indent, then 3 or more backticks or tildes.
+const FENCE_LINE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 // Exported: the changelog cache validates manifest versions with this same grammar (splitChangelog only ever yields X.Y.Z versions).
 export const VERSION_ARG = /^\d+\.\d+\.\d+$/;
 // A partial range bound; anchored, so "2", "2.1." and "2.1.x" never match.
@@ -404,26 +406,57 @@ export function applyBulletFilters(selected: ChangelogBlock[], request: Changelo
   }
   return { kept, notes };
 }
-export function splitChangelog(text: string): SplitChangelog {
-  const starts = [...text.matchAll(VERSION_LINE)].map(m => ({
-    index: m.index,
-    version: `${m[1]}.${m[2]}.${m[3]}`,
-    major: Number(m[1]),
-    minor: Number(m[2]),
-    patch: Number(m[3]),
-  }));
-  // WHY: a version line the strict pattern misses (trailing spaces, a CR from CRLF, indentation) would otherwise be glued
-  // onto the previous block and returned under the wrong version with no error. Every loose match must be a strict one.
-  const strictIndexes = new Set(starts.map(s => s.index));
-  const looseLines = [...text.matchAll(LOOSE_VERSION_LINE)];
-  if (looseLines.length !== starts.length) {
-    const odd = looseLines.find(m => !strictIndexes.has(m.index + m[0].search(/\S/)));
-    throw new AppError({
-      type: ErrorType.PARSE_ERROR,
-      message: `The Claude Code changelog page has a version line that does not match **X.Y.Z** exactly: ${JSON.stringify(odd === undefined ? '' : odd[0].trim())}; the version line format changed.`,
-      suggestions: ['The page format may have changed; report it. The full page is at https://code.claude.com/docs/en/changelog.'],
-    });
+interface VersionStart {
+  index: number;
+  version: string;
+  major: number;
+  minor: number;
+  patch: number;
+}
+
+/**
+ * The version-line starts of the page, scanning line by line and skipping fenced code.
+ * WHY (TRDD-7A2WHAHV, follow-up of TRDD-WVPL9C17): a regex over the whole text would start a block at a version line inside a
+ * ``` or ~~~ fence, and would glue a pre-release or 4-part version line (**2.2.0-beta.1**, **2.1.3.1**) onto the previous block
+ * with no error. Fenced text is content; outside fences a version-SHAPED line that is not the strict X.Y.Z fails fast.
+ */
+function scanVersionStarts(text: string): VersionStart[] {
+  const starts: VersionStart[] = [];
+  let fence: { char: string; length: number } | undefined;
+  let offset = 0;
+  const lines = text.split('\n');
+  for (let n = 0; n < lines.length; n++) {
+    const line = lines[n].replace(/\r$/, '');
+    const lineStart = offset;
+    offset += lines[n].length + 1;
+    const fenceMatch = FENCE_LINE.exec(line);
+    if (fence !== undefined) {
+      // A closing fence uses the same character, at least as long as the opener, with nothing after it.
+      if (fenceMatch !== null && fenceMatch[1][0] === fence.char && fenceMatch[1].length >= fence.length && fenceMatch[2].trim() === '') {
+        fence = undefined;
+      }
+      continue;
+    }
+    if (fenceMatch !== null) {
+      fence = { char: fenceMatch[1][0], length: fenceMatch[1].length };
+      continue;
+    }
+    const strict = VERSION_LINE.exec(line);
+    if (strict !== null) {
+      starts.push({ index: lineStart, version: `${strict[1]}.${strict[2]}.${strict[3]}`, major: Number(strict[1]), minor: Number(strict[2]), patch: Number(strict[3]) });
+    } else if (VERSION_SHAPED_LINE.test(line)) {
+      throw new AppError({
+        type: ErrorType.PARSE_ERROR,
+        message: `The Claude Code changelog page has a version line that does not match **X.Y.Z** exactly, at line ${n + 1}: ${JSON.stringify(line.trim())}; the version line format changed.`,
+        suggestions: ['The parser does not support this format yet: read the page with get_claude_code_doc_content (the changelog page) until it does, and report it. The full page is at https://code.claude.com/docs/en/changelog.'],
+      });
+    }
   }
+  return starts;
+}
+
+export function splitChangelog(text: string): SplitChangelog {
+  const starts = scanVersionStarts(text);
   if (starts.length === 0) {
     throw new AppError({
       type: ErrorType.PARSE_ERROR,
