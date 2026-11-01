@@ -345,7 +345,7 @@ export async function searchClaudeCodeChangelog(
   opts.signal?.throwIfAborted();
   validateSearchRequest(request);
   const maxResults = request.maxResults ?? JEV_CONFIG.DEFAULT_MAX_RESULTS;
-  const { blocks } = await loadChangelogBlocks(selectionOf(request), { fetchImpl: opts.fetchImpl, signal: opts.signal, cacheDir: opts.cacheDir });
+  const { blocks, warnings } = await loadChangelogBlocks(selectionOf(request), { fetchImpl: opts.fetchImpl, signal: opts.signal, cacheDir: opts.cacheDir });
   // A version, range or empty-range error is raised here, before any Jev call.
   const selected = select(blocks, selectionOf(request));
   assertSelectedHaveText(selected);
@@ -378,7 +378,7 @@ export async function searchClaudeCodeChangelog(
     messages: CHANGELOG_POOL_MESSAGES,
   });
   return assembleChangelogSearch(
-    { scope: [scopeSentence(request, selected, blocks.length), ...notes].join('\n'), versionsSearched: kept.length, scored, jev, usage, maxResults, filters: { tags: request.tags, categories: request.categories } },
+    { scope: [scopeSentence(request, selected, blocks.length), ...warnings, ...notes].join('\n'), versionsSearched: kept.length, scored, jev, usage, maxResults, filters: { tags: request.tags, categories: request.categories } },
     { charLimit: opts.charLimit },
   );
 }

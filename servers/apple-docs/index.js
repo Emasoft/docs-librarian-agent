@@ -40234,7 +40234,6 @@ import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import os2 from "node:os";
 import path3 from "node:path";
 var MANIFEST_FILE = "manifest.json";
-var VERSION_RE = /^\d+\.\d+\.\d+$/;
 var sha256 = (text3) => createHash3("sha256").update(text3, "utf8").digest("hex");
 function resolveChangelogCacheDir(override) {
   if (override !== void 0) {
@@ -40278,7 +40277,7 @@ function parseManifest(raw) {
   }
   for (const e of m.versions) {
     const entry = e;
-    if (typeof entry !== "object" || entry === null || typeof entry.version !== "string" || !VERSION_RE.test(entry.version) || typeof entry.dateLine !== "string" || typeof entry.sha256 !== "string") {
+    if (typeof entry !== "object" || entry === null || typeof entry.version !== "string" || !VERSION_ARG.test(entry.version) || typeof entry.dateLine !== "string" || typeof entry.sha256 !== "string") {
       return "manifest has a malformed version entry";
     }
   }
@@ -40303,7 +40302,7 @@ function stubOf(entry) {
 }
 function coldStart(reason2) {
   logger.warn(`changelog cache: ${reason2}; cold start (one unconditional request, cache rewritten, nothing cached is served)`);
-  return { conditional: false };
+  return { conditional: false, trustManifest: false };
 }
 async function planRequest(dir, manifest, selection) {
   if (manifest.lastModified === null) {
@@ -40312,13 +40311,16 @@ async function planRequest(dir, manifest, selection) {
   const stubs = manifest.versions.map(stubOf);
   let planned;
   try {
-    planned = select(stubs, selection);
-  } catch {
-    return { conditional: false };
+    planned = select(stubs, versionScopeOf(selection));
+  } catch (error62) {
+    if (!(error62 instanceof AppError)) {
+      throw error62;
+    }
+    return { conditional: false, trustManifest: true };
   }
-  const fresh = new Set(stubs.slice(0, CC_CHANGELOG_CACHE_KEEP_FRESH).map((s) => s.version));
+  const fresh = newestVersions(stubs, CC_CHANGELOG_CACHE_KEEP_FRESH);
   if (planned.some((b) => fresh.has(b.version))) {
-    return { conditional: false };
+    return { conditional: false, trustManifest: true };
   }
   const texts = /* @__PURE__ */ new Map();
   for (const b of planned) {
@@ -40350,15 +40352,28 @@ async function atomicWrite(file2, content) {
     throw cacheError(`Cannot write changelog cache file ${file2}`, error62);
   }
 }
-async function refreshCache(dir, old, blocks, bodyText, lastModified) {
+async function refreshCache(dir, old, trustOld, blocks, bodyText, lastModified) {
   try {
     await mkdir(dir, { recursive: true });
   } catch (error62) {
     throw cacheError(`Cannot create the changelog cache directory ${dir}`, error62);
   }
   const entries = blocks.map((b) => ({ version: b.version, dateLine: b.dateLine, sha256: sha256(b.text) }));
-  for (let i = CC_CHANGELOG_CACHE_KEEP_FRESH; i < blocks.length; i++) {
-    const file2 = path3.join(dir, blockFileName(blocks[i].version));
+  const fresh = newestVersions(blocks, CC_CHANGELOG_CACHE_KEEP_FRESH);
+  const oldHashes = trustOld && old !== null ? new Map(old.versions.map((v) => [v.version, v.sha256])) : null;
+  const oldFresh = old === null ? /* @__PURE__ */ new Set() : newestVersions(old.versions.map(stubOf), CC_CHANGELOG_CACHE_KEEP_FRESH);
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i];
+    if (fresh.has(b.version)) {
+      continue;
+    }
+    const file2 = path3.join(dir, blockFileName(b.version));
+    if (oldHashes !== null) {
+      if (oldHashes.get(b.version) !== entries[i].sha256 || oldFresh.has(b.version)) {
+        await atomicWrite(file2, b.text);
+      }
+      continue;
+    }
     let existing = null;
     try {
       existing = await readFile(file2, "utf8");
@@ -40368,7 +40383,7 @@ async function refreshCache(dir, old, blocks, bodyText, lastModified) {
       }
     }
     if (existing === null || sha256(existing) !== entries[i].sha256) {
-      await atomicWrite(file2, blocks[i].text);
+      await atomicWrite(file2, b.text);
     }
   }
   const bodySha256 = sha256(bodyText);
@@ -40378,6 +40393,9 @@ async function refreshCache(dir, old, blocks, bodyText, lastModified) {
     logger.warn(
       `changelog body changed but Last-Modified did not advance (${lastModified}; body sha256 ${old.bodySha256} -> ${bodySha256}); conditional fetches disabled until the next full download. Cache directory: ${dir}`
     );
+  }
+  if (old !== null && old.lastModified === storedLastModified && old.bodySha256 === bodySha256 && JSON.stringify(old.versions) === JSON.stringify(entries)) {
+    return;
   }
   const manifest = { lastModified: storedLastModified, bodySha256, versions: entries };
   await atomicWrite(path3.join(dir, MANIFEST_FILE), `${JSON.stringify(manifest, null, 2)}
@@ -40398,7 +40416,7 @@ async function loadChangelogBlocks(selection, options = {}) {
   const canonical = validateCcDocsUrl(CC_DOCS_CHANGELOG_URL);
   const dir = resolveChangelogCacheDir(options.cacheDir);
   const { manifest, badReason } = await readManifest(dir);
-  let plan = { conditional: false };
+  let plan = { conditional: false, trustManifest: true };
   if (badReason !== null) {
     plan = coldStart(badReason);
   } else if (manifest !== null) {
@@ -40422,14 +40440,23 @@ async function loadChangelogBlocks(selection, options = {}) {
       const text3 = plan.texts.get(stub.version);
       return text3 === void 0 ? stub : parseCachedBlock(path3.join(dir, blockFileName(stub.version)), stub.version, text3);
     });
-    return { blocks: blocks2, total: blocks2.length, newestOnPage: blocks2[0].version };
+    return { blocks: blocks2, total: blocks2.length, newestOnPage: blocks2[0].version, warnings: [] };
   }
   if (fetched.resolved === null) {
     throw new AppError({ type: "UNKNOWN" /* UNKNOWN */, message: "Changelog cache: a 200 response carried no page body (internal invariant)." });
   }
   const { blocks } = splitChangelog(fetched.resolved.text);
-  await refreshCache(dir, manifest, blocks, fetched.resolved.text, fetched.lastModified);
-  return { blocks, total: blocks.length, newestOnPage: blocks[0].version };
+  const warnings = [];
+  try {
+    await refreshCache(dir, manifest, plan.conditional || plan.trustManifest, blocks, fetched.resolved.text, fetched.lastModified);
+  } catch (error62) {
+    if (!(error62 instanceof AppError)) {
+      throw error62;
+    }
+    logger.error(`changelog cache refresh failed: ${error62.message}`, error62);
+    warnings.push(`Warning: the changelog cache could not be updated (${error62.message}); this answer comes from the freshly downloaded page, but the next call downloads the page again.`);
+  }
+  return { blocks, total: blocks.length, newestOnPage: blocks[0].version, warnings };
 }
 function assertSelectedHaveText(selected) {
   const stub = selected.find((b) => b.text === "");
@@ -40448,6 +40475,13 @@ var VERSION_ARG = /^\d+\.\d+\.\d+$/;
 var PARTIAL_ARG = /^\d+\.\d+$/;
 function compareBlocks(a, b) {
   return a.major - b.major || a.minor - b.minor || a.patch - b.patch;
+}
+function newestVersions(blocks, n) {
+  return new Set([...blocks].sort((a, b) => compareBlocks(b, a)).slice(0, n).map((b) => b.version));
+}
+function versionScopeOf(request) {
+  const { latest, version: version2, fromVersion, toVersion, fromDate, toDate } = request;
+  return { latest, version: version2, fromVersion, toVersion, fromDate, toDate };
 }
 function parseVersion(version2) {
   const [major, minor, patch] = version2.split(".").map(Number);
@@ -40703,6 +40737,9 @@ function splitChangelog(text3) {
   const blocks = starts.map((s, i) => {
     const blockText = text3.slice(s.index, i + 1 < starts.length ? starts[i + 1].index : text3.length).trimEnd();
     const dateLine = blockText.split("\n").slice(1).find((line) => line.trim() !== "") ?? "";
+    if (!blockText.startsWith(`**${s.version}**`)) {
+      throw new AppError({ type: "UNKNOWN" /* UNKNOWN */, message: `Changelog split: internal invariant: the block of ${s.version} does not start with its version line.` });
+    }
     return { version: s.version, major: s.major, minor: s.minor, patch: s.patch, dateLine, text: blockText };
   });
   const seen = /* @__PURE__ */ new Set();
@@ -40890,11 +40927,11 @@ ${renderNotShown(selected.slice(k2), request)}`;
 async function readClaudeCodeChangelog(request, options = {}) {
   validateRequest(request);
   const { charLimit = CC_DOCS_RESPONSE_CHAR_LIMIT, ...readOptions } = options;
-  const { blocks, total, newestOnPage } = await loadChangelogBlocks(request, readOptions);
+  const { blocks, total, newestOnPage, warnings } = await loadChangelogBlocks(request, readOptions);
   const selected = select(blocks, request);
   assertSelectedHaveText(selected);
   const { kept, notes } = applyBulletFilters(selected, request);
-  return render(kept, total, newestOnPage, charLimit, request, notes);
+  return render(kept, total, newestOnPage, charLimit, request, [...warnings, ...notes]);
 }
 
 // src/tools/cc-docs/cc-docs-changelog-search.ts
@@ -41605,7 +41642,7 @@ async function searchClaudeCodeChangelog(query, request, opts = {}) {
   opts.signal?.throwIfAborted();
   validateSearchRequest(request);
   const maxResults = request.maxResults ?? JEV_CONFIG.DEFAULT_MAX_RESULTS;
-  const { blocks } = await loadChangelogBlocks(selectionOf(request), { fetchImpl: opts.fetchImpl, signal: opts.signal, cacheDir: opts.cacheDir });
+  const { blocks, warnings } = await loadChangelogBlocks(selectionOf(request), { fetchImpl: opts.fetchImpl, signal: opts.signal, cacheDir: opts.cacheDir });
   const selected = select(blocks, selectionOf(request));
   assertSelectedHaveText(selected);
   const { kept, notes } = applyBulletFilters(selected, request);
@@ -41633,7 +41670,7 @@ async function searchClaudeCodeChangelog(query, request, opts = {}) {
     messages: CHANGELOG_POOL_MESSAGES
   });
   return assembleChangelogSearch(
-    { scope: [scopeSentence(request, selected, blocks.length), ...notes].join("\n"), versionsSearched: kept.length, scored, jev, usage, maxResults, filters: { tags: request.tags, categories: request.categories } },
+    { scope: [scopeSentence(request, selected, blocks.length), ...warnings, ...notes].join("\n"), versionsSearched: kept.length, scored, jev, usage, maxResults, filters: { tags: request.tags, categories: request.categories } },
     { charLimit: opts.charLimit }
   );
 }

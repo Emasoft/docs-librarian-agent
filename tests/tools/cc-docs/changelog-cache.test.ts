@@ -10,7 +10,7 @@
  */
 
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { AppError, ErrorType } from '../../../src/types/error.js';
@@ -144,6 +144,22 @@ describe('TRDD-WVPL9C17 increment 4 — changelog cache', () => {
     expect(second).toContain('change in 2.1.304');
     // header: total and newest come from the manifest, which a 304 proves identical to the page.
     expect(second).toContain('2.1.310');
+  });
+
+  it('304-filtered-older-range: a tag and a category filtered older-range query returns the same blocks and bullets on a 304 as on a 200', async () => {
+    // BLOCKER 9b5b809 review: the plan must not depend on block text (stubs have none), so a filter cannot turn a 304 into "no matches".
+    const bulletBlock = (v: string): string => `**${v}**\n\nOctober 1, 2026\n\n**Added**\n\n* \\[VSCode] vscode thing in ${v}\n* plain thing in ${v}\n\n**Fixed**\n\n* \\[CLI] cli fix in ${v}\n`;
+    const page = `# Claude Code changelog\n\n${VERSIONS.map(bulletBlock).join('\n')}`;
+    const request = { fromVersion: '2.1.303', toVersion: '2.1.306', tags: ['VSCode'], categories: ['Added'] };
+    const world = makeWorld(page);
+    const first = await read(world, request);
+    const second = await read(world, request);
+    expect(world.calls[1].ifModifiedSince).toBe(LM1);
+    expect(world.served200).toBe(1);
+    expect(second).toBe(first);
+    expect(second).toContain('vscode thing in 2.1.304');
+    expect(second).not.toContain('plain thing');
+    expect(second).not.toContain('cli fix');
   });
 
   it('newest4-always-unconditional: a range with a newest-4 version sends no If-Modified-Since and is parsed from the new body, never from a file', async () => {
@@ -318,6 +334,42 @@ describe('TRDD-WVPL9C17 increment 4 — changelog cache', () => {
     expect(error.type).toBe(ErrorType.NOT_FOUND);
   });
 
+  it('unchanged-skip: a 200 with the same body rewrites neither a block file nor the manifest, and a changed block rewrites only itself', async () => {
+    const world = makeWorld(pageOf(VERSIONS));
+    await read(world, { latest: 1 });
+    const old = new Date('2001-01-01T00:00:00Z');
+    const names = ['manifest.json', 'ver_2_1_306.md', 'ver_2_1_305.md', 'ver_2_1_304.md', 'ver_2_1_303.md'];
+    for (const n of names) {
+      utimesSync(path.join(dir, n), old, old);
+    }
+    const mtimes = (): number[] => names.map(n => statSync(path.join(dir, n)).mtimeMs);
+    // latest 8 selects the newest 4: always unconditional, answered 200 with the identical body.
+    await read(world, { latest: 8 });
+    expect(world.served200).toBe(2);
+    expect(mtimes()).toEqual(names.map(() => old.getTime()));
+    world.page = pageOf(VERSIONS, { '2.1.304': ' REVISED' });
+    world.lastModified = LM2;
+    await read(world, { latest: 8 });
+    const after = mtimes();
+    expect(after[0]).toBeGreaterThan(old.getTime());
+    expect(after[3]).toBeGreaterThan(old.getTime());
+    expect([after[1], after[2], after[4]]).toEqual([old.getTime(), old.getTime(), old.getTime()]);
+  });
+
+  it('refresh-failure: on the 200 path an unwritable cache directory returns the fresh result with one visible warning and a logger.error; the files stay absent', async () => {
+    const world = makeWorld(pageOf(VERSIONS));
+    const blocker = path.join(dir, 'a-file');
+    writeFileSync(blocker, 'not a directory');
+    const err = jest.spyOn(logger, 'error').mockImplementation(() => undefined);
+    try {
+      const out = await read(world, { version: '2.1.304' }, path.join(blocker, 'cache'));
+      expect(out).toContain('change in 2.1.304');
+      expect(out).toContain('Warning: the changelog cache could not be updated');
+      expect(err).toHaveBeenCalledTimes(1);
+    } finally {
+      err.mockRestore();
+    }
+  });
   describe('stub-assertion', () => {
     const full: ChangelogBlock = { version: '2.1.5', major: 2, minor: 1, patch: 5, dateLine: 'October 1, 2026', text: block('2.1.5') };
 

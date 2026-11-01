@@ -25,7 +25,7 @@ import {
   CC_DOCS_CHANGELOG_URL,
 } from '../../utils/constants.js';
 import { logger } from '../../utils/logger.js';
-import { select, splitChangelog, type ChangelogBlock, type ChangelogRequest } from './cc-docs-changelog.js';
+import { newestVersions, select, splitChangelog, VERSION_ARG, versionScopeOf, type ChangelogBlock, type ChangelogRequest } from './cc-docs-changelog.js';
 import { fetchChangelogPage, type CcDocsReadOptions } from './cc-docs-direct-read.js';
 import { validateCcDocsUrl } from './live-index.js';
 
@@ -38,6 +38,8 @@ export interface LoadedChangelog {
   blocks: ChangelogBlock[];
   total: number;
   newestOnPage: string;
+  /** Visible warnings the caller must add to its output (a failed cache refresh on the 200 path). */
+  warnings: string[];
 }
 
 interface ManifestEntry {
@@ -55,7 +57,6 @@ interface Manifest {
 }
 
 const MANIFEST_FILE = 'manifest.json';
-const VERSION_RE = /^\d+\.\d+\.\d+$/;
 
 const sha256 = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex');
 
@@ -115,7 +116,8 @@ function parseManifest(raw: string): Manifest | string {
   }
   for (const e of m.versions as unknown[]) {
     const entry = e as Partial<ManifestEntry> | null;
-    if (typeof entry !== 'object' || entry === null || typeof entry.version !== 'string' || !VERSION_RE.test(entry.version) || typeof entry.dateLine !== 'string' || typeof entry.sha256 !== 'string') {
+    // WHY VERSION_ARG: splitChangelog (cc-docs-changelog.ts) already rejects any page version that is not exactly X.Y.Z, so every cached version is 3-part and the manifest check uses the very same grammar.
+    if (typeof entry !== 'object' || entry === null || typeof entry.version !== 'string' || !VERSION_ARG.test(entry.version) || typeof entry.dateLine !== 'string' || typeof entry.sha256 !== 'string') {
       return 'manifest has a malformed version entry';
     }
   }
@@ -142,12 +144,16 @@ function stubOf(entry: ManifestEntry): ChangelogBlock {
   return { version: entry.version, major, minor, patch, dateLine: entry.dateLine, text: '' };
 }
 
-type Plan = { conditional: false } | { conditional: true; stubs: ChangelogBlock[]; texts: Map<string, string> };
+/**
+ * trustManifest: whether the old manifest's block hashes may be used to skip rewriting unchanged files. False after a cold
+ * start, because a cold start means the files were found missing, unreadable or not matching the manifest.
+ */
+type Plan = { conditional: false; trustManifest: boolean } | { conditional: true; stubs: ChangelogBlock[]; texts: Map<string, string> };
 
 function coldStart(reason: string): Plan {
   // WHY one log line and no throw: a corrupt or incomplete cache is regenerable state, not a failure of this call.
   logger.warn(`changelog cache: ${reason}; cold start (one unconditional request, cache rewritten, nothing cached is served)`);
-  return { conditional: false };
+  return { conditional: false, trustManifest: false };
 }
 
 /**
@@ -161,14 +167,19 @@ async function planRequest(dir: string, manifest: Manifest, selection: Changelog
   const stubs = manifest.versions.map(stubOf);
   let planned: ChangelogBlock[];
   try {
-    planned = select(stubs, selection);
-  } catch {
+    // WHY the version scope only: the stubs have no text, and the tag and category filters read text; they run after loading, never in the plan.
+    planned = select(stubs, versionScopeOf(selection));
+  } catch (error) {
+    if (!(error instanceof AppError)) {
+      throw error;
+    }
     // WHY not raised: the manifest may be stale (a new release). The real select() on the fresh body raises the same error if it is genuine.
-    return { conditional: false };
+    return { conditional: false, trustManifest: true };
   }
-  const fresh = new Set(stubs.slice(0, CC_CHANGELOG_CACHE_KEEP_FRESH).map(s => s.version));
+  // WHY highest semver, not page order: E6 defines the newest 4 by version, and the writer uses the same helper.
+  const fresh = newestVersions(stubs, CC_CHANGELOG_CACHE_KEEP_FRESH);
   if (planned.some(b => fresh.has(b.version))) {
-    return { conditional: false };
+    return { conditional: false, trustManifest: true };
   }
   const texts = new Map<string, string>();
   for (const b of planned) {
@@ -204,7 +215,7 @@ async function atomicWrite(file: string, content: string): Promise<void> {
   }
 }
 
-async function refreshCache(dir: string, old: Manifest | null, blocks: ChangelogBlock[], bodyText: string, lastModified: string | null): Promise<void> {
+async function refreshCache(dir: string, old: Manifest | null, trustOld: boolean, blocks: ChangelogBlock[], bodyText: string, lastModified: string | null): Promise<void> {
   try {
     await mkdir(dir, { recursive: true });
   } catch (error) {
@@ -212,8 +223,24 @@ async function refreshCache(dir: string, old: Manifest | null, blocks: Changelog
   }
   // Directive 3: no file for the newest 4. A file left from when a version was older is not deleted and never read (the plan excludes the newest 4).
   const entries: ManifestEntry[] = blocks.map(b => ({ version: b.version, dateLine: b.dateLine, sha256: sha256(b.text) }));
-  for (let i = CC_CHANGELOG_CACHE_KEEP_FRESH; i < blocks.length; i++) {
-    const file = path.join(dir, blockFileName(blocks[i].version));
+  const fresh = newestVersions(blocks, CC_CHANGELOG_CACHE_KEEP_FRESH);
+  // WHY the old manifest's hashes decide which writes to skip (no per-call reads of every file): a version whose hash is unchanged
+  // and that was already outside the OLD newest 4 has its file on disk. A version that only just left the newest 4 has no file yet,
+  // although the old manifest lists its hash, so it is written. Not trusted after a cold start (files were found missing or wrong).
+  const oldHashes = trustOld && old !== null ? new Map(old.versions.map(v => [v.version, v.sha256])) : null;
+  const oldFresh = old === null ? new Set<string>() : newestVersions(old.versions.map(stubOf), CC_CHANGELOG_CACHE_KEEP_FRESH);
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i];
+    if (fresh.has(b.version)) {
+      continue;
+    }
+    const file = path.join(dir, blockFileName(b.version));
+    if (oldHashes !== null) {
+      if (oldHashes.get(b.version) !== entries[i].sha256 || oldFresh.has(b.version)) {
+        await atomicWrite(file, b.text);
+      }
+      continue;
+    }
     let existing: string | null = null;
     try {
       existing = await readFile(file, 'utf8');
@@ -223,7 +250,7 @@ async function refreshCache(dir: string, old: Manifest | null, blocks: Changelog
       }
     }
     if (existing === null || sha256(existing) !== entries[i].sha256) {
-      await atomicWrite(file, blocks[i].text);
+      await atomicWrite(file, b.text);
     }
   }
   const bodySha256 = sha256(bodyText);
@@ -236,8 +263,13 @@ async function refreshCache(dir: string, old: Manifest | null, blocks: Changelog
       `changelog body changed but Last-Modified did not advance (${lastModified}; body sha256 ${old.bodySha256} -> ${bodySha256}); conditional fetches disabled until the next full download. Cache directory: ${dir}`,
     );
   }
+  // WHY no rewrite when identical: an unchanged page re-downloaded (a newest-4 request is always unconditional) must not touch the disk.
+  if (old !== null && old.lastModified === storedLastModified && old.bodySha256 === bodySha256 && JSON.stringify(old.versions) === JSON.stringify(entries)) {
+    return;
+  }
   const manifest: Manifest = { lastModified: storedLastModified, bodySha256, versions: entries };
-  // WHY last: a crash before this rename leaves the old manifest, so the next call simply downloads again.
+  // WHY the manifest is written after the block files: a crash before this rename leaves the old manifest, so the next call
+  // sees stale hashes or missing files, cold-starts and downloads again; a manifest that is newer than its files is never visible.
   await atomicWrite(path.join(dir, MANIFEST_FILE), `${JSON.stringify(manifest, null, 2)}\n`);
 }
 
@@ -261,7 +293,7 @@ export async function loadChangelogBlocks(selection: ChangelogRequest, options: 
   const canonical = validateCcDocsUrl(CC_DOCS_CHANGELOG_URL);
   const dir = resolveChangelogCacheDir(options.cacheDir);
   const { manifest, badReason } = await readManifest(dir);
-  let plan: Plan = { conditional: false };
+  let plan: Plan = { conditional: false, trustManifest: true };
   if (badReason !== null) {
     plan = coldStart(badReason);
   } else if (manifest !== null) {
@@ -289,15 +321,27 @@ export async function loadChangelogBlocks(selection: ChangelogRequest, options: 
       const text = plan.texts.get(stub.version);
       return text === undefined ? stub : parseCachedBlock(path.join(dir, blockFileName(stub.version)), stub.version, text);
     });
-    return { blocks, total: blocks.length, newestOnPage: blocks[0].version };
+    return { blocks, total: blocks.length, newestOnPage: blocks[0].version, warnings: [] };
   }
 
   if (fetched.resolved === null) {
     throw new AppError({ type: ErrorType.UNKNOWN, message: 'Changelog cache: a 200 response carried no page body (internal invariant).' });
   }
   const { blocks } = splitChangelog(fetched.resolved.text);
-  await refreshCache(dir, manifest, blocks, fetched.resolved.text, fetched.lastModified);
-  return { blocks, total: blocks.length, newestOnPage: blocks[0].version };
+  // WHY a cache failure does not fail the 200 path: the fresh body is already in hand and correct, so the answer is complete;
+  // the failure is logged and shown to the caller. Only AppError (the cache's own write/read errors) is absorbed. The 304 path
+  // stays fail-fast: there the cache IS the data source.
+  const warnings: string[] = [];
+  try {
+    await refreshCache(dir, manifest, plan.conditional || plan.trustManifest, blocks, fetched.resolved.text, fetched.lastModified);
+  } catch (error) {
+    if (!(error instanceof AppError)) {
+      throw error;
+    }
+    logger.error(`changelog cache refresh failed: ${error.message}`, error);
+    warnings.push(`Warning: the changelog cache could not be updated (${error.message}); this answer comes from the freshly downloaded page, but the next call downloads the page again.`);
+  }
+  return { blocks, total: blocks.length, newestOnPage: blocks[0].version, warnings };
 }
 
 /** WHY: a stub reaching the output would be a silent wrong answer (an empty block), so it is an internal error. */

@@ -50,7 +50,8 @@ export type ChangelogReadOptions = CcDocsReadOptions & { charLimit?: number; cac
 const VERSION_LINE = /^\*\*(\d+)\.(\d+)\.(\d+)\*\*$/gm;
 // Loose twin of VERSION_LINE (tolerates surrounding whitespace and a trailing CR); used only to detect version lines the strict one misses.
 const LOOSE_VERSION_LINE = /^\s*\*\*\s*\d+\.\d+\.\d+\s*\*\*\s*$/gm;
-const VERSION_ARG = /^\d+\.\d+\.\d+$/;
+// Exported: the changelog cache validates manifest versions with this same grammar (splitChangelog only ever yields X.Y.Z versions).
+export const VERSION_ARG = /^\d+\.\d+\.\d+$/;
 // A partial range bound; anchored, so "2", "2.1." and "2.1.x" never match.
 const PARTIAL_ARG = /^\d+\.\d+$/;
 
@@ -58,6 +59,22 @@ export function compareBlocks(a: Pick<ChangelogBlock, 'major' | 'minor' | 'patch
   return a.major - b.major || a.minor - b.minor || a.patch - b.patch;
 }
 
+/**
+ * The newest n versions by highest semver (not page order). WHY one shared helper: the cache plan and the cache writer must
+ * agree exactly on which versions are "the newest 4" (directive 3), and E6 defines newest as highest semver.
+ */
+export function newestVersions(blocks: Pick<ChangelogBlock, 'version' | 'major' | 'minor' | 'patch'>[], n: number): Set<string> {
+  return new Set([...blocks].sort((a, b) => compareBlocks(b, a)).slice(0, n).map(b => b.version));
+}
+
+/**
+ * The version scope of a request (version, range, latest, dates) without the bullet filters. WHY: the cache plans from the
+ * manifest, whose blocks have no text; the tag and category filters read block text, so they must never take part in the plan.
+ */
+export function versionScopeOf(request: ChangelogRequest): ChangelogRequest {
+  const { latest, version, fromVersion, toVersion, fromDate, toDate } = request;
+  return { latest, version, fromVersion, toVersion, fromDate, toDate };
+}
 function parseVersion(version: string): Pick<ChangelogBlock, 'major' | 'minor' | 'patch'> {
   const [major, minor, patch] = version.split('.').map(Number);
   return { major, minor, patch };
@@ -417,6 +434,10 @@ export function splitChangelog(text: string): SplitChangelog {
   const blocks: ChangelogBlock[] = starts.map((s, i) => {
     const blockText = text.slice(s.index, i + 1 < starts.length ? starts[i + 1].index : text.length).trimEnd();
     const dateLine = blockText.split('\n').slice(1).find(line => line.trim() !== '') ?? '';
+    // WHY asserted: the cache stores and re-parses block text by its version line; a slice that lost its heading would be cached under the wrong version.
+    if (!blockText.startsWith(`**${s.version}**`)) {
+      throw new AppError({ type: ErrorType.UNKNOWN, message: `Changelog split: internal invariant: the block of ${s.version} does not start with its version line.` });
+    }
     return { version: s.version, major: s.major, minor: s.minor, patch: s.patch, dateLine, text: blockText };
   });
   const seen = new Set<string>();
@@ -633,9 +654,9 @@ export async function readClaudeCodeChangelog(request: ChangelogRequest, options
   validateRequest(request);
   const { charLimit = CC_DOCS_RESPONSE_CHAR_LIMIT, ...readOptions } = options;
   // WHY the whole request is the selection: the cache plans from it, and a request that selects the newest 4 is sent unconditionally.
-  const { blocks, total, newestOnPage } = await loadChangelogBlocks(request, readOptions);
+  const { blocks, total, newestOnPage, warnings } = await loadChangelogBlocks(request, readOptions);
   const selected = select(blocks, request);
   assertSelectedHaveText(selected);
   const { kept, notes } = applyBulletFilters(selected, request);
-  return render(kept, total, newestOnPage, charLimit, request, notes);
+  return render(kept, total, newestOnPage, charLimit, request, [...warnings, ...notes]);
 }
