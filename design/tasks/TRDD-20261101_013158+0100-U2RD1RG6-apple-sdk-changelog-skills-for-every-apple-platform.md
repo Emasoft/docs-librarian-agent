@@ -4,7 +4,7 @@ title: Apple SDK changelog skills for every Apple platform
 column: todo
 status: tasked
 created: 2026-11-01T01:31:58+0100
-updated: 2026-11-01T01:32:31+0100
+updated: 2026-11-01T01:43:35+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -32,3 +32,4 @@ approval-datetime: 2026-11-01T01:31:58+0100
 Model to follow: TRDD-WVPL9C17 (Claude Code changelog search by version blocks, semver range, per-version cache).
 Queued 2026-11-01 while BQLZAZHS/224NHLVB/WVPL9C17 work was in flight; design not started. First step: verify the Apple release-notes sources per SDK and whether a /cc-changelog skill already exists in this repo.
 Checked 2026-11-01: grep -rln cc-changelog found no match under /Volumes/EmaUITEK4TBSSD/PROJECTS/apple-docs-mcp/skills or /Volumes/EmaUITEK4TBSSD/PROJECTS/apple-docs-mcp/.claude-plugin, and /Volumes/EmaUITEK4TBSSD/PROJECTS/apple-docs-mcp/commands does not exist; no /cc-changelog skill exists in this repo yet.
+Model also covers the /cc-changelog companion skill: TRDD-WVPL9C17 increment 5.

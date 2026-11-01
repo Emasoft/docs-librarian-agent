@@ -4,7 +4,7 @@ title: cc-docs code review findings F1 to F7 of 2026-10-27
 column: dev
 status: tasked
 created: 2026-10-27T20:32:29+0100
-updated: 2026-11-01T01:37:57+0100
+updated: 2026-11-01T01:43:34+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: bugfix
@@ -40,3 +40,4 @@ Authority (2026-11-01): USER: "i gave you full autonomy. decide by yourself. bas
 - D-F1: decided by measurement, not by preference. For maxPages at its schema maximum, measure the window count and the bytes of the N largest live pages. If the worst case is within 2,048 windows and within the response byte budget, raise the pass-2 window cap to 2,048 (no behaviour change). Otherwise keep failing and fix the skill guidance. Never drop pages silently.
 - D-F5: WON'T FIX. 0 live occurrences (measured 2026-10-27), and failing is the fail-fast behaviour the user's rules require.
 - D-F1 measured 2026-11-01 (reports_dev/lean-worker/20261101_013353+0100-f1-worst-case.md): maxPages schema max 20; worst case 1,820 windows (fits 2,048) but 4,527,823 B, over the 4 MiB pass-2 payload cap (4,194,304 B). Largest maxPages that fits: 5 at the 1,024 cap, 17 at 4 MiB. Per D-F1: the cap stays and the search keeps failing; the skill guidance is fixed (next increment).
+D-F1 consequence (review 2026-11-01): a 2,048 cap would let maxPages 6 to 17 succeed, still failing fast at 18 to 20 on the 4 MiB limit. The 1,024 cap is kept under the rule set before measuring; the Jev scoring cost of 2,048 windows was not measured. Revisit if that cost is measured.
