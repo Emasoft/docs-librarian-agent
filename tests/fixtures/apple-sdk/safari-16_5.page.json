@@ -1,0 +1,392 @@
+{
+ "metadata": {
+  "title": "Safari 16.5 Release Notes"
+ },
+ "primaryContentSections": [
+  {
+   "kind": "content",
+   "content": [
+    {
+     "anchor": "Overview",
+     "level": 2,
+     "text": "Overview",
+     "type": "heading"
+    },
+    {
+     "inlineContent": [
+      {
+       "text": "Safari 16.5 is available for macOS Big Sur, macOS Monterey, macOS Ventura, iPadOS 16.5, and iOS 16.5.",
+       "type": "text"
+      }
+     ],
+     "type": "paragraph"
+    },
+    {
+     "anchor": "Apple-Pay",
+     "level": 2,
+     "text": "Apple Pay",
+     "type": "heading"
+    },
+    {
+     "anchor": "New-Features",
+     "level": 3,
+     "text": "New Features",
+     "type": "heading"
+    },
+    {
+     "items": [
+      {
+       "content": [
+        {
+         "inlineContent": [
+          {
+           "text": "Added support for pre-orders and deferred payments.",
+           "type": "text"
+          }
+         ],
+         "type": "paragraph"
+        }
+       ]
+      }
+     ],
+     "type": "unorderedList"
+    },
+    {
+     "anchor": "CSS",
+     "level": 2,
+     "text": "CSS",
+     "type": "heading"
+    },
+    {
+     "anchor": "New-Features",
+     "level": 3,
+     "text": "New Features",
+     "type": "heading"
+    },
+    {
+     "items": [
+      {
+       "content": [
+        {
+         "inlineContent": [
+          {
+           "text": "Added support for CSS Nesting.",
+           "type": "text"
+          }
+         ],
+         "type": "paragraph"
+        }
+       ]
+      },
+      {
+       "content": [
+        {
+         "inlineContent": [
+          {
+           "text": "Added support for ",
+           "type": "text"
+          },
+          {
+           "code": ":user-valid",
+           "type": "codeVoice"
+          },
+          {
+           "text": " and ",
+           "type": "text"
+          },
+          {
+           "code": ":user-invalid",
+           "type": "codeVoice"
+          },
+          {
+           "text": ".",
+           "type": "text"
+          }
+         ],
+         "type": "paragraph"
+        }
+       ]
+      }
+     ],
+     "type": "unorderedList"
+    },
+    {
+     "anchor": "Resolved-Issues",
+     "level": 3,
+     "text": "Resolved Issues",
+     "type": "heading"
+    },
+    {
+     "items": [
+      {
+       "content": [
+        {
+         "inlineContent": [
+          {
+           "text": "Fixed Scroll to Text Fragment sometimes scrolling to the top after reloading the page.",
+           "type": "text"
+          }
+         ],
+         "type": "paragraph"
+        }
+       ]
+      },
+      {
+       "content": [
+        {
+         "inlineContent": [
+          {
+           "text": "Fixed support for ",
+           "type": "text"
+          },
+          {
+           "code": "x",
+           "type": "codeVoice"
+          },
+          {
+           "text": " resolution unit in ",
+           "type": "text"
+          },
+          {
+           "code": "calc()",
+           "type": "codeVoice"
+          },
+          {
+           "text": ".",
+           "type": "text"
+          }
+         ],
+         "type": "paragraph"
+        }
+       ]
+      },
+      {
+       "content": [
+        {
+         "inlineContent": [
+          {
+           "text": "Fixed reflecting trimmed ",
+           "type": "text"
+          },
+          {
+           "code": "block-start",
+           "type": "codeVoice"
+          },
+          {
+           "text": ", ",
+           "type": "text"
+          },
+          {
+           "code": "block-end",
+           "type": "codeVoice"
+          },
+          {
+           "text": ", ",
+           "type": "text"
+          },
+          {
+           "code": "inline-start",
+           "type": "codeVoice"
+          },
+          {
+           "text": ", and ",
+           "type": "text"
+          },
+          {
+           "code": "inline-end",
+           "type": "codeVoice"
+          },
+          {
+           "text": " margins for grid or flex items in computed styles.",
+           "type": "text"
+          }
+         ],
+         "type": "paragraph"
+        }
+       ]
+      },
+      {
+       "content": [
+        {
+         "inlineContent": [
+          {
+           "text": "Fixed the top offset of self collapsing children at the end of a block container with ",
+           "type": "text"
+          },
+          {
+           "code": "block-end",
+           "type": "codeVoice"
+          },
+          {
+           "text": " margin trim.",
+           "type": "text"
+          }
+         ],
+         "type": "paragraph"
+        }
+       ]
+      },
+      {
+       "content": [
+        {
+         "inlineContent": [
+          {
+           "text": "Fixed triggering layout when changing ",
+           "type": "text"
+          },
+          {
+           "code": "margin-trim",
+           "type": "codeVoice"
+          },
+          {
+           "text": " value.",
+           "type": "text"
+          }
+         ],
+         "type": "paragraph"
+        }
+       ]
+      },
+      {
+       "content": [
+        {
+         "inlineContent": [
+          {
+           "text": "Fixed increasing ",
+           "type": "text"
+          },
+          {
+           "code": "column-count",
+           "type": "codeVoice"
+          },
+          {
+           "text": " above 2 not updating the layout.",
+           "type": "text"
+          }
+         ],
+         "type": "paragraph"
+        }
+       ]
+      },
+      {
+       "content": [
+        {
+         "inlineContent": [
+          {
+           "text": "Fixed CSS custom properties not applying to an SVG ",
+           "type": "text"
+          },
+          {
+           "code": "use",
+           "type": "codeVoice"
+          },
+          {
+           "text": " element’s shadow tree.",
+           "type": "text"
+          }
+         ],
+         "type": "paragraph"
+        }
+       ]
+      },
+      {
+       "content": [
+        {
+         "inlineContent": [
+          {
+           "text": "Fixed new CSS property unexpectedly dropped from an empty CSS rule when tabbing through or editing a selector.",
+           "type": "text"
+          }
+         ],
+         "type": "paragraph"
+        }
+       ]
+      },
+      {
+       "content": [
+        {
+         "inlineContent": [
+          {
+           "text": "Fixed: Made ",
+           "type": "text"
+          },
+          {
+           "code": "-webkit-image-set()",
+           "type": "codeVoice"
+          },
+          {
+           "text": " an alias of ",
+           "type": "text"
+          },
+          {
+           "code": "image-set()",
+           "type": "codeVoice"
+          },
+          {
+           "text": ".",
+           "type": "text"
+          }
+         ],
+         "type": "paragraph"
+        }
+       ]
+      }
+     ],
+     "type": "unorderedList"
+    },
+    {
+     "anchor": "Editing--Forms",
+     "level": 2,
+     "text": "Editing & Forms",
+     "type": "heading"
+    },
+    {
+     "anchor": "Resolved-Issues",
+     "level": 3,
+     "text": "Resolved Issues",
+     "type": "heading"
+    },
+    {
+     "items": [
+      {
+       "content": [
+        {
+         "inlineContent": [
+          {
+           "text": "Fixed hairline on the selection of bidi text.",
+           "type": "text"
+          }
+         ],
+         "type": "paragraph"
+        }
+       ]
+      },
+      {
+       "content": [
+        {
+         "inlineContent": [
+          {
+           "text": "Fixed photo library picker showing videos for ",
+           "type": "text"
+          },
+          {
+           "code": "accept=\"image/*\"",
+           "type": "codeVoice"
+          },
+          {
+           "text": ".",
+           "type": "text"
+          }
+         ],
+         "type": "paragraph"
+        }
+       ]
+      }
+     ],
+     "type": "unorderedList"
+    }
+   ]
+  }
+ ],
+ "references": {}
+}

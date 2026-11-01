@@ -1,0 +1,101 @@
+{
+ "metadata": {
+  "title": "macOS Ventura 13 Release Notes"
+ },
+ "primaryContentSections": [
+  {
+   "kind": "content",
+   "content": [
+    {
+     "anchor": "Overview",
+     "level": 2,
+     "text": "Overview",
+     "type": "heading"
+    },
+    {
+     "inlineContent": [
+      {
+       "text": "The macOS 13 SDK provides support to develop apps for Mac computers running macOS Ventura 13. The SDK comes bundled with Xcode 14.1 RC, available from ",
+       "type": "text"
+      },
+      {
+       "identifier": "https://developer.apple.com/download/",
+       "isActive": true,
+       "type": "reference"
+      },
+      {
+       "text": ". For information on the compatibility requirements for Xcode 14.1, see ",
+       "type": "text"
+      },
+      {
+       "identifier": "doc://com.apple.documentation/documentation/Xcode-Release-Notes/xcode-14_1-release-notes",
+       "isActive": true,
+       "type": "reference"
+      },
+      {
+       "text": ".",
+       "type": "text"
+      }
+     ],
+     "type": "paragraph"
+    },
+    {
+     "anchor": "General",
+     "level": 3,
+     "text": "General",
+     "type": "heading"
+    },
+    {
+     "anchor": "Known-Issues",
+     "level": 4,
+     "text": "Known Issues",
+     "type": "heading"
+    },
+    {
+     "content": [
+      {
+       "inlineContent": [
+        {
+         "text": "Update to macOS Ventura 13 beta 6 or later before installing firmware updates for Apple Studio Display. (97624990)",
+         "type": "text"
+        }
+       ],
+       "type": "paragraph"
+      }
+     ],
+     "name": "Important",
+     "style": "important",
+     "type": "aside"
+    }
+   ]
+  }
+ ],
+ "references": {
+  "doc://com.apple.documentation/documentation/Xcode-Release-Notes/xcode-14_1-release-notes": {
+   "abstract": [
+    {
+     "text": "Update your apps to use new features, and test your apps against API changes.",
+     "type": "text"
+    }
+   ],
+   "identifier": "doc://com.apple.documentation/documentation/Xcode-Release-Notes/xcode-14_1-release-notes",
+   "kind": "article",
+   "role": "article",
+   "title": "Xcode 14.1 Release Notes",
+   "type": "topic",
+   "url": "/documentation/xcode-release-notes/xcode-14_1-release-notes"
+  },
+  "https://developer.apple.com/download/": {
+   "identifier": "https://developer.apple.com/download/",
+   "title": "Beta Software Downloads",
+   "titleInlineContent": [
+    {
+     "text": "Beta Software Downloads",
+     "type": "text"
+    }
+   ],
+   "type": "link",
+   "url": "https://developer.apple.com/download/"
+  }
+ }
+}

@@ -1,0 +1,401 @@
+{
+ "metadata": {
+  "title": "watchOS 6 Release Notes"
+ },
+ "primaryContentSections": [
+  {
+   "kind": "content",
+   "content": [
+    {
+     "anchor": "overview",
+     "level": 2,
+     "text": "Overview",
+     "type": "heading"
+    },
+    {
+     "inlineContent": [
+      {
+       "text": "The watchOS 6 SDK provides support for developing watchOS apps for Apple Watch devices running watchOS 6. The SDK comes bundled with Xcode 11 beta available from ",
+       "type": "text"
+      },
+      {
+       "identifier": "https://developer.apple.com/download/",
+       "isActive": true,
+       "type": "reference"
+      },
+      {
+       "text": ". For information on the compatibility requirements for Xcode 11, see ",
+       "type": "text"
+      },
+      {
+       "identifier": "doc://com.apple.documentation/documentation/Xcode-Release-Notes/xcode-11-release-notes",
+       "isActive": true,
+       "type": "reference"
+      },
+      {
+       "text": ".",
+       "type": "text"
+      }
+     ],
+     "type": "paragraph"
+    },
+    {
+     "content": [
+      {
+       "inlineContent": [
+        {
+         "text": "You must update your watch to watchOS 6 beta 2 or later before updating to iOS 13 beta 7 or later, otherwise your watch will no longer be able to connect to your phone. (52854192)",
+         "type": "text"
+        }
+       ],
+       "type": "paragraph"
+      }
+     ],
+     "name": "Warning",
+     "style": "warning",
+     "type": "aside"
+    },
+    {
+     "anchor": "SwiftUI",
+     "level": 3,
+     "text": "SwiftUI",
+     "type": "heading"
+    },
+    {
+     "anchor": "New-Features",
+     "level": 4,
+     "text": "New Features",
+     "type": "heading"
+    },
+    {
+     "items": [
+      {
+       "content": [
+        {
+         "inlineContent": [
+          {
+           "code": "BindableObject",
+           "type": "codeVoice"
+          },
+          {
+           "text": " is replaced by the ",
+           "type": "text"
+          },
+          {
+           "identifier": "doc://com.apple.documentation/documentation/Combine/ObservableObject",
+           "isActive": true,
+           "type": "reference"
+          },
+          {
+           "text": " protocol from the Combine framework. (50800624) You can manually conform to ",
+           "type": "text"
+          },
+          {
+           "identifier": "doc://com.apple.documentation/documentation/Combine/ObservableObject",
+           "isActive": true,
+           "type": "reference"
+          },
+          {
+           "text": " by defining an ",
+           "type": "text"
+          },
+          {
+           "identifier": "doc://com.apple.documentation/documentation/Combine/ObservableObject/objectWillChange-5gopl",
+           "isActive": true,
+           "type": "reference"
+          },
+          {
+           "text": " publisher that emits before the object changes. However, by default, ",
+           "type": "text"
+          },
+          {
+           "identifier": "doc://com.apple.documentation/documentation/Combine/ObservableObject",
+           "isActive": true,
+           "type": "reference"
+          },
+          {
+           "text": " automatically synthesizes ",
+           "type": "text"
+          },
+          {
+           "identifier": "doc://com.apple.documentation/documentation/Combine/ObservableObject/objectWillChange-5gopl",
+           "isActive": true,
+           "type": "reference"
+          },
+          {
+           "text": " and emits before any ",
+           "type": "text"
+          },
+          {
+           "code": "@",
+           "type": "codeVoice"
+          },
+          {
+           "identifier": "doc://com.apple.documentation/documentation/Combine/Published",
+           "isActive": true,
+           "type": "reference"
+          },
+          {
+           "text": " properties change.",
+           "type": "text"
+          }
+         ],
+         "type": "paragraph"
+        },
+        {
+         "code": [
+          "// RoomStore.swift",
+          "",
+          "import Foundation",
+          "",
+          "class RoomStore: ObservableObject {",
+          "    @Published var rooms: [Room] = []",
+          "}",
+          "",
+          "struct Room: Identifiable {",
+          "    var id: UUID",
+          "    var name: String",
+          "    var capacity: Int",
+          "    var hasVideo: Bool",
+          "}",
+          "",
+          "// ContentView.swift",
+          "import SwiftUI",
+          "",
+          "struct ContentView: View {",
+          "    @ObservedObject var store: RoomStore",
+          "",
+          "    var body: some View {",
+          "        NavigationView {",
+          "            List(store.rooms) { room in",
+          "                RoomCell(room: room)",
+          "            }",
+          "            .navigationBarTitle(\"Rooms\")",
+          "        }",
+          "    }",
+          "}"
+         ],
+         "copyToClipboard": true,
+         "lineAnnotations": [],
+         "showLineNumbers": false,
+         "syntax": "swift",
+         "type": "codeListing",
+         "wrap": 0
+        },
+        {
+         "inlineContent": [
+          {
+           "code": "@``ObjectBinding",
+           "type": "codeVoice"
+          },
+          {
+           "text": " is replaced by ",
+           "type": "text"
+          },
+          {
+           "code": "@",
+           "type": "codeVoice"
+          },
+          {
+           "identifier": "doc://com.apple.documentation/documentation/SwiftUI/ObservedObject",
+           "isActive": true,
+           "type": "reference"
+          },
+          {
+           "text": ".",
+           "type": "text"
+          }
+         ],
+         "type": "paragraph"
+        }
+       ]
+      }
+     ],
+     "type": "unorderedList"
+    },
+    {
+     "anchor": "Known-Issues",
+     "level": 4,
+     "text": "Known Issues",
+     "type": "heading"
+    },
+    {
+     "anchor": "Deprecations",
+     "level": 4,
+     "text": "Deprecations",
+     "type": "heading"
+    }
+   ]
+  }
+ ],
+ "references": {
+  "doc://com.apple.documentation/documentation/Combine/ObservableObject": {
+   "abstract": [
+    {
+     "text": "A type of object with a publisher that emits before the object has changed.",
+     "type": "text"
+    }
+   ],
+   "fragments": [
+    {
+     "kind": "keyword",
+     "text": "protocol"
+    },
+    {
+     "kind": "text",
+     "text": " "
+    },
+    {
+     "kind": "identifier",
+     "text": "ObservableObject"
+    }
+   ],
+   "identifier": "doc://com.apple.documentation/documentation/Combine/ObservableObject",
+   "kind": "symbol",
+   "navigatorTitle": [
+    {
+     "kind": "identifier",
+     "text": "ObservableObject"
+    }
+   ],
+   "role": "symbol",
+   "title": "ObservableObject",
+   "type": "topic",
+   "url": "/documentation/combine/observableobject"
+  },
+  "doc://com.apple.documentation/documentation/Combine/ObservableObject/objectWillChange-5gopl": {
+   "abstract": [],
+   "fragments": [
+    {
+     "kind": "keyword",
+     "text": "var"
+    },
+    {
+     "kind": "text",
+     "text": " "
+    },
+    {
+     "kind": "identifier",
+     "text": "objectWillChange"
+    },
+    {
+     "kind": "text",
+     "text": ": "
+    },
+    {
+     "kind": "typeIdentifier",
+     "preciseIdentifier": "s:7Combine25ObservableObjectPublisherC",
+     "text": "ObservableObjectPublisher"
+    }
+   ],
+   "identifier": "doc://com.apple.documentation/documentation/Combine/ObservableObject/objectWillChange-5gopl",
+   "kind": "symbol",
+   "role": "symbol",
+   "title": "objectWillChange",
+   "type": "topic",
+   "url": "/documentation/combine/observableobject/objectwillchange-5gopl"
+  },
+  "doc://com.apple.documentation/documentation/Combine/Published": {
+   "abstract": [
+    {
+     "text": "A type that publishes a property marked with an attribute.",
+     "type": "text"
+    }
+   ],
+   "fragments": [
+    {
+     "kind": "keyword",
+     "text": "struct"
+    },
+    {
+     "kind": "text",
+     "text": " "
+    },
+    {
+     "kind": "identifier",
+     "text": "Published"
+    }
+   ],
+   "identifier": "doc://com.apple.documentation/documentation/Combine/Published",
+   "kind": "symbol",
+   "navigatorTitle": [
+    {
+     "kind": "identifier",
+     "text": "Published"
+    }
+   ],
+   "role": "symbol",
+   "title": "Published",
+   "type": "topic",
+   "url": "/documentation/combine/published"
+  },
+  "doc://com.apple.documentation/documentation/SwiftUI/ObservedObject": {
+   "abstract": [
+    {
+     "text": "A property wrapper type that subscribes to an observable object and",
+     "type": "text"
+    },
+    {
+     "text": " ",
+     "type": "text"
+    },
+    {
+     "text": "invalidates a view whenever the observable object changes.",
+     "type": "text"
+    }
+   ],
+   "fragments": [
+    {
+     "kind": "keyword",
+     "text": "struct"
+    },
+    {
+     "kind": "text",
+     "text": " "
+    },
+    {
+     "kind": "identifier",
+     "text": "ObservedObject"
+    }
+   ],
+   "identifier": "doc://com.apple.documentation/documentation/SwiftUI/ObservedObject",
+   "kind": "symbol",
+   "navigatorTitle": [
+    {
+     "kind": "identifier",
+     "text": "ObservedObject"
+    }
+   ],
+   "role": "symbol",
+   "title": "ObservedObject",
+   "type": "topic",
+   "url": "/documentation/swiftui/observedobject"
+  },
+  "doc://com.apple.documentation/documentation/Xcode-Release-Notes/xcode-11-release-notes": {
+   "abstract": [
+    {
+     "text": "Update your apps to use new features, and test your apps against API changes.",
+     "type": "text"
+    }
+   ],
+   "identifier": "doc://com.apple.documentation/documentation/Xcode-Release-Notes/xcode-11-release-notes",
+   "kind": "article",
+   "role": "article",
+   "title": "Xcode 11 Release Notes",
+   "type": "topic",
+   "url": "/documentation/xcode-release-notes/xcode-11-release-notes"
+  },
+  "https://developer.apple.com/download/": {
+   "identifier": "https://developer.apple.com/download/",
+   "title": "Beta Software Downloads",
+   "titleInlineContent": [
+    {
+     "text": "Beta Software Downloads",
+     "type": "text"
+    }
+   ],
+   "type": "link",
+   "url": "https://developer.apple.com/download/"
+  }
+ }
+}

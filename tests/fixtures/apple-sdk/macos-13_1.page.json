@@ -1,0 +1,172 @@
+{
+ "metadata": {
+  "title": "macOS Ventura 13.1 Release Notes"
+ },
+ "primaryContentSections": [
+  {
+   "kind": "content",
+   "content": [
+    {
+     "anchor": "Overview",
+     "level": 2,
+     "text": "Overview",
+     "type": "heading"
+    },
+    {
+     "inlineContent": [
+      {
+       "text": "The macOS 13.1 SDK provides support to develop apps for Mac computers running macOS Ventura 13.1. The SDK comes bundled with Xcode 14.2. For information on the compatibility requirements for Xcode 14.2, see ",
+       "type": "text"
+      },
+      {
+       "identifier": "doc://com.apple.documentation/documentation/Xcode-Release-Notes/xcode-14_2-release-notes",
+       "isActive": true,
+       "type": "reference"
+      },
+      {
+       "text": ".",
+       "type": "text"
+      }
+     ],
+     "type": "paragraph"
+    },
+    {
+     "anchor": "SwiftUI-Navigation",
+     "level": 3,
+     "text": "SwiftUI Navigation",
+     "type": "heading"
+    },
+    {
+     "anchor": "Resolved-Issues",
+     "level": 4,
+     "text": "Resolved Issues",
+     "type": "heading"
+    },
+    {
+     "items": [
+      {
+       "content": [
+        {
+         "inlineContent": [
+          {
+           "text": "Fixed: NavigationStack on macOS supports animated transitions. Either pass the ",
+           "type": "text"
+          },
+          {
+           "code": "path",
+           "type": "codeVoice"
+          },
+          {
+           "text": " argument to ",
+           "type": "text"
+          },
+          {
+           "code": "NavigationStack",
+           "type": "codeVoice"
+          },
+          {
+           "text": " with an animated binding (",
+           "type": "text"
+          },
+          {
+           "code": "$path.binding",
+           "type": "codeVoice"
+          },
+          {
+           "text": "), or mutate the path within a ",
+           "type": "text"
+          },
+          {
+           "code": "withAnimation",
+           "type": "codeVoice"
+          },
+          {
+           "text": " body. The ",
+           "type": "text"
+          },
+          {
+           "code": "transition",
+           "type": "codeVoice"
+          },
+          {
+           "text": " modifier now has an effect on pushed destinations. For example:",
+           "type": "text"
+          }
+         ],
+         "type": "paragraph"
+        }
+       ]
+      }
+     ],
+     "type": "unorderedList"
+    },
+    {
+     "code": [
+      "private struct AnimatedStacks: View {",
+      "    @State private var path: [Int] = []",
+      "    private var colors: [Color] = [.red, .green, .blue, .pink]",
+      "",
+      "    var body: some View {",
+      "        NavigationStack(path: $path.animation()) {",
+      "            VStack {",
+      "                List(0..<3) { int in",
+      "                    NavigationLink(value: int) {",
+      "                        Text(\"Animated Option\")",
+      "                    }",
+      "                }",
+      "                Button(\"Option 2\") {",
+      "                    withAnimation {",
+      "                        path.append(3)",
+      "                    }",
+      "                }",
+      "            }",
+      "            .navigationDestination(for: Int.self) { int in",
+      "                if int == 2 {",
+      "                    colors[int].transition(.opacity)",
+      "                } else {",
+      "                    colors[int]",
+      "                }",
+      "            }",
+      "        }",
+      "        .toolbar {",
+      "            Spacer()",
+      "        }",
+      "    }",
+      "}"
+     ],
+     "copyToClipboard": true,
+     "lineAnnotations": [],
+     "showLineNumbers": false,
+     "syntax": null,
+     "type": "codeListing",
+     "wrap": 0
+    },
+    {
+     "inlineContent": [
+      {
+       "text": "(95714581)",
+       "type": "text"
+      }
+     ],
+     "type": "paragraph"
+    }
+   ]
+  }
+ ],
+ "references": {
+  "doc://com.apple.documentation/documentation/Xcode-Release-Notes/xcode-14_2-release-notes": {
+   "abstract": [
+    {
+     "text": "Update your apps to use new features, and test your apps against API changes.",
+     "type": "text"
+    }
+   ],
+   "identifier": "doc://com.apple.documentation/documentation/Xcode-Release-Notes/xcode-14_2-release-notes",
+   "kind": "article",
+   "role": "article",
+   "title": "Xcode 14.2 Release Notes",
+   "type": "topic",
+   "url": "/documentation/xcode-release-notes/xcode-14_2-release-notes"
+  }
+ }
+}

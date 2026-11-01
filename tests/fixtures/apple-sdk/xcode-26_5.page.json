@@ -1,0 +1,409 @@
+{
+ "metadata": {
+  "title": "Xcode 26.5 Release Notes"
+ },
+ "primaryContentSections": [
+  {
+   "kind": "content",
+   "content": [
+    {
+     "anchor": "Overview",
+     "level": 2,
+     "text": "Overview",
+     "type": "heading"
+    },
+    {
+     "inlineContent": [
+      {
+       "text": "Xcode 26.5 includes Swift 6.3 and SDKs for iOS 26.5, iPadOS 26.5, tvOS 26.5, watchOS 26.5, macOS 26.5, and visionOS 26.5.",
+       "type": "text"
+      },
+      {
+       "text": " ",
+       "type": "text"
+      },
+      {
+       "text": "Xcode 26.5 supports on-device debugging in iOS 15 and later, tvOS 15 and later, watchOS 8 and later, and visionOS.",
+       "type": "text"
+      },
+      {
+       "text": " ",
+       "type": "text"
+      },
+      {
+       "text": "Xcode 26.5 requires a Mac running macOS Tahoe 26.2 or later.",
+       "type": "text"
+      }
+     ],
+     "type": "paragraph"
+    },
+    {
+     "anchor": "Swift",
+     "level": 3,
+     "text": "Swift",
+     "type": "heading"
+    },
+    {
+     "anchor": "Known-Issues",
+     "level": 4,
+     "text": "Known Issues",
+     "type": "heading"
+    },
+    {
+     "items": [
+      {
+       "content": [
+        {
+         "inlineContent": [
+          {
+           "text": "When a closure with explicit captures is passed as an argument to a ",
+           "type": "text"
+          },
+          {
+           "code": "nonisolated(nonsending)",
+           "type": "codeVoice"
+          },
+          {
+           "text": " parameter or",
+           "type": "text"
+          },
+          {
+           "text": " ",
+           "type": "text"
+          },
+          {
+           "text": "converted to a ",
+           "type": "text"
+          },
+          {
+           "code": "nonisolated(nonsending)",
+           "type": "codeVoice"
+          },
+          {
+           "text": " type, its isolation was inferred from the parent context instead of",
+           "type": "text"
+          },
+          {
+           "text": " ",
+           "type": "text"
+          },
+          {
+           "text": "being directly set to ",
+           "type": "text"
+          },
+          {
+           "code": "nonisolated(nonsending)",
+           "type": "codeVoice"
+          },
+          {
+           "text": ". The difference in isolation wasn’t observable by callers",
+           "type": "text"
+          },
+          {
+           "text": " ",
+           "type": "text"
+          },
+          {
+           "text": "until Swift 6.3.2, which introduced a bug fix for an actor hop optimization that previously didn’t work when",
+           "type": "text"
+          },
+          {
+           "text": " ",
+           "type": "text"
+          },
+          {
+           "text": "a ",
+           "type": "text"
+          },
+          {
+           "code": "nonisolated(nonsending)",
+           "type": "codeVoice"
+          },
+          {
+           "text": " function value came from a parameter position.",
+           "type": "text"
+          }
+         ],
+         "type": "paragraph"
+        },
+        {
+         "inlineContent": [
+          {
+           "text": "In particular, this affects projects that have enabled the ",
+           "type": "text"
+          },
+          {
+           "code": "NonisolatedNonsendingByDefault",
+           "type": "codeVoice"
+          },
+          {
+           "text": " feature (via ",
+           "type": "text"
+          },
+          {
+           "code": "ApproachableConcurrency",
+           "type": "codeVoice"
+          },
+          {
+           "text": " or directly).",
+           "type": "text"
+          }
+         ],
+         "type": "paragraph"
+        },
+        {
+         "inlineContent": [
+          {
+           "text": "For example:",
+           "type": "text"
+          }
+         ],
+         "type": "paragraph"
+        },
+        {
+         "code": [
+          " @MainActor",
+          " func compute(_ fn: nonisolated(nonsending) @Sendable () async -> Void) async {",
+          "   await fn()",
+          " }",
+          " ",
+          " func performComputation() async {",
+          "   let x: Int = 42",
+          "   await compute { [x] in // closure isolation is inferred to be @concurrent",
+          "     print(x)",
+          "   }",
+          " }"
+         ],
+         "copyToClipboard": true,
+         "lineAnnotations": [],
+         "showLineNumbers": false,
+         "syntax": "swift",
+         "type": "codeListing",
+         "wrap": 0
+        },
+        {
+         "inlineContent": [
+          {
+           "text": "In this example, the Swift compiler would no longer hop back to ",
+           "type": "text"
+          },
+          {
+           "code": "@MainActor",
+           "type": "codeVoice"
+          },
+          {
+           "text": " after ",
+           "type": "text"
+          },
+          {
+           "code": "await fn()",
+           "type": "codeVoice"
+          },
+          {
+           "text": " returns because ",
+           "type": "text"
+          },
+          {
+           "code": "fn",
+           "type": "codeVoice"
+          },
+          {
+           "text": " ",
+           "type": "text"
+          },
+          {
+           "text": "is ",
+           "type": "text"
+          },
+          {
+           "code": "nonisolated(nonsending)",
+           "type": "codeVoice"
+          },
+          {
+           "text": " and should have executed on ",
+           "type": "text"
+          },
+          {
+           "code": "@MainActor",
+           "type": "codeVoice"
+          },
+          {
+           "text": " already, but because the closure isolation",
+           "type": "text"
+          },
+          {
+           "text": " ",
+           "type": "text"
+          },
+          {
+           "text": "was incorrectly inferred to be ",
+           "type": "text"
+          },
+          {
+           "code": "@concurrent",
+           "type": "codeVoice"
+          },
+          {
+           "text": ", any ",
+           "type": "text"
+          },
+          {
+           "inlineContent": [
+            {
+             "text": "synchronous",
+             "type": "text"
+            }
+           ],
+           "type": "emphasis"
+          },
+          {
+           "text": " calls that follow ",
+           "type": "text"
+          },
+          {
+           "code": "fn",
+           "type": "codeVoice"
+          },
+          {
+           "text": " one are going to be executed",
+           "type": "text"
+          },
+          {
+           "text": " ",
+           "type": "text"
+          },
+          {
+           "text": "in a ",
+           "type": "text"
+          },
+          {
+           "code": "@concurrent",
+           "type": "codeVoice"
+          },
+          {
+           "text": " isolation context instead of the ",
+           "type": "text"
+          },
+          {
+           "code": "@MainActor",
+           "type": "codeVoice"
+          },
+          {
+           "text": " one.  (176582055)",
+           "type": "text"
+          }
+         ],
+         "type": "paragraph"
+        },
+        {
+         "inlineContent": [
+          {
+           "inlineContent": [
+            {
+             "text": "Workaround:",
+             "type": "text"
+            }
+           ],
+           "type": "strong"
+          },
+          {
+           "text": " There are multiple ways to work around this issue.",
+           "type": "text"
+          }
+         ],
+         "type": "paragraph"
+        },
+        {
+         "code": [
+          "  1. Remove explicit captures when values could be captured implicitly.",
+          "",
+          "  The example from Description becomes:\t"
+         ],
+         "copyToClipboard": true,
+         "lineAnnotations": [],
+         "showLineNumbers": false,
+         "syntax": null,
+         "type": "codeListing",
+         "wrap": 0
+        },
+        {
+         "code": [
+          " func performComputation() async {",
+          "   let x: Int = ...",
+          "   await compute {",
+          "     print(x)",
+          "   }",
+          " }"
+         ],
+         "copyToClipboard": true,
+         "lineAnnotations": [],
+         "showLineNumbers": false,
+         "syntax": "swift",
+         "type": "codeListing",
+         "wrap": 0
+        },
+        {
+         "items": [
+          {
+           "content": [
+            {
+             "inlineContent": [
+              {
+               "text": "Convert a closure into a local function that is explicitly ",
+               "type": "text"
+              },
+              {
+               "code": "nonisolated(nonsending)",
+               "type": "codeVoice"
+              },
+              {
+               "text": ":",
+               "type": "text"
+              }
+             ],
+             "type": "paragraph"
+            },
+            {
+             "inlineContent": [
+              {
+               "text": "The example from Description becomes:",
+               "type": "text"
+              }
+             ],
+             "type": "paragraph"
+            }
+           ]
+          }
+         ],
+         "start": 2,
+         "type": "orderedList"
+        },
+        {
+         "code": [
+          " func performComputation() async {",
+          "   let x: Int = ...",
+          " ",
+          "   @Sendable nonisolated(nonsending) func performAction() async {",
+          "     print(x)",
+          "   }",
+          " ",
+          "   await compute(performAction)",
+          " }"
+         ],
+         "copyToClipboard": true,
+         "lineAnnotations": [],
+         "showLineNumbers": false,
+         "syntax": "swift",
+         "type": "codeListing",
+         "wrap": 0
+        }
+       ]
+      }
+     ],
+     "type": "unorderedList"
+    }
+   ]
+  }
+ ],
+ "references": {}
+}

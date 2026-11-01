@@ -9,7 +9,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { ErrorType, type AppError } from '../../../src/types/error.js';
-import { parseReleaseNotesPage, NO_KIND_HEADING, type ParsedPage } from '../../../src/tools/apple-sdk/apple-sdk-parse.js';
+import { parseReleaseNotesPage, NO_FRAMEWORK_HEADING, NO_KIND_HEADING, type ParsedPage } from '../../../src/tools/apple-sdk/apple-sdk-parse.js';
 import { renderInline } from '../../../src/tools/doc-formatter.js';
 import { logger } from '../../../src/utils/logger.js';
 
@@ -142,10 +142,23 @@ describe('parseReleaseNotesPage edge cases', () => {
     expect(parseReleaseNotesPage({ primaryContentSections: [] }, 'empty').sections).toEqual([]);
   });
 
-  it('marks the page beta when the title or the Overview says beta', () => {
+  it('marks the page beta when the title says beta, or the first sentence of the Overview announces a numbered beta', () => {
     expect(parseReleaseNotesPage(page([heading(2, 'Overview'), para('Plain text.')], 'iOS 99 Beta Release Notes'), 's').isBeta).toBe(true);
-    expect(parseReleaseNotesPage(page([heading(2, 'Overview'), para('This SDK is in beta 3.')]), 's').isBeta).toBe(true);
+    expect(parseReleaseNotesPage(page([heading(2, 'Overview'), para('The iOS 99.1 beta includes new SDKs. Later text.')]), 's').isBeta).toBe(true);
     expect(parseReleaseNotesPage(page([heading(2, 'Overview'), para('Betamax is a tape.')]), 's').isBeta).toBe(false);
+  });
+
+  // WHY (TRDD-U2RD1RG6 live scan): a final release mentions a beta of another product later in its Overview; only the first sentence counts.
+  it('is not beta when the Overview mentions a beta after its first sentence (synthetic)', () => {
+    const later = page([heading(2, 'Overview'), para('Xcode 9.9 includes SDKs. It needs the Xcode 10 beta.'), para('See also the 11 beta notes.')]);
+    expect(parseReleaseNotesPage(later, 's').isBeta).toBe(false);
+  });
+
+  it.each(['watchos-6.page.json', 'xcode-13_4_1.page.json'])('%s: a final release whose Overview mentions a beta elsewhere is not beta (real page)', (name) => {
+    const raw = readRaw(name);
+    const overviewText = JSON.stringify(raw.primaryContentSections[0].content.slice(0, 4));
+    expect(overviewText).toMatch(/\b\d+(\.\d+)*\s+beta\b/i);
+    expect(parse(name).isBeta).toBe(false);
   });
 
   it('keeps an H4 kind outside the four known ones, as found, and list content with no H4', () => {
@@ -213,3 +226,161 @@ describe('renderInline', () => {
     warn.mockRestore();
   });
 });
+
+describe('parseReleaseNotesPage structure fixes (TRDD-U2RD1RG6)', () => {
+  const page = (content: Record<string, unknown>[], title = 'Test Release Notes') => ({ metadata: { title }, primaryContentSections: [{ kind: 'content', content }], references: {} });
+  const heading = (level: number, text: string) => ({ type: 'heading', level, text, anchor: text });
+  const item = (...content: Record<string, unknown>[]) => ({ content });
+  const list = (...items: Record<string, unknown>[]) => ({ type: 'unorderedList', items });
+  const para = (text: string) => ({ type: 'paragraph', inlineContent: [{ type: 'text', text }] });
+  const kindsOf = (json: unknown) => parseReleaseNotesPage(json, 's').sections.flatMap((s) => s.kinds);
+
+  it('keeps non-list blocks under a kind as notes, not bullets (synthetic)', () => {
+    const kinds = kindsOf(page([heading(3, 'F'), heading(4, 'Known Issues'), para('Intro.'), { type: 'aside', style: 'important', name: 'Important', content: [para('Careful.')] }, list(item(para('a')), item(para('b')))]));
+    expect(kinds).toEqual([{ kind: 'Known Issues', notes: ['Intro.', '> Important: Careful.'], bullets: ['a', 'b'] }]);
+  });
+
+  it('skips a thematicBreak between kinds: it is neither a bullet nor a note', () => {
+    const kinds = kindsOf(page([heading(3, 'F'), heading(4, 'New Features'), list(item(para('a'))), { type: 'thematicBreak' }, list(item(para('b')))]));
+    expect(kinds).toEqual([{ kind: 'New Features', notes: [], bullets: ['a', 'b'] }]);
+  });
+
+  it('turns an H5 or H6 into a bold sub-label note of the current kind, and into an Overview line before any section', () => {
+    const parsed = parseReleaseNotesPage(page([heading(2, 'Overview'), heading(5, 'Intro label'), heading(3, 'F'), heading(4, 'New Features'), heading(6, 'Sub'), list(item(para('a')))]), 's');
+    expect(parsed.overview).toBe('**Intro label**');
+    expect(parsed.sections[0].kinds[0]).toEqual({ kind: 'New Features', notes: ['**Sub**'], bullets: ['a'] });
+  });
+
+  it('puts an H4 before any H3 under the section "(no framework heading)"', () => {
+    const parsed = parseReleaseNotesPage(page([heading(2, 'Overview'), heading(4, 'New Features'), list(item(para('a'))), heading(3, 'Later'), heading(4, 'Fixed'), list(item(para('b')))]), 's');
+    expect(parsed.sections.map((s) => [s.framework, s.level, s.kinds.map((k) => k.kind)])).toEqual([
+      [NO_FRAMEWORK_HEADING, 3, ['New Features']],
+      ['Later', 3, ['Fixed']],
+    ]);
+  });
+
+  it('opens a level-2 section for an H2 other than Overview, whose H3 headings are kinds (synthetic)', () => {
+    const parsed = parseReleaseNotesPage(page([heading(2, 'Overview'), para('o'), heading(2, 'CSS'), heading(3, 'New Features'), list(item(para('a'))), heading(3, 'Resolved Issues'), list(item(para('b'))), heading(2, 'Media'), list(item(para('c')))]), 's');
+    expect(parsed.sections.map((s) => [s.framework, s.level, s.kinds.map((k) => [k.kind, k.bullets])])).toEqual([
+      ['CSS', 2, [['New Features', ['a']], ['Resolved Issues', ['b']]]],
+      ['Media', 2, [[NO_KIND_HEADING, ['c']]]],
+    ]);
+  });
+
+  it('safari-16_5.page.json: every H2 other than Overview is a level-2 section and its H3 count equals its kind count (real page)', () => {
+    const content = readRaw('safari-16_5.page.json').primaryContentSections[0].content;
+    const h2 = content.filter((b) => b.type === 'heading' && b.level === 2 && b.text !== 'Overview').length;
+    const h3 = content.filter((b) => b.type === 'heading' && b.level === 3).length;
+    const page = parse('safari-16_5.page.json');
+    expect(h2).toBeGreaterThan(1);
+    expect(page.sections).toHaveLength(h2);
+    expect(page.sections.every((s) => s.level === 2)).toBe(true);
+    expect(page.sections.reduce((n, s) => n + s.kinds.length, 0)).toBe(h3);
+  });
+
+  it('macos-13.page.json: the Known Issues aside is a note and there are no bullets (real page)', () => {
+    const kind = parse('macos-13.page.json').sections.flatMap((s) => s.kinds).find((k) => k.kind === 'Known Issues');
+    expect(kind?.bullets).toEqual([]);
+    expect(kind?.notes).toHaveLength(1);
+    expect(kind?.notes[0]).toMatch(/^> Important: Update to macOS Ventura 13 beta 6/);
+  });
+
+  it('macos-13_1.page.json: a codeListing and a paragraph directly under a kind are notes, in page order (real page)', () => {
+    const raw = readRaw('macos-13_1.page.json').primaryContentSections[0].content;
+    const rawNonList = raw.filter((b) => !['heading', 'unorderedList', 'orderedList'].includes(b.type as string)).slice(1);
+    const kind = parse('macos-13_1.page.json').sections.flatMap((s) => s.kinds).find((k) => k.kind === 'Resolved Issues');
+    expect(rawNonList.length).toBeGreaterThan(1);
+    expect(kind?.notes).toHaveLength(rawNonList.length);
+    expect(kind?.notes.some((n) => n.startsWith('```'))).toBe(true);
+    expect(kind?.bullets).toHaveLength(1);
+  });
+
+  it('ios-16_3.page.json: paragraphs under an H3 with no H4 are notes of the unnamed kind (real page)', () => {
+    const raw = readRaw('ios-16_3.page.json').primaryContentSections[0].content;
+    const paragraphs = raw.filter((b, i) => b.type === 'paragraph' && i > raw.findIndex((x) => x.type === 'heading' && x.level === 3)).length;
+    const kinds = parse('ios-16_3.page.json').sections.flatMap((s) => s.kinds);
+    expect(paragraphs).toBeGreaterThan(0);
+    expect(kinds.map((k) => k.kind)).toEqual([NO_KIND_HEADING]);
+    expect(kinds[0].notes).toHaveLength(paragraphs);
+    expect(kinds[0].bullets).toEqual([]);
+  });
+
+  it('a primary content section of another kind leaves a visible marker in the overview and a warning', () => {
+    const warn = jest.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    const json = { metadata: { title: 't' }, primaryContentSections: [{ kind: 'content', content: [heading(2, 'Overview'), para('o')] }, { kind: 'tasks', tasks: [] }], references: {} };
+    expect(parseReleaseNotesPage(json, 's').overview).toBe('o\n\n[unsupported Apple node: section:tasks]');
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+});
+
+describe('renderInline references and code (TRDD-U2RD1RG6)', () => {
+  const ref = (identifier: string, extra: Record<string, unknown> = {}) => ({ type: 'reference', identifier, ...extra });
+  const refs = {
+    sym: { title: 'UITextView', type: 'topic', kind: 'symbol', url: '/documentation/uikit/uitextview' },
+    art: { title: 'Xcode 27 Release Notes', type: 'topic', kind: 'article', url: '/documentation/xcode-release-notes/xcode-27-release-notes' },
+    tech: { title: 'Swift', type: 'topic', kind: 'technologies', url: '/documentation/swift' },
+    lnk: { title: 'Beta Software Downloads', type: 'link', url: 'https://developer.apple.com/download/' },
+    rel: { title: 'Xcode 27 Release Notes', type: 'link', url: '/documentation/Xcode-Release-Notes/xcode-27-release-notes' },
+    ovr: { title: 'proposals/0006-system-stat.md', overridingTitle: 'SYS-0006', type: 'link', url: 'https://example.com/0006' },
+  };
+
+  it('renders a symbol as backtick code, an article or technology as `title (absolute url)`', () => {
+    expect(renderInline([ref('sym')], refs)).toBe('`UITextView`');
+    expect(renderInline([ref('art')], refs)).toBe('Xcode 27 Release Notes (https://developer.apple.com/documentation/xcode-release-notes/xcode-27-release-notes)');
+    expect(renderInline([ref('tech')], refs)).toBe('Swift (https://developer.apple.com/documentation/swift)');
+  });
+
+  it('renders a link entry as `title (url)`, resolving a site-relative url against developer.apple.com', () => {
+    expect(renderInline([ref('lnk')], refs)).toBe('Beta Software Downloads (https://developer.apple.com/download/)');
+    expect(renderInline([ref('rel')], refs)).toBe('Xcode 27 Release Notes (https://developer.apple.com/documentation/Xcode-Release-Notes/xcode-27-release-notes)');
+  });
+
+  it('honours overridingTitle on the entry and on the node', () => {
+    expect(renderInline([ref('ovr')], refs)).toBe('SYS-0006 (https://example.com/0006)');
+    expect(renderInline([ref('lnk', { overridingTitle: 'Downloads' })], refs)).toBe('Downloads (https://developer.apple.com/download/)');
+  });
+
+  it('ios-27-overriding.page.json: the real overridingTitle replaces the table title (real page)', () => {
+    const raw = readRaw('ios-27-overriding.page.json');
+    const text = flatBulletsOf(parse('ios-27-overriding.page.json'));
+    expect(JSON.stringify(raw.primaryContentSections)).toContain('"overridingTitle":"SYS-0006"');
+    expect(text).toContain('SYS-0006 (https://github.com/apple/swift-system/blob/main/Proposals/0006-system-stat.md)');
+  });
+
+  it('ios-27-xlink.page.json: a site-relative link entry renders with the absolute Apple url (real page)', () => {
+    expect(parse('ios-27-xlink.page.json').overview).toContain('Xcode 27 Release Notes (https://developer.apple.com/documentation/Xcode-Release-Notes/xcode-27-release-notes)');
+  });
+
+  it('xcode-11_2.page.json: a symbol reference stays backtick code (real page)', () => {
+    expect(flatBulletsOf(parse('xcode-11_2.page.json'))).toContain('In `AVAssetExportSession`, the `allExportPresets()` type method');
+  });
+
+  it('wraps codeVoice in a backtick run longer than any run inside the code', () => {
+    expect(renderInline([{ type: 'codeVoice', code: 'foo()' }])).toBe('`foo()`');
+    expect(renderInline([{ type: 'codeVoice', code: 'a`b' }])).toBe('``a`b``');
+    expect(renderInline([{ type: 'codeVoice', code: '@``ObjectBinding' }])).toBe('```@``ObjectBinding```');
+    expect(renderInline([{ type: 'codeVoice', code: '`x' }])).toBe('`` `x ``');
+  });
+
+  it('watchos-6.page.json: the real codeVoice with a double backtick is not cut short (real page)', () => {
+    expect(flatBulletsOf(parse('watchos-6.page.json'))).toContain('```@``ObjectBinding```');
+  });
+
+  it('numbers an ordered list from its start value (synthetic)', () => {
+    const para = (text: string) => ({ type: 'paragraph', inlineContent: [{ type: 'text', text }] });
+    const ordered = { type: 'orderedList', start: 3, items: [{ content: [para('x')] }, { content: [para('y')] }] };
+    const json = { metadata: { title: 't' }, primaryContentSections: [{ kind: 'content', content: [{ type: 'heading', level: 3, text: 'F' }, { type: 'heading', level: 4, text: 'K' }, { type: 'unorderedList', items: [{ content: [para('top'), ordered] }] }] }], references: {} };
+    expect(parseReleaseNotesPage(json, 's').sections[0].kinds[0].bullets).toEqual(['top\n\n3. x\n4. y']);
+  });
+
+  it('xcode-26_5.page.json: the real ordered list that starts at 2 keeps its number (real page)', () => {
+    const raw = JSON.stringify(readRaw('xcode-26_5.page.json').primaryContentSections);
+    expect(raw).toContain('"start":2');
+    expect(flatBulletsOf(parse('xcode-26_5.page.json'))).toMatch(/\n2\. /);
+  });
+});
+
+function flatBulletsOf(page: ParsedPage): string {
+  return page.sections.flatMap((s) => s.kinds.flatMap((k) => [...k.notes, ...k.bullets])).join('\n');
+}

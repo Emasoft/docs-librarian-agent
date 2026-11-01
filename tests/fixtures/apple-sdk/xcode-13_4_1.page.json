@@ -1,0 +1,83 @@
+{
+ "metadata": {
+  "title": "Xcode 13.4.1 Release Notes"
+ },
+ "primaryContentSections": [
+  {
+   "kind": "content",
+   "content": [
+    {
+     "anchor": "overview",
+     "level": 2,
+     "text": "Overview",
+     "type": "heading"
+    },
+    {
+     "type": "thematicBreak"
+    },
+    {
+     "anchor": "Overview",
+     "level": 2,
+     "text": "Overview",
+     "type": "heading"
+    },
+    {
+     "inlineContent": [
+      {
+       "text": "Xcode 13.4.1 includes SDKs for iOS 15.5, iPadOS 15.5, tvOS 15.4, watchOS 8.5, and macOS Monterey 12.3.",
+       "type": "text"
+      },
+      {
+       "text": " ",
+       "type": "text"
+      },
+      {
+       "text": "The Xcode 13.4.1 release supports on-device debugging for iOS 15.5, iPadOS 15.5, tvOS 15.4, watchOS 8.5, and later.",
+       "type": "text"
+      },
+      {
+       "text": " ",
+       "type": "text"
+      },
+      {
+       "text": "Xcode 13.4.1 requires a Mac running macOS Monterey 12. (Note: macOS Ventura 13 only supports Xcode 14 beta.)",
+       "type": "text"
+      }
+     ],
+     "type": "paragraph"
+    },
+    {
+     "anchor": "Reality-Composer",
+     "level": 3,
+     "text": "Reality Composer",
+     "type": "heading"
+    },
+    {
+     "anchor": "Resolved-Issues",
+     "level": 4,
+     "text": "Resolved Issues",
+     "type": "heading"
+    },
+    {
+     "items": [
+      {
+       "content": [
+        {
+         "inlineContent": [
+          {
+           "text": "Fixed an issue where using Reality Composer or previewing Reality Composer projects in Xcode may cause a crash on Mac systems with an AMD GPU: MacBook Pro (15-inch, Late 2016), MacBook Pro (15-inch, 2019), iMac Pro (2017). (92637801)",
+           "type": "text"
+          }
+         ],
+         "type": "paragraph"
+        }
+       ]
+      }
+     ],
+     "type": "unorderedList"
+    }
+   ]
+  }
+ ],
+ "references": {}
+}

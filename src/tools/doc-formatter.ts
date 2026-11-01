@@ -150,8 +150,57 @@ export function isSpecificAPIDocument(jsonData: AppleDocJSON): boolean {
   ) ?? false;
 }
 
-/** Reference table entry used by renderInline: only the title is read. */
-export type InlineReferences = Record<string, { title?: string } | undefined>;
+/** Reference table entry used by renderInline (DocC `references[identifier]`). */
+export interface InlineReference {
+  title?: string;
+  overridingTitle?: string;
+  /** 'topic' (a page of developer.apple.com), 'link' (an external URL), 'image', ... */
+  type?: string;
+  /** For a topic: 'symbol', 'article', 'technologies', ... */
+  kind?: string;
+  /** For a topic: a site-relative path; for a link: an absolute URL. */
+  url?: string;
+}
+export type InlineReferences = Record<string, InlineReference | undefined>;
+
+const APPLE_SITE = 'https://developer.apple.com';
+
+/**
+ * Markdown inline code. WHY the delimiter is longer than any backtick run inside (TRDD-U2RD1RG6): a single-backtick wrapper
+ * around code that contains a backtick ends early and corrupts the rest of the line. CommonMark strips one space of padding
+ * on each side, so padding is added when the code starts or ends with a backtick.
+ */
+function inlineCode(code: string): string {
+  const longest = Math.max(0, ...(code.match(/`+/g) ?? []).map((run) => run.length));
+  const delimiter = '`'.repeat(longest + 1);
+  const pad = code.startsWith('`') || code.endsWith('`') ? ' ' : '';
+  return `${delimiter}${pad}${code}${pad}${delimiter}`;
+}
+
+/**
+ * Render a `reference` inline node by the type and kind of its table entry (TRDD-U2RD1RG6): a symbol is code; an article, topic
+ * or other page is `title (absolute url)` because the bare title hides that it is a link; an external link is `title (url)`.
+ * overridingTitle (on the node or on the entry) wins over the entry title. With no entry the last path segment is code.
+ */
+function renderReference(n: Record<string, unknown>, references?: InlineReferences): string {
+  const identifier = typeof n.identifier === 'string' ? n.identifier : '';
+  const entry = references?.[identifier];
+  const title = (typeof n.overridingTitle === 'string' ? n.overridingTitle : undefined) ?? entry?.overridingTitle ?? entry?.title;
+  if (entry === undefined || entry.type === undefined) {
+    return inlineCode(title ?? (identifier.split('/').pop() ?? identifier));
+  }
+  // WHY absolute for both kinds (TRDD-U2RD1RG6 scan): 'link' entries to other Apple pages also carry a site-relative url (/documentation/...).
+  const raw = typeof entry.url === 'string' ? entry.url : '';
+  const url = raw.startsWith('/') ? APPLE_SITE + raw : raw;
+  if (entry.type === 'link') {
+    return url === '' || title === undefined || title === url ? (title ?? url) : `${title} (${url})`;
+  }
+  if (entry.type === 'topic' && entry.kind !== 'symbol') {
+    const label = title ?? (identifier.split('/').pop() ?? identifier);
+    return url === '' ? label : `${label} (${url})`;
+  }
+  return inlineCode(title ?? (identifier.split('/').pop() ?? identifier));
+}
 
 /** Visible stand-in for a node renderInline or the release-notes parser cannot render (never a silent drop). */
 export function unsupportedNodeMarker(type: unknown): string {
@@ -161,8 +210,8 @@ export function unsupportedNodeMarker(type: unknown): string {
 /**
  * Render DocC inline content (an array of inline nodes) to Markdown.
  * WHY a new renderer: formatAPICollectionContent in doc-fetcher.ts renders only text and reference, so it drops codeVoice and
- * strong, which carry the API names in the release notes. Known nodes: text verbatim, codeVoice and reference as backtick code
- * (a reference shows references[identifier].title, else the last path segment of the identifier), strong as bold, emphasis as
+ * strong, which carry the API names in the release notes. Known nodes: text verbatim, codeVoice as backtick code, reference by the
+ * type and kind of its table entry (see renderReference), strong as bold, emphasis as
  * italic, link as `text (url)`. An unknown node renders its text if it has any, else a visible marker plus a logged warning.
  */
 export function renderInline(inlineContent: unknown, references?: InlineReferences): string {
@@ -179,12 +228,9 @@ function renderInlineNode(node: unknown, references?: InlineReferences): string 
     case 'text':
       return typeof n.text === 'string' ? n.text : '';
     case 'codeVoice':
-      return typeof n.code === 'string' ? `\`${n.code}\`` : '';
-    case 'reference': {
-      const identifier = typeof n.identifier === 'string' ? n.identifier : '';
-      const title = references?.[identifier]?.title;
-      return `\`${title ?? (identifier.split('/').pop() ?? identifier)}\``;
-    }
+      return typeof n.code === 'string' ? inlineCode(n.code) : '';
+    case 'reference':
+      return renderReference(n, references);
     case 'strong':
       return `**${renderInline(n.inlineContent, references)}**`;
     case 'emphasis':

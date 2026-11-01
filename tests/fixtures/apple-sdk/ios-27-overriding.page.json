@@ -1,0 +1,191 @@
+{
+ "metadata": {
+  "title": "iOS & iPadOS 27 Release Notes"
+ },
+ "primaryContentSections": [
+  {
+   "kind": "content",
+   "content": [
+    {
+     "anchor": "Overview",
+     "level": 2,
+     "text": "Overview",
+     "type": "heading"
+    },
+    {
+     "inlineContent": [
+      {
+       "text": "The iOS & iPadOS 27 SDK provides support to develop apps for iPhone and iPad running iOS & iPadOS 27. The SDK comes bundled with Xcode 27. For information on the compatibility requirements for Xcode 27, see ",
+       "type": "text"
+      },
+      {
+       "identifier": "/documentation/Xcode-Release-Notes/xcode-27-release-notes",
+       "isActive": true,
+       "type": "reference"
+      },
+      {
+       "text": ".",
+       "type": "text"
+      }
+     ],
+     "type": "paragraph"
+    },
+    {
+     "anchor": "System",
+     "level": 3,
+     "text": "System",
+     "type": "heading"
+    },
+    {
+     "anchor": "New-Features",
+     "level": 4,
+     "text": "New Features",
+     "type": "heading"
+    },
+    {
+     "anchor": "Resolved-Issues",
+     "level": 4,
+     "text": "Resolved Issues",
+     "type": "heading"
+    },
+    {
+     "items": [
+      {
+       "content": [
+        {
+         "inlineContent": [
+          {
+           "text": "Fixed: Custom ",
+           "type": "text"
+          },
+          {
+           "code": "FilePath",
+           "type": "codeVoice"
+          },
+          {
+           "text": " or ",
+           "type": "text"
+          },
+          {
+           "code": "FileDescriptor",
+           "type": "codeVoice"
+          },
+          {
+           "text": " extensions that make unqualified calls to ",
+           "type": "text"
+          },
+          {
+           "code": "stat()",
+           "type": "codeVoice"
+          },
+          {
+           "text": " or ",
+           "type": "text"
+          },
+          {
+           "code": "stat(_)",
+           "type": "codeVoice"
+          },
+          {
+           "text": " (without the ",
+           "type": "text"
+          },
+          {
+           "code": "Darwin.",
+           "type": "codeVoice"
+          },
+          {
+           "text": " qualification) might conflict with the new Swift ",
+           "type": "text"
+          },
+          {
+           "code": "stat()",
+           "type": "codeVoice"
+          },
+          {
+           "text": " instance methods introduced in ",
+           "type": "text"
+          },
+          {
+           "identifier": "https://github.com/apple/swift-system/blob/main/Proposals/0006-system-stat.md",
+           "isActive": true,
+           "overridingTitle": "SYS-0006",
+           "overridingTitleInlineContent": [
+            {
+             "text": "SYS-0006",
+             "type": "text"
+            }
+           ],
+           "type": "reference"
+          },
+          {
+           "text": ", causing build errors. See ",
+           "type": "text"
+          },
+          {
+           "identifier": "https://github.com/apple/swift-system/blob/main/Proposals/0008-backdeploy-cinterop-stat.md",
+           "isActive": true,
+           "type": "reference"
+          },
+          {
+           "text": " for more details.",
+           "type": "text"
+          },
+          {
+           "text": " ",
+           "type": "text"
+          },
+          {
+           "text": "(177911316)",
+           "type": "text"
+          }
+         ],
+         "type": "paragraph"
+        }
+       ]
+      }
+     ],
+     "type": "unorderedList"
+    }
+   ]
+  }
+ ],
+ "references": {
+  "/documentation/Xcode-Release-Notes/xcode-27-release-notes": {
+   "identifier": "/documentation/Xcode-Release-Notes/xcode-27-release-notes",
+   "title": "Xcode 27 Release Notes",
+   "titleInlineContent": [
+    {
+     "text": "Xcode 27 Release Notes",
+     "type": "text"
+    }
+   ],
+   "type": "link",
+   "url": "/documentation/Xcode-Release-Notes/xcode-27-release-notes"
+  },
+  "https://github.com/apple/swift-system/blob/main/Proposals/0006-system-stat.md": {
+   "identifier": "https://github.com/apple/swift-system/blob/main/Proposals/0006-system-stat.md",
+   "title": "SYS-0006",
+   "titleInlineContent": [
+    {
+     "text": "SYS-0006",
+     "type": "text"
+    }
+   ],
+   "type": "link",
+   "url": "https://github.com/apple/swift-system/blob/main/Proposals/0006-system-stat.md"
+  },
+  "https://github.com/apple/swift-system/blob/main/Proposals/0008-backdeploy-cinterop-stat.md": {
+   "identifier": "https://github.com/apple/swift-system/blob/main/Proposals/0008-backdeploy-cinterop-stat.md",
+   "title": "SYS-0008",
+   "titleInlineContent": [
+    {
+     "text": "SYS-0008",
+     "type": "text"
+    }
+   ],
+   "type": "link",
+   "url": "https://github.com/apple/swift-system/blob/main/Proposals/0008-backdeploy-cinterop-stat.md"
+  }
+ }
+}

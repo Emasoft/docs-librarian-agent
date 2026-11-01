@@ -1,0 +1,67 @@
+{
+ "metadata": {
+  "title": "iOS & iPadOS 16.3 Release Notes"
+ },
+ "primaryContentSections": [
+  {
+   "kind": "content",
+   "content": [
+    {
+     "anchor": "Overview",
+     "level": 2,
+     "text": "Overview",
+     "type": "heading"
+    },
+    {
+     "inlineContent": [
+      {
+       "text": "The iOS & iPadOS 16.2 SDK provides support to develop apps for iPhone and iPad running iOS & iPadOS 16.3. The SDK comes bundled with Xcode 14.2. For information on the compatibility requirements for Xcode 14.2, see ",
+       "type": "text"
+      },
+      {
+       "identifier": "doc://com.apple.documentation/documentation/Xcode-Release-Notes/xcode-14_2-release-notes",
+       "isActive": true,
+       "type": "reference"
+      },
+      {
+       "text": ".",
+       "type": "text"
+      }
+     ],
+     "type": "paragraph"
+    },
+    {
+     "anchor": "General",
+     "level": 3,
+     "text": "General",
+     "type": "heading"
+    },
+    {
+     "inlineContent": [
+      {
+       "text": "There are no new release notes for this software update.",
+       "type": "text"
+      }
+     ],
+     "type": "paragraph"
+    }
+   ]
+  }
+ ],
+ "references": {
+  "doc://com.apple.documentation/documentation/Xcode-Release-Notes/xcode-14_2-release-notes": {
+   "abstract": [
+    {
+     "text": "Update your apps to use new features, and test your apps against API changes.",
+     "type": "text"
+    }
+   ],
+   "identifier": "doc://com.apple.documentation/documentation/Xcode-Release-Notes/xcode-14_2-release-notes",
+   "kind": "article",
+   "role": "article",
+   "title": "Xcode 14.2 Release Notes",
+   "type": "topic",
+   "url": "/documentation/xcode-release-notes/xcode-14_2-release-notes"
+  }
+ }
+}
