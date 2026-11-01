@@ -75,10 +75,10 @@ describe('parseReleaseNotesPage on real pages', () => {
     expect(page.overview).not.toMatch(/beta/i);
   });
 
-  // WHY (TRDD-U2RD1RG6 review of acb1fdb, M2, live check 2026-11-01): the newest iOS page never says beta in its Overview; only an entry
-  // ("not included in this beta") does, so the parser looks for "this beta" in the entries too.
-  it('ios-27_2.page.json: "this beta" in an entry flags the page as a beta although its Overview does not (real page)', () => {
-    expect(parse('ios-27_2.page.json').prerelease).toBe('beta');
+  // WHY (D-PRERELEASE v3, review of 4e0e93b, B1): the final iOS 27.2 page keeps "not included in this beta" in a Known Issues entry; entry text is not a signal.
+  it('ios-27_2.page.json: "this beta" in an entry does NOT flag the page (real page, final release)', () => {
+    expect(JSON.stringify(readRaw('ios-27_2.page.json').primaryContentSections[0].content)).toContain('this beta');
+    expect(parse('ios-27_2.page.json').prerelease).toBeNull();
   });
 
   it('visionOS 26.6 has Resolved Issues only; macOS 27 has Deprecations', () => {
@@ -172,15 +172,22 @@ describe('parseReleaseNotesPage edge cases', () => {
     expect(parseReleaseNotesPage(later, 's').prerelease).toBeNull();
   });
 
-  it('flags "this beta" in the first Overview paragraph and in an entry, but not another product beta in an entry (synthetic)', () => {
+  it('flags "this beta" in the first Overview paragraph, but never in an entry (synthetic)', () => {
     expect(parseReleaseNotesPage(page([heading(2, 'Overview'), para('Install this beta to test.')]), 's').prerelease).toBe('beta');
     const entry = page([heading(2, 'Overview'), para('Plain.'), heading(3, 'Foo'), heading(4, 'Known Issues'), list(item(para('Not in this beta.')))]);
-    expect(parseReleaseNotesPage(entry, 's').prerelease).toBe('beta');
+    expect(parseReleaseNotesPage(entry, 's').prerelease).toBeNull();
     const other = page([heading(2, 'Overview'), para('Plain.'), heading(3, 'Foo'), heading(4, 'Known Issues'), list(item(para('The Xcode 10 beta is old.')))]);
     expect(parseReleaseNotesPage(other, 's').prerelease).toBeNull();
   });
 
-  it.each(['watchos-6.page.json', 'xcode-13_4_1.page.json'])('%s: a final release whose first Overview paragraph mentions a beta is flagged (real page; the tool notes it as stale)', (name) => {
+  it('reads released from an abstract starting "Released ", and only then', () => {
+    const base = page([heading(2, 'Overview'), para('Plain.')]);
+    expect(parseReleaseNotesPage({ ...base, abstract: [{ type: 'text', text: 'Released October 26, 2026 — 27.2' }] }, 's').released).toBe(true);
+    expect(parseReleaseNotesPage({ ...base, abstract: [{ type: 'text', text: 'Update your apps.' }] }, 's').released).toBe(false);
+    expect(parseReleaseNotesPage(base, 's').released).toBe(false);
+  });
+
+  it.each(['watchos-6.page.json', 'xcode-13_4_1.page.json'])('%s: a final release whose first Overview paragraph mentions a beta is flagged by the parser (real page; the tool gives it no label)', (name) => {
     const raw = readRaw(name);
     const overviewText = JSON.stringify(raw.primaryContentSections[0].content.slice(0, 4));
     expect(overviewText).toMatch(/\b\d+(\.\d+)*\s+beta\b/i);
@@ -188,7 +195,7 @@ describe('parseReleaseNotesPage edge cases', () => {
   });
 
   // WHY (TRDD-U2RD1RG6 live scan of 351 pages, 2026-11-01): visionOS 1.3's first sentence still says "1.3 RC SDK" long after the final
-  // release, so text-only detection reports a release candidate for it; the tool labels only the newest page and notes the others as stale.
+  // release, so text-only detection reports a release candidate for it; the tool labels only the newest page (v3) and says nothing about the others.
   it('visionos-1_3.page.json: the real first sentence "The visionOS 1.3 RC SDK" is flagged release-candidate (real page, stale wording)', () => {
     expect(JSON.stringify(readRaw('visionos-1_3.page.json').primaryContentSections[0].content)).toContain('1.3 RC SDK');
     expect(parse('visionos-1_3.page.json').prerelease).toBe('release-candidate');

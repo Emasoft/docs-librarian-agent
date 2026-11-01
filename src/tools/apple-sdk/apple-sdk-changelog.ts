@@ -210,19 +210,41 @@ function renderSection(section: ParsedSection, match: SectionMatch | null, kindF
   return { name: section.framework, text: lines.join('\n\n'), kinds: renderedKinds };
 }
 
-function prereleaseSuffix(prerelease: Prerelease | null, isNewest: boolean): string {
-  if (prerelease === null) {
-    return '';
-  }
-  const word = prerelease === 'beta' ? 'beta' : 'release candidate';
-  // WHY the label only on the newest page of the platform (D-PRERELEASE revised, TRDD-U2RD1RG6 review of acb1fdb, M2): only that page can still be a
-  // prerelease; an older flagged page (visionos-1_3 says "1.3 RC SDK") has stale wording, but dropping its flag would hide a real x.6 beta beside an
-  // (x+1).0 beta, so it keeps a visible "may be stale" note instead.
-  return isNewest ? ` (${word})` : ` (page text mentions a ${word}; may be stale)`;
+function prereleaseSuffix(prerelease: Prerelease | null): string {
+  return prerelease === null ? '' : ` (${prerelease === 'beta' ? 'beta' : 'release candidate'})`;
 }
 
-function renderPage(page: AppleSdkPage, parsed: ParsedPage, newestSlug: string, request: AppleSdkChangelogRequest, filter: FrameworkFilter | null): RenderedPage {
-  const parts = [`## ${parsed.title}${prereleaseSuffix(parsed.prerelease, page.slug === newestSlug)}`, `Source: ${page.pageUrl}`];
+/**
+ * Which selected pages get a (beta) / (release candidate) label (D-PRERELEASE v3, TRDD-U2RD1RG6 review of 4e0e93b, B1/B2). WHY so narrow: the wording
+ * of a final page goes stale (iOS 26.4, visionOS 1.3, watchOS 6 still say beta or RC), and a wrong label on a shipped release is worse than none.
+ * Only (a) the platform's newest page, or (b) the newest page of an older major when the platform's newest page is selected and flagged too (an x.6 beta
+ * beside an (x+1).0 beta), can be a prerelease. Every other flagged page gets nothing. (b) needs the newest page's text, so it is judged only when that
+ * page is part of the selection: no extra request is made to decide a label. A Safari page whose abstract says "Released ..." is final whatever its text says.
+ */
+function prereleaseLabels(selected: AppleSdkPage[], parsed: ParsedPage[], served: AppleSdkPage[], platform: AppleSdkPlatform): Map<string, Prerelease> {
+  const flagOf = (slug: string): Prerelease | null => {
+    const index = selected.findIndex(p => p.slug === slug);
+    const page = index < 0 ? undefined : parsed[index];
+    return page === undefined || (platform === 'safari' && page.released) ? null : page.prerelease;
+  };
+  const newest = served[0];
+  const newestFlag = flagOf(newest.slug);
+  const labels = new Map<string, Prerelease>();
+  if (newestFlag === null) {
+    return labels;
+  }
+  labels.set(newest.slug, newestFlag);
+  for (const page of selected) {
+    const flag = flagOf(page.slug);
+    if (flag !== null && served.find(p => p.key.major === page.key.major)?.slug === page.slug) {
+      labels.set(page.slug, flag);
+    }
+  }
+  return labels;
+}
+
+function renderPage(page: AppleSdkPage, parsed: ParsedPage, label: Prerelease | undefined, request: AppleSdkChangelogRequest, filter: FrameworkFilter | null): RenderedPage {
+  const parts = [`## ${parsed.title}${prereleaseSuffix(label ?? null)}`, `Source: ${page.pageUrl}`];
   if (page.note !== undefined) {
     parts.push(`Note: ${page.note}.`);
   }
@@ -322,7 +344,9 @@ function assemble(selected: AppleSdkPage[], rendered: RenderedPage[], list: Appl
     const parts = [renderHeader(shown.map(i => selected[i]), total, list, request), ...shown.map(i => rendered[i].text)];
     const omitted = selected.map((_, i) => i).filter(i => !shown.includes(i));
     if (omitted.length > 0) {
-      parts.push(`Not shown (size limit): ${omitted.length} page${omitted.length === 1 ? '' : 's'}. Read each with:\n${omitted.map(omittedLine).join('\n')}`);
+      // WHY a normal listing for a single page too large alone (review of 4e0e93b, A2): an INVALID_INPUT told the model not to retry, yet the narrower calls are the answer.
+      const lead = total === 1 ? 'The page is too large to show whole (a page is never cut). Read it with:' : `Not shown (size limit): ${omitted.length} page${omitted.length === 1 ? '' : 's'}. Read each with:`;
+      parts.push(`${lead}\n${omitted.map(omittedLine).join('\n')}`);
     }
     return parts.join('\n\n');
   };
@@ -331,13 +355,6 @@ function assemble(selected: AppleSdkPage[], rendered: RenderedPage[], list: Appl
     if (!tooLarge[i] && build([...shown, i]).length <= charLimit) {
       shown.push(i);
     }
-  }
-  if (total === 1 && shown.length === 0) {
-    const key = formatExactKey(selected[0].key);
-    const lines = narrowingLines(selected[0], rendered[0], renderHeader(selected, total, list, request), request, charLimit);
-    throw invalid(`The ${PLATFORM_LABEL[request.platform]} ${key} page does not fit the ${charLimit.toLocaleString('en-US')}-character response limit on its own; a page is never cut.`, [
-      lines.length > 0 ? `Read it one framework at a time:\n${lines.join('\n')}` : 'The filters already given are the narrowest this page allows.',
-    ]);
   }
   const out = build(shown);
   if (out.length > charLimit) {
@@ -390,9 +407,9 @@ export async function readAppleSdkChangelog(request: AppleSdkChangelogRequest, o
     }
     const parsed = await fetchPages(selected, request, options, signal);
     const filter = frameworkFilterOf(request);
-    // WHY the platform's own newest page, not list.pages[0] (review M2): an ipados-only page can head the source list yet never be served to ios.
-    const newestSlug = platformPages(list, request.platform)[0].slug;
-    const rendered = selected.map((page, index) => renderPage(page, parsed[index], newestSlug, request, filter));
+    // WHY the platform's own pages, not list.pages (review M2): an ipados-only page can head the source list yet never be served to ios.
+    const labels = prereleaseLabels(selected, parsed, platformPages(list, request.platform), request.platform);
+    const rendered = selected.map((page, index) => renderPage(page, parsed[index], labels.get(page.slug), request, filter));
     return assemble(selected, rendered, list, request, charLimit);
   } catch (error) {
     if (deadline.aborted && !options.signal?.aborted) {

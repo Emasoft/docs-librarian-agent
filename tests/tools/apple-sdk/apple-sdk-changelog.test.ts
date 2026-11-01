@@ -5,6 +5,8 @@
  * network). The fake source is an Xcode-shaped index of 8 pages: 27, 26.4, 26.3, 26.2.1, 26.2, 26, 25, 24.5.
  */
 
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { ErrorType, type AppError } from '../../../src/types/error.js';
 import { APPLE_SDK_DATA_BASE } from '../../../src/tools/apple-sdk/apple-sdk-fetch.js';
 import { readAppleSdkChangelog, type AppleSdkChangelogRequest } from '../../../src/tools/apple-sdk/apple-sdk-changelog.js';
@@ -346,24 +348,31 @@ describe('size cap and omitted pages', () => {
     expect(out).not.toContain('Not shown');
   });
 
-  it('a single page that cannot fit alone is INVALID_INPUT worded for one page: exact key, framework calls, no not-shown list, no cut page', async () => {
-    const error = await errorOf(run(bigServer(), { latest: 1 }, 500));
-    expect(error.type).toBe(ErrorType.INVALID_INPUT);
-    expect(error.message).toContain('Xcode 27.0 page does not fit');
-    expect(error.message).toContain('a page is never cut');
-    expect(error.message).not.toContain('not-shown');
-    const suggestions = error.suggestions?.join(' ') ?? '';
-    expect(suggestions).toContain('"version":"27.0"');
-    expect(suggestions).toContain('"framework":"SwiftUI"');
-    expect(suggestions).toContain('"kind":"New Features"');
+  // WHY (review of 4e0e93b, A2): the old INVALID_INPUT told the model not to retry; the per-framework calls are the answer, so they come back as normal output.
+  it('a single page that cannot fit alone returns normal output: header, a too-large line, frameworks with sizes, ready calls that each fit', async () => {
+    const twoFrameworks = ['SwiftUI', 'Metal'].map(framework => ({ framework, kinds: { 'New Features': longBullet('27') } }));
+    const server = xcodeServer({ [slugOf('27')]: pageJson('Xcode 27 Release Notes', 'Overview.', twoFrameworks) });
+    const out = await run(server, { latest: 1 }, 5000);
+    expect(out.length).toBeLessThanOrEqual(5000);
+    expect(out).toContain('Xcode release notes, 0 pages of 1 selected;');
+    expect(out).toContain('The page is too large to show whole (a page is never cut). Read it with:');
+    expect(out).toContain('- 27.0 (too large alone:');
+    expect(out).not.toContain('Not shown');
+    expect(titlesIn(out)).toEqual([]);
+    expect(out).toMatch(/ {2}- SwiftUI \(([\d,]+) characters\): get_apple_sdk_changelog \{"platform":"xcode","version":"27.0","framework":"SwiftUI"\}/);
+    const calls = [...out.matchAll(/get_apple_sdk_changelog (\{.*\})$/gm)].map(m => JSON.parse(m[1]) as AppleSdkChangelogRequest);
+    expect(calls.length).toBeGreaterThan(0);
+    for (const call of calls) {
+      const answer = await readAppleSdkChangelog(call, { fetchImpl: server.fetchImpl, charLimit: 5000 });
+      expect(titlesIn(answer)).toEqual(['Xcode 27 Release Notes']);
+    }
   });
 
-  it('the single-page error never suggests a kind the caller already gave', async () => {
-    const error = await errorOf(run(bigServer(), { latest: 1, kind: 'New Features' }, 500));
-    const suggestions = error.suggestions?.join(' ') ?? '';
-    expect(suggestions).toContain('"framework":"SwiftUI"');
+  it('the single-page listing never offers a kind the caller already gave', async () => {
+    const out = await run(bigServer(), { latest: 1, kind: 'New Features' }, 3500);
+    expect(out).toContain('"framework":"SwiftUI"');
     // The kind in the call is the caller's own; no other kind is offered.
-    expect(suggestions.match(/"kind":"[^"]*"/g)).toEqual(['"kind":"New Features"']);
+    expect(out.match(/"kind":"[^"]*"/g)?.every(k => k === '"kind":"New Features"')).toBe(true);
   });
 
   // WHY (TRDD-U2RD1RG6 review of acb1fdb, M1): the tests above use pages of equal size; real pages differ 30x (x.0 majors against point releases).
@@ -450,16 +459,65 @@ describe('prerelease label (D-PRERELEASE)', () => {
     expect(out).toContain('## Xcode 27 Release Notes (beta)');
   });
 
-  // WHY (TRDD-U2RD1RG6 review of acb1fdb, M2): an older flagged page keeps a visible note instead of silently losing the flag.
-  it('gives a flagged OLDER page the "may be stale" note, never the label', async () => {
+  // WHY (D-PRERELEASE v3, review of 4e0e93b, B1/B2): a flagged older page gets neither a label nor a note.
+  it('gives a flagged OLDER page no label and no note when the newest page is final', async () => {
     const out = await run(xcodeServer(extra), { version: '25' });
-    expect(out).toContain('## Xcode 25 Release Notes (page text mentions a release candidate; may be stale)\n');
-    expect(out).not.toContain('(release candidate)');
-    expect(out).not.toContain('(beta)');
-    const both = await run(xcodeServer(extra), { fromVersion: '25' });
-    expect(both).toContain('## Xcode 27 Release Notes (beta)\n');
-    expect(both).toContain('## Xcode 25 Release Notes (page text mentions a release candidate; may be stale)\n');
-    expect(both).not.toContain('Xcode 25 Release Notes (release candidate)');
+    expect(out).toContain('## Xcode 25 Release Notes\n');
+    expect(out).not.toMatch(/release candidate|beta|stale/);
+  });
+
+  it('labels an older major only when the platform newest page is selected and flagged too (concurrent x.6 beta beside an (x+1).0 beta)', async () => {
+    const concurrent = {
+      [slugOf('27')]: pageJson('Xcode 27 Release Notes', 'Xcode 27 beta includes new features.', defaultSections('27')),
+      [slugOf('26.6')]: pageJson('Xcode 26.6 Release Notes', 'Xcode 26.6 beta includes new features.', defaultSections('26.6')),
+      [slugOf('25')]: pageJson('Xcode 25 Release Notes', 'Xcode 25 beta includes new features.', defaultSections('25')),
+    };
+    const server = makeServer({
+      slugs: ['27', '26.6', '26.4', '25'].map(v => ({ slug: slugOf(v), title: `Xcode ${v} Release Notes` })),
+      pages: { ...concurrent, [slugOf('26.4')]: pageJson('Xcode 26.4 Release Notes', 'Xcode 26.4 beta includes old words.', defaultSections('26.4')) },
+    });
+    const out = await run(server, { fromVersion: '25' });
+    expect(out).toContain('## Xcode 27 Release Notes (beta)\n');
+    expect(out).toContain('## Xcode 26.6 Release Notes (beta)\n');
+    // 26.4 is flagged but is not the newest page of major 26 (26.6 is): no label. 25 is the newest page of its major and flagged: label.
+    expect(out).toContain('## Xcode 26.4 Release Notes\n');
+    expect(out).toContain('## Xcode 25 Release Notes (beta)\n');
+  });
+
+  it('does not label an older major when the platform newest page is not part of the answer', async () => {
+    const out = await run(xcodeServer({ [slugOf('27')]: extra[slugOf('27')], [slugOf('26')]: pageJson('Xcode 26 Release Notes', 'Xcode 26 beta includes new features.', defaultSections('26')) }), { version: '26.0' });
+    expect(out).toContain('## Xcode 26 Release Notes\n');
+  });
+
+  // Real page: the final iOS 27.2 notes keep "not included in this beta" in Known Issues but never say beta in the Overview.
+  it('the real iOS 27.2 page as the newest gets NO label', async () => {
+    const page = JSON.parse(readFileSync(path.join(__dirname, '../../fixtures/apple-sdk/ios-27_2.page.json'), 'utf8')) as unknown;
+    const server = makeServer({ source: 'ios-ipados', slugs: [{ slug: 'ios-ipados-27_2-release-notes', title: 'iOS & iPadOS 27.2 Release Notes' }], pages: { 'ios-ipados-27_2-release-notes': page } });
+    const out = await run(server, { platform: 'ios', latest: 1 });
+    expect(out).toContain('## iOS & iPadOS 27.2 Release Notes\n');
+    expect(out).not.toMatch(/\(beta\)|release candidate|stale/);
+  });
+
+  it('the real visionOS 1.3 page ("1.3 RC SDK") gets no label and no note', async () => {
+    const page = JSON.parse(readFileSync(path.join(__dirname, '../../fixtures/apple-sdk/visionos-1_3.page.json'), 'utf8')) as unknown;
+    const server = makeServer({
+      source: 'visionos',
+      slugs: [{ slug: 'visionos-26_6-release-notes', title: 'visionOS 26.6 Release Notes' }, { slug: 'visionos-1_3-release-notes', title: 'visionOS 1.3 Release Notes' }],
+      pages: { 'visionos-1_3-release-notes': page },
+    });
+    const out = await run(server, { platform: 'visionos', version: '1.3' });
+    expect(out).toMatch(/^## visionOS 1\.3[^\n(]*$/m);
+    expect(out).not.toMatch(/\(beta\)|release candidate|stale/);
+  });
+
+  it('a Safari page whose abstract says "Released" is final although its Overview says beta', async () => {
+    const mk = (abstract: boolean): ReturnType<typeof makeServer> => makeServer({
+      source: 'safari',
+      slugs: [{ slug: 'safari-99-release-notes', title: 'Safari 99 Release Notes' }],
+      pages: { 'safari-99-release-notes': { ...(pageJson('Safari 99 Release Notes', 'Safari 99 beta includes new features.', defaultSections('99')) as object), ...(abstract ? { abstract: [text('Released October 26, 2026 — 99')] } : {}) } },
+    });
+    expect(await run(mk(false), { platform: 'safari' })).toContain('## Safari 99 Release Notes (beta)\n');
+    expect(await run(mk(true), { platform: 'safari' })).toContain('## Safari 99 Release Notes\n');
   });
 
   it('the newest page is judged among the pages the PLATFORM is served: ios ignores a newer iPadOS-only page', async () => {

@@ -42692,7 +42692,6 @@ var NO_KIND_HEADING = "(no kind heading)";
 var NO_FRAMEWORK_HEADING = "(no framework heading)";
 var BETA_ANNOUNCEMENT = /\b(?:\d+(?:\.\d+)*\s+beta|this beta)\b/i;
 var RELEASE_CANDIDATE_ANNOUNCEMENT = /\b\d+(\.\d+)*\s+(?:release\s+candidate|rc)\b/i;
-var THIS_BETA = /\bthis beta\b/i;
 function detectPrerelease(text3) {
   if (BETA_ANNOUNCEMENT.test(text3)) {
     return "beta";
@@ -42861,9 +42860,9 @@ function parseReleaseNotesPage(json2, slug) {
       }
     }
   }
-  const inEntries = sections.some((s) => s.kinds.some((k) => k.entries.some((e) => THIS_BETA.test(e.text))));
-  const prerelease = detectPrerelease(title) ?? detectPrerelease(firstOverviewParagraph ?? "") ?? (inEntries ? "beta" : null);
-  return { title, overview: overview.join("\n\n"), prerelease, sections };
+  const prerelease = detectPrerelease(title) ?? detectPrerelease(firstOverviewParagraph ?? "");
+  const released = renderInline(root2.abstract, references).trimStart().startsWith("Released ");
+  return { title, overview: overview.join("\n\n"), prerelease, released, sections };
 }
 
 // src/tools/apple-sdk/apple-sdk-swift-titles.ts
@@ -43012,15 +43011,32 @@ ${text3}`);
   }
   return { name: section.framework, text: lines.join("\n\n"), kinds: renderedKinds };
 }
-function prereleaseSuffix(prerelease, isNewest) {
-  if (prerelease === null) {
-    return "";
-  }
-  const word = prerelease === "beta" ? "beta" : "release candidate";
-  return isNewest ? ` (${word})` : ` (page text mentions a ${word}; may be stale)`;
+function prereleaseSuffix(prerelease) {
+  return prerelease === null ? "" : ` (${prerelease === "beta" ? "beta" : "release candidate"})`;
 }
-function renderPage(page, parsed, newestSlug, request, filter4) {
-  const parts = [`## ${parsed.title}${prereleaseSuffix(parsed.prerelease, page.slug === newestSlug)}`, `Source: ${page.pageUrl}`];
+function prereleaseLabels(selected, parsed, served, platform) {
+  const flagOf = (slug) => {
+    const index2 = selected.findIndex((p) => p.slug === slug);
+    const page = index2 < 0 ? void 0 : parsed[index2];
+    return page === void 0 || platform === "safari" && page.released ? null : page.prerelease;
+  };
+  const newest = served[0];
+  const newestFlag = flagOf(newest.slug);
+  const labels = /* @__PURE__ */ new Map();
+  if (newestFlag === null) {
+    return labels;
+  }
+  labels.set(newest.slug, newestFlag);
+  for (const page of selected) {
+    const flag = flagOf(page.slug);
+    if (flag !== null && served.find((p) => p.key.major === page.key.major)?.slug === page.slug) {
+      labels.set(page.slug, flag);
+    }
+  }
+  return labels;
+}
+function renderPage(page, parsed, label, request, filter4) {
+  const parts = [`## ${parsed.title}${prereleaseSuffix(label ?? null)}`, `Source: ${page.pageUrl}`];
   if (page.note !== void 0) {
     parts.push(`Note: ${page.note}.`);
   }
@@ -43106,7 +43122,8 @@ function assemble(selected, rendered, list, request, charLimit) {
     const parts = [renderHeader2(shown2.map((i) => selected[i]), total, list, request), ...shown2.map((i) => rendered[i].text)];
     const omitted = selected.map((_, i) => i).filter((i) => !shown2.includes(i));
     if (omitted.length > 0) {
-      parts.push(`Not shown (size limit): ${omitted.length} page${omitted.length === 1 ? "" : "s"}. Read each with:
+      const lead = total === 1 ? "The page is too large to show whole (a page is never cut). Read it with:" : `Not shown (size limit): ${omitted.length} page${omitted.length === 1 ? "" : "s"}. Read each with:`;
+      parts.push(`${lead}
 ${omitted.map(omittedLine).join("\n")}`);
     }
     return parts.join("\n\n");
@@ -43116,14 +43133,6 @@ ${omitted.map(omittedLine).join("\n")}`);
     if (!tooLarge[i] && build([...shown, i]).length <= charLimit) {
       shown.push(i);
     }
-  }
-  if (total === 1 && shown.length === 0) {
-    const key = formatExactKey(selected[0].key);
-    const lines = narrowingLines(selected[0], rendered[0], renderHeader2(selected, total, list, request), request, charLimit);
-    throw invalid(`The ${PLATFORM_LABEL[request.platform]} ${key} page does not fit the ${charLimit.toLocaleString("en-US")}-character response limit on its own; a page is never cut.`, [
-      lines.length > 0 ? `Read it one framework at a time:
-${lines.join("\n")}` : "The filters already given are the narrowest this page allows."
-    ]);
   }
   const out = build(shown);
   if (out.length > charLimit) {
@@ -43172,8 +43181,8 @@ async function readAppleSdkChangelog(request, options = {}) {
     }
     const parsed = await fetchPages(selected, request, options, signal);
     const filter4 = frameworkFilterOf(request);
-    const newestSlug = platformPages(list, request.platform)[0].slug;
-    const rendered = selected.map((page, index2) => renderPage(page, parsed[index2], newestSlug, request, filter4));
+    const labels = prereleaseLabels(selected, parsed, platformPages(list, request.platform), request.platform);
+    const rendered = selected.map((page, index2) => renderPage(page, parsed[index2], labels.get(page.slug), request, filter4));
     return assemble(selected, rendered, list, request, charLimit);
   } catch (error62) {
     if (deadline.aborted && !options.signal?.aborted) {
