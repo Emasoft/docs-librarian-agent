@@ -44,7 +44,7 @@ Verify Apple API details with the `apple-docs` MCP tools rather than from memory
 | WWDC | `search_wwdc_content`, `list_wwdc_videos`, `get_wwdc_video`, `get_wwdc_code_examples`, `find_related_wwdc_videos`, `browse_wwdc_topics`, `list_wwdc_years` | `query`, `year`, `videoId`, `limit` |
 
 Also available: `resolve_references_batch` (resolve types a page references) and `get_apple_design_examples`. Claude Code documentation is served separately by `search_claude_code_docs`, `get_claude_code_doc_content`, `get_claude_code_changelog` and `search_claude_code_changelog`; for those questions use the `cc-docs-search` skill, which covers the live index, limits, the Jev requirement, cost and error recovery.
-Apple's own SDK release notes (iOS, iPadOS, macOS, watchOS, tvOS, visionOS, Xcode with the Swift toolchain, Safari) are served by `get_apple_sdk_changelog`: latest N, one version, or a version range, optionally filtered by framework and kind.
+Apple's own SDK release notes are served by `get_apple_sdk_changelog`. To read the notes of one version, a series, an interval or the newest, the user can invoke the companion skills `/apple-ios-sdk-changelog`, `/apple-ipados-sdk-changelog`, `/apple-macos-sdk-changelog`, `/apple-watchos-sdk-changelog`, `/apple-tvos-sdk-changelog`, `/apple-visionos-sdk-changelog`, `/apple-xcode-sdk-changelog`, `/apple-swift-sdk-changelog` (the Swift toolchain notes, read from the Xcode notes) and `/apple-safari-sdk-changelog`; the tool also filters by framework and kind.
 
 ## Writing queries
 
