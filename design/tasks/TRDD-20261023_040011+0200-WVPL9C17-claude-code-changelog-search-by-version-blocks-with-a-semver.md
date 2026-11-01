@@ -4,7 +4,7 @@ title: Claude Code changelog search by version blocks with a semver range and a 
 column: dev
 status: tasked
 created: 2026-10-23T04:00:11+0200
-updated: 2026-10-27T23:16:57+0100
+updated: 2026-11-01T01:17:51+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -21,7 +21,7 @@ approval-datetime: 2026-10-23T04:00:11+0200
 
 ## ⏵ STATE — READ THIS FIRST ON RESUME (authoritative; supersedes the body) — 2026-10-23
 
-NEXT ACTION: increments 1, 2a-2d, 3a (b69775c) and 3b (tag and category filters) are done. Next: increment 4 (per-version cache, directives 2 and 3), which waits on the user's E7 source decision. Default range of the search (newest 50) awaits the user's confirmation. Decisions D1-D4 are REPLACED by E1-E7 as amended by R1-R8 (below).
+NEXT ACTION: increments 1, 2a-2d, 3a (b69775c) and 3b (tag and category filters) are done. Next: increment 4 (per-version cache, directives 2 and 3), which is unblocked: the source stays the docs page with a conditional fetch (D-E7), and the default range newest 50 is confirmed (D-RANGE). Increment 4 is next, with the If-Modified-Since test on the fetcher's exact request first. Decisions D1-D4 are REPLACED by E1-E7 as amended by R1-R8 (below).
 
 ## User directives (verbatim, 2026-10-23)
 
@@ -69,7 +69,7 @@ NEXT ACTION: increments 1, 2a-2d, 3a (b69775c) and 3b (tag and category filters)
 - E4 Row = one version block; ids in their own namespace (ver_2_1_308), never in the docs id space where `changelog` is the page intro. A block over the 12 KiB row cap splits with the 7b scoring windows, prefix = version and date line.
 - E5 Tool: search_claude_code_changelog with the E2 filters. D2 is REVERSED: search_claude_code_docs keeps the changelog page as a pass-1 candidate (one index row), so "Keep it searchable" stays true there; if Jev selects it, docs search does not score its 109 windows but routes to the version-block path with the E3 default (exact routing decided in the work order). [OVERRIDDEN by R1: docs search returns a pointer, never routes]
 - E6 Cache (directive 3): OS user cache dir (macOS ~/Library/Caches/apple-docs-mcp/cc-changelog/, else $XDG_CACHE_HOME or ~/.cache), ver_X_Y_Z.md per version; it lives in the MCP server, not in the skill (the skill in increment 10 wraps the tools). Newest 4 = the 4 highest semver values on the fresh source, never written. The fresh source's version list is authoritative (a version absent from it is never a candidate). Every cached block is hashed against its fresh counterpart and rewritten on mismatch whenever a full body is in hand (every 200 response). [AMENDED by R3: on a GitHub 304 older blocks are read from cache unparsed] A failed fetch fails the search; cached files are never a fallback. This is a user-directed exception to WXJTXCAY's "local/disk corpora or stale caches/fallbacks" Exclusion, limited to changelog version blocks and to these rules.
-- E7 OPEN, user decision: source. Fetching GitHub raw CHANGELOG.md with If-None-Match makes the cache pay (304 = no download, no parse) and is fresher than the docs page, but changes the corpus source from code.claude.com. Until the user decides, the source is the docs page.
+- E7 DECIDED 2026-11-01 (D-E7): source. Fetching GitHub raw CHANGELOG.md with If-None-Match makes the cache pay (304 = no download, no parse) and is fresher than the docs page, but changes the corpus source from code.claude.com. Until the user decides, the source is the docs page.
 
 ## Still to measure before the work order
 
@@ -101,3 +101,10 @@ Increment 1 ships get_claude_code_changelog, a deterministic reader (latest N, o
 Any direct read of the changelog (get_claude_code_doc_content on the changelog URL, with or without sectionId) is refused with a pointer to it, because the page has no headings so its only section is the whole page; the search pointer line names it.
 Tool name chosen as a get_ sibling of a future search_claude_code_changelog (same get_/search_ pairing as the docs tools).
 DEFERRED, not met: per-version files and the newest-4 cache rule (directives 2 and 3); no cache exists, so directive 3 holds only vacuously. E7 (GitHub source) stays open. Partial versions like "2.1" as range bounds: done in increment 2c; on today's page nearly every version is 2.1.x, so a "2.1" bound covers almost the whole page.
+
+## Decisions 2026-11-01
+
+Authority (2026-11-01): USER: "i gave you full autonomy. decide by yourself. base your decisions on verified facts." and, about the human_review cards, USER: "do the reviews yourself." Decided by main-agent@apple-docs-mcp under that grant.
+- D-E7: the source stays the code.claude.com docs page; increment 4 uses a conditional fetch (If-Modified-Since with the cached Last-Modified). Measured 2026-11-01 on the bare URL: 304 with 0 bytes. GitHub raw CHANGELOG.md also answers If-None-Match with 304, but would change the corpus source, so it is not used. Condition: before increment 4, test If-Modified-Since with the exact request the fetcher sends (its cache-busting query); if that returns 200, this one fetch drops the cache-busting query (R7 applies the same way to this source).
+- D-RANGE: the default range (newest 50 versions) is confirmed unchanged.
+- Increment 4 is unblocked.
