@@ -1,6 +1,6 @@
 ---
 name: apple-watchos-sdk-changelog
-description: Reads Apple's official watchOS SDK release notes for one version, a series, an interval or the newest, via the apple-docs MCP server. Invoke as /emasoft-apple-documentation-plugin:apple-watchos-sdk-changelog with 11, 11.4, 10-11, latest 3 or nothing for the newest. Use when asked what changed in a watchOS release. Not for API docs (apple-docs-search), Claude Code (cc-changelog) or other platforms (their apple-*-sdk-changelog skills).
+description: Reads Apple's official watchOS SDK release notes for one version, a series, an interval or the newest, via the apple-docs MCP server. Invoke as /emasoft-apple-documentation-plugin:apple-watchos-sdk-changelog with 11, 11.4, 6.1.1, 10-11, latest 3 or nothing for the newest. Use when asked what changed in a watchOS release. Not for API docs (apple-docs-search), Claude Code (cc-changelog) or other platforms (their apple-*-sdk-changelog skills).
 argument-hint: <version x | x.y | x.y.z | from-to interval | latest N, empty = latest>
 ---
 
@@ -16,21 +16,22 @@ Apple versions are not semver series: `X` is a whole series, `X.0` is the major 
 |---|---|
 | empty | `{"platform": "watchos", "latest": 1}` (the newest page) |
 | `latest N` or `newest N`, e.g. `latest 3` (N from 1 to 20) | `{"platform": "watchos", "latest": N}` |
-| `X`, e.g. `18`: the whole series, every X.* page, newest first | `{"platform": "watchos", "version": "X"}` |
-| `X.0`, e.g. `18.0`: the major page only | `{"platform": "watchos", "version": "X.0"}` |
-| `X.Y` or `X.Y.Z`, e.g. `18.4` or `18.4.1`: that exact page (a patch page exists only when Apple published one) | `{"platform": "watchos", "version": "X.Y"}` or `"X.Y.Z"`, as given |
-| interval `A-B`, `A..B` or `A to B`, e.g. `17-18` or `17.2-18.4` | `{"platform": "watchos", "fromVersion": "A", "toVersion": "B"}` |
+| `X`, e.g. `11`: the whole series, every X.* page, newest first | `{"platform": "watchos", "version": "X"}` |
+| `X.0`, e.g. `11.0`: the major page only | `{"platform": "watchos", "version": "X.0"}` |
+| `X.Y` or `X.Y.Z`, e.g. `11.4` or `6.1.1`: that exact page (a patch page exists only when Apple published one) | `{"platform": "watchos", "version": "X.Y"}` or `"X.Y.Z"`, as given |
+| interval `A-B`, `A..B` or `A to B`, e.g. `10-11` or `10.2-11.4` | `{"platform": "watchos", "fromVersion": "A", "toVersion": "B"}` |
 | open interval `A-`, `A..` or `A to` (up to the newest) | `{"platform": "watchos", "fromVersion": "A"}` |
 | open interval `-B`, `..B` or `to B` (from the oldest) | `{"platform": "watchos", "toVersion": "B"}` |
 
-Each interval bound is `X` or `X.Y`; a bare `X` bound means the whole series (from `26` starts at 26.0, to `26` ends after the last 26.x page). The interval is inclusive over the pages Apple lists, newest first, and `fromVersion` must be <= `toVersion`.
+Each interval bound is `X`, `X.Y` or `X.Y.Z` and is exact, never rounded: a missing part means the start of that series for the lower bound (`26` starts at 26.0, `26.2` at 26.2.0) and its end for the upper bound (`26` ends after the last 26.x page, `26.2` after the last 26.2.x page). The interval is inclusive over the pages Apple lists, newest first, and `fromVersion` must be <= `toVersion`. A selection of more than 20 pages is refused; narrow it.
 
 ## Invalid argument
 
-Anything else (a beta suffix such as `27.2 beta 3`, a word, a date, more than two bounds) is not guessed: reply with the accepted forms above and make no tool call. If the tool itself rejects a value (INVALID_INPUT), report its message and suggestions verbatim. A well-formed version with no page gives NOT_FOUND naming the nearest earlier page: relay it and offer that page (the error carries a ready call). A beta is an in-place edit of the newest X.Y page, so its notes are read as that version. Do not retry with altered input unless the user agrees.
+Anything else (a beta suffix such as `27.2 beta 3`, a word, a date, more than two bounds) is not guessed: reply with the accepted forms above and make no tool call. If the tool itself rejects a value (INVALID_INPUT), report its message and suggestions verbatim. A well-formed version with no page gives NOT_FOUND naming the nearest earlier page: relay it and offer that page (the error carries a ready call). A beta is an in-place edit of the newest X.Y page, so its notes are read as that version. Do not retry with altered input unless the user agrees; the ready calls the tool itself lists are its own suggestions, not altered input (see below).
 
 ## Large results and follow-ups
 
-- A response is limited to 50,000 characters and a page is never cut. Pages that do not fit are named in a closing line with a ready `get_apple_sdk_changelog` call: run it to continue. A page too large alone is listed framework by framework: add `framework` (an exact section title) and, if needed, `kind` (New Features, Resolved Issues, Known Issues or Deprecations).
-- To answer "what changed in SwiftUI", add `"framework": "SwiftUI"` to the same call.
+- A response is limited to 50,000 characters and a page is never cut. Pages that do not fit are named in a closing line with a ready `get_apple_sdk_changelog` call. A single page too large alone comes back as INVALID_INPUT whose suggestion lists per-framework calls (add `framework`, an exact section title, and if needed `kind`: New Features, Resolved Issues, Known Issues or Deprecations).
+- Run the tool's own ready calls (from the "not shown" and "too large" listings) without asking when they answer the question: they narrow the request, they do not alter the user input.
+- To answer "what changed in WatchKit", add `"framework": "WatchKit"` to the same call.
 - A fetch failure fails the call as a whole (no cached fallback): retry once later, then report it.

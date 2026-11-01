@@ -4,10 +4,11 @@
  * updated, the skill sends Claude to tools that do not exist. This test fails
  * CI when a snake_case tool name used in the skill is not a defined tool.
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { toolDefinitions } from '../src/tools/definitions.js';
 import { APPLE_SDK_PLATFORM_SOURCE } from '../src/tools/apple-sdk/apple-sdk-index.js';
+import { APPLE_SDK_MAX_PAGES, APPLE_SDK_RESPONSE_CHAR_LIMIT } from '../src/utils/constants.js';
 
 const skillDir = path.resolve(__dirname, '..', 'skills', 'apple-docs-search');
 const files = [
@@ -72,6 +73,28 @@ const appleSdkSkills: [string, string][] = [
   ['apple-safari-sdk-changelog', 'safari'],
 ];
 
+describe('Apple SDK changelog skill set', () => {
+  const skillsRoot = path.resolve(__dirname, '..', 'skills');
+  const namespaced = (name: string): string => '/emasoft-apple-documentation-plugin:' + name;
+
+  it('has exactly one skill per platform of the source table, plus the swift skill over xcode', () => {
+    const plain = appleSdkSkills.filter(([name]) => name !== 'apple-swift-sdk-changelog');
+    for (const key of Object.keys(APPLE_SDK_PLATFORM_SOURCE)) {
+      expect(plain.filter(([, platform]) => platform === key)).toHaveLength(1);
+    }
+    expect(plain).toHaveLength(Object.keys(APPLE_SDK_PLATFORM_SOURCE).length);
+  });
+
+  it('has no skills/apple-*-sdk-changelog directory missing from the list', () => {
+    const onDisk = readdirSync(skillsRoot).filter((d) => /^apple-.+-sdk-changelog$/.test(d));
+    expect(onDisk.sort()).toEqual(appleSdkSkills.map(([name]) => name).sort());
+  });
+
+  it.each(['skills/apple-docs-search/SKILL.md', 'README.md', 'README.ja.md', 'README.ko.md', 'README.zh-CN.md'])('%s names all nine skills in the namespaced form', (file) => {
+    const text = readFileSync(path.resolve(__dirname, '..', file), 'utf8');
+    expect(appleSdkSkills.map(([name]) => name).filter((n) => !text.includes('`' + namespaced(n) + '`'))).toEqual([]);
+  });
+});
 describe.each(appleSdkSkills)('%s skill', (name, platform) => {
   const text = readFileSync(path.resolve(__dirname, '..', 'skills', name, 'SKILL.md'), 'utf8');
 
@@ -83,7 +106,7 @@ describe.each(appleSdkSkills)('%s skill', (name, platform) => {
 
   it('has the matching name, an argument-hint and the namespaced heading', () => {
     expect(text).toContain('name: ' + name + '\n');
-    expect(text).toMatch(/^argument-hint: <version x/m);
+    expect(text).toMatch(name === 'apple-swift-sdk-changelog' ? /^argument-hint: <Xcode version x/m : /^argument-hint: <version x/m);
     expect(text).toContain('# /emasoft-apple-documentation-plugin:' + name + '\n');
   });
 
@@ -94,6 +117,39 @@ describe.each(appleSdkSkills)('%s skill', (name, platform) => {
     expect(new Set(platforms)).toEqual(new Set([platform]));
   });
 
+  it('names the response limits of the tool, read from the constants', () => {
+    expect(text).toContain('N from 1 to ' + APPLE_SDK_MAX_PAGES + ')');
+    expect(text).toContain('more than ' + APPLE_SDK_MAX_PAGES + ' pages is refused');
+    expect(text).toContain(APPLE_SDK_RESPONSE_CHAR_LIMIT.toLocaleString('en-US') + ' characters');
+  });
+
+  it('maps X to the whole series and X.0 to the major page', () => {
+    expect(text).toMatch(/\| `X`, e\.g\. `[^`]+`: the whole series[^\n]*"version": "X"\}` \|/);
+    expect(text).toMatch(/\| `X\.0`, e\.g\. `[^`]+`: the major page only[^\n]*"version": "X\.0"\}` \|/);
+  });
+
+  it('uses example versions that exist in the recorded index of its platform', () => {
+    const source = APPLE_SDK_PLATFORM_SOURCE[platform as keyof typeof APPLE_SDK_PLATFORM_SOURCE];
+    const fixture = path.resolve(__dirname, 'fixtures', 'apple-sdk', source + '-release-notes.index.json');
+    expect(existsSync(fixture)).toBe(true);
+    const index = JSON.parse(readFileSync(fixture, 'utf8')) as { references: Record<string, { url?: string }> };
+    // The first digit run of a page slug is its version (ios-ipados-14_5_1-release-notes, macos-mojave_10_14_4-release-notes).
+    const pad = (parts: string[]): string => [0, 1, 2].map((i) => parts[i] ?? '0').join('.');
+    const pages = Object.values(index.references).flatMap((r) => {
+      const digits = /(\d+(?:[_.]\d+)*)/.exec((r.url ?? '').split('/').pop() ?? '');
+      return digits ? [digits[1].replace(/_/g, '.').split('.')] : [];
+    });
+    const keys = new Set(pages.map(pad));
+    const majors = new Set(pages.map((p) => p[0]));
+    const exists = (v: string): boolean => (v.includes('.') ? keys.has(pad(v.split('.'))) : majors.has(v));
+    const versionLike = /^\d+(?:\.\d+){0,2}$/;
+    const description = /^description: (.*)$/m.exec(text)?.[1] ?? '';
+    const listed = /with (?:an Xcode version: )?(.+?), latest 3/.exec(description)?.[1].split(', ') ?? [];
+    const tokens = [...text.matchAll(/`([^`]+)`/g)].map((m) => m[1]).filter((t) => /^[0-9][0-9.-]*$/.test(t));
+    const versions = [...listed, ...tokens].flatMap((t) => t.split('-'));
+    expect(listed.length).toBeGreaterThan(0);
+    expect(versions.filter((v) => !versionLike.test(v) || !exists(v))).toEqual([]);
+  });
   it('only sends parameters the schema defines', () => {
     const params = [...text.matchAll(/"(latest|version|fromVersion|toVersion|swiftToolchain)":/g)].map((m) => m[1]);
     expect(new Set(params)).toEqual(new Set(['latest', 'version', 'fromVersion', 'toVersion', ...(name === 'apple-swift-sdk-changelog' ? ['swiftToolchain'] : [])]));

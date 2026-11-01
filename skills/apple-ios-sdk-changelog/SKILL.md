@@ -1,12 +1,12 @@
 ---
 name: apple-ios-sdk-changelog
-description: Reads Apple's official iOS SDK release notes for one version, a version series, an interval or the newest, via the apple-docs MCP server. Invoke as /emasoft-apple-documentation-plugin:apple-ios-sdk-changelog with 18, 18.4, 18.4.1, 17-18, latest 3 or nothing for the newest. Use when asked what changed in an iOS release. Not for API docs (apple-docs-search), Claude Code (cc-changelog) or other platforms (their apple-*-sdk-changelog skills).
+description: Reads Apple's official iOS SDK release notes for one version, a version series, an interval or the newest, via the apple-docs MCP server. Invoke as /emasoft-apple-documentation-plugin:apple-ios-sdk-changelog with 18, 18.4, 14.5.1, 17-18, latest 3 or nothing for the newest. Use when asked what changed in an iOS release. Not for API docs (apple-docs-search), Claude Code (cc-changelog) or other platforms (their apple-*-sdk-changelog skills).
 argument-hint: <version x | x.y | x.y.z | from-to interval | latest N, empty = latest>
 ---
 
 # /emasoft-apple-documentation-plugin:apple-ios-sdk-changelog
 
-Companion of `apple-docs-search`. Show the iOS SDK release notes the user asked for, read live with `get_apple_sdk_changelog` (a deterministic read: no Jev, no cost). In Claude Code the tool is named `mcp__plugin_emasoft-apple-documentation-plugin_apple-docs__get_apple_sdk_changelog`. Apple publishes one shared "iOS & iPadOS" notes page per version, so the output covers both; say so when presenting it. Never answer from memory: cite each page title exactly as returned.
+Companion of `apple-docs-search`. Show the iOS SDK release notes the user asked for, read live with `get_apple_sdk_changelog` (a deterministic read: no Jev, no cost). In Claude Code the tool is named `mcp__plugin_emasoft-apple-documentation-plugin_apple-docs__get_apple_sdk_changelog`. From 13.1 on, Apple publishes one shared "iOS & iPadOS" notes page per version, so the output covers both; say so when presenting it (earlier pages, such as 12.x, 13, 16 and 16.1, are iOS-only). Never answer from memory: cite each page title exactly as returned.
 
 The argument is `$ARGUMENTS`. Normalize it, then map it to exactly one call. Normalizing: trim it and collapse inner whitespace to single spaces; treat `latest` or `newest` (any case) as empty; strip one leading `v` or `V` from each bound; read `A - B` (spaced hyphen) and an en dash `A–B` as `A-B`. Every call carries `"platform": "ios"`.
 
@@ -18,19 +18,20 @@ Apple versions are not semver series: `X` is a whole series, `X.0` is the major 
 | `latest N` or `newest N`, e.g. `latest 3` (N from 1 to 20) | `{"platform": "ios", "latest": N}` |
 | `X`, e.g. `18`: the whole series, every X.* page, newest first | `{"platform": "ios", "version": "X"}` |
 | `X.0`, e.g. `18.0`: the major page only | `{"platform": "ios", "version": "X.0"}` |
-| `X.Y` or `X.Y.Z`, e.g. `18.4` or `18.4.1`: that exact page (a patch page exists only when Apple published one) | `{"platform": "ios", "version": "X.Y"}` or `"X.Y.Z"`, as given |
+| `X.Y` or `X.Y.Z`, e.g. `18.4` or `14.5.1`: that exact page (a patch page exists only when Apple published one) | `{"platform": "ios", "version": "X.Y"}` or `"X.Y.Z"`, as given |
 | interval `A-B`, `A..B` or `A to B`, e.g. `17-18` or `17.2-18.4` | `{"platform": "ios", "fromVersion": "A", "toVersion": "B"}` |
 | open interval `A-`, `A..` or `A to` (up to the newest) | `{"platform": "ios", "fromVersion": "A"}` |
 | open interval `-B`, `..B` or `to B` (from the oldest) | `{"platform": "ios", "toVersion": "B"}` |
 
-Each interval bound is `X` or `X.Y`; a bare `X` bound means the whole series (from `26` starts at 26.0, to `26` ends after the last 26.x page). The interval is inclusive over the pages Apple lists, newest first, and `fromVersion` must be <= `toVersion`.
+Each interval bound is `X`, `X.Y` or `X.Y.Z` and is exact, never rounded: a missing part means the start of that series for the lower bound (`26` starts at 26.0, `26.2` at 26.2.0) and its end for the upper bound (`26` ends after the last 26.x page, `26.2` after the last 26.2.x page). The interval is inclusive over the pages Apple lists, newest first, and `fromVersion` must be <= `toVersion`. A selection of more than 20 pages is refused; narrow it.
 
 ## Invalid argument
 
-Anything else (a beta suffix such as `27.2 beta 3`, a word, a date, more than two bounds) is not guessed: reply with the accepted forms above and make no tool call. If the tool itself rejects a value (INVALID_INPUT), report its message and suggestions verbatim. A well-formed version with no page gives NOT_FOUND naming the nearest earlier page: relay it and offer that page (the error carries a ready call). A beta is an in-place edit of the newest X.Y page, so its notes are read as that version. Do not retry with altered input unless the user agrees.
+Anything else (a beta suffix such as `27.2 beta 3`, a word, a date, more than two bounds) is not guessed: reply with the accepted forms above and make no tool call. If the tool itself rejects a value (INVALID_INPUT), report its message and suggestions verbatim. A well-formed version with no page gives NOT_FOUND naming the nearest earlier page: relay it and offer that page (the error carries a ready call). A beta is an in-place edit of the newest X.Y page, so its notes are read as that version. Do not retry with altered input unless the user agrees; the ready calls the tool itself lists are its own suggestions, not altered input (see below).
 
 ## Large results and follow-ups
 
-- A response is limited to 50,000 characters and a page is never cut. Pages that do not fit are named in a closing line with a ready `get_apple_sdk_changelog` call: run it to continue. A page too large alone is listed framework by framework: add `framework` (an exact section title) and, if needed, `kind` (New Features, Resolved Issues, Known Issues or Deprecations).
+- A response is limited to 50,000 characters and a page is never cut. Pages that do not fit are named in a closing line with a ready `get_apple_sdk_changelog` call. A single page too large alone comes back as INVALID_INPUT whose suggestion lists per-framework calls (add `framework`, an exact section title, and if needed `kind`: New Features, Resolved Issues, Known Issues or Deprecations).
+- Run the tool's own ready calls (from the "not shown" and "too large" listings) without asking when they answer the question: they narrow the request, they do not alter the user input.
 - To answer "what changed in SwiftUI", add `"framework": "SwiftUI"` to the same call.
 - A fetch failure fails the call as a whole (no cached fallback): retry once later, then report it.
