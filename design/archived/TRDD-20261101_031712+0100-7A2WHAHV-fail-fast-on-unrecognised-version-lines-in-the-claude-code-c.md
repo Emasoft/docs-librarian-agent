@@ -1,10 +1,10 @@
 ---
 trdd-id: 7A2WHAHV
 title: Fail fast on unrecognised version lines in the Claude Code changelog parser
-column: ai_review
-status: tasked
+column: complete
+status: archived
 created: 2026-11-01T03:17:12+0100
-updated: 2026-11-01T03:26:58+0100
+updated: 2026-11-01T03:51:25+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: bugfix
@@ -15,6 +15,7 @@ mandated-by: none
 approved: true
 approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-11-01T03:17:12+0100
+implementation-commits: [acb8f4d, 0c2a452]
 ---
 
 # Fail fast on unrecognised version lines in the Claude Code changelog parser
@@ -22,6 +23,7 @@ approval-datetime: 2026-11-01T03:17:12+0100
 ## Approval log
 
 - 2026-11-01T03:17:12+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-11-01T03:51:25+0100 — COMPLETE by main-agent@apple-docs-mcp. all acceptance boxes ticked with test evidence.
 
 ## Context and decision
 
@@ -32,3 +34,10 @@ Result: changed src/tools/cc-docs/cc-docs-changelog.ts (scanVersionStarts, fence
 ## Review fixes applied
 
 Uncommitted: fence-open line + unclosed-fence PARSE_ERROR, inline-backtick opener not a fence, narrowed VERSION_SHAPED_LINE, heading version lines fail fast (0 on live page), CRLF normalised once, live-page fixture changelog-20261101.md (434 blocks). Mutations red/restored. build/eslint/typecheck 0; changelog.test.ts 80/80; other cc-docs suites red only from WXJTXCAY in-progress work. Report: /Volumes/EmaUITEK4TBSSD/PROJECTS/apple-docs-mcp/reports_dev/lean-worker/20261101_032653+0100-7a2whahv-review-fixes.md
+
+## Acceptance
+
+- [x] A version line inside a code fence is content, not a block start (tests/tools/cc-docs/changelog.test.ts:113; longer fence :188; tilde does not close backtick :160; inline backtick not a fence :155)
+- [x] A pre-release or 4-part version line outside a fence fails fast with the line number (tests/tools/cc-docs/changelog.test.ts:122 and :134; heading form :178)
+- [x] An unclosed fence fails fast naming its opening line (tests/tools/cc-docs/changelog.test.ts:148); CRLF pages parse (tests/tools/cc-docs/changelog.test.ts:109, :140)
+- [x] The recorded live page (434 version lines) still parses with no error (tests/tools/cc-docs/changelog.test.ts:183); full suite 1406 passed after commits acb8f4d, 0c2a452, 7944483
