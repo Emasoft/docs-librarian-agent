@@ -1,10 +1,10 @@
 ---
 trdd-id: WXJTXCAY
 title: Add cc-docs-search from the live Claude Code documentation index
-column: blocked
+column: human_review
 status: tasked
 created: 2026-10-18T23:37:04+0200
-updated: 2026-11-01T02:54:17+0100
+updated: 2026-11-01T03:15:01+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -17,8 +17,8 @@ approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-10-18T23:37:04+0200
 implementation-commits: [d6c2d28, 0e6b4a4, a385f6e, 812d94c, 69651da, 6e31549, 522f7b9, 256dd5b, 3b703de, df50575, ca3988f, 26517c3, 271fae7, feb5557, 5ca7fb5, 5adda11, ed1e5be, 546c5bd, 527603c, 9969657, b8797c4, 18b45ba, a415721, a77a14b, 0dd00af, 2ae37ab, 4e7a704, 110eb28, 769008e, 8fd5e42, 965e0d4, 09fcd08, 1830459, c8a0d1e, 99f2991, dcdab69]
 eht: [WVPL9C17]
-blocked-by: [TRDD-WVPL9C17]
-pre-block-column: human_review
+blocked-by: []
+pre-block-column: 
 blocker-probe: sh -c 'trddgrep --design-dir /Volumes/EmaUITEK4TBSSD/PROJECTS/apple-docs-mcp/design --porcelain show WVPL9C17 | cut -f3'
 blocker-holds-if: not-match:^(complete|completed|published|live)$
 ---
@@ -64,6 +64,7 @@ INC-7-DECISIONS=2026-10-23: increment 7 started; work order design/tasks/WXJTXCA
 - 2026-10-18T23:37:04+0200 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
 - 2026-10-19T19:42:00+0200 — column → dev. increments 1-3 landed and verified (812d94c latest); implementation in progress
 - 2026-11-01T02:53:37+0100 — column → blocked. EHT TRDD-WVPL9C17 still in dev (review 2026-11-01)
+- 2026-11-01T03:15:01+0100 — column → human_review by main-agent@apple-docs-mcp. WVPL9C17 complete; blocker cleared, restored to pre-block-column Cleared blocked-by (--clear-blocker override).
 
 ## User decisions
 

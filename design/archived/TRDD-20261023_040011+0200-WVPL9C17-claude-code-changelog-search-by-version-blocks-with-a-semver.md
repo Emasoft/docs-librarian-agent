@@ -1,10 +1,10 @@
 ---
 trdd-id: WVPL9C17
 title: Claude Code changelog search by version blocks with a semver range and a per-version cache
-column: dev
-status: tasked
+column: complete
+status: archived
 created: 2026-10-23T04:00:11+0200
-updated: 2026-11-01T03:12:09+0100
+updated: 2026-11-01T03:14:59+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -50,6 +50,7 @@ NEXT ACTION: all increments done; ready for acceptance (2026-11-01, verified aga
 ## Approval log
 
 - 2026-10-23T04:00:11+0200 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-11-01T03:14:59+0100 — COMPLETE by main-agent@apple-docs-mcp. all increments committed and reviewed; open design items settled 2026-11-01.
 
 ## Directive 4 (USER, verbatim, 2026-10-23)
 
@@ -115,3 +116,28 @@ Authority (2026-11-01): USER: "i gave you full autonomy. decide by yourself. bas
 - E7 amendment revision (review finding MAJOR: the newest 4 were never served from a 304), decided 2026-11-01 by lean-worker under the main-agent decision rule. Decisive words of directive 3, verbatim: "it must prevent the caching of the last 4 versions" and "must not be cached but always parsed fresh". These words forbid any retained copy of the newest 4 (disk or memory) and require parsing from a freshly downloaded page, so the STRICT reading is adopted and the per-process reading (reuse from memory on a 304) is rejected: a 304 proves only that the page is unchanged, not that blocks parsed in an earlier call are "parsed fresh". Consequence: a range that includes the newest 4 (default newest 50, every latest N) sends ONE unconditional request from the start, never a conditional request followed by a second one; the conditional fetch and the cache serve only ranges that exclude the newest 4. At most 1 page request per call; cold start = 1 unconditional fetch; every cache file written atomically (tmp plus rename, manifest last); body sha256 compared on an unchanged Last-Modified; fail fast with no stale fallback. Fetch call confirmed at src/tools/cc-docs/live-index.ts:556. Details: design/tasks/WVPL9C17-inc4-work-order.md sections 1 and 3a.
 - R3 amendment (2026-11-01, round-2 review): With the docs-page source and If-Modified-Since, ranges that exclude the newest 4 are served from files on a 304 (0 B downloaded); ranges that include them download in full. Bad cache state found before the request is a cold start (one unconditional request, cache rewritten, one log line); any failure after the request fails fast. Details: design/tasks/WVPL9C17-inc4-work-order.md section 3a.
 Accepted residual risk: if the docs page changes without Last-Modified advancing, a 304 can serve a block that a merge just moved into the newest 4; the body-hash check catches it on the next 200.
+
+## Open items settled 2026-11-01
+
+- Collapsed-list MDX in a block: ABSENT-FROM-SOURCE. Live page 1,151,295 B fetched 2026-11-01: grep -cE '<(/?)(Accordion|Expandable|Tab|Update|Frame|details|summary)' = 0, lines starting with an MDX tag = 0. If one appeared, splitChangelog (src/tools/cc-docs/cc-docs-changelog.ts:407) has no MDX handling and keeps the lines verbatim inside the block (no failure, no skip).
+- Version line inside a code fence: ABSENT-FROM-SOURCE. Live page: 0 fence markers, 434 version lines, 0 duplicates. If one appeared, VERSION_LINE (cc-docs-changelog.ts:50) is line-based and not fence-aware, so it would MISPARSE by splitting the block there; only a duplicate or non-descending version would then fail fast (cc-docs-changelog.ts:445-460, tests tests/tools/cc-docs/changelog.test.ts:94,98).
+- Pre-release or 4-part versions (R6 naming rule): ABSENT-FROM-SOURCE. Live page: grep -cE '^\*\*[0-9]+\.[0-9]+\.[0-9]+[-.+][^*]*\*\*' = 0; all 434 version lines are strict X.Y.Z. Ids are ver_X_Y_Z from the version string only (cc-docs-changelog-cache.ts:83), so no rule for suffixes exists. If one appeared, neither VERSION_LINE nor LOOSE_VERSION_LINE (cc-docs-changelog.ts:50-52) matches it, so its text would be glued silently onto the previous block (MISPARSE, no failure). Version ARGUMENTS with a suffix are rejected (tests changelog.test.ts:180). Residual gap, no live instance.
+- Merged block: HANDLED for content changes. A merge of a newest-4 version is always parsed fresh (never cached, cc-docs-changelog-cache.ts:225-226); an older block that changes is rewritten on a 200 (test changelog-cache.test.ts:187) and a same-Last-Modified body change disables conditional fetches (test changelog-cache.test.ts:286). A merge that removes a version line leaves a page that still splits (duplicates and ascending order fail fast, changelog.test.ts:94,98); live page 0 duplicates.
+- Block id format: HANDLED. ver_<major>_<minor>_<patch> from blockFileName (cc-docs-changelog-cache.ts:83), a search row title is the bare version, windows are labelled 'window N/M'; pinned by tests/tools/cc-docs/changelog-cache.test.ts:110 (first-run file names) and changelog-search.test.ts:279,296.
+- Scoring windows for an oversized block: HANDLED. buildScoringWindows with the 12 KiB row cap (cc-docs-changelog-search.ts:360-369, fails fast above the cap); tests changelog-search.test.ts:117 (2.1.285 over the cap), :170 (split block as several windows), :440 (shown window equals scored evidence). Live largest block 29,068 B.
+- Jev row shape: HANDLED. windowToJevRow(page, [version], evidence, label) with version in the title and 'Released <date>' in the summary (cc-docs-changelog-search.ts:359-363); tests changelog-search.test.ts:279,296,303.
+- Response budget: HANDLED. render() fits blocks under CC_DOCS_RESPONSE_CHAR_LIMIT 50,000 with a not-shown line and never truncates a block (cc-docs-changelog.ts:616-651); tests changelog.test.ts:199,215,226 and changelog-search.test.ts:345,357,370,389,398,404,462. Default range newest 50 confirmed (D-RANGE), widen hint pinned by changelog-search.test.ts:125.
+- Cache write safety: HANDLED by design. Temp file with pid and random suffix plus rename in the same directory, manifest written last (cc-docs-changelog-cache.ts:202-210,271); two processes write identical content per file and a mixed state fails the sha256 check and becomes a self-healing cold start (cc-docs-changelog-cache.ts:194, test changelog-cache.test.ts:279). Tests: changelog-cache.test.ts:323 (atomic write, leftovers ignored). No multi-process test exists; no lock by design.
+- Cache size: ABSENT-FROM-SOURCE as a problem. Bounded by the page: curl -s https://code.claude.com/docs/en/changelog.md | wc -c = 1,151,295 B for 434 versions; files exist only for versions older than the newest 4 (changelog-cache.test.ts:110) plus the manifest without block text. No eviction code; files of versions that left the page stay on disk but are never read (candidates come only from the manifest, test changelog-cache.test.ts:323).
+- Corrupt cache file fails the search: NO, HANDLED. Bad cache state found before the request is a cold start: one unconditional request, cache rewritten, one log line (cc-docs-changelog-cache.ts:154-156); tests changelog-cache.test.ts:261,267,273,279. Failure after the request (e.g. an unwritable directory) returns the fresh result with a warning (test :359).
+
+## Acceptance checklist
+
+- [x] Directive 1 and 2: the changelog is searchable, parsed into one block per version, with a semver range restriction and Jev selecting among the restricted blocks (increments 1-3: f29137e to 6cd83eb; tests changelog-search.test.ts).
+- [x] Directive 2 and 3: per-version files ver_X_Y_Z.md in a cache, with the newest 4 versions never cached and always parsed fresh (increment 4: 9b5b809, 7dae0ac; tests changelog-cache.test.ts; live smoke of increment 4 passed).
+- [x] Directive 4 and E2/R8: deterministic filters (version range, partial X.Y bounds, latest, dates, tags, categories) and a bounded default of the newest 50 with the widen hint (tests changelog.test.ts, changelog-filters.test.ts, changelog-search.test.ts:125).
+- [x] Directive 5: get_claude_code_changelog returns only the requested versions (increment 1; tests changelog.test.ts:119-148).
+- [x] Docs search returns a pointer to the changelog tools and never routes (R1, obligation MET in increment 2d; tests changelog.test.ts:256-278).
+- [x] Directive 6: the /cc-changelog companion skill exists (increment 5: 76df9b9, 7768899; CPV skill validation of skills/cc-changelog: 0 findings).
+- [x] Quality gates: full suite at 7768899 1290 passed, 14 skipped; typecheck, eslint and build exit 0; mutation checks red under mutation and green after restore.
+- [x] Every design item left open on this card is settled (section Open items settled 2026-11-01: none OPEN).
