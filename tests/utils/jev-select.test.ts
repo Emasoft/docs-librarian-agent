@@ -1,7 +1,8 @@
 import https from 'node:https';
 import { selectWithJev, pickTop, resolveJevBackend, resolveSelect, formatJevUsage, jevStartupLine, type JevRow } from '../../src/utils/jev-select';
 import { jevScoreCache } from '../../src/utils/cache';
-import { AppError } from '../../src/types/error';
+import { AppError, ErrorType } from '../../src/types/error';
+import { JEV_CONFIG } from '../../src/utils/constants';
 import fixture from '../fixtures/jev-apple-navigationstack.json';
 
 interface Sent {
@@ -116,16 +117,68 @@ describe('selectWithJev batching', () => {
     expect(sleep).toHaveBeenCalledTimes(1);
   });
 
-  it('still bounds each attempt with the per-attempt timeout when there is no caller signal', async () => {
-    const timeoutSignal = AbortSignal.timeout(60_000);
-    const timeoutSpy = jest.spyOn(AbortSignal, 'timeout').mockReturnValue(timeoutSignal);
+  it('aborts a hanging request at ATTEMPT_TIMEOUT_MS when there is no caller signal (TRDD-3MEZ7S9S)', async () => {
+    jest.useFakeTimers();
     try {
-      const fetchImpl = fakeFetch(byNumber);
-      await selectWithJev('q', rows(3), { env: OPENROUTER_ENV, fetchImpl });
-      expect(timeoutSpy).toHaveBeenCalledTimes(1);
-      expect((fetchImpl.mock.calls[0] as [string, RequestInit])[1].signal).toBe(timeoutSignal);
+      const signals: AbortSignal[] = [];
+      // Never answers until its own request signal aborts, like a real fetch.
+      const fetchImpl = jest.fn(
+        (_url: string | URL | Request, init?: RequestInit) =>
+          new Promise<Response>((_, reject) => {
+            const s = init?.signal as AbortSignal;
+            signals.push(s);
+            s.addEventListener('abort', () => reject(s.reason as Error), { once: true });
+          }),
+      );
+      const pending = selectWithJev('q', rows(3), { env: OPENROUTER_ENV, fetchImpl, sleep: noSleep }).catch((e: unknown) => e);
+      await jest.advanceTimersByTimeAsync(JEV_CONFIG.ATTEMPT_TIMEOUT_MS - 1);
+      expect(signals).toHaveLength(1);
+      expect(signals[0].aborted).toBe(false);
+      await jest.advanceTimersByTimeAsync(1);
+      expect(signals[0].aborted).toBe(true);
+      // The retries run into the batch deadline and the call fails; nothing is left hanging.
+      await jest.advanceTimersByTimeAsync(JEV_CONFIG.BATCH_DEADLINE_MS);
+      expect(await pending).toBeInstanceOf(AppError);
     } finally {
-      timeoutSpy.mockRestore();
+      jest.useRealTimers();
+    }
+  });
+
+  it('wraps a non-Error abort reason in an AppError and passes an Error reason through unchanged (TRDD-3MEZ7S9S)', async () => {
+    const timeoutController = new AbortController();
+    timeoutController.abort('whole-tool deadline exceeded');
+    const timeoutErr = await selectWithJev('q', rows(2), { env: OPENROUTER_ENV, fetchImpl: fakeFetch(byNumber), signal: timeoutController.signal }).catch((e: unknown) => e);
+    expect(timeoutErr).toBeInstanceOf(AppError);
+    expect((timeoutErr as AppError).type).toBe(ErrorType.TIMEOUT);
+    expect((timeoutErr as AppError).message).toContain('whole-tool deadline exceeded');
+
+    const otherController = new AbortController();
+    otherController.abort('user cancelled');
+    const otherErr = await selectWithJev('q', rows(2), { env: OPENROUTER_ENV, fetchImpl: fakeFetch(byNumber), signal: otherController.signal }).catch((e: unknown) => e);
+    expect(otherErr).toBeInstanceOf(AppError);
+    expect((otherErr as AppError).type).toBe(ErrorType.UNKNOWN);
+
+    const domReason = new DOMException('The operation was aborted', 'AbortError');
+    const domController = new AbortController();
+    domController.abort(domReason);
+    const domErr = await selectWithJev('q', rows(2), { env: OPENROUTER_ENV, fetchImpl: fakeFetch(byNumber), signal: domController.signal }).catch((e: unknown) => e);
+    expect(domErr).toBe(domReason);
+  });
+
+  it('the default retry sleep clears its timer when the caller aborts (TRDD-3MEZ7S9S)', async () => {
+    jest.useFakeTimers();
+    try {
+      const controller = new AbortController();
+      const reason = new Error('deadline');
+      const fetchImpl = fakeFetch(() => new Response('down', { status: 503 }));
+      const pending = selectWithJev('q', rows(2), { env: OPENROUTER_ENV, fetchImpl, signal: controller.signal }).catch((e: unknown) => e);
+      await jest.advanceTimersByTimeAsync(0);
+      expect(jest.getTimerCount()).toBeGreaterThan(0); // the retry sleep is armed
+      controller.abort(reason);
+      expect(await pending).toBe(reason);
+      expect(jest.getTimerCount()).toBe(0);
+    } finally {
+      jest.useRealTimers();
     }
   });
 

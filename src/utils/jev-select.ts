@@ -53,7 +53,8 @@ export interface JevOptions {
   fetchImpl?: typeof fetch;
   /** When it aborts, no worker starts another batch; the call then fails with the abort reason. */
   signal?: AbortSignal;
-  sleep?: (ms: number) => Promise<void>;
+  /** Receives the caller's signal so a timer-based sleep can clear itself when the call aborts (TRDD-3MEZ7S9S). */
+  sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
 }
 
 type ProviderName = keyof typeof JEV_CONFIG.PROVIDERS;
@@ -231,7 +232,7 @@ async function postBatch(
   statement: string,
   backend: Backend,
   fetchImpl: typeof fetch,
-  sleep: (ms: number) => Promise<void>,
+  sleep: (ms: number, signal?: AbortSignal) => Promise<void>,
   signal?: AbortSignal,
 ): Promise<BatchOutcome> {
   const questions: Record<string, unknown> = {};
@@ -266,14 +267,14 @@ async function postBatch(
     let retryAfterMs: number | undefined;
     // WHY (TRDD-3MEZ7S9S): the caller's signal must reach the request itself, not only the check between batches,
     // or an aborted search / expired deadline leaves up to MAX_CONCURRENT_BATCHES requests running and billed.
-    signal?.throwIfAborted();
-    const attemptSignal = withCallerSignal(Math.min(JEV_CONFIG.ATTEMPT_TIMEOUT_MS, remaining), signal);
+    throwIfCallerAborted(signal);
+    const attemptTimeout = attemptSignal(Math.min(JEV_CONFIG.ATTEMPT_TIMEOUT_MS, remaining), signal);
     try {
       const res = await fetchImpl(backend.url, {
         method: 'POST',
         headers,
         body,
-        signal: attemptSignal,
+        signal: attemptTimeout.signal,
       });
       const text = await res.text();
       if (res.ok) {
@@ -290,11 +291,13 @@ async function postBatch(
       retryAfterMs = parseRetryAfter(res.headers.get('retry-after'));
     } catch (err) {
       // WHY (TRDD-3MEZ7S9S): a caller abort surfaces from fetch as an AbortError; it is the caller's reason, never a retryable provider failure.
-      signal?.throwIfAborted();
+      throwIfCallerAborted(signal);
       if (err instanceof AppError) {
         throw err;
       }
       detail = err instanceof Error ? err.message : String(err); // network error or per-attempt abort: retryable
+    } finally {
+      attemptTimeout.dispose();
     }
     if (attempt >= JEV_CONFIG.MAX_RETRIES) {
       throw jevError(ErrorType.API_ERROR, `${backend.name} ${detail} (after ${attempt + 1} attempts)`);
@@ -309,14 +312,63 @@ async function postBatch(
   }
 }
 
-/** Per-attempt timeout, combined with the caller's signal when there is one (TRDD-3MEZ7S9S). */
-function withCallerSignal(timeoutMs: number, signal: AbortSignal | undefined): AbortSignal {
-  const attemptTimeout = AbortSignal.timeout(Math.max(1, Math.floor(timeoutMs)));
-  return signal === undefined ? attemptTimeout : AbortSignal.any([attemptTimeout, signal]);
+/**
+ * Per-attempt timeout, combined with the caller's signal when there is one (TRDD-3MEZ7S9S).
+ * WHY a setTimeout controller, not AbortSignal.timeout: its internal timer cannot be driven by fake timers, so a test
+ * could never prove the timeout aborts the request, and it cannot be cleared once the attempt has finished.
+ */
+function attemptSignal(timeoutMs: number, signal?: AbortSignal): { signal: AbortSignal; dispose: () => void } {
+  const controller = new AbortController();
+  const ms = Math.max(1, Math.floor(timeoutMs));
+  const timer = setTimeout(() => controller.abort(new DOMException(`The operation timed out after ${ms} ms`, 'TimeoutError')), ms);
+  return {
+    signal: signal === undefined ? controller.signal : AbortSignal.any([controller.signal, signal]),
+    dispose: () => clearTimeout(timer),
+  };
+}
+/**
+ * The caller's abort reason as an Error. WHY (TRDD-3MEZ7S9S): AbortController.abort('text') makes the reason a
+ * non-Error; rethrowing it raw breaks the only-throw-error contract and loses the type the tool layer reports.
+ * An Error or DOMException (e.g. AbortSignal.timeout) passes through unchanged so callers still see their own reason.
+ */
+function callerAbortError(signal: AbortSignal): Error {
+  const reason: unknown = signal.reason;
+  // DOMException is checked explicitly: under some runtimes (jest's sandbox) it is not an Error subclass.
+  if (reason instanceof Error || reason instanceof DOMException) {
+    return reason;
+  }
+  const text = String(reason);
+  return jevError(/timeout|timed out|deadline/i.test(text) ? ErrorType.TIMEOUT : ErrorType.UNKNOWN, `aborted by the caller: ${text}`);
+}
+function throwIfCallerAborted(signal: AbortSignal | undefined): void {
+  if (signal?.aborted) {
+    throw callerAbortError(signal);
+  }
+}
+/**
+ * Default retry sleep. WHY the signal (TRDD-3MEZ7S9S): racing a plain setTimeout against the abort left the timer
+ * armed for up to RETRY_CAP_MS after the call had already failed, keeping the event loop alive; here the abort clears it.
+ */
+function timerSleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(callerAbortError(signal));
+      return;
+    }
+    const onAbort = (): void => {
+      clearTimeout(timer);
+      reject(callerAbortError(signal as AbortSignal));
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
 }
 /** Retry sleep that ends the moment the caller aborts, then raises the caller's reason (TRDD-3MEZ7S9S). */
 async function sleepUnlessAborted(
-  sleep: (ms: number) => Promise<void>,
+  sleep: (ms: number, signal?: AbortSignal) => Promise<void>,
   ms: number,
   signal: AbortSignal | undefined,
 ): Promise<void> {
@@ -324,14 +376,15 @@ async function sleepUnlessAborted(
     await sleep(ms);
     return;
   }
-  signal.throwIfAborted();
+  throwIfCallerAborted(signal);
   let onAbort: (() => void) | undefined;
   const aborted = new Promise<never>((_, reject) => {
-    onAbort = () => reject(signal.reason as Error);
+    onAbort = () => reject(callerAbortError(signal));
     signal.addEventListener('abort', onAbort, { once: true });
   });
   try {
-    await Promise.race([sleep(ms), aborted]);
+    // The race still ends an injected sleep that ignores the signal; the signal lets a timer-based one clear itself.
+    await Promise.race([sleep(ms, signal), aborted]);
   } finally {
     if (onAbort) {
       signal.removeEventListener('abort', onAbort);
@@ -383,7 +436,7 @@ export async function selectWithJev(query: string, candidates: JevRow[], opts: J
     throw jevError(ErrorType.INVALID_INPUT, `Jev is off: ${JEV_OFF_REASON}.`, ['Set select: false to skip Jev.']);
   }
   const fetchImpl = opts.fetchImpl ?? globalThis.fetch; // resolved per call: tests replace global.fetch
-  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms)));
+  const sleep = opts.sleep ?? timerSleep;
   const statement = matchStatement(query, opts.source);
   // Recall cut, not a selection fallback: the caller's own ranking decides which 1024 survive.
   const rows = candidates.slice(0, WIDE_RECALL_CONFIG.MAX_CANDIDATES);
@@ -412,7 +465,7 @@ export async function selectWithJev(query: string, candidates: JevRow[], opts: J
   const worker = async (): Promise<void> => {
     while (!failed && next < batches.length) {
       // WHY throw: an abort must not yield a partial score table that pickTop would rank as if complete.
-      opts.signal?.throwIfAborted();
+      throwIfCallerAborted(opts.signal);
       const b = next++;
       const idx = batches[b];
       try {
