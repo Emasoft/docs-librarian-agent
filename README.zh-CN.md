@@ -348,7 +348,7 @@ export APPLE_DOCS_MCP_WWDC_DATA_DIR=/path/to/wwdc-data
 - 2026-10-27 实测（9 个查询）：每次搜索成本低于 1.5 美分（中位数 0.6 至 0.8 美分），每次调用约 1.5 至 4.5 秒。
 - 重定向到 code.claude.com 之外的页面会被列为已移动，搜索继续进行。
 - 插件的 `cc-docs-search` 技能详细介绍了用法。
-- 配套技能 `/cc-changelog <semver 版本或版本区间，留空为最新版本>` 通过 `get_claude_code_changelog` 读取单个版本（`2.1.300`）、版本区间（`2.1.300-2.1.310`）或最新版本的更新日志。
+- 配套技能 `/emasoft-apple-documentation-plugin:cc-changelog <semver 版本或版本区间，留空为最新版本>` 通过 `get_claude_code_changelog` 读取单个版本（`2.1.300`）、版本区间（`2.1.300-2.1.310`）或最新版本的更新日志。
 
 ## 开发
 

@@ -30,3 +30,19 @@ describe('apple-docs-search skill', () => {
     expect([...toolNames].filter((n) => !text.includes(n))).toEqual([]);
   });
 });
+
+const changelogSkill = readFileSync(path.resolve(__dirname, '..', 'skills', 'cc-changelog', 'SKILL.md'), 'utf8');
+const changelogSchema = readFileSync(path.resolve(__dirname, '..', 'src', 'schemas', 'cc-docs.schema.ts'), 'utf8');
+
+describe('cc-changelog skill', () => {
+  it('mentions only existing tools and calls get_claude_code_changelog', () => {
+    const mentioned = [...changelogSkill.matchAll(toolLike)].map((m) => m[1]);
+    expect(mentioned).toContain('get_claude_code_changelog');
+    expect(mentioned.filter((n) => !toolNames.has(n))).toEqual([]);
+  });
+
+  it.each(['latest', 'version', 'fromVersion', 'toVersion'])('uses the parameter %s, which the changelog schema defines', (param) => {
+    expect(changelogSkill).toContain('{"' + param + '"');
+    expect(changelogSchema).toMatch(new RegExp('^  ' + param + ': z\\.', 'm'));
+  });
+});

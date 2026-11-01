@@ -352,7 +352,7 @@ The selection design is ported from [jgrep](https://github.com/kyu1204/jgrep) (M
 - Measured on 2026-10-27 (9 queries): under 1.5 cents per search (median 0.6 to 0.8 cents), about 1.5 to 4.5 s per call.
 - A page that redirects off code.claude.com is listed as moved and the search continues.
 - The plugin's `cc-docs-search` skill covers usage in detail.
-- The companion skill `/cc-changelog <semver version or interval, empty = most recent>` reads the changelog for one version (`2.1.300`), an interval (`2.1.300-2.1.310`) or the newest version through `get_claude_code_changelog`.
+- The companion skill `/emasoft-apple-documentation-plugin:cc-changelog <semver version or interval, empty = most recent>` reads the changelog for one version (`2.1.300`), an interval (`2.1.300-2.1.310`) or the newest version through `get_claude_code_changelog`.
 
 ## Development
 

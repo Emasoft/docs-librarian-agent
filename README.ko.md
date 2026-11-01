@@ -338,7 +338,7 @@ export APPLE_DOCS_MCP_WWDC_DATA_DIR=/path/to/wwdc-data
 - 2026-10-27 실측(쿼리 9개): 검색 1회당 1.5센트 미만(중앙값 0.6~0.8센트), 호출 1회당 약 1.5~4.5초입니다.
 - code.claude.com 밖으로 리디렉션되는 페이지는 이동된 것으로 나열되고 검색은 계속됩니다.
 - 자세한 사용법은 플러그인의 `cc-docs-search` 스킬을 참조하세요.
-- 보조 스킬 `/cc-changelog <semver 버전 또는 구간, 비우면 최신 버전>` 은 `get_claude_code_changelog` 로 한 버전(`2.1.300`), 구간(`2.1.300-2.1.310`) 또는 최신 버전의 변경 내역을 읽습니다.
+- 보조 스킬 `/emasoft-apple-documentation-plugin:cc-changelog <semver 버전 또는 구간, 비우면 최신 버전>` 은 `get_claude_code_changelog` 로 한 버전(`2.1.300`), 구간(`2.1.300-2.1.310`) 또는 최신 버전의 변경 내역을 읽습니다.
 
 ## 개발
 
