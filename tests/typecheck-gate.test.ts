@@ -193,6 +193,28 @@ describe('typecheck gate (scripts/typecheck.mjs)', () => {
     }
   }, 120_000);
 
+  it('rejects an empty --tsconfig value given as a separate argument, not the default config', () => {
+    const result = runGateArgs(['--tsconfig', '']);
+
+    if (result.status === 0) {
+      throw new Error('expected a non-zero exit code for an empty --tsconfig value');
+    }
+    if (!result.stderr.includes('--tsconfig requires a path, not an empty value')) {
+      throw new Error(`no rejection message in the output:\n${result.stderr}`);
+    }
+  }, 120_000);
+
+  it('rejects a whitespace-only --tsconfig-test value, not the default config', () => {
+    const result = runGateArgs(['--tsconfig-test', '  ']);
+
+    if (result.status === 0) {
+      throw new Error('expected a non-zero exit code for a whitespace-only --tsconfig-test value');
+    }
+    if (!result.stderr.includes('--tsconfig-test requires a path, not an empty value')) {
+      throw new Error(`no rejection message in the output:\n${result.stderr}`);
+    }
+  }, 120_000);
+
   it('🐌 reports a >1 MB output in full, through a pipe, without truncating it', () => {
     // Node's default spawnSync buffer is 1 MB, and `process.exit()` discards
     // unflushed stdout on a pipe. Both would silently eat the tail of a large

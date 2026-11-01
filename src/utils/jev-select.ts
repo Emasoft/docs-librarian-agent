@@ -338,7 +338,7 @@ function callerAbortError(signal: AbortSignal): Error {
     return reason;
   }
   const text = String(reason);
-  return jevError(/timeout|timed out|deadline/i.test(text) ? ErrorType.TIMEOUT : ErrorType.UNKNOWN, `aborted by the caller: ${text}`);
+  return jevError(/timeout|timed out|deadline/i.test(text) ? ErrorType.TIMEOUT : ErrorType.UNKNOWN, `cancelled by the caller: ${text}`);
 }
 function throwIfCallerAborted(signal: AbortSignal | undefined): void {
   if (signal?.aborted) {
