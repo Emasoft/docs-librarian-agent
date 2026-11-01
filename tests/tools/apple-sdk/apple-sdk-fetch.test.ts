@@ -25,7 +25,7 @@ describe('fetchAppleSdkJson', () => {
     expect(calls[0].init?.redirect).toBe('manual');
   });
 
-  it.each([304, 301, 500])('fails fast on HTTP %i', async status => {
+  it.each([304, 500])('fails fast on HTTP %i', async status => {
     const { impl } = fake(status, '');
     await expect(fetchAppleSdkJson(URL_OK, { fetchImpl: impl })).rejects.toMatchObject({ type: ErrorType.NETWORK_ERROR });
   });
@@ -33,6 +33,68 @@ describe('fetchAppleSdkJson', () => {
   it('reports a 404 as NOT_FOUND', async () => {
     const { impl } = fake(404, '');
     await expect(fetchAppleSdkJson(URL_OK, { fetchImpl: impl })).rejects.toMatchObject({ type: ErrorType.NOT_FOUND });
+  });
+
+
+  it('names the Location of a 3xx and does not follow it', async () => {
+    const calls: string[] = [];
+    const impl = (async (input: string | URL) => {
+      calls.push(String(input));
+      return new Response('', { status: 301, headers: { Location: 'https://evil.example/x.json' } });
+    }) as typeof fetch;
+    await expect(fetchAppleSdkJson(URL_OK, { fetchImpl: impl })).rejects.toThrow(`Apple redirected ${URL_OK} to https://evil.example/x.json; not followed.`);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('rejects a declared Content-Length above the limit without reading the body', async () => {
+    let pulled = false;
+    // WHY highWaterMark 0: the default of 1 makes the stream pull once at construction, which would hide a missing early reject.
+    const body = new ReadableStream<Uint8Array>(
+      {
+        pull() {
+          pulled = true;
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    const impl = (async () => new Response(body, { status: 200, headers: { 'Content-Length': String(5 * 1024 * 1024) } })) as typeof fetch;
+    await expect(fetchAppleSdkJson(URL_OK, { fetchImpl: impl })).rejects.toThrow(/declares 5242880 bytes/);
+    expect(pulled).toBe(false);
+  });
+
+  it('stops reading a stream that exceeds the limit with no Content-Length', async () => {
+    const chunk = new Uint8Array(1024 * 1024);
+    let sent = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        sent++;
+        controller.enqueue(chunk);
+      },
+    });
+    const impl = (async () => new Response(body, { status: 200 })) as typeof fetch;
+    await expect(fetchAppleSdkJson(URL_OK, { fetchImpl: impl })).rejects.toThrow(/exceeds the 4194304 byte limit/);
+    expect(sent).toBeLessThan(10);
+  });
+
+  it('fails with TIMEOUT when the deadline passes before the server answers', async () => {
+    const impl = ((_input: string | URL, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+      })) as typeof fetch;
+    await expect(fetchAppleSdkJson(URL_OK, { fetchImpl: impl, timeoutMs: 20 })).rejects.toMatchObject({ type: ErrorType.TIMEOUT });
+  });
+
+  it('a caller abort is a NETWORK_ERROR, not a TIMEOUT, and an already-aborted signal never calls fetch', async () => {
+    const controller = new AbortController();
+    const impl = ((_input: string | URL, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+        controller.abort();
+      })) as typeof fetch;
+    await expect(fetchAppleSdkJson(URL_OK, { fetchImpl: impl, signal: controller.signal })).rejects.toMatchObject({ type: ErrorType.NETWORK_ERROR });
+    const { impl: unused, calls } = fake(200, '{}');
+    await expect(fetchAppleSdkJson(URL_OK, { fetchImpl: unused, signal: controller.signal })).rejects.toBeDefined();
+    expect(calls).toHaveLength(0);
   });
 
   it('rejects a body that is not JSON as PARSE_ERROR', async () => {

@@ -24,9 +24,15 @@ export interface VersionSpec {
   patch: number | null;
 }
 
+
+/** WHY two values: Apple publishes one iPadOS-only page (ipados-16) beside the shared iOS pages; no iOS-only variant occurs in the index. */
+export type PageVariant = 'shared' | 'ipados-only';
+
 interface SourceDef {
   /** Regex source (without anchors) of the slug prefix that precedes the version, e.g. `ios-ipados|ios`. */
   prefix: string;
+  /** Slug prefix that wins when two pages of one variant share a key. WHY fixed: the winner must not depend on index order. */
+  primaryPrefix?: string;
   /** Slugs with no version in them and the version they stand for. */
   bareSlugs?: Record<string, VersionKey>;
   /** Slugs that are in the index but are not one version's notes page; each carries the named reason shown to the user. */
@@ -36,14 +42,14 @@ interface SourceDef {
 /** One entry per source index file `<id>-release-notes.json`. iOS and iPadOS share one source because Apple publishes one page for both. */
 export const APPLE_SDK_SOURCES = {
   'ios-ipados': {
-    prefix: 'ios-ipados|ios',
-    excludes: [
-      // WHY: ipados-16-release-notes sits beside ios-16-release-notes, which already owns key 16.0; two pages on one key would make "version 16" ambiguous.
-      { test: /^ipados-/, reason: 'iPadOS-only companion page; the iOS & iPadOS page of the same version is listed' },
-    ],
+    prefix: 'ios-ipados|ios|ipados',
+    // WHY: ios-ipados-16_1 and ios-16_1 can name one version; the iOS & iPadOS page is the source's own convention.
+    primaryPrefix: 'ios-ipados-',
+    excludes: [],
   },
   macos: {
-    prefix: 'macos(?:[-_](?:big-sur|catalina|mojave))?',
+    // WHY any codename ([a-z-]+): Apple names a new one every year (big-sur, monterey, ...); a fixed list would silently drop the next release.
+    prefix: 'macos(?:[-_][a-z]+(?:-[a-z]+)*)?',
     excludes: [
       // WHY: the AppKit and Foundation sections are per-framework topic pages, not macOS versions.
       { test: /^(appkit|foundation)-/, reason: 'AppKit/Foundation topic page, not an OS version' },
@@ -144,10 +150,19 @@ export interface AppleSdkPage {
   key: VersionKey;
   /** Title from the index reference, e.g. "iOS & iPadOS 27.2 Release Notes". */
   title: string;
+  /** `ipados-only` for an iPadOS-specific page (title or slug starts with iPadOS); `shared` for every other page ("iOS & iPadOS x" or plain "iOS x"). Keys are unique within a variant. */
+  variant: PageVariant;
+  /** Set by platform selection when the page is served for a platform it does not strictly describe. */
+  note?: string;
   /** Human-openable page URL. */
   pageUrl: string;
   /** JSON data URL of the page. */
   dataUrl: string;
+}
+
+
+function variantOf(slug: string, title: string): PageVariant {
+  return /^ipados-/i.test(slug) || /^ipados\b/i.test(title) ? 'ipados-only' : 'shared';
 }
 
 export interface AppleSdkPageList {
@@ -172,32 +187,36 @@ function parseFail(source: AppleSdkSourceId, detail: string): AppError {
  * Extract the page list from an index document: every identifier of `topicSections[]`, resolved through `references`
  * (WHY the reference url and not the doc:// id: the url carries the exact directory and slug case Apple serves).
  * A slug that is neither a page nor a known exclusion is logged and reported as excluded 'unparsed slug', never guessed.
- * Two pages on one key throw: selection by version would be ambiguous.
+ * Two pages on one key of one variant: the source primary prefix wins, else the first listed; the other is excluded as a duplicate.
  */
 export function extractPageList(source: AppleSdkSourceId, indexJson: unknown): AppleSdkPageList {
   if (!isRecord(indexJson) || !Array.isArray(indexJson.topicSections) || !isRecord(indexJson.references)) {
     throw parseFail(source, 'topicSections or references missing');
   }
+  const def: SourceDef = APPLE_SDK_SOURCES[source];
   const references = indexJson.references;
-  const pages: AppleSdkPage[] = [];
+  const kept = new Map<string, AppleSdkPage>();
   const excluded: { slug: string; reason: string }[] = [];
   const seenIds = new Set<string>();
   for (const section of indexJson.topicSections) {
+    // WHY skip, not throw: only a missing topicSections/references makes the index unusable; one odd section must not hide every other page.
     if (!isRecord(section) || !Array.isArray(section.identifiers)) {
-      throw parseFail(source, 'a topic section has no identifiers list');
+      logger.warn(`apple-sdk: a topic section of the ${source} index has no identifiers list; skipped`);
+      continue;
     }
     for (const id of section.identifiers) {
-      if (typeof id !== 'string') {
-        throw parseFail(source, 'a topic identifier is not a string');
-      }
-      if (seenIds.has(id)) {
+      const idText = String(id);
+      if (seenIds.has(idText)) {
         continue;
       }
-      seenIds.add(id);
-      const ref = references[id];
+      seenIds.add(idText);
+      const ref = typeof id === 'string' ? references[id] : undefined;
       const urlMatch = isRecord(ref) && typeof ref.url === 'string' ? /^\/documentation\/([^/]+)\/([^/]+)$/.exec(ref.url) : null;
+      // WHY excluded with a reason, not thrown (increment-1 review): one malformed reference must not make a whole platform unreadable.
       if (!isRecord(ref) || !urlMatch || typeof ref.title !== 'string') {
-        throw parseFail(source, `identifier ${id} has no usable reference (url /documentation/<dir>/<slug> and title)`);
+        logger.warn(`apple-sdk: identifier ${idText} in the ${source} index has no usable reference; skipped`);
+        excluded.push({ slug: idText, reason: 'unusable reference' });
+        continue;
       }
       const [, dir, slug] = urlMatch;
       const parsed = parseSlug(source, slug);
@@ -207,16 +226,30 @@ export function extractPageList(source: AppleSdkSourceId, indexJson: unknown): A
         logger.warn(`apple-sdk: slug "${slug}" in the ${source} index is not a recognised version page; skipped`);
         excluded.push({ slug, reason: 'unparsed slug' });
       } else {
-        pages.push({ slug, key: parsed.key, title: ref.title, pageUrl: `https://developer.apple.com/documentation/${dir}/${slug}`, dataUrl: `${APPLE_SDK_DATA_BASE}${dir}/${slug}.json` });
+        const page: AppleSdkPage = {
+          slug,
+          key: parsed.key,
+          title: ref.title,
+          variant: variantOf(slug, ref.title),
+          pageUrl: `https://developer.apple.com/documentation/${dir}/${slug}`,
+          dataUrl: `${APPLE_SDK_DATA_BASE}${dir}/${slug}.json`,
+        };
+        // WHY a fixed rule, not a throw (increment-1 review): two pages on one key of one variant would make selection ambiguous, but a throw would take the whole platform down. The source's primary prefix wins, else the page listed first; the loser is reported.
+        const slotKey = `${page.variant}:${formatKey(page.key)}`;
+        const current = kept.get(slotKey);
+        if (!current) {
+          kept.set(slotKey, page);
+        } else if (!current.slug.startsWith(def.primaryPrefix ?? '\0') && page.slug.startsWith(def.primaryPrefix ?? '\0')) {
+          kept.set(slotKey, page);
+          excluded.push({ slug: current.slug, reason: `duplicate of ${page.slug} on ${formatKey(page.key)}` });
+        } else {
+          excluded.push({ slug: page.slug, reason: `duplicate of ${current.slug} on ${formatKey(page.key)}` });
+        }
       }
     }
   }
-  pages.sort((a, b) => compareKeys(b.key, a.key));
-  for (let i = 1; i < pages.length; i++) {
-    if (compareKeys(pages[i - 1].key, pages[i].key) === 0) {
-      throw parseFail(source, `pages ${pages[i - 1].slug} and ${pages[i].slug} share version ${formatKey(pages[i].key)}`);
-    }
-  }
+  // WHY sort by numeric key (not index order): the index lists newest first per major, not globally.
+  const pages = [...kept.values()].sort((a, b) => compareKeys(b.key, a.key));
   return { source, pages, excluded };
 }
 
@@ -227,12 +260,31 @@ export async function loadPageList(platform: AppleSdkPlatform, options: AppleSdk
 }
 
 /** The newest `count` pages by numeric key. */
-export function selectLatest(list: AppleSdkPageList, count: number): AppleSdkPage[] {
-  return list.pages.slice(0, count);
+/**
+ * The pages one platform is served, newest first. ios never gets an ipados-only page. ipados prefers its own page on a key
+ * and otherwise the shared page; shared pages below 13.1 carry a note because iPadOS did not exist before 13.1.
+ * WHY here and not in extraction: the list keeps both variants so one index serves both platforms (D-VARIANT).
+ */
+export function platformPages(list: AppleSdkPageList, platform: AppleSdkPlatform): AppleSdkPage[] {
+  if (platform !== 'ios' && platform !== 'ipados') {
+    return list.pages;
+  }
+  if (platform === 'ios') {
+    return list.pages.filter(p => p.variant !== 'ipados-only');
+  }
+  const own = new Set(list.pages.filter(p => p.variant === 'ipados-only').map(p => formatKey(p.key)));
+  const first13_1: VersionKey = { major: 13, minor: 1, patch: 0 };
+  return list.pages
+    .filter(p => p.variant === 'ipados-only' || !own.has(formatKey(p.key)))
+    .map(p => (p.variant === 'shared' && compareKeys(p.key, first13_1) < 0 ? { ...p, note: 'iPadOS did not exist before 13.1; this is the iOS page' } : p));
 }
 
-function span(list: AppleSdkPageList): string {
-  const { pages } = list;
+/** The newest `count` pages of the platform by numeric key. */
+export function selectLatest(list: AppleSdkPageList, count: number, platform: AppleSdkPlatform): AppleSdkPage[] {
+  return platformPages(list, platform).slice(0, count);
+}
+
+function span(pages: AppleSdkPage[]): string {
   return pages.length === 0 ? 'no pages are listed' : `listed pages span ${formatKey(pages[pages.length - 1].key)} to ${formatKey(pages[0].key)}`;
 }
 
@@ -247,22 +299,23 @@ function notFound(message: string, suggestions: string[]): AppError {
  * so serving 18.3 for a request of 18.3.1 would present other text as the answer.
  */
 export function selectVersion(list: AppleSdkPageList, spec: VersionSpec, platform: AppleSdkPlatform): AppleSdkPage[] {
+  const pages = platformPages(list, platform);
   if (spec.minor === null) {
-    const series = list.pages.filter(p => p.key.major === spec.major);
+    const series = pages.filter(p => p.key.major === spec.major);
     if (series.length === 0) {
-      throw notFound(`Apple published no ${platform} notes pages for ${spec.major}; ${span(list)}.`, [`Ask for a listed version, e.g. {"platform":"${platform}","latest":1}.`]);
+      throw notFound(`Apple published no ${platform} notes pages for ${spec.major}; ${span(pages)}.`, [`Ask for a listed version, e.g. {"platform":"${platform}","latest":1}.`]);
     }
     return series;
   }
   const key: VersionKey = { major: spec.major, minor: spec.minor, patch: spec.patch ?? 0 };
-  const exact = list.pages.find(p => compareKeys(p.key, key) === 0);
+  const exact = pages.find(p => compareKeys(p.key, key) === 0);
   if (exact) {
     return [exact];
   }
   const wanted = formatKey(key);
-  const earlier = list.pages.find(p => compareKeys(p.key, key) < 0);
+  const earlier = pages.find(p => compareKeys(p.key, key) < 0);
   if (!earlier) {
-    throw notFound(`Apple published no notes page for ${wanted}, and no earlier page is listed; ${span(list)}.`, [`Ask for a listed version, e.g. {"platform":"${platform}","latest":1}.`]);
+    throw notFound(`Apple published no notes page for ${wanted}, and no earlier page is listed; ${span(pages)}.`, [`Ask for a listed version, e.g. {"platform":"${platform}","latest":1}.`]);
   }
   const nearest = formatKey(earlier.key);
   const sameMinor = earlier.key.major === key.major && earlier.key.minor === key.minor;
@@ -277,12 +330,30 @@ export function selectVersion(list: AppleSdkPageList, spec: VersionSpec, platfor
  * after the last X.* page. `X.Y` as `to` includes X.Y and its patch pages; a patch bound is rounded to its minor (the
  * caller reports the rounding). WHY open ends are allowed: "from 26" and "to 18" are natural asks.
  */
+/**
+ * Inclusive range over the platform's pages, newest first. A bound `X` means the whole series: from X starts at X.0, to X
+ * ends after the last X.* page; `X.Y` as `to` includes X.Y and its patch pages; a patch bound is exact. WHY open ends are
+ * allowed: "from 26" and "to 18" are natural asks. A reversed range is INVALID_INPUT, never silently swapped.
+ */
 export function selectRange(list: AppleSdkPageList, from: VersionSpec | null, to: VersionSpec | null, platform: AppleSdkPlatform): AppleSdkPage[] {
-  const lower: VersionKey | null = from && { major: from.major, minor: from.minor ?? 0, patch: 0 };
-  const upper: VersionKey | null = to && { major: to.major, minor: to.minor ?? Number.MAX_SAFE_INTEGER, patch: Number.MAX_SAFE_INTEGER };
-  const picked = list.pages.filter(p => (lower === null || compareKeys(p.key, lower) >= 0) && (upper === null || compareKeys(p.key, upper) <= 0));
+  const pages = platformPages(list, platform);
+  // WHY exact bounds: the lower bound fills missing parts with 0 and the upper with MAX, so each bound covers exactly the pages its spec names.
+  const lower: VersionKey | null = from && { major: from.major, minor: from.minor ?? 0, patch: from.patch ?? 0 };
+  const upper: VersionKey | null = to && { major: to.major, minor: to.minor ?? Number.MAX_SAFE_INTEGER, patch: to.patch ?? Number.MAX_SAFE_INTEGER };
+  if (from && to && lower && upper && compareKeys(lower, upper) > 0) {
+    throw new AppError({
+      type: ErrorType.INVALID_INPUT,
+      message: `The range is reversed: from ${formatSpec(from)} is newer than to ${formatSpec(to)}.`,
+      suggestions: ['Swap the bounds: "from" is the older version, "to" the newer one.'],
+    });
+  }
+  const picked = pages.filter(p => (lower === null || compareKeys(p.key, lower) >= 0) && (upper === null || compareKeys(p.key, upper) <= 0));
   if (picked.length === 0) {
-    throw notFound(`No ${platform} notes page falls in the requested range; ${span(list)}.`, [`Ask for a range inside the listed span, e.g. {"platform":"${platform}","latest":3}.`]);
+    throw notFound(`No ${platform} notes page falls in the requested range; ${span(pages)}.`, [`Ask for a range inside the listed span, e.g. {"platform":"${platform}","latest":3}.`]);
   }
   return picked;
+}
+
+function formatSpec(spec: VersionSpec): string {
+  return [spec.major, spec.minor, spec.patch].filter(part => part !== null).join('.');
 }

@@ -17,11 +17,28 @@ export const SWIFT_TOOLCHAIN_TITLES = [
   'Swift Macros Build Performance',
   'Swift Package Manager',
   'Swift Packages',
-  'Swift Refactoring',
   'Swift Standard Library',
   'Swift and C++ Interoperability',
   'Swift/C++ Interoperability',
 ] as const;
 
-/** "Swift..." titles that are NOT the toolchain: frameworks, Xcode features of a framework, and a sample app. */
-export const SWIFT_PREFIXED_NON_TOOLCHAIN_TITLES = ['SwiftData', 'SwiftUI', 'SwiftUI Previews', 'Swift Splash'] as const;
+/**
+ * "Swift..." titles that are NOT the toolchain: frameworks, Xcode features and a sample app.
+ * WHY 'Swift Refactoring' is here (D-SWIFT-REFACTOR, 2026-11-01): it is an Xcode IDE feature, not the language, compiler or package tooling.
+ */
+export const SWIFT_PREFIXED_NON_TOOLCHAIN_TITLES = ['SwiftData', 'SwiftUI', 'SwiftUI Previews', 'Swift Splash', 'Swift Refactoring'] as const;
+
+/** Versioned toolchain sections ("Swift 6", "Swift 5.10"): new ones appear with each release, so they are matched by rule, not listed. */
+const SWIFT_VERSIONED_TITLE = /^Swift \d+(\.\d+)*$/;
+
+/**
+ * Classify a "Swift..." H3 title: exact (case-insensitive) match on the two lists, plus the versioned-title rule for the
+ * toolchain. WHY a third value: a title in neither list is reported, never guessed into one side.
+ */
+export function classifySwiftTitle(title: string): 'toolchain' | 'framework' | 'unclassified' {
+  const lower = title.toLowerCase();
+  if (SWIFT_TOOLCHAIN_TITLES.some(t => t.toLowerCase() === lower) || SWIFT_VERSIONED_TITLE.test(title)) {
+    return 'toolchain';
+  }
+  return SWIFT_PREFIXED_NON_TOOLCHAIN_TITLES.some(t => t.toLowerCase() === lower) ? 'framework' : 'unclassified';
+}

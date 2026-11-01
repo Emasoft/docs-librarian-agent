@@ -22,7 +22,7 @@ import {
   type AppleSdkPageList,
   type AppleSdkSourceId,
 } from '../../../src/tools/apple-sdk/apple-sdk-index.js';
-import { SWIFT_PREFIXED_NON_TOOLCHAIN_TITLES, SWIFT_TOOLCHAIN_TITLES } from '../../../src/tools/apple-sdk/apple-sdk-swift-titles.js';
+import { classifySwiftTitle, SWIFT_PREFIXED_NON_TOOLCHAIN_TITLES, SWIFT_TOOLCHAIN_TITLES } from '../../../src/tools/apple-sdk/apple-sdk-swift-titles.js';
 import { logger } from '../../../src/utils/logger.js';
 
 const FIXTURES = path.join(__dirname, '../../fixtures/apple-sdk');
@@ -33,7 +33,7 @@ const keys = (pages: { key: Parameters<typeof formatKey>[0] }[]): string[] => pa
 
 /** Every index entry is either parsed or excluded with a named reason; the counts are what the fixtures hold today. */
 const EXPECTED: Record<AppleSdkSourceId, { entries: number; excluded: number; newest: string; oldest: string }> = {
-  'ios-ipados': { entries: 62, excluded: 1, newest: '27.2', oldest: '12' },
+  'ios-ipados': { entries: 62, excluded: 0, newest: '27.2', oldest: '12' },
   macos: { entries: 62, excluded: 8, newest: '27.2', oldest: '10.14' },
   watchos: { entries: 55, excluded: 0, newest: '27.2', oldest: '5' },
   tvos: { entries: 57, excluded: 1, newest: '27.2', oldest: '12' },
@@ -68,7 +68,7 @@ describe('all slugs of all seven recorded indexes', () => {
     expect(keys(macos.pages)).toContain('10.14.4');
     expect(keys(macos.pages)).toContain('12.0.1');
     expect(listOf('tvos').excluded[0].slug).toBe('tvos-26_6_beat-release-notes');
-    expect(listOf('ios-ipados').excluded[0].slug).toBe('ipados-16-release-notes');
+    expect(listOf('ios-ipados').excluded).toEqual([]);
     expect(keys(listOf('safari').pages)).toContain('13.1');
     expect(listOf('visionos').pages.find(p => p.slug === 'visionos-release-notes')?.key).toEqual({ major: 1, minor: 0, patch: 0 });
   });
@@ -98,18 +98,7 @@ describe('all slugs of all seven recorded indexes', () => {
     }
   });
 
-  it('throws when two pages share a version', () => {
-    const doc = {
-      topicSections: [{ identifiers: ['doc://x/a', 'doc://x/b'] }],
-      references: {
-        'doc://x/a': { url: '/documentation/s/xcode-9-release-notes', title: 'a' },
-        'doc://x/b': { url: '/documentation/s/xcode-9_0-release-notes', title: 'b' },
-      },
-    };
-    expect(() => extractPageList('xcode', doc)).toThrow(/share version 9/);
-  });
-
-  it.each([{}, { topicSections: [], references: 3 }, { topicSections: [{ identifiers: ['x'] }], references: {} }])('rejects a malformed index %#', doc => {
+  it.each([{}, { topicSections: [], references: 3 }, { references: {} }])('rejects an index with no topicSections or references %#', doc => {
     expect(() => extractPageList('xcode', doc)).toThrow(expect.objectContaining({ type: ErrorType.PARSE_ERROR }));
   });
 });
@@ -146,7 +135,7 @@ describe('selection on the recorded iOS & iPadOS index', () => {
   const list = listOf('ios-ipados');
 
   it('latest is by numeric key, not index order', () => {
-    expect(keys(selectLatest(list, 3))).toEqual(['27.2', '27', '26.6']);
+    expect(keys(selectLatest(list, 3, 'ios'))).toEqual(['27.2', '27', '26.6']);
   });
 
   it('X is the whole series; X.0 is the major page only', () => {
@@ -230,7 +219,7 @@ describe('Swift titles in the Xcode release notes', () => {
   it('classifies every Swift-prefixed H3 title as toolchain xor non-toolchain', () => {
     const toolchain: readonly string[] = SWIFT_TOOLCHAIN_TITLES;
     const other: readonly string[] = SWIFT_PREFIXED_NON_TOOLCHAIN_TITLES;
-    const unclassified = swiftTitles.filter(t => !toolchain.includes(t) && !other.includes(t));
+    const unclassified = swiftTitles.filter(t => classifySwiftTitle(t) === 'unclassified');
     expect(unclassified).toEqual([]);
     expect(toolchain.filter(t => other.includes(t))).toEqual([]);
   });
@@ -239,5 +228,127 @@ describe('Swift titles in the Xcode release notes', () => {
     for (const title of [...SWIFT_TOOLCHAIN_TITLES, ...SWIFT_PREFIXED_NON_TOOLCHAIN_TITLES]) {
       expect(swiftTitles).toContain(title);
     }
+  });
+});
+
+
+describe('classifySwiftTitle', () => {
+  it.each(['SwiftUI', 'SwiftData', 'Swift Refactoring'])('%s is not toolchain', title => {
+    expect(classifySwiftTitle(title)).toBe('framework');
+  });
+
+  it.each(['Swift Compiler', 'Swift Package Manager', 'Swift 6', 'Swift 5.10', 'Swift'])('%s is toolchain', title => {
+    expect(classifySwiftTitle(title)).toBe('toolchain');
+  });
+
+  it('reports a title in neither list as unclassified', () => {
+    expect(classifySwiftTitle('Swift Testing')).toBe('unclassified');
+  });
+});
+
+describe('platform variants on the recorded iOS & iPadOS index', () => {
+  const list = listOf('ios-ipados');
+  const titleOf = (platform: 'ios' | 'ipados', version: string): string[] => selectVersion(list, parseVersionSpec(version), platform).map(p => p.title);
+
+  it('keeps both variants of 16 in the list with unique keys per variant', () => {
+    expect(list.pages.filter(p => p.key.major === 16 && p.key.minor === 0).map(p => [p.slug, p.variant])).toEqual(
+      expect.arrayContaining([
+        ['ios-16-release-notes', 'shared'],
+        ['ipados-16-release-notes', 'ipados-only'],
+      ]),
+    );
+    expect(list.excluded).toEqual([]);
+  });
+
+  it('ipados 16 serves the iPadOS 16 page, ios 16 serves the iOS 16 page', () => {
+    expect(titleOf('ipados', '16.0')).toEqual(['iPadOS 16 Release Notes']);
+    expect(titleOf('ios', '16.0')).toEqual(['iOS 16 Release Notes']);
+  });
+
+  it('ios never gets an ipados-only page in any selection', () => {
+    expect(selectLatest(list, 100, 'ios').some(p => p.variant === 'ipados-only')).toBe(false);
+    expect(selectRange(list, parseVersionSpec('16'), parseVersionSpec('16'), 'ios').some(p => p.variant === 'ipados-only')).toBe(false);
+  });
+
+  it('ipados serves the shared page on a key with no iPadOS page and labels pages below 13.1', () => {
+    expect(titleOf('ipados', '16.1')).toEqual(['iOS 16.1 Release Notes']);
+    const old = selectVersion(list, parseVersionSpec('12.4'), 'ipados')[0];
+    expect(old.note).toBe('iPadOS did not exist before 13.1; this is the iOS page');
+    expect(selectVersion(list, parseVersionSpec('14.5.1'), 'ipados')[0].note).toBeUndefined();
+  });
+});
+
+describe('range bounds are exact', () => {
+  const list = listOf('ios-ipados');
+
+  it('a patch bound is exact on both ends', () => {
+    expect(keys(selectRange(list, parseVersionSpec('12.1.1'), parseVersionSpec('12.1.3'), 'ios'))).toEqual(['12.1.3', '12.1.1']);
+    expect(keys(selectRange(list, parseVersionSpec('12.1.3'), parseVersionSpec('12.1.3'), 'ios'))).toEqual(['12.1.3']);
+  });
+
+  it('a reversed range is INVALID_INPUT', () => {
+    expect(() => selectRange(list, parseVersionSpec('26.6'), parseVersionSpec('26.4'), 'ios')).toThrow(
+      expect.objectContaining({ type: ErrorType.INVALID_INPUT, message: expect.stringContaining('range is reversed') }),
+    );
+  });
+});
+
+describe('extraction rules', () => {
+  const ref = (slug: string, title = 't'): { url: string; title: string } => ({ url: `/documentation/s/${slug}`, title });
+
+  it('keeps the primary-prefix page and names the duplicate, whatever the index order', () => {
+    for (const order of [['a', 'b'], ['b', 'a']]) {
+      const refs: Record<string, { url: string; title: string }> = { a: ref('ios-18-release-notes'), b: ref('ios-ipados-18-release-notes') };
+      const list = extractPageList('ios-ipados', { topicSections: [{ identifiers: order }], references: refs });
+      expect(list.pages.map(p => p.slug)).toEqual(['ios-ipados-18-release-notes']);
+      expect(list.excluded).toEqual([{ slug: 'ios-18-release-notes', reason: 'duplicate of ios-ipados-18-release-notes on 18' }]);
+    }
+  });
+
+  it('keeps the first listed page of a duplicate when neither is primary', () => {
+    const doc = { topicSections: [{ identifiers: ['a', 'b'] }], references: { a: ref('xcode-9-release-notes'), b: ref('xcode-9_0-release-notes') } };
+    const list = extractPageList('xcode', doc);
+    expect(list.pages.map(p => p.slug)).toEqual(['xcode-9-release-notes']);
+    expect(list.excluded).toEqual([{ slug: 'xcode-9_0-release-notes', reason: 'duplicate of xcode-9-release-notes on 9' }]);
+  });
+
+  it('excludes an unusable reference by name instead of throwing', () => {
+    const doc = { topicSections: [{ identifiers: ['x', 'ok', 'bad-url'] }], references: { ok: ref('xcode-9-release-notes'), 'bad-url': { url: '/somewhere/else', title: 't' } } };
+    const list = extractPageList('xcode', doc);
+    expect(list.pages).toHaveLength(1);
+    expect(list.excluded).toEqual([
+      { slug: 'x', reason: 'unusable reference' },
+      { slug: 'bad-url', reason: 'unusable reference' },
+    ]);
+  });
+
+  it('accepts any macOS codename and still excludes AppKit and Foundation topic pages', () => {
+    const doc = {
+      topicSections: [{ identifiers: ['a', 'b', 'c', 'd'] }],
+      references: {
+        a: ref('macos-monterey-12_3-release-notes'),
+        b: ref('macos-some-future-name-30_1-release-notes'),
+        c: ref('appkit-release-notes-for-macos-30'),
+        d: ref('foundation-release-notes'),
+      },
+    };
+    const list = extractPageList('macos', doc);
+    expect(keys(list.pages)).toEqual(['30.1', '12.3']);
+    expect(list.excluded.map(e => e.slug)).toEqual(['appkit-release-notes-for-macos-30', 'foundation-release-notes']);
+  });
+
+  it('sorts by numeric key even when the index lists an older major first', () => {
+    const doc = {
+      topicSections: [{ identifiers: ['old'] }, { identifiers: ['new', 'mid'] }],
+      references: { old: ref('xcode-9-release-notes'), new: ref('xcode-30_2-release-notes'), mid: ref('xcode-30-release-notes') },
+    };
+    const list = extractPageList('xcode', doc);
+    expect(keys(list.pages)).toEqual(['30.2', '30', '9']);
+    expect(keys(selectLatest(list, 1, 'xcode'))).toEqual(['30.2']);
+    expect(keys(selectVersion(list, parseVersionSpec('30'), 'xcode'))).toEqual(['30.2', '30']);
+  });
+
+  it('lists tvOS 26.6 beside its excluded typo slug', () => {
+    expect(keys(listOf('tvos').pages)).toContain('26.6');
   });
 });
