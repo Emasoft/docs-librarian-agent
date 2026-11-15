@@ -4,7 +4,7 @@ title: llm-ext classify fallback when Jev selection fails
 column: blocked
 status: tasked
 created: 2026-11-15T17:34:00+0100
-updated: 2026-11-15T17:43:25+0100
+updated: 2026-11-15T17:55:55+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -52,12 +52,14 @@ User, 2026-11-15, verbatim: "use the llm-ext as classifier model fallback if jev
 - Env vars: APPLE_DOCS_MCP_LLM_EXT_FALLBACK=0 turns the fallback off. APPLE_DOCS_MCP_LLM_EXT_BIN is the binary path (Claude Code may start the server without the llm-ext install directory on PATH). APPLE_DOCS_MCP_LLM_EXT_PROFILE is optional.
 - If llm-ext is missing or fails, the error names both failures. No unranked fallback.
 - formatJevUsage names the backend that answered and the Jev error. llm-ext scores use a separate cache key namespace.
+- Config (decided 2026-11-15): the server uses the user's own llm-ext home (no LLM_EXT_CONFIG_DIR of its own) and passes --profile from APPLE_DOCS_MCP_LLM_EXT_PROFILE, default or-jev, so it does not depend on active_classifier. The profile needs max_requests_per_call >= N (16).
 
 ## Open risks (measure before building)
 
 - Latency: about 2 to 4 s per cold item, serialized; N=16 measured 37 to 50 s; the shortlist also lowers recall against the full Jev rerank. Check this against the MCP client's tool-call timeout before building.
 - The pickTop thresholds were tuned on Jev. The local model calibration may differ.
 - The server is distributed on npm. The fallback only helps machines that have llm-ext installed.
+- Tool-call timeout: Claude Code reads MCP_TOOL_TIMEOUT; on the measuring machine it is set to 5000000 ms, so a 16-row shortlist (37 to 50 s) fits there. Other clients and Claude Code's own default are not checked. The 2 to 4 s per item range rests on one clean cold run of 16 items (37.4 s) and one run that held 3 repeats (50.1 s, about 3.85 s per new item); re-measure on 14.3.0.
 
 ## Unblock steps
 
