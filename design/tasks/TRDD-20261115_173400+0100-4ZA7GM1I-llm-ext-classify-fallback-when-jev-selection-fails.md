@@ -1,10 +1,10 @@
 ---
 trdd-id: 4ZA7GM1I
 title: llm-ext classify fallback when Jev selection fails
-column: blocked
+column: todo
 status: tasked
 created: 2026-11-15T17:34:00+0100
-updated: 2026-11-15T17:55:55+0100
+updated: 2026-11-15T23:14:02+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -16,18 +16,18 @@ approved: true
 approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-11-15T17:34:00+0100
 unblock-when: [decision:llm-ext-14.3.0-released-and-classifier-profile-configured]
-blocked-by: [decision:llm-ext-14.3.0-released-and-classifier-profile-configured]
+blocked-by: []
 blocker-probe: llm-ext --version
 blocker-holds-if: not-match:(^|[^0-9.])(14\.(3\.[0-9]+|([4-9]|[1-9][0-9]+)\.[0-9]+)|1[5-9]\.[0-9]+\.[0-9]+|[2-9][0-9]\.[0-9]+\.[0-9]+|[0-9][0-9][0-9]+\.[0-9]+\.[0-9]+)
-pre-block-column: todo
+pre-block-column: 
 ---
 
 # llm-ext classify fallback when Jev selection fails
 
 ## ⏵ STATE — READ THIS FIRST ON RESUME (authoritative; supersedes the body) — 2026-11-15
-- STATE: blocked on decision:llm-ext-14.3.0-released-and-classifier-profile-configured. The blocker-probe llm-ext --version covers the release part only: it printed 14.2.0 on 2026-11-15, so the release does not hold yet. Nothing probes the classifier profile, so clear this block only by the human decision, never by the probe alone. pre-block-column todo is a chosen restore target, not a prior state. Attribution: main agent, the approver outside the ai-maestro harness. Design only; no code written.
-- UNBLOCK-WHEN: decision:llm-ext-14.3.0-released-and-classifier-profile-configured (not yet true).
-- NEXT ACTION: wait for llm-ext 14.3.0 and the user's or-jev profile (with max_requests_per_call >= 16); re-measure 16 fresh rows on the release; then build the shortlist fallback.
+- STATE: todo. Unblocked 2026-11-15T23:15+0100: llm-ext 14.3.0 is installed (its bin/llm-ext prints 14.3.0) and the user's settings.yaml has active_classifier: or-jev and an or-jev profile with max_requests_per_call: 16 (grep-checked). Design only; no code written. The build waits for a reviewed proposal.
+- GOTCHA: in this session the llm-ext on PATH still prints 14.2.0, because a running Claude Code session keeps its old plugin bin dir (llm-externalizer session). The server inherits PATH from the client that starts it, so it may run 14.2.0 (no local fallback, exit 3 on a 402) until the client restarts. The error must name the version it ran.
+- NEXT ACTION: propose the build (PROPOSAL marker, harness review), then build src/utils/llm-ext-classify.ts and the jev-select.ts hook via a worker. The time budget is the server's own WIDE_RECALL_CONFIG.DEADLINE_MS (120000 ms, src/utils/constants.ts:115, one deadline per tool call), not the client's MCP_TOOL_TIMEOUT: pass the remaining deadline as --command_timeout.
 
 ## Goal
 
@@ -41,6 +41,7 @@ User, 2026-11-15, verbatim: "use the llm-ext as classifier model fallback if jev
 - classify needs a classifier profile, either `active_classifier: or-jev` or `--profile`. Template fields: profile type classifier, api openrouter-remote, model "~typesafe/jev-latest", api_key "$OPENROUTER_API_KEY".
 - Jev on this server uses the same OPENROUTER_API_KEY. A 402 on that key would fail Jev too (inferred: the llm-ext 402 was observed; this server's own Jev path was not run).
 - Named symbols exist in the tree: resolveJevBackend (src/utils/jev-select.ts:132), pickTop (:395), formatJevUsage (:503). Thresholds NO_STRONG_MATCH 0.3, WEAK_MATCH 0.5, RELATIVE_CUTOFF 0.5, MAX_GAP 0.25 are in src/utils/constants.ts:97-100.
+- 14.3.0 release, 2026-11-15T23:13+0100, one run: classify rank with --profile or-jev on 16 items never scored before (query 'decode JSON from a network response') took 13.4 s wall, exit 0, local decider elephant-1 after a 402. Ranking JSONSerialization 0.80, JSONDecoder 0.74, convertFromSnakeCase 0.53, Codable 0.49, URLSession.data 0.44; unrelated APIs 0.01 to 0.02. The report fields match schema 1 above (answered_by, cost, decision, degraded, schema, snapshots, stopped, usage, warnings). TRDD-OZIIABLY in llm-externalizer (--profile lost after a bare --) does not apply: this server passes no bare --, and --profile was honoured. One run only: the 13.4 s against the earlier 37.4 s is not explained.
 
 ## Design
 
@@ -70,3 +71,4 @@ User, 2026-11-15, verbatim: "use the llm-ext as classifier model fallback if jev
 ## Approval log
 
 - 2026-11-15T17:34:00+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-11-15T23:14:02+0100 — column → todo by main-agent@apple-docs-mcp. llm-ext 14.3.0 installed and or-jev profile restored, both checked 2026-11-15 Cleared blocked-by (--clear-blocker override).
