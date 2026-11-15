@@ -1,0 +1,70 @@
+---
+trdd-id: 4ZA7GM1I
+title: llm-ext classify fallback when Jev selection fails
+column: blocked
+status: tasked
+created: 2026-11-15T17:34:00+0100
+updated: 2026-11-15T17:43:25+0100
+current-owner: main-agent@apple-docs-mcp
+created-by: main-agent@apple-docs-mcp
+task-type: feature
+min-approval-requirement: none
+assignee: main-agent@apple-docs-mcp
+mandate: true
+mandated-by: none
+approved: true
+approval-judge: main-agent@apple-docs-mcp
+approval-datetime: 2026-11-15T17:34:00+0100
+unblock-when: [decision:llm-ext-14.3.0-released-and-classifier-profile-configured]
+blocked-by: [decision:llm-ext-14.3.0-released-and-classifier-profile-configured]
+blocker-probe: llm-ext --version
+blocker-holds-if: not-match:(^|[^0-9.])(14\.(3\.[0-9]+|([4-9]|[1-9][0-9]+)\.[0-9]+)|1[5-9]\.[0-9]+\.[0-9]+|[2-9][0-9]\.[0-9]+\.[0-9]+|[0-9][0-9][0-9]+\.[0-9]+\.[0-9]+)
+pre-block-column: todo
+---
+
+# llm-ext classify fallback when Jev selection fails
+
+## ⏵ STATE — READ THIS FIRST ON RESUME (authoritative; supersedes the body) — 2026-11-15
+- STATE: blocked on decision:llm-ext-14.3.0-released-and-classifier-profile-configured. The blocker-probe llm-ext --version covers the release part only: it printed 14.2.0 on 2026-11-15, so the release does not hold yet. Nothing probes the classifier profile, so clear this block only by the human decision, never by the probe alone. pre-block-column todo is a chosen restore target, not a prior state. Attribution: main agent, the approver outside the ai-maestro harness. Design only; no code written.
+- UNBLOCK-WHEN: decision:llm-ext-14.3.0-released-and-classifier-profile-configured (not yet true).
+- NEXT ACTION: wait for llm-ext 14.3.0 and the user's or-jev profile (with max_requests_per_call >= 16); re-measure 16 fresh rows on the release; then build the shortlist fallback.
+
+## Goal
+
+User, 2026-11-15, verbatim: "use the llm-ext as classifier model fallback if jev has exhausted credits or the server is not available/offline/returns-error."
+
+## Facts (2026-11-15; measured by the main agent on the llm-externalizer source build with an isolated classifier profile; symbol facts grep-checked)
+
+- The installed llm-ext 14.2.0 has no local-decider fallback: on a 402 it exits 3.
+- The llm-externalizer source build (to ship as 14.3.0) rescues a remote failure with a loopback local decider. Live run: OpenRouter 402 "Insufficient credits" (class payment), then the local model elephant-1 answered, exit 0. Scores 0.79 / 0.70 / 0.01 for AVAudioPlayer / SystemSoundID / UIColor on the query "play a sound effect in a game". Timing, one run each: 16 items never scored before took 37.4 s (about 2.3 s per item); the same 16 again took 22.2 s; an earlier 16-item set that held 3 already-scored items took 50.1 s; 3 new items took 16.7 s; the first run of the day took 53.0 s for 3 items. So a cold item costs about 2 to 4 s, a repeat is faster but not free (the cause, cache or warm-up, is not established), and the variance is large. The local decider is serialized by design (from code comments at run-decision.ts:428-434, per the llm-externalizer session; its body was not read). Each item first tries the remote model (a fast 402 here) before it queues for the local one.
+- `llm-ext classify rank "<query>" --items <jsonl of {id,text}> --all --output_dir <dir>` gives a 0..1 relevance per id. Report (schema 1, written to --output_dir): decision.rows[] = {id, score 0..4, relevance 0..1 = score/4, confidence, headCut}, plus warnings[] (code local_decider when the local model answered), answered_by, usage, cost. One request per item. A run is refused when the item count exceeds the classifier profile's max_requests_per_call (default 8, any positive integer accepted). Exit codes: 0 ok, 1 usage error, 3 key or credits, 4 request rejected, 5 failed after retries, 124 --command_timeout.
+- classify needs a classifier profile, either `active_classifier: or-jev` or `--profile`. Template fields: profile type classifier, api openrouter-remote, model "~typesafe/jev-latest", api_key "$OPENROUTER_API_KEY".
+- Jev on this server uses the same OPENROUTER_API_KEY. A 402 on that key would fail Jev too (inferred: the llm-ext 402 was observed; this server's own Jev path was not run).
+- Named symbols exist in the tree: resolveJevBackend (src/utils/jev-select.ts:132), pickTop (:395), formatJevUsage (:503). Thresholds NO_STRONG_MATCH 0.3, WEAK_MATCH 0.5, RELATIVE_CUTOFF 0.5, MAX_GAP 0.25 are in src/utils/constants.ts:97-100.
+
+## Design
+
+- Relevant files: src/utils/jev-select.ts, src/utils/constants.ts.
+- Fallback triggers: any failure of the Jev scoring: 402, retryable statuses exhausted, timeout, network error, 401/403, malformed reply. 401/403 is included because the user said "returns-error", and the cost line still names the Jev error, so a bad key stays visible.
+- Never a trigger: a caller abort, or Jev off or misconfigured (resolveJevBackend INVALID_INPUT).
+- Re-score a SHORTLIST through llm-ext: the top N candidates of the caller's own ranking, default N=16 (37 to 50 s measured on the local model; PROVISIONAL until the MCP client tool-call timeout is checked), set by APPLE_DOCS_MCP_LLM_EXT_MAX_ROWS. Never mix Jev and llm-ext scores; pickTop runs on the llm-ext relevance alone. Why a shortlist: at about 2 to 4 s per item, 1024 rows would take about 35 to 70 minutes, and 100 about 4 to 7. The classifier profile's max_requests_per_call must be at least N, or llm-ext refuses the run; the error says so.
+- New module src/utils/llm-ext-classify.ts: write a temp JSONL, spawn llm-ext with --command_timeout, kill the child on the caller AbortSignal, parse the per-id scores.
+- Env vars: APPLE_DOCS_MCP_LLM_EXT_FALLBACK=0 turns the fallback off. APPLE_DOCS_MCP_LLM_EXT_BIN is the binary path (Claude Code may start the server without the llm-ext install directory on PATH). APPLE_DOCS_MCP_LLM_EXT_PROFILE is optional.
+- If llm-ext is missing or fails, the error names both failures. No unranked fallback.
+- formatJevUsage names the backend that answered and the Jev error. llm-ext scores use a separate cache key namespace.
+
+## Open risks (measure before building)
+
+- Latency: about 2 to 4 s per cold item, serialized; N=16 measured 37 to 50 s; the shortlist also lowers recall against the full Jev rerank. Check this against the MCP client's tool-call timeout before building.
+- The pickTop thresholds were tuned on Jev. The local model calibration may differ.
+- The server is distributed on npm. The fallback only helps machines that have llm-ext installed.
+
+## Unblock steps
+
+- llm-externalizer 14.3.0 is released.
+- The user adds the or-jev classifier profile to their llm-ext settings.
+- Field names, exit codes and per-item latency are known (see Facts). Re-measure on the released 14.3.0.
+
+## Approval log
+
+- 2026-11-15T17:34:00+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
