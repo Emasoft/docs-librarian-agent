@@ -216,6 +216,12 @@ export const APPLE_SDK_RESPONSE_CHAR_LIMIT = 50_000;
 // selects it, the response carries only a pointer line with its pass-1 score.
 export const CC_DOCS_CHANGELOG_URL = 'https://code.claude.com/docs/en/changelog.md';
 
+// Extended changelog (TRDD-JCCVRHSP): Piebald-AI/real-claude-code-changelog, CC BY 4.0, not affiliated with Anthropic. Quoting it requires a link back to the repository.
+export const CC_EXTENDED_CHANGELOG_README_URL = 'https://raw.githubusercontent.com/Piebald-AI/real-claude-code-changelog/refs/heads/main/README.md';
+/** Base of the per-release files (releases/X.Y.Z.md); the version is appended and always comes from the strict X.Y.Z grammar, never from the README's link text. */
+export const CC_EXTENDED_CHANGELOG_RELEASES_BASE_URL = 'https://raw.githubusercontent.com/Piebald-AI/real-claude-code-changelog/refs/heads/main/releases/';
+export const CC_EXTENDED_CHANGELOG_REPO_URL = 'https://github.com/Piebald-AI/real-claude-code-changelog';
+
 // WHY 4 (user directive 3, TRDD-WVPL9C17): the newest 4 changelog versions are often edited in the days after a release, so
 // they are never written to the cache and are always parsed from a page downloaded in the same call.
 export const CC_CHANGELOG_CACHE_KEEP_FRESH = 4;
@@ -223,6 +229,11 @@ export const CC_CHANGELOG_CACHE_KEEP_FRESH = 4;
 export const CC_CHANGELOG_CACHE_DIR_NAME = 'cc-changelog';
 /** Env override of the whole changelog cache directory (tests/setup.ts points it at a temp dir; the cacheDir option wins). */
 export const CC_CHANGELOG_CACHE_DIR_ENV = 'APPLE_DOCS_MCP_CC_CHANGELOG_CACHE_DIR';
+
+/** Directory name of the extended changelog cache; never the official cache directory (TRDD-JCCVRHSP). */
+export const CC_EXTENDED_CHANGELOG_CACHE_DIR_NAME = 'cc-changelog-extended';
+/** Env override of the whole extended changelog cache directory (the cacheDir option wins). */
+export const CC_EXTENDED_CHANGELOG_CACHE_DIR_ENV = 'APPLE_DOCS_MCP_CC_EXTENDED_CHANGELOG_CACHE_DIR';
 
 // WHY 50: search_claude_code_changelog searches the newest 50 version blocks unless the caller widens the scope. Measured
 // 2026-10-27: 50 versions are 74 scoring windows, about USD 0.0056 per search; all 432 versions are 458 windows, about USD
