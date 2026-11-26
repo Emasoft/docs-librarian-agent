@@ -1,115 +1,115 @@
 
-[1mtrddgrep[0m — query, CREATE, MOVE AND validate the TRDD corpus (offline; no server)
+trddgrep — query, CREATE, MOVE AND validate the TRDD corpus (offline; no server)
 
-  [33mMANDATORY — PRRD G12.1 (GOLDEN).[0m [2mEvery write to a TRDD goes through this tool:[0m
-  [2m  new · move · edit · fix. Hand edits (an editor, sed, a heredoc, a redirection) are[0m
-  [2m  forbidden — they bypass the lock, the staleness guard and the field gate, and every[0m
-  [2m  malformed card in this corpus was hand-written. If a verb you need is MISSING, FILE[0m
-  [2m  that as a TRDD; do not work around it. The sibling tools are prrdgrep and specgrep.[0m
+  MANDATORY — PRRD G12.1 (GOLDEN). Every write to a TRDD goes through this tool:
+    new · move · edit · fix. Hand edits (an editor, sed, a heredoc, a redirection) are
+    forbidden — they bypass the lock, the staleness guard and the field gate, and every
+    malformed card in this corpus was hand-written. If a verb you need is MISSING, FILE
+    that as a TRDD; do not work around it. The sibling tools are prrdgrep and specgrep.
 
-  [36mtrddgrep[0m                  the board
-  [36mtrddgrep next[0m             what is workable RIGHT NOW, ranked by what it frees
-  [36mtrddgrep why <id>[0m         the transitive blocker chain, down to the ROOT CAUSE
-  [36mtrddgrep unblocks <id>[0m    what finishing this would free
-  [36mtrddgrep roots[0m            every root blocker — the critical path of the board
-  [36mtrddgrep show <id>[0m        the card + its STATE block
-  [36mtrddgrep <pattern>[0m        ranked search over title, labels, id, body
+  trddgrep                  the board
+  trddgrep next             what is workable RIGHT NOW, ranked by what it frees
+  trddgrep why <id>         the transitive blocker chain, down to the ROOT CAUSE
+  trddgrep unblocks <id>    what finishing this would free
+  trddgrep roots            every root blocker — the critical path of the board
+  trddgrep show <id>        the card + its STATE block
+  trddgrep <pattern>        ranked search over title, labels, id, body
 
-  [36mtrddgrep lint[0m             every finding, grouped by rule (errors first)
-  [36mtrddgrep validate[0m         the WRITE GATE — TAB rows: SEV⇥CODE⇥id⇥path⇥msg
-  [2m  … add --strict to either to fail on warnings too (exit 1)[0m
-  [2m  … --min-severity warn|error and --rule CODE[,CODE…] narrow what is SHOWN; exit[0m
-  [2m    reflects the shown set, so a filter matching nothing exits 0[0m
+  trddgrep lint             every finding, grouped by rule (errors first)
+  trddgrep validate         the WRITE GATE — TAB rows: SEV⇥CODE⇥id⇥path⇥msg
+    … add --strict to either to fail on warnings too (exit 1)
+    … --min-severity warn|error and --rule CODE[,CODE…] narrow what is SHOWN; exit
+      reflects the shown set, so a filter matching nothing exits 0
 
-  [36m--porcelain[0m               machine-readable show and search: one record per
-  [2m    line, TAB-separated, in this order (additive-only contract): path (absolute)[0m
-  [2m    · id · column · zone · title (last — a rogue tab in it cannot shift fields).[0m
-  [2m    No prose on stdout; a capped search says so on stderr. Exit codes unchanged:[0m
-  [2m    0 match · 1 none · 2 could-not-run.[0m
-  [36mtrddgrep fix[0m              write the mechanically-derivable repairs (--dry-run first)
+  --porcelain               machine-readable show and search: one record per
+      line, TAB-separated, in this order (additive-only contract): path (absolute)
+      · id · column · zone · title (last — a rogue tab in it cannot shift fields).
+      No prose on stdout; a capped search says so on stderr. Exit codes unchanged:
+      0 match · 1 none · 2 could-not-run.
+  trddgrep fix              write the mechanically-derivable repairs (--dry-run first)
 
-  [36mtrddgrep new --title T --task-type X[0m   mint a card with EVERY mandatory field
-  [2m  --author W --assignee W --column C --min-approval none|orchestrator|chief-of-staff|manager|user[0m
-  [2m  --authority W --parent ID --npt A,B --eht A,B --body TEXT[0m
-  [2m  The ZONE is decided by AUTHORITY vs the floor, never by a flag: at or above it the[0m
-  [2m  card is a self-approved MANDATE in tasks/, below it a proposal awaiting the approver.[0m
-  [2m  --authority defaults to none — the only default that can never over-grant.[0m
+  trddgrep new --title T --task-type X   mint a card with EVERY mandatory field
+    --author W --assignee W --column C --min-approval none|orchestrator|chief-of-staff|manager|user
+    --authority W --parent ID --npt A,B --eht A,B --body TEXT
+    The ZONE is decided by AUTHORITY vs the floor, never by a flag: at or above it the
+    card is a self-approved MANDATE in tasks/, below it a proposal awaiting the approver.
+    --authority defaults to none — the only default that can never over-grant.
 
-  [36mtrddgrep set <id> <field> <value>[0m   one frontmatter field, no line numbers
-  [2m  --no-bump   a MECHANICAL repair — leaves `updated:` alone so the board order holds.[0m
-  [2m  Inserts the field when absent, so the silent no-op a regex patch produces cannot[0m
-  [2m  happen. Refuses `column` — that is half a transition; use move.[0m
+  trddgrep set <id> <field> <value>   one frontmatter field, no line numbers
+    --no-bump   a MECHANICAL repair — leaves `updated:` alone so the board order holds.
+    Inserts the field when absent, so the silent no-op a regex patch produces cannot
+    happen. Refuses `column` — that is half a transition; use move.
 
-  [36mtrddgrep append <id> <heading> <line>[0m   add a line to the END of a named section
-  [2m  [--create] [--no-bump]. Refuses an unmatched heading by default (exit 2, file[0m
-  [2m  untouched) — it will NOT invent a `## <heading>` for you; pass --create to add a[0m
-  [2m  new section (refused on a terminal-column card, except `## Approval log`, which is[0m
-  [2m  append-only and exempt). `STATE` (any case, with or without `## `) is a built-in[0m
-  [2m  alias for the `## ⏵ STATE — ...` block, matched by heading, not by exact text —[0m
-  [2m  it never matches `## STATE-notes` or similar.[0m
-  [36mtrddgrep check-box <id> <n>[0m   tick the Nth acceptance box  [--uncheck] [--no-bump]
-  [2m  Both address what you MEAN — a section, a box ordinal — instead of a line number.[0m
-  [2m  check-box counts exactly what the terminal gate counts, fenced code excluded, and[0m
-  [2m  refuses a tick that changes nothing rather than reporting a no-op as success.[0m
+  trddgrep append <id> <heading> <line>   add a line to the END of a named section
+    [--create] [--no-bump]. Refuses an unmatched heading by default (exit 2, file
+    untouched) — it will NOT invent a `## <heading>` for you; pass --create to add a
+    new section (refused on a terminal-column card, except `## Approval log`, which is
+    append-only and exempt). `STATE` (any case, with or without `## `) is a built-in
+    alias for the `## ⏵ STATE — ...` block, matched by heading, not by exact text —
+    it never matches `## STATE-notes` or similar.
+  trddgrep check-box <id> <n>   tick the Nth acceptance box  [--uncheck] [--no-bump]
+    Both address what you MEAN — a section, a box ordinal — instead of a line number.
+    check-box counts exactly what the terminal gate counts, fenced code excluded, and
+    refuses a tick that changes nothing rather than reporting a no-op as success.
 
-  [36mtrddgrep move <id> <column>[0m   the column edit AND the zone git-mv, as ONE operation
-  [2m  --approver W --reason TEXT --superseded-by ID --clear-blocker[0m
-  [2m  Doing one half without the other is how a card ends terminal in the OPEN zone, which[0m
-  [2m  makes the open count a lie. The target zone comes from the same table the linter[0m
-  [2m  reads, so the two cannot disagree. Archiving as complete/published/live requires a[0m
-  [2m  finished acceptance checklist; a proposal must be approved (→ planned) before it advances.[0m
-  [2m  Leaving `blocked` also owns `blocked-by`: it clears when every blocker is terminal,[0m
-  [2m  else the move is REFUSED (409) naming the ids still open — pass --clear-blocker to force it.[0m
-  [2m  A card ALREADY in archived/ is refused outright — definitive history, un-archiveable[0m
-  [2m  (TRDD-MQE5D28T D8). Record that a newer card replaces it with `supersedes: [id]` on[0m
-  [2m  the replacement, never by rewriting the archived card.[0m
+  trddgrep move <id> <column>   the column edit AND the zone git-mv, as ONE operation
+    --approver W --reason TEXT --superseded-by ID --clear-blocker
+    Doing one half without the other is how a card ends terminal in the OPEN zone, which
+    makes the open count a lie. The target zone comes from the same table the linter
+    reads, so the two cannot disagree. Archiving as complete/published/live requires a
+    finished acceptance checklist; a proposal must be approved (→ planned) before it advances.
+    Leaving `blocked` also owns `blocked-by`: it clears when every blocker is terminal,
+    else the move is REFUSED (409) naming the ids still open — pass --clear-blocker to force it.
+    A card ALREADY in archived/ is refused outright — definitive history, un-archiveable
+    (TRDD-MQE5D28T D8). Record that a newer card replaces it with `supersedes: [id]` on
+    the replacement, never by rewriting the archived card.
 
-  [36mtrddgrep edit <id> --at-line N --expect X --replace Y[0m   [--no-bump]
-  [2m  AT LINE N, REPLACE X WITH Y — under the document lock. If X is not at line N the[0m
-  [2m  card changed since you read it and the edit is BLOCKED (exit 2, stderr starts STALE).[0m
-  [2m  --at-line is REQUIRED: a TRDD record spans the whole document, so there is no line[0m
-  [2m  to default to. Repeat the triple for a batch; a batch is ALL-OR-NOTHING.[0m
-  [2m  An empty --replace is refused (a failed $(...) yields one); to delete the matched text[0m
-  [2m  on purpose, put --allow-empty-replace after THAT edit's --replace (before the next edit[0m
-  [2m  opens). It takes no value.[0m
-  [2m  A BLANK line has no text to match, so --expect cannot name it; --expect-blank names[0m
-  [2m  that comparand instead (the line must carry NO CONTENT) and DELETES the line, leaving[0m
-  [2m  the document shorter rather than leaving an empty line behind. It takes no value,[0m
-  [2m  follows THAT edit's --at-line, and needs --allow-empty-replace on the same edit.[0m
-  [2m  --no-bump   accepted for consistency with set/append/check-box, but a no-op: `edit`[0m
-  [2m  never touches `updated:` on its own — pass an explicit triple to change it.[0m
+  trddgrep edit <id> --at-line N --expect X --replace Y   [--no-bump]
+    AT LINE N, REPLACE X WITH Y — under the document lock. If X is not at line N the
+    card changed since you read it and the edit is BLOCKED (exit 2, stderr starts STALE).
+    --at-line is REQUIRED: a TRDD record spans the whole document, so there is no line
+    to default to. Repeat the triple for a batch; a batch is ALL-OR-NOTHING.
+    An empty --replace is refused (a failed $(...) yields one); to delete the matched text
+    on purpose, put --allow-empty-replace after THAT edit's --replace (before the next edit
+    opens). It takes no value.
+    A BLANK line has no text to match, so --expect cannot name it; --expect-blank names
+    that comparand instead (the line must carry NO CONTENT) and DELETES the line, leaving
+    the document shorter rather than leaving an empty line behind. It takes no value,
+    follows THAT edit's --at-line, and needs --allow-empty-replace on the same edit.
+    --no-bump   accepted for consistency with set/append/check-box, but a no-op: `edit`
+    never touches `updated:` on its own — pass an explicit triple to change it.
 
-  [36mtrddgrep env[0m              which corpus this is — standalone project or ai-maestro agent
+  trddgrep env              which corpus this is — standalone project or ai-maestro agent
 
-  [36mtrddgrep index-verify[0m     the FULL index check (integrity_check) for this corpus
-  [2m  --repair   rebuild it if damaged — the only path that CAN, it holds the corpus[0m
-  [2m  --repair --take-over-foreign   also delete and rebuild an index built by ANOTHER binary (different DDL).[0m
-  [2m             HAZARD: other processes with the index open can corrupt the rebuilt index (a connection held on the[0m
-  [2m             old index can unlink the rebuilt index -wal and -shm by path when it closes). First stop or rebuild any[0m
-  [2m             ai-maestro server running an older bundle (yarn build, then pm2 restart).[0m
-  [2m  --all      every index on this host, detect-only (the server sweeps this 6-hourly)[0m
+  trddgrep index-verify     the FULL index check (integrity_check) for this corpus
+    --repair   rebuild it if damaged — the only path that CAN, it holds the corpus
+    --repair --take-over-foreign   also delete and rebuild an index built by ANOTHER binary (different DDL).
+               HAZARD: other processes with the index open can corrupt the rebuilt index (a connection held on the
+               old index can unlink the rebuilt index -wal and -shm by path when it closes). First stop or rebuild any
+               ai-maestro server running an older bundle (yarn build, then pm2 restart).
+    --all      every index on this host, detect-only (the server sweeps this 6-hourly)
 
-  [2mExit: 0 clean · 1 findings · 2 THE CHECK COULD NOT RUN. 2 outranks 1 — grep's own[0m
-  [2mprecedence. So never write `trddgrep validate || …`: that collapses "found[0m
-  [2mfindings" into "could not run", the exact conflation the third code prevents.[0m
+  Exit: 0 clean · 1 findings · 2 THE CHECK COULD NOT RUN. 2 outranks 1 — grep's own
+  precedence. So never write `trddgrep validate || …`: that collapses "found
+  findings" into "could not run", the exact conflation the third code prevents.
 
-  [2m--limit N    rows per list before board/roots/next stop AND SAY SO (default 20;[0m
-  [2m             0 = no limit, which reproduces the un-capped output exactly). The[0m
-  [2m             search has always had its own stated cap of 25 and is unaffected.[0m
-  [2m--column C   board only — list just column C (its heading still shows the true size)[0m
+  --limit N    rows per list before board/roots/next stop AND SAY SO (default 20;
+               0 = no limit, which reproduces the un-capped output exactly). The
+               search has always had its own stated cap of 25 and is unaffected.
+  --column C   board only — list just column C (its heading still shows the true size)
 
-  [2m--design-body / --no-design-body   which HALF of the body show and the search read.[0m
-  [2m             A card's design lives in the SAME file, after the exact divider line[0m
-  [2m             <!-- @trdd:design-body --> (3P-TRDD-13). --design-body reads only what[0m
-  [2m             follows it, --no-design-body only what precedes it; neither together.[0m
-  [2m             A card with NO divider has no design body: it is SKIPPED entirely under[0m
-  [2m             --design-body (show exits 1), and is all original body under the other.[0m
-  [2m             Neither flag = the whole body, unchanged. Other verbs read no prose and[0m
-  [2m             REFUSE these (exit 2) rather than ignore them.[0m
+  --design-body / --no-design-body   which HALF of the body show and the search read.
+               A card's design lives in the SAME file, after the exact divider line
+               <!-- @trdd:design-body --> (3P-TRDD-13). --design-body reads only what
+               follows it, --no-design-body only what precedes it; neither together.
+               A card with NO divider has no design body: it is SKIPPED entirely under
+               --design-body (show exits 1), and is all original body under the other.
+               Neither flag = the whole body, unchanged. Other verbs read no prose and
+               REFUSE these (exit 2) rather than ignore them.
 
-  [2m--no-index   answer the graph from the corpus WALK, not the SQLite index.[0m
-  [2m             The index serves why/unblocks/roots/board/next; search is walk-only[0m
-  [2m             by design, and `show` re-reads its one file for freshness.[0m
+  --no-index   answer the graph from the corpus WALK, not the SQLite index.
+               The index serves why/unblocks/roots/board/next; search is walk-only
+               by design, and `show` re-reads its one file for freshness.
 
-Repair of the mechanically-derivable findings: [36myarn trdd:fix[0m
+Repair of the mechanically-derivable findings: yarn trdd:fix
 

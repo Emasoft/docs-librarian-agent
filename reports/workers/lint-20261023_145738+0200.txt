@@ -1,7 +1,7 @@
-[1m
-24 scanned · [31m0 error[0m · [33m1 warn[0m
-[0m
-[33mWARN [0m [1mLEGACY-REFUSED-FOLDER[0m ×1
-      [2m3 card(s) still sit in the legacy design/refused/ folder — the owner ruled there is no refused folder; refused is a column in proposals/ (Emasoft/ai-m[0m
-      · (corpus)  [2mdesign/refused[0m
+
+24 scanned · 0 error · 1 warn
+
+WARN  LEGACY-REFUSED-FOLDER ×1
+      3 card(s) still sit in the legacy design/refused/ folder — the owner ruled there is no refused folder; refused is a column in proposals/ (Emasoft/ai-m
+      · (corpus)  design/refused
 
