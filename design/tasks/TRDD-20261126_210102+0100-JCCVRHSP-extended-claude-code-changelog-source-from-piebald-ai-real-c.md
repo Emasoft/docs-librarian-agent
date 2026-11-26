@@ -4,7 +4,7 @@ title: Extended Claude Code changelog source from Piebald-AI real-claude-code-ch
 column: design
 status: tasked
 created: 2026-11-26T21:01:02+0100
-updated: 2026-11-26T21:08:53+0100
+updated: 2026-11-26T21:12:01+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -15,6 +15,7 @@ mandated-by: none
 approved: true
 approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-11-26T21:01:02+0100
+implementation-commits: [9c3c997]
 ---
 
 # Extended Claude Code changelog source from Piebald-AI real-claude-code-changelog
