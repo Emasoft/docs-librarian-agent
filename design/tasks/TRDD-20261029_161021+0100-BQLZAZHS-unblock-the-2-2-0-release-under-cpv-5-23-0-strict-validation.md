@@ -4,7 +4,7 @@ title: Unblock the 2.2.0 release under CPV 5.23.0 strict validation
 column: blocked
 status: tasked
 created: 2026-10-29T16:10:21+0100
-updated: 2026-11-26T20:14:52+0100
+updated: 2026-11-26T20:21:05+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: infra
@@ -18,7 +18,7 @@ approval-datetime: 2026-10-29T16:10:21+0100
 implementation-commits: [3a447bb, 971bea9, 6905d34, b29da66, 89e1505]
 pre-block-column: dev
 unblock-when: [issue:Emasoft/claude-plugins-validation#271, issue:Emasoft/claude-plugins-validation#272, issue:Emasoft/claude-plugins-validation#274, issue:Emasoft/claude-plugins-validation#275]
-blocked-by: [gh:Emasoft/claude-plugins-validation#271, gh:Emasoft/claude-plugins-validation#272, gh:Emasoft/claude-plugins-validation#274, gh:Emasoft/claude-plugins-validation#275, decision:user 2026-10-29 wait for the fix on CPV 271 and 272]
+blocked-by: [gh:Emasoft/claude-plugins-validation#271, gh:Emasoft/claude-plugins-validation#272, gh:Emasoft/claude-plugins-validation#274, gh:Emasoft/claude-plugins-validation#275, decision:user 2026-10-29 wait for the fix on CPV 271 and 272, decision:CPV must clear 5 REGEX_DOS MINOR and exclude design/archived markdownlint (2 MD056 NIT) - requested by cross-session message 2026-11-26 and not filed on GitHub]
 review-after: 2026-11-12
 blocker-probe: sh -c 'a=$(gh issue view 271 --repo Emasoft/claude-plugins-validation --json state -q .state 2>/dev/null); b=$(gh issue view 272 --repo Emasoft/claude-plugins-validation --json state -q .state 2>/dev/null); [ "$a" = CLOSED ] && [ "$b" = CLOSED ] && echo BOTH-CLOSED || echo STILL-BLOCKED'
 blocker-holds-if: not-match:^BOTH-CLOSED$
