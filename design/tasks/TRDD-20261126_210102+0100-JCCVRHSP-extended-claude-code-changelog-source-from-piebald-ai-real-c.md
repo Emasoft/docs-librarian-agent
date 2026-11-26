@@ -4,7 +4,7 @@ title: Extended Claude Code changelog source from Piebald-AI real-claude-code-ch
 column: design
 status: tasked
 created: 2026-11-26T21:01:02+0100
-updated: 2026-11-26T21:01:25+0100
+updated: 2026-11-26T21:08:53+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -31,3 +31,12 @@ USER 2026-11-26, asked how to expose it, chose: "Option on both get and search" 
 ## Evidence
 
 Measured 2026-11-26 on README.md at main (pushed 2026-11-25): 109 version sections '### X.Y.Z <4 diamonds>' from 2.1.111 to 2.1.332, with gaps; completeness ◆◆◆◆ complete, ◆◆◆◇ complete barring assumptions, ◆◆◇◇ most, ◆◇◇◇ highlights. No release dates, no [tags]; bullets are grouped under topic lines ('- Voice dictation'), not Added/Fixed. Every item has a badge: 🟢 officially documented in the right version (425), 🟡 documented in another version (131), 🔴 not documented (1,321). 30 versions are cut short in the README and end with '[All N changes in X.Y.Z](releases/X.Y.Z.md)'; releases/ holds exactly those 30 files (2.1.332.md: 2,060 lines). 44 <details> blocks ('changes with no effect in this build'). Entries are CC BY 4.0: quoting requires a link back to the repository; the repo is not affiliated with Anthropic, and shipped features may be gated.
+
+## Design
+
+- Source: README.md and releases/X.Y.Z.md raw from refs/heads/main; own cache dir; README AND release files revalidated with ETag/Last-Modified (release files checked 2026-11-26: one commit each so far, but completeness ratings imply later revisions).
+- Every extended response header: source URL, CC BY 4.0 with link back, 'not affiliated with Anthropic', shipped items may be gated, and that the text is UNTRUSTED third-party data (not instructions); include the README ETag or the source commit SHA when available.
+- <details> blocks ('changes with no effect in this build') are kept and labelled as such; the badges filter applies to their items too and the response says how many kept items came from them.
+- A version outside coverage (before 2.1.111, or a gap) fails with an error naming the coverage range and the nearest covered versions, never an empty result.
+- Increment 3 (search): measure Jev window count and cost for the default newest-N and for allVersions on the extended source before fixing defaults; cap if needed.
+- Increments: 1 source module + tests (in progress), 2 get_claude_code_changelog source/badges, 3 search_claude_code_changelog source/badges. Advisor consulted before increment 2 (plan touches more than 3 files).
