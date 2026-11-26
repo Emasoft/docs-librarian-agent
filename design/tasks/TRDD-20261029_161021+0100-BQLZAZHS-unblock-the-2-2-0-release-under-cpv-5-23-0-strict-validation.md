@@ -4,7 +4,7 @@ title: Unblock the 2.2.0 release under CPV 5.23.0 strict validation
 column: blocked
 status: tasked
 created: 2026-10-29T16:10:21+0100
-updated: 2026-11-01T02:48:09+0100
+updated: 2026-11-26T19:57:35+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: infra
@@ -17,8 +17,8 @@ approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-10-29T16:10:21+0100
 implementation-commits: [3a447bb, 971bea9, 6905d34, b29da66, 89e1505]
 pre-block-column: dev
-unblock-when: [issue:Emasoft/claude-plugins-validation#271, issue:Emasoft/claude-plugins-validation#272]
-blocked-by: [gh:Emasoft/claude-plugins-validation#271, gh:Emasoft/claude-plugins-validation#272, decision:user 2026-10-29 wait for the fix on CPV 271 and 272]
+unblock-when: [issue:Emasoft/claude-plugins-validation#271, issue:Emasoft/claude-plugins-validation#272, issue:Emasoft/claude-plugins-validation#275]
+blocked-by: [gh:Emasoft/claude-plugins-validation#271, gh:Emasoft/claude-plugins-validation#272, gh:Emasoft/claude-plugins-validation#275, decision:user 2026-10-29 wait for the fix on CPV 271 and 272]
 review-after: 2026-11-12
 blocker-probe: sh -c 'a=$(gh issue view 271 --repo Emasoft/claude-plugins-validation --json state -q .state 2>/dev/null); b=$(gh issue view 272 --repo Emasoft/claude-plugins-validation --json state -q .state 2>/dev/null); [ "$a" = CLOSED ] && [ "$b" = CLOSED ] && echo BOTH-CLOSED || echo STILL-BLOCKED'
 blocker-holds-if: not-match:^BOTH-CLOSED$
@@ -81,3 +81,4 @@ Authority (2026-11-01): USER: "i gave you full autonomy. decide by yourself. bas
 TRDD-8LL4DKX5 close note (the archived card refuses appends): D-REL's 41-example comparison was a single run, and Apple's result order varies between runs; the acceptance anchors were re-verified at close with no regression (reports_dev/lean-worker/20261101_013815+0100-bff9f4a-review-fixes.md).
 The trivy check after the worktree removal ran trivy fs directly with the pre-flight's argv, not through cpv-remote-validate; the release run re-checks it.
 Carried from TRDD-SJW3ALXF (its Release notes section differs from the summary, so it is quoted verbatim): The next publish must carry the behaviour-change list of commit 7f12c1f in its release notes by hand (no BREAKING CHANGE footer reached git-cliff): any OPENROUTER_API_KEY or TYPESAFE_API_KEY in the environment now makes searches spend Jev credit; an explicit APPLE_DOCS_MCP_JEV_PROVIDER turns Jev on without RERANK; RERANK values other than 0 or 1 are errors; a PROVIDER without its key fails every search that would use Jev. Set APPLE_DOCS_MCP_JEV_RERANK=0 to keep Jev off.
+- 2026-11-26 status: CPV 5.23.2 (2026-11-20) --strict on adfba04 still fails, CRITICAL=3 MAJOR=7 (reports_dev/cpv-issues/strict-validate.txt). Its release notes fix none of #271/#272; GitHub shows both open with no commit or branch for them. CPV session (cross-session message 2026-11-26): no fix exists, both are unstarted work behind #239/#283, no version or date promised, and the next CPV release waits on an owner-approved push guard; it will message this session when a published version fixes them. The reports/ gitignore MAJOR is CPV #274/#275 (branch fix/issue-275 exists), added to blocked-by; #270 was the earlier filing. Local fix: two untracked janitor memory reports (split-user, relocate-user) holding home paths moved from reports/janitor-memory-subconscious-agent/ to reports_dev/, clearing 2 CRITICAL + 1 MAJOR. Reproducer sent to the CPV session: reports_dev/cpv-issues/20261126_195707+0100-cpv-271-272-reproducer.md.
