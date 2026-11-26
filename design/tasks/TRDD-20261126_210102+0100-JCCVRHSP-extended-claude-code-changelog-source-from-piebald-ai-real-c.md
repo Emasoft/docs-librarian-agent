@@ -1,10 +1,10 @@
 ---
 trdd-id: JCCVRHSP
 title: Extended Claude Code changelog source from Piebald-AI real-claude-code-changelog
-column: design
+column: dev
 status: tasked
 created: 2026-11-26T21:01:02+0100
-updated: 2026-11-26T21:12:01+0100
+updated: 2026-11-26T21:12:06+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
