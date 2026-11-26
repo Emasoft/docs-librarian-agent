@@ -1,0 +1,33 @@
+---
+trdd-id: JCCVRHSP
+title: Extended Claude Code changelog source from Piebald-AI real-claude-code-changelog
+column: design
+status: tasked
+created: 2026-11-26T21:01:02+0100
+updated: 2026-11-26T21:01:25+0100
+current-owner: main-agent@apple-docs-mcp
+created-by: main-agent@apple-docs-mcp
+task-type: feature
+min-approval-requirement: none
+assignee: main-agent@apple-docs-mcp
+mandate: true
+mandated-by: none
+approved: true
+approval-judge: main-agent@apple-docs-mcp
+approval-datetime: 2026-11-26T21:01:02+0100
+---
+
+# Extended Claude Code changelog source from Piebald-AI real-claude-code-changelog
+
+## Approval log
+
+- 2026-11-26T21:01:02+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+
+## Goal
+
+USER 2026-11-26: "implement the option to get the extended changelog of claude code from here: https://github.com/Piebald-AI/real-claude-code-changelog/. For example the latest changelog is: https://raw.githubusercontent.com/Piebald-AI/real-claude-code-changelog/refs/heads/main/releases/2.1.332.md"
+USER 2026-11-26, asked how to expose it, chose: "Option on both get and search" (a source option on get_claude_code_changelog and on search_claude_code_changelog; the search half may be a second increment).
+
+## Evidence
+
+Measured 2026-11-26 on README.md at main (pushed 2026-11-25): 109 version sections '### X.Y.Z <4 diamonds>' from 2.1.111 to 2.1.332, with gaps; completeness ◆◆◆◆ complete, ◆◆◆◇ complete barring assumptions, ◆◆◇◇ most, ◆◇◇◇ highlights. No release dates, no [tags]; bullets are grouped under topic lines ('- Voice dictation'), not Added/Fixed. Every item has a badge: 🟢 officially documented in the right version (425), 🟡 documented in another version (131), 🔴 not documented (1,321). 30 versions are cut short in the README and end with '[All N changes in X.Y.Z](releases/X.Y.Z.md)'; releases/ holds exactly those 30 files (2.1.332.md: 2,060 lines). 44 <details> blocks ('changes with no effect in this build'). Entries are CC BY 4.0: quoting requires a link back to the repository; the repo is not affiliated with Anthropic, and shipped features may be gated.
