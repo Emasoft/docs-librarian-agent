@@ -4,7 +4,7 @@ title: Extended Claude Code changelog source from Piebald-AI real-claude-code-ch
 column: dev
 status: tasked
 created: 2026-11-26T21:01:02+0100
-updated: 2026-11-26T21:12:06+0100
+updated: 2026-11-26T21:15:03+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -41,3 +41,6 @@ Measured 2026-11-26 on README.md at main (pushed 2026-11-25): 109 version sectio
 - A version outside coverage (before 2.1.111, or a gap) fails with an error naming the coverage range and the nearest covered versions, never an empty result.
 - Increment 3 (search): measure Jev window count and cost for the default newest-N and for allVersions on the extended source before fixing defaults; cap if needed.
 - Increments: 1 source module + tests (in progress), 2 get_claude_code_changelog source/badges, 3 search_claude_code_changelog source/badges. Advisor consulted before increment 2 (plan touches more than 3 files).
+- Live check 2026-11-26 (scripts_dev/live-extended-check.ts, output reports_dev/cpv-issues/live-extended.txt): round 1 README.md and releases/2.1.332.md 200 with ETag; round 2 both sent If-None-Match and got 304; 109 blocks; 2.1.332 expanded to 301,807 chars.
+- Response size decides increment 2: CC_DOCS_RESPONSE_CHAR_LIMIT is 50,000 and the official reader errors (never truncates) when one block exceeds it. An expanded release is up to ~300,000 chars, so extended output is PAGED: the selected text (after badge filtering) is split only between items, each page repeats the version heading and the item's topic line, and a 1-based page parameter (extended only) picks the page; the header says page i of n and the next page number. An item larger than a page is an error, never cut.
+- Increment 2 also: fix the loadExtendedChangelog doc comment that still says release files are fetched only when not cached; tests/setup.ts points the extended cache env var at a temp dir; reuse the official version-range logic (parseBound, select) instead of a second copy; measure in the fixture whether any leaf item lacks a badge before specifying the badges filter; sweep definitions.ts and any schema/tool-list parity test.
