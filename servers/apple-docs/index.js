@@ -36611,6 +36611,8 @@ var searchClaudeCodeChangelogSchema = external_exports.object({
   tags: external_exports.array(external_exports.string().min(1)).min(1).max(20).optional().describe(CC_DOCS_CHANGELOG_SEARCH_TAGS_TEXT),
   categories: external_exports.array(external_exports.string().min(1)).min(1).max(20).optional().describe(CC_DOCS_CHANGELOG_SEARCH_CATEGORIES_TEXT),
   allVersions: external_exports.boolean().optional().describe(CC_DOCS_CHANGELOG_SEARCH_ALL_TEXT),
+  source: external_exports.enum(["official", "extended"]).default("official").describe(CC_DOCS_CHANGELOG_SOURCE_TEXT),
+  badges: external_exports.array(external_exports.enum(["documented", "wrong-version", "undocumented"])).min(1).max(3).optional().describe(CC_DOCS_CHANGELOG_BADGES_TEXT),
   maxResults: external_exports.number().int().min(1).max(JEV_CONFIG.MAX_RESULTS).default(JEV_CONFIG.DEFAULT_MAX_RESULTS).describe(CC_DOCS_CHANGELOG_SEARCH_MAX_RESULTS_TEXT)
 });
 
@@ -41883,7 +41885,7 @@ function assertExpandVersions(versions) {
     }
   }
 }
-async function loadPicked(options, pick2) {
+async function loadPicked(options, pick2, onBlock) {
   const dir = resolveExtendedChangelogCacheDir(options.cacheDir);
   if (path4.resolve(dir) === path4.resolve(resolveChangelogCacheDir())) {
     throw new AppError({ type: "INVALID_INPUT" /* INVALID_INPUT */, message: `The extended changelog cache directory must not be the official changelog cache directory: ${dir}` });
@@ -41908,24 +41910,26 @@ async function loadPicked(options, pick2) {
       if (block === void 0) {
         throw new AppError({ type: "INVALID_INPUT" /* INVALID_INPUT */, message: `Version ${version2} is not in the extended changelog.`, suggestions: [`The extended changelog lists ${blocks.length} versions, ${blocks[0].version} down to ${blocks[blocks.length - 1].version}.`] });
       }
-      if (truncationLinkOf(block) === null) {
-        continue;
-      }
-      const release = await fetchCached(
-        `${CC_EXTENDED_CHANGELOG_RELEASES_BASE_URL}${version2}.md`,
-        path4.join(dir, releaseFileName(version2)),
-        manifest.releases[version2],
-        fetchImpl,
-        signal,
-        (text3) => parseReleaseFile(text3, version2)
-      );
-      if (release.written) {
-        manifest.releases[version2] = release.entry;
-        await commit();
-      }
-      expanded.set(version2, `${block.text.split("\n")[0]}
+      if (truncationLinkOf(block) !== null) {
+        const release = await fetchCached(
+          `${CC_EXTENDED_CHANGELOG_RELEASES_BASE_URL}${version2}.md`,
+          path4.join(dir, releaseFileName(version2)),
+          manifest.releases[version2],
+          fetchImpl,
+          signal,
+          (text3) => parseReleaseFile(text3, version2)
+        );
+        if (release.written) {
+          manifest.releases[version2] = release.entry;
+          await commit();
+        }
+        expanded.set(version2, `${block.text.split("\n")[0]}
 
 ${parseReleaseFile(release.text, version2)}`);
+      }
+      if (onBlock?.({ ...block, text: expanded.get(version2) ?? block.text }) === "stop") {
+        break;
+      }
     }
     return {
       blocks: blocks.map((block) => {
@@ -42721,6 +42725,12 @@ var CHANGELOG_POOL_MESSAGES = {
 };
 function validateSearchRequest(request) {
   const { latest, version: version2, fromVersion, toVersion, allVersions, maxResults } = request;
+  if (request.page !== void 0) {
+    throw invalidInput("page is not accepted by search_claude_code_changelog: paging is read-side only.", [
+      'Search without page, then read the pages of a version with get_claude_code_changelog {"version": "X.Y.Z", "source": "extended", "page": N}.'
+    ]);
+  }
+  assertSourceArgs(request);
   const range = fromVersion !== void 0 || toVersion !== void 0;
   const modes = [latest !== void 0, version2 !== void 0, range, allVersions === true].filter(Boolean).length;
   if (modes > 1) {
@@ -42900,6 +42910,9 @@ function assembleChangelogSearch(input2, opts = {}) {
 async function searchClaudeCodeChangelog(query, request, opts = {}) {
   opts.signal?.throwIfAborted();
   validateSearchRequest(request);
+  if (request.source === "extended") {
+    throw new AppError({ type: "UNKNOWN" /* UNKNOWN */, message: 'Claude Code changelog search: source "extended" is not assembled yet (TRDD-JCCVRHSP increment 3 step c); scoreExtendedChangelog returns its scored pool.' });
+  }
   const maxResults = request.maxResults ?? JEV_CONFIG.DEFAULT_MAX_RESULTS;
   const { blocks, warnings } = await loadChangelogBlocks(selectionOf(request), { fetchImpl: opts.fetchImpl, signal: opts.signal, cacheDir: opts.cacheDir });
   const selected = select(blocks, selectionOf(request));

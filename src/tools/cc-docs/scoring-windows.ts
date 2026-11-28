@@ -81,6 +81,13 @@ import {
 /** The card's conservative row cap (not a measured provider limit). */
 export const DEFAULT_ROW_CAP_BYTES = 12288;
 
+/**
+ * Row cap of the extended changelog pool (TRDD-JCCVRHSP increment 3). WHY 6 KB and not DEFAULT_ROW_CAP_BYTES: measured
+ * 2026-11-28 with whole-item windows, the top window held the target in 3 of 3 paraphrased queries, and every version of
+ * the extended changelog fits the pool caps (665 of 1,024 windows, 3.59 MB). The official pool keeps DEFAULT_ROW_CAP_BYTES.
+ */
+export const EXTENDED_ROW_CAP_BYTES = 6144;
+
 /** The largest windowCount the label template supports; increment 8 relies on it. */
 export const MAX_WINDOW_COUNT = 9999;
 

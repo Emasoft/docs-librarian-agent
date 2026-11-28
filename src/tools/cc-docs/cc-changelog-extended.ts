@@ -464,13 +464,24 @@ function assertExpandVersions(versions: readonly string[]): void {
   }
 }
 
+/** What an onBlock callback answers: keep walking the chosen versions, or stop after this one. */
+export type ExtendedBlockVerdict = 'continue' | 'stop';
+
 /**
  * The one load: the README (revalidated), then the release file of every cut-short block `pick` names (each revalidated too),
  * replacing that block's README text by its heading plus the full release body.
  * WHY `pick` receives the README blocks: the reader chooses its versions from the README, and a second load to pass the choice
  * in would request the README twice and spend the whole-call deadline twice.
+ * `pick` names the versions to walk, in the order they are walked (a block with no release file is named too, only cut-short ones
+ * are fetched). The optional `onBlock` (TRDD-JCCVRHSP increment 3, the search) is called for each walked block right after it is
+ * expanded and may answer 'stop' to leave the later ones not fetched; a throw from it fails the whole load. With no `onBlock` the
+ * behaviour is exactly that of the read path.
  */
-async function loadPicked(options: Omit<ExtendedChangelogOptions, 'expandVersions'>, pick: (blocks: ExtendedChangelogBlock[]) => readonly string[]): Promise<LoadedExtendedChangelog> {
+export async function loadPicked(
+  options: Omit<ExtendedChangelogOptions, 'expandVersions'>,
+  pick: (blocks: ExtendedChangelogBlock[]) => readonly string[],
+  onBlock?: (block: ExtendedChangelogBlock) => ExtendedBlockVerdict,
+): Promise<LoadedExtendedChangelog> {
   const dir = resolveExtendedChangelogCacheDir(options.cacheDir);
   // WHY: the extended cache is separate on purpose; sharing the directory would let either cache's manifest overwrite the other's.
   if (path.resolve(dir) === path.resolve(resolveChangelogCacheDir())) {
@@ -498,17 +509,20 @@ async function loadPicked(options: Omit<ExtendedChangelogOptions, 'expandVersion
         throw new AppError({ type: ErrorType.INVALID_INPUT, message: `Version ${version} is not in the extended changelog.`, suggestions: [`The extended changelog lists ${blocks.length} versions, ${blocks[0].version} down to ${blocks[blocks.length - 1].version}.`] });
       }
       // A block with no truncation link is already complete; there is no release file to fetch.
-      if (truncationLinkOf(block) === null) {
-        continue;
+      if (truncationLinkOf(block) !== null) {
+        const release = await fetchCached(`${CC_EXTENDED_CHANGELOG_RELEASES_BASE_URL}${version}.md`, path.join(dir, releaseFileName(version)), manifest.releases[version], fetchImpl, signal, text =>
+          parseReleaseFile(text, version),
+        );
+        if (release.written) {
+          manifest.releases[version] = release.entry;
+          await commit();
+        }
+        expanded.set(version, `${block.text.split('\n')[0]}\n\n${parseReleaseFile(release.text, version)}`);
       }
-      const release = await fetchCached(`${CC_EXTENDED_CHANGELOG_RELEASES_BASE_URL}${version}.md`, path.join(dir, releaseFileName(version)), manifest.releases[version], fetchImpl, signal, text =>
-        parseReleaseFile(text, version),
-      );
-      if (release.written) {
-        manifest.releases[version] = release.entry;
-        await commit();
+      // WHY after the expansion and inside this load: the caller sees each block with its full text while the same deadline and the same manifest commits still apply.
+      if (onBlock?.({ ...block, text: expanded.get(version) ?? block.text }) === 'stop') {
+        break;
       }
-      expanded.set(version, `${block.text.split('\n')[0]}\n\n${parseReleaseFile(release.text, version)}`);
     }
     return {
       blocks: blocks.map(block => {
@@ -650,7 +664,7 @@ function coverageError(message: string, blocks: ExtendedChangelogBlock[], target
  * A version or bound outside the coverage is an error, never an empty or silently shorter result: an exact version that is not
  * listed (a gap or out of range), a bound entirely older than the oldest block, or a from-bound newer than the newest.
  */
-function assertCoverage(blocks: ExtendedChangelogBlock[], scope: ChangelogRequest): void {
+export function assertCoverage(blocks: ExtendedChangelogBlock[], scope: ChangelogRequest): void {
   const oldest = blocks[blocks.length - 1];
   const newest = blocks[0];
   if (scope.version !== undefined) {
@@ -688,7 +702,7 @@ function assertCoverage(blocks: ExtendedChangelogBlock[], scope: ChangelogReques
   }
 }
 
-const selectBlocks = (blocks: ExtendedChangelogBlock[], scope: ChangelogRequest): ExtendedChangelogBlock[] =>
+export const selectBlocks = (blocks: ExtendedChangelogBlock[], scope: ChangelogRequest): ExtendedChangelogBlock[] =>
   // WHY dateLine '': the extended source has no release dates, and a date bound is rejected before this point.
   select(
     blocks.map(b => ({ ...b, dateLine: '' })),

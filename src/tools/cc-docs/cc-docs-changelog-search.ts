@@ -24,6 +24,7 @@ import {
   applyBulletFilters,
   hasBulletFilter,
   assertBulletFilterArgs,
+  assertSourceArgs,
   assertDateArgs,
   assertVersionArgs,
   compareBlocks,
@@ -102,6 +103,14 @@ const CHANGELOG_POOL_MESSAGES: JevPoolMessages = {
 // WHY separate from the fetch: request errors are raised before the 1.1 MB page is fetched or any Jev credit is spent.
 export function validateSearchRequest(request: ChangelogSearchRequest): void {
   const { latest, version, fromVersion, toVersion, allVersions, maxResults } = request;
+  // WHY before assertSourceArgs and for every source: paging is read-side only, and assertSourceArgs would send an official caller to source "extended" for a page the search cannot take.
+  if (request.page !== undefined) {
+    throw invalidInput('page is not accepted by search_claude_code_changelog: paging is read-side only.', [
+      'Search without page, then read the pages of a version with get_claude_code_changelog {"version": "X.Y.Z", "source": "extended", "page": N}.',
+    ]);
+  }
+  // WHY the same function as the read side: tags, categories, dates and badges raise one message wherever they are rejected.
+  assertSourceArgs(request);
   const range = fromVersion !== undefined || toVersion !== undefined;
   const modes = [latest !== undefined, version !== undefined, range, allVersions === true].filter(Boolean).length;
   if (modes > 1) {
@@ -344,6 +353,10 @@ export async function searchClaudeCodeChangelog(
 ): Promise<string> {
   opts.signal?.throwIfAborted();
   validateSearchRequest(request);
+  // WHY fail fast: the extended response is assembled by TRDD-JCCVRHSP increment 3 step (c); until it lands, running the official path with a source it ignores would answer from the wrong changelog.
+  if (request.source === 'extended') {
+    throw new AppError({ type: ErrorType.UNKNOWN, message: 'Claude Code changelog search: source "extended" is not assembled yet (TRDD-JCCVRHSP increment 3 step c); scoreExtendedChangelog returns its scored pool.' });
+  }
   const maxResults = request.maxResults ?? JEV_CONFIG.DEFAULT_MAX_RESULTS;
   const { blocks, warnings } = await loadChangelogBlocks(selectionOf(request), { fetchImpl: opts.fetchImpl, signal: opts.signal, cacheDir: opts.cacheDir });
   // A version, range or empty-range error is raised here, before any Jev call.

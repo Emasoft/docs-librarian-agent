@@ -113,5 +113,7 @@ export const searchClaudeCodeChangelogSchema = z.object({
   tags: z.array(z.string().min(1)).min(1).max(20).optional().describe(CC_DOCS_CHANGELOG_SEARCH_TAGS_TEXT),
   categories: z.array(z.string().min(1)).min(1).max(20).optional().describe(CC_DOCS_CHANGELOG_SEARCH_CATEGORIES_TEXT),
   allVersions: z.boolean().optional().describe(CC_DOCS_CHANGELOG_SEARCH_ALL_TEXT),
+  source: z.enum(['official', 'extended']).default('official').describe(CC_DOCS_CHANGELOG_SOURCE_TEXT),
+  badges: z.array(z.enum(['documented', 'wrong-version', 'undocumented'])).min(1).max(3).optional().describe(CC_DOCS_CHANGELOG_BADGES_TEXT),
   maxResults: z.number().int().min(1).max(JEV_CONFIG.MAX_RESULTS).default(JEV_CONFIG.DEFAULT_MAX_RESULTS).describe(CC_DOCS_CHANGELOG_SEARCH_MAX_RESULTS_TEXT),
 });
