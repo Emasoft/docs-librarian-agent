@@ -120,8 +120,25 @@ describe('parseSlug', () => {
     const parsed = parseSlug('xcode', 'xcode-26-release-notes');
     expect(parsed).toEqual({ kind: 'page', key: { major: 26, minor: 0, patch: 0 } });
   });
-});
 
+  // WHY (TRDD-MK1FVPR7): the macOS prefix became macos(?:[-_][a-z][a-z-]*)? to drop a nested
+  // repeated group. Checked against the live index on 2026-11-28 (63 slugs, 0 parse changes);
+  // these pin the cases that rewrite could shift: a multi-word codename, a codename next to a
+  // separator before the version, and the one deliberate widening (a doubled hyphen in the codename).
+  it.each([
+    ['macos-monterey-12_0_1-release-notes', '12.0.1'],
+    ['macos-big-sur-11-release-notes', '11'],
+    ['macos-sonoma-14_4-release_notes', '14.4'],
+    ['macos-foo--bar-15-release-notes', '15'],
+  ] as const)('macOS codename slug %s -> %s', (slug, expected) => {
+    const parsed = parseSlug('macos', slug);
+    expect(parsed.kind === 'page' && formatKey(parsed.key)).toBe(expected);
+  });
+
+  it('does not take a version-less codename slug as a page', () => {
+    expect(parseSlug('macos', 'macos-big-sur-release-notes')).toEqual({ kind: 'unparsed' });
+  });
+});
 describe('platform table', () => {
   it('maps iOS and iPadOS to one source and every platform to a known source', () => {
     expect(APPLE_SDK_PLATFORM_SOURCE.ios).toBe(APPLE_SDK_PLATFORM_SOURCE.ipados);
