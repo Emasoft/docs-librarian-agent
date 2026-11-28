@@ -835,7 +835,7 @@ def install_branch_rules(root: Path) -> int:
             [
                 _exe("uvx"),
                 "--from",
-                "git+https://github.com/Emasoft/claude-plugins-validation@v5.28.0",
+                "git+https://github.com/Emasoft/claude-plugins-validation@v5.29.0",
                 "--with",
                 "pyyaml",
                 "cpv-setup-branch-rules",
@@ -1320,6 +1320,31 @@ def _fork_parity_probe(root: Path, suite_timeout: float) -> int:
     return 0
 
 
+# Canon (CPV 5.29.0 template): bounds local git queries (UBS py.security.subprocess-timeout).
+_GIT_TIMEOUT_S = 60
+
+
+def _git_tracked_only(root: Path, candidates: list[Path]) -> list[Path] | None:
+    """Return the candidates that git TRACKS, or None when git cannot answer.
+
+    Issue #292: G2f ran shellcheck on everything `rglob` found, including gitignored
+    untracked scratch that neither CI nor any other gate ever sees, and that blocked
+    a real pre-push. `git ls-files` lists exactly the shipped population; a tracked
+    file under an ignored directory is still listed, so it is never skipped. None
+    means git failed (not a repo, timeout): the caller BLOCKS rather than guessing.
+    """
+    try:
+        r = subprocess.run(
+            [_exe("git"), "ls-files", "-z"], cwd=str(root), capture_output=True,
+            timeout=_GIT_TIMEOUT_S)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if r.returncode != 0:
+        return None
+    tracked = {os.fsdecode(p) for p in r.stdout.split(b"\0") if p}
+    return [s for s in candidates if s.relative_to(root).as_posix() in tracked]
+
+
 def run_gate(root: Path) -> int:
     """Quality gate. Blocks on any quality issue; returns 0 if clean.
 
@@ -1646,22 +1671,16 @@ def run_gate(root: Path) -> int:
         s for s in list(root.rglob("*.sh")) + list(root.rglob("*.bash"))
         if not any(part in _compiled_skip for part in s.relative_to(root).parts)
     ]
-    # WHY ship-only (TRDD-MK1FVPR7): CI lints the checked-out artifact, which never
-    # holds a gitignored untracked file; CPV ci-preflight drops those too (issue #176).
-    # Linting them here blocked the 2.2.0 push on two zsh scratch scripts in
-    # scripts_dev/ that CI never sees. `git check-ignore` does not report a TRACKED
-    # file even when it matches .gitignore, so a tracked script (it ships) stays linted.
-    # Exit 0 = some ignored, 1 = none ignored; anything else means git could not
-    # answer, so the gate blocks instead of guessing which scripts ship.
-    _ci_ign = subprocess.run(
-        [_exe("git"), "check-ignore", "-z", "--stdin"],  # -z: NUL-separated, so git never quotes a path
-        input="\0".join(str(s.relative_to(root)) for s in _sh_candidates),
-        cwd=str(root), capture_output=True, text=True, timeout=120)
-    if _ci_ign.returncode not in (0, 1):
-        cprint(f"  {RED}BLOCKED: git check-ignore exited {_ci_ign.returncode} -- cannot tell which shell scripts ship.{NC}")
+    # Issue #292: lint ONLY git-tracked scripts -- the population CI and the other
+    # gates see. rglob also finds gitignored/untracked scratch (e.g. scripts_dev/),
+    # which blocked a real pre-push. An unanswerable git query BLOCKS (fail closed).
+    # WHY canon (TRDD-IFC20FZB): this replaces the local check-ignore filter added
+    # for the 2.2.0 push (130e3a1) with the CPV 5.29.0 canon form, so one version
+    # of the selection exists and the next canon upgrade does not fight it.
+    _shell_scripts = _git_tracked_only(root, _sh_candidates)
+    if _shell_scripts is None:
+        cprint(f"  {RED}BLOCKED: `git ls-files` failed, cannot tell which shell scripts are tracked.{NC}")
         return 1
-    _unshipped_sh = {p for p in _ci_ign.stdout.split("\0") if p}
-    _shell_scripts = [s for s in _sh_candidates if str(s.relative_to(root)) not in _unshipped_sh]
     if not _shell_scripts:
         cprint(f"  {GREEN}No shell scripts -- skipped.{NC}")
     elif shutil.which("shellcheck") is None:
@@ -1690,7 +1709,7 @@ def run_gate(root: Path) -> int:
     try:
         ve = subprocess.run(
             [_exe("uvx"), "--from",
-             "git+https://github.com/Emasoft/claude-plugins-validation@v5.28.0",
+             "git+https://github.com/Emasoft/claude-plugins-validation@v5.29.0",
              "--with", "pyyaml",
              "cpv-remote-validate", "plugin", ".", "--strict"],
             cwd=str(root), timeout=_CPV_TIMEOUT_SEC).returncode
@@ -1880,7 +1899,7 @@ def stage_validate(root: Path) -> None:
 
     Cornerstone rule: a plugin cannot be pushed unless validation passes
     with 0 issues (WARNING allowed). The validator is ALWAYS fetched from
-    GitHub (git+https://github.com/Emasoft/claude-plugins-validation@v5.28.0) via
+    GitHub (git+https://github.com/Emasoft/claude-plugins-validation@v5.29.0) via
     uvx so a local tampered copy cannot weaken the rules. No exceptions.
 
     Order: runs AFTER lint + tests so behavioral regressions fail fast
@@ -1900,7 +1919,7 @@ def stage_validate(root: Path) -> None:
     # publish path.
     run([
         "uvx", "--from",
-        "git+https://github.com/Emasoft/claude-plugins-validation@v5.28.0",
+        "git+https://github.com/Emasoft/claude-plugins-validation@v5.29.0",
         "--with", "pyyaml",
         "cpv-remote-validate", "plugin", ".", "--strict",
     ], cwd=root, timeout=_CPV_TIMEOUT_SEC)
@@ -1970,7 +1989,7 @@ def stage_ci_preflight(root: Path) -> None:
     try:
         rc = subprocess.run([
             _exe("uvx"), "--from",
-            "git+https://github.com/Emasoft/claude-plugins-validation@v5.28.0",
+            "git+https://github.com/Emasoft/claude-plugins-validation@v5.29.0",
             "--with", "pyyaml",
             "cpv-remote-validate", "ci-preflight", ".",
         ], cwd=str(root), timeout=_CPV_TIMEOUT_SEC).returncode
