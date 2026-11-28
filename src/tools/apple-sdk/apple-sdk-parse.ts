@@ -68,7 +68,8 @@ export const NO_FRAMEWORK_HEADING = '(no framework heading)';
  * tool labels only the platform's newest page (or a concurrent older-major newest, see prereleaseSuffix) and gives every other flagged page nothing.
  * WHY no entry-text signal (D-PRERELEASE v3): the final iOS 27.2 page keeps "not included in this beta" in its Known Issues; entries are not evidence.
  */
-const BETA_ANNOUNCEMENT = /\b(?:\d+(?:\.\d+)*\s+beta|this beta)\b/i;
+// WHY two top-level alternatives instead of \b(?:A|B)\b: same matches, and no quantified group opens inside another group (TRDD-MK1FVPR7).
+const BETA_ANNOUNCEMENT = /\b\d+(?:\.\d+)*\s+beta\b|\bthis beta\b/i;
 const RELEASE_CANDIDATE_ANNOUNCEMENT = /\b\d+(\.\d+)*\s+(?:release\s+candidate|rc)\b/i;
 
 function detectPrerelease(text: string): Prerelease | null {

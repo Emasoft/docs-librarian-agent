@@ -36743,7 +36743,8 @@ var APPLE_SDK_SOURCES = {
   },
   macos: {
     // WHY any codename ([a-z-]+): Apple names a new one every year (big-sur, monterey, ...); a fixed list would silently drop the next release.
-    prefix: "macos(?:[-_][a-z]+(?:-[a-z]+)*)?",
+    // WHY [a-z][a-z-]* and not a nested repeated hyphen-word group: one character class is linear on any input and needs no ReDoS review (TRDD-MK1FVPR7).
+    prefix: "macos(?:[-_][a-z][a-z-]*)?",
     excludes: [
       // WHY: the AppKit and Foundation sections are per-framework topic pages, not macOS versions.
       { test: /^(appkit|foundation)-/, reason: "AppKit/Foundation topic page, not an OS version" },
@@ -42690,7 +42691,7 @@ init_error();
 init_logger();
 var NO_KIND_HEADING = "(no kind heading)";
 var NO_FRAMEWORK_HEADING = "(no framework heading)";
-var BETA_ANNOUNCEMENT = /\b(?:\d+(?:\.\d+)*\s+beta|this beta)\b/i;
+var BETA_ANNOUNCEMENT = /\b\d+(?:\.\d+)*\s+beta\b|\bthis beta\b/i;
 var RELEASE_CANDIDATE_ANNOUNCEMENT = /\b\d+(\.\d+)*\s+(?:release\s+candidate|rc)\b/i;
 function detectPrerelease(text3) {
   if (BETA_ANNOUNCEMENT.test(text3)) {
