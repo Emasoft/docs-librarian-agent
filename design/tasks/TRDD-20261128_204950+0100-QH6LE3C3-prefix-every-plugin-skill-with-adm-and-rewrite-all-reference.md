@@ -1,10 +1,10 @@
 ---
 trdd-id: QH6LE3C3
 title: Prefix every plugin skill with adm- and rewrite all references
-column: dev
+column: testing
 status: tasked
 created: 2026-11-28T20:49:50+0100
-updated: 2026-11-28T20:49:50+0100
+updated: 2026-11-28T21:05:20+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: refactor
@@ -15,6 +15,7 @@ mandated-by: none
 approved: true
 approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-11-28T20:49:50+0100
+implementation-commits: [8bee7ee, 88f4b33, ccb08a9]
 ---
 
 # Prefix every plugin skill with adm- and rewrite all references
@@ -28,3 +29,16 @@ Excluded on purpose: src/ and the other tests (every hit there is the module cc-
 ## Approval log
 
 - 2026-11-28T20:49:50+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-11-28T21:05:20+0100 — column → testing by main-agent@apple-docs-mcp. rename landed, strict clean; full suite pending
+
+## Acceptance criteria
+
+- [x] The 12 skill folders are skills/adm-<name> and each name: field matches its folder (8bee7ee)
+- [x] No whole-token old skill name is left in skills/, the 4 READMEs or the skill-contract tests (adm_rename.py find mode: TOTAL 0)
+- [x] tests/skill-tool-names.test.ts and tests/skill-frontmatter.test.ts pass on HEAD (95 tests)
+- [x] CPV v5.32.0 --strict: CRITICAL=0 MAJOR=0 MINOR=0 NIT=0, exit 0 (two descriptions trimmed in ccb08a9)
+- [ ] Full test suite passes before the publish
+
+## Decisions 2026-11-28
+
+Open design files keep the old names on purpose: the hits are in completed increments' work orders, the WXJTXCAY traps notes (mostly the module cc-docs-search.ts, not the skill) and the done inc-3 spec of JCCVRHSP; they record past work under the names of that time.
