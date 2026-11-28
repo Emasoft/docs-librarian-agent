@@ -64,6 +64,7 @@
  */
 
 import { AppError, ErrorType } from '../../types/error.js';
+import type { ExtendedItem } from './cc-changelog-extended.js';
 import {
   closesFence,
   findBlockEnd,
@@ -591,5 +592,63 @@ export function buildScoringWindows(
       windowCount: spans.length,
       label,
     };
+  });
+}
+
+/** One item window of the extended changelog: whole items only, in item order. */
+export type ItemWindow = Pick<ScoringWindow, 'text' | 'windowIndex' | 'windowCount' | 'label'>;
+
+function itemFail(message: string): never {
+  throw new AppError({ type: ErrorType.UNKNOWN, message: `Extended changelog item windows: ${message} (internal invariant).` });
+}
+
+/**
+ * Split the items of ONE extended changelog block (from parseExtendedItems) into scoring windows of whole items.
+ *
+ * WHY item windows exist: the official window builder buildScoringWindows refuses the extended text. A <details> block of
+ * 100,599 B has no split point (no blank line, list start or table row inside it), so it throws; the extended changelog
+ * is windowed by ITEMS instead (TRDD-JCCVRHSP). An item is its topic line (when it has one) plus its own line.
+ *
+ * Greedy, in item order: the next item joins the window while measure(text, WIDEST_LABEL) stays at or under the cap.
+ * The widest label is used while packing so the real label, known only after the count, can never push a row over the
+ * cap; every final row is measured again with its real label as a fail-fast check. An item that alone exceeds the cap
+ * throws an internal AppError naming the version and the measured bytes. No items: no windows. All items must come from
+ * ONE block: parseExtendedItems stamps every item with the block's version, which the final-row error reads from items[0].
+ */
+export function buildItemWindows(items: ExtendedItem[], measure: MeasureRow, rowCapBytes: number): ItemWindow[] {
+  if (!Number.isInteger(rowCapBytes) || rowCapBytes <= 0) {
+    return itemFail(`rowCapBytes must be a positive integer, got ${rowCapBytes}`);
+  }
+  const texts: string[] = [];
+  let current = '';
+  for (const item of items) {
+    const itemText = (item.topic === null ? '' : `${item.topic}\n`) + item.line;
+    // '' marks 'no window open'; safe because an item line is a non-empty source line (parseExtendedItems skips blank lines).
+    const joined = current === '' ? itemText : `${current}\n${itemText}`;
+    if (measure(joined, WIDEST_LABEL) <= rowCapBytes) {
+      current = joined;
+      continue;
+    }
+    const alone = measure(itemText, WIDEST_LABEL);
+    if (alone > rowCapBytes) {
+      return itemFail(`an item of ${item.version} measures ${alone} B with label "${WIDEST_LABEL}", over the row cap of ${rowCapBytes} B`);
+    }
+    // current is never '' here: an empty window plus one item that fits alone cannot have failed the check above.
+    texts.push(current);
+    current = itemText;
+  }
+  if (current !== '') {
+    texts.push(current);
+  }
+  if (texts.length > MAX_WINDOW_COUNT) {
+    return itemFail(`${texts.length} windows needed, more than the ${MAX_WINDOW_COUNT} the label template supports`);
+  }
+  return texts.map((text, k) => {
+    const label = windowLabel(k + 1, texts.length);
+    const size = measure(text, label);
+    if (size > rowCapBytes) {
+      return itemFail(`window ${k + 1} of ${items[0].version} measures ${size} B with label "${label}", over the row cap of ${rowCapBytes} B`);
+    }
+    return { text, windowIndex: k + 1, windowCount: texts.length, label };
   });
 }
