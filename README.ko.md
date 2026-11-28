@@ -337,9 +337,9 @@ export APPLE_DOCS_MCP_WWDC_DATA_DIR=/path/to/wwdc-data
 - 이 검색에는 Jev가 필요합니다. `OPENROUTER_API_KEY` 또는 `TYPESAFE_API_KEY`(또는 `APPLE_DOCS_MCP_JEV_PROVIDER`와 해당 키)가 설정되어 있으면 Jev는 기본으로 켜집니다(위의 Jev 섹션 참조). `APPLE_DOCS_MCP_JEV_RERANK=0`이거나 키가 없으면 검색은 요청을 보내기 전에 즉시 실패합니다. Jev 없이 사용하는 대체 경로는 없습니다.
 - 2026-10-27 실측(쿼리 9개): 검색 1회당 1.5센트 미만(중앙값 0.6~0.8센트), 호출 1회당 약 1.5~4.5초입니다.
 - code.claude.com 밖으로 리디렉션되는 페이지는 이동된 것으로 나열되고 검색은 계속됩니다.
-- 자세한 사용법은 플러그인의 `cc-docs-search` 스킬을 참조하세요.
-- 보조 스킬 `/emasoft-apple-documentation-plugin:cc-changelog <semver 버전 또는 구간, 비우면 최신 버전>` 은 `get_claude_code_changelog` 로 한 버전(`2.1.300`), 구간(`2.1.300-2.1.310`) 또는 최신 버전의 변경 내역을 읽습니다.
-- Apple SDK 변경 내역 스킬: `/emasoft-apple-documentation-plugin:apple-ios-sdk-changelog`, `/emasoft-apple-documentation-plugin:apple-ipados-sdk-changelog`, `/emasoft-apple-documentation-plugin:apple-macos-sdk-changelog`, `/emasoft-apple-documentation-plugin:apple-watchos-sdk-changelog`, `/emasoft-apple-documentation-plugin:apple-tvos-sdk-changelog`, `/emasoft-apple-documentation-plugin:apple-visionos-sdk-changelog`, `/emasoft-apple-documentation-plugin:apple-xcode-sdk-changelog`, `/emasoft-apple-documentation-plugin:apple-swift-sdk-changelog`, `/emasoft-apple-documentation-plugin:apple-safari-sdk-changelog`. 모두 버전(`18`, `18.4`), 구간(`17-18`), `latest N` 또는 빈 값(최신)을 받아 단일 도구 `get_apple_sdk_changelog` 로 Apple 릴리스 노트를 읽습니다(버전은 해당 플랫폼에 존재해야 합니다. Swift 스킬은 Xcode 버전(예: `26`)을 받아 Xcode 릴리스 노트에서 Swift 툴체인 항목을 읽습니다).
+- 자세한 사용법은 플러그인의 `adm-cc-docs-search` 스킬을 참조하세요.
+- 보조 스킬 `/emasoft-apple-documentation-plugin:adm-cc-changelog <semver 버전 또는 구간, 비우면 최신 버전>` 은 `get_claude_code_changelog` 로 한 버전(`2.1.300`), 구간(`2.1.300-2.1.310`) 또는 최신 버전의 변경 내역을 읽습니다.
+- Apple SDK 변경 내역 스킬: `/emasoft-apple-documentation-plugin:adm-apple-ios-sdk-changelog`, `/emasoft-apple-documentation-plugin:adm-apple-ipados-sdk-changelog`, `/emasoft-apple-documentation-plugin:adm-apple-macos-sdk-changelog`, `/emasoft-apple-documentation-plugin:adm-apple-watchos-sdk-changelog`, `/emasoft-apple-documentation-plugin:adm-apple-tvos-sdk-changelog`, `/emasoft-apple-documentation-plugin:adm-apple-visionos-sdk-changelog`, `/emasoft-apple-documentation-plugin:adm-apple-xcode-sdk-changelog`, `/emasoft-apple-documentation-plugin:adm-apple-swift-sdk-changelog`, `/emasoft-apple-documentation-plugin:adm-apple-safari-sdk-changelog`. 모두 버전(`18`, `18.4`), 구간(`17-18`), `latest N` 또는 빈 값(최신)을 받아 단일 도구 `get_apple_sdk_changelog` 로 Apple 릴리스 노트를 읽습니다(버전은 해당 플랫폼에 존재해야 합니다. Swift 스킬은 Xcode 버전(예: `26`)을 받아 Xcode 릴리스 노트에서 Swift 툴체인 항목을 읽습니다).
 
 ## 개발
 

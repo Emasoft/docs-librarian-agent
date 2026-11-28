@@ -1,7 +1,7 @@
 /**
  * A SKILL.md whose frontmatter is not valid YAML cannot be loaded by Claude Code.
  * An unquoted scalar containing ": " is invalid YAML (it opens a nested mapping),
- * which shipped once in apple-swift-sdk-changelog. The repo has no YAML parser
+ * which shipped once in adm-apple-swift-sdk-changelog. The repo has no YAML parser
  * dependency, so this checks the plain-scalar rules the skills rely on: every
  * frontmatter line is `key: value`, and an unquoted value has no ": " or " #".
  */

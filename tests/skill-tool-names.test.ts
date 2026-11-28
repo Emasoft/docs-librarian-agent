@@ -1,5 +1,5 @@
 /**
- * skills/apple-docs-search tells Claude which MCP tools to call. If a tool is
+ * skills/adm-apple-docs-search tells Claude which MCP tools to call. If a tool is
  * renamed or removed in src/tools/definitions.ts and the skill files are not
  * updated, the skill sends Claude to tools that do not exist. This test fails
  * CI when a snake_case tool name used in the skill is not a defined tool.
@@ -10,7 +10,7 @@ import { toolDefinitions } from '../src/tools/definitions.js';
 import { APPLE_SDK_PLATFORM_SOURCE } from '../src/tools/apple-sdk/apple-sdk-index.js';
 import { APPLE_SDK_MAX_PAGES, APPLE_SDK_RESPONSE_CHAR_LIMIT } from '../src/utils/constants.js';
 
-const skillDir = path.resolve(__dirname, '..', 'skills', 'apple-docs-search');
+const skillDir = path.resolve(__dirname, '..', 'skills', 'adm-apple-docs-search');
 const files = [
   'SKILL.md',
   ...readdirSync(path.join(skillDir, 'references')).map((f) => path.join('references', f)),
@@ -19,7 +19,7 @@ const toolNames = new Set(toolDefinitions.map((t) => t.name));
 // Tool names follow the verb_noun pattern; only code-formatted identifiers that start with a tool verb are checked.
 const toolLike = /`((?:search|get|list|find|browse|resolve|download)_[a-z_]+)`/g;
 
-describe('apple-docs-search skill', () => {
+describe('adm-apple-docs-search skill', () => {
   it.each(files)('%s mentions only existing tools', (file) => {
     const text = readFileSync(path.join(skillDir, file), 'utf8');
     const mentioned = [...text.matchAll(toolLike)].map((m) => m[1]);
@@ -33,11 +33,11 @@ describe('apple-docs-search skill', () => {
   });
 });
 
-const changelogSkill = readFileSync(path.resolve(__dirname, '..', 'skills', 'cc-changelog', 'SKILL.md'), 'utf8');
+const changelogSkill = readFileSync(path.resolve(__dirname, '..', 'skills', 'adm-cc-changelog', 'SKILL.md'), 'utf8');
 const changelogSchema = readFileSync(path.resolve(__dirname, '..', 'src', 'schemas', 'cc-docs.schema.ts'), 'utf8');
 
-describe('cc-docs-search maxPages guidance (D-F1)', () => {
-  const docsSkill = readFileSync(path.resolve(__dirname, '..', 'skills', 'cc-docs-search', 'SKILL.md'), 'utf8');
+describe('adm-cc-docs-search maxPages guidance (D-F1)', () => {
+  const docsSkill = readFileSync(path.resolve(__dirname, '..', 'skills', 'adm-cc-docs-search', 'SKILL.md'), 'utf8');
   it('SKILL.md says maxPages up to 5 always fits and no longer says up to 20', () => {
     expect(docsSkill).toContain('`maxPages` up to 5 always fits');
     expect(docsSkill).not.toContain('(up to 20) only when');
@@ -47,7 +47,7 @@ describe('cc-docs-search maxPages guidance (D-F1)', () => {
   });
 });
 
-describe('cc-changelog skill', () => {
+describe('adm-cc-changelog skill', () => {
   it('mentions only existing tools and calls get_claude_code_changelog', () => {
     const mentioned = [...changelogSkill.matchAll(toolLike)].map((m) => m[1]);
     expect(mentioned).toContain('get_claude_code_changelog');
@@ -62,15 +62,15 @@ describe('cc-changelog skill', () => {
 
 // TRDD-U2RD1RG6 increment 4: one skill per Apple SDK, all over get_apple_sdk_changelog. The swift skill reads the Xcode notes with swiftToolchain.
 const appleSdkSkills: [string, string][] = [
-  ['apple-ios-sdk-changelog', 'ios'],
-  ['apple-ipados-sdk-changelog', 'ipados'],
-  ['apple-macos-sdk-changelog', 'macos'],
-  ['apple-watchos-sdk-changelog', 'watchos'],
-  ['apple-tvos-sdk-changelog', 'tvos'],
-  ['apple-visionos-sdk-changelog', 'visionos'],
-  ['apple-xcode-sdk-changelog', 'xcode'],
-  ['apple-swift-sdk-changelog', 'xcode'],
-  ['apple-safari-sdk-changelog', 'safari'],
+  ['adm-apple-ios-sdk-changelog', 'ios'],
+  ['adm-apple-ipados-sdk-changelog', 'ipados'],
+  ['adm-apple-macos-sdk-changelog', 'macos'],
+  ['adm-apple-watchos-sdk-changelog', 'watchos'],
+  ['adm-apple-tvos-sdk-changelog', 'tvos'],
+  ['adm-apple-visionos-sdk-changelog', 'visionos'],
+  ['adm-apple-xcode-sdk-changelog', 'xcode'],
+  ['adm-apple-swift-sdk-changelog', 'xcode'],
+  ['adm-apple-safari-sdk-changelog', 'safari'],
 ];
 
 describe('Apple SDK changelog skill set', () => {
@@ -78,19 +78,19 @@ describe('Apple SDK changelog skill set', () => {
   const namespaced = (name: string): string => '/emasoft-apple-documentation-plugin:' + name;
 
   it('has exactly one skill per platform of the source table, plus the swift skill over xcode', () => {
-    const plain = appleSdkSkills.filter(([name]) => name !== 'apple-swift-sdk-changelog');
+    const plain = appleSdkSkills.filter(([name]) => name !== 'adm-apple-swift-sdk-changelog');
     for (const key of Object.keys(APPLE_SDK_PLATFORM_SOURCE)) {
       expect(plain.filter(([, platform]) => platform === key)).toHaveLength(1);
     }
     expect(plain).toHaveLength(Object.keys(APPLE_SDK_PLATFORM_SOURCE).length);
   });
 
-  it('has no skills/apple-*-sdk-changelog directory missing from the list', () => {
-    const onDisk = readdirSync(skillsRoot).filter((d) => /^apple-.+-sdk-changelog$/.test(d));
+  it('has no skills/adm-apple-*-sdk-changelog directory missing from the list', () => {
+    const onDisk = readdirSync(skillsRoot).filter((d) => /^adm-apple-.+-sdk-changelog$/.test(d));
     expect(onDisk.sort()).toEqual(appleSdkSkills.map(([name]) => name).sort());
   });
 
-  it.each(['skills/apple-docs-search/SKILL.md', 'README.md', 'README.ja.md', 'README.ko.md', 'README.zh-CN.md'])('%s names all nine skills in the namespaced form', (file) => {
+  it.each(['skills/adm-apple-docs-search/SKILL.md', 'README.md', 'README.ja.md', 'README.ko.md', 'README.zh-CN.md'])('%s names all nine skills in the namespaced form', (file) => {
     const text = readFileSync(path.resolve(__dirname, '..', file), 'utf8');
     expect(appleSdkSkills.map(([name]) => name).filter((n) => !text.includes('`' + namespaced(n) + '`'))).toEqual([]);
   });
@@ -106,7 +106,7 @@ describe.each(appleSdkSkills)('%s skill', (name, platform) => {
 
   it('has the matching name, an argument-hint and the namespaced heading', () => {
     expect(text).toContain('name: ' + name + '\n');
-    expect(text).toMatch(name === 'apple-swift-sdk-changelog' ? /^argument-hint: <Xcode version x/m : /^argument-hint: <version x/m);
+    expect(text).toMatch(name === 'adm-apple-swift-sdk-changelog' ? /^argument-hint: <Xcode version x/m : /^argument-hint: <version x/m);
     expect(text).toContain('# /emasoft-apple-documentation-plugin:' + name + '\n');
   });
 
@@ -152,6 +152,6 @@ describe.each(appleSdkSkills)('%s skill', (name, platform) => {
   });
   it('only sends parameters the schema defines', () => {
     const params = [...text.matchAll(/"(latest|version|fromVersion|toVersion|swiftToolchain)":/g)].map((m) => m[1]);
-    expect(new Set(params)).toEqual(new Set(['latest', 'version', 'fromVersion', 'toVersion', ...(name === 'apple-swift-sdk-changelog' ? ['swiftToolchain'] : [])]));
+    expect(new Set(params)).toEqual(new Set(['latest', 'version', 'fromVersion', 'toVersion', ...(name === 'adm-apple-swift-sdk-changelog' ? ['swiftToolchain'] : [])]));
   });
 });

@@ -347,9 +347,9 @@ export APPLE_DOCS_MCP_WWDC_DATA_DIR=/path/to/wwdc-data
 - 该搜索需要 Jev：只要设置了 `OPENROUTER_API_KEY` 或 `TYPESAFE_API_KEY`（或 `APPLE_DOCS_MCP_JEV_PROVIDER` 及其密钥），Jev 默认开启（见上方 Jev 部分）。设置 `APPLE_DOCS_MCP_JEV_RERANK=0` 或没有密钥时，搜索会在发出任何请求之前立即失败。没有 Jev 时没有回退方案。
 - 2026-10-27 实测（9 个查询）：每次搜索成本低于 1.5 美分（中位数 0.6 至 0.8 美分），每次调用约 1.5 至 4.5 秒。
 - 重定向到 code.claude.com 之外的页面会被列为已移动，搜索继续进行。
-- 插件的 `cc-docs-search` 技能详细介绍了用法。
-- 配套技能 `/emasoft-apple-documentation-plugin:cc-changelog <semver 版本或版本区间，留空为最新版本>` 通过 `get_claude_code_changelog` 读取单个版本（`2.1.300`）、版本区间（`2.1.300-2.1.310`）或最新版本的更新日志。
-- Apple SDK 更新日志技能：`/emasoft-apple-documentation-plugin:apple-ios-sdk-changelog`, `/emasoft-apple-documentation-plugin:apple-ipados-sdk-changelog`, `/emasoft-apple-documentation-plugin:apple-macos-sdk-changelog`, `/emasoft-apple-documentation-plugin:apple-watchos-sdk-changelog`, `/emasoft-apple-documentation-plugin:apple-tvos-sdk-changelog`, `/emasoft-apple-documentation-plugin:apple-visionos-sdk-changelog`, `/emasoft-apple-documentation-plugin:apple-xcode-sdk-changelog`, `/emasoft-apple-documentation-plugin:apple-swift-sdk-changelog`, `/emasoft-apple-documentation-plugin:apple-safari-sdk-changelog`。每个技能接受版本（`18`、`18.4`）、版本区间（`17-18`）、`latest N` 或留空（最新版本），并通过唯一的工具 `get_apple_sdk_changelog` 读取 Apple 发行说明（版本必须存在于该平台；Swift 技能接受 Xcode 版本（例如 `26`），并从 Xcode 发行说明中读取 Swift 工具链部分）。
+- 插件的 `adm-cc-docs-search` 技能详细介绍了用法。
+- 配套技能 `/emasoft-apple-documentation-plugin:adm-cc-changelog <semver 版本或版本区间，留空为最新版本>` 通过 `get_claude_code_changelog` 读取单个版本（`2.1.300`）、版本区间（`2.1.300-2.1.310`）或最新版本的更新日志。
+- Apple SDK 更新日志技能：`/emasoft-apple-documentation-plugin:adm-apple-ios-sdk-changelog`, `/emasoft-apple-documentation-plugin:adm-apple-ipados-sdk-changelog`, `/emasoft-apple-documentation-plugin:adm-apple-macos-sdk-changelog`, `/emasoft-apple-documentation-plugin:adm-apple-watchos-sdk-changelog`, `/emasoft-apple-documentation-plugin:adm-apple-tvos-sdk-changelog`, `/emasoft-apple-documentation-plugin:adm-apple-visionos-sdk-changelog`, `/emasoft-apple-documentation-plugin:adm-apple-xcode-sdk-changelog`, `/emasoft-apple-documentation-plugin:adm-apple-swift-sdk-changelog`, `/emasoft-apple-documentation-plugin:adm-apple-safari-sdk-changelog`。每个技能接受版本（`18`、`18.4`）、版本区间（`17-18`）、`latest N` 或留空（最新版本），并通过唯一的工具 `get_apple_sdk_changelog` 读取 Apple 发行说明（版本必须存在于该平台；Swift 技能接受 Xcode 版本（例如 `26`），并从 Xcode 发行说明中读取 Swift 工具链部分）。
 
 ## 开发
 

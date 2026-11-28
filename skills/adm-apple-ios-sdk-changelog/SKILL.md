@@ -1,12 +1,12 @@
 ---
-name: apple-ios-sdk-changelog
-description: Reads Apple's official iOS SDK release notes for one version, a version series, an interval or the newest, via the apple-docs MCP server. Invoke as /emasoft-apple-documentation-plugin:apple-ios-sdk-changelog with 18, 18.4, 14.5.1, 17-18, latest 3 or nothing for the newest. Use when asked what changed in an iOS release. Not for API docs (apple-docs-search), Claude Code (cc-changelog) or other platforms (their apple-*-sdk-changelog skills).
+name: adm-apple-ios-sdk-changelog
+description: Reads Apple's official iOS SDK release notes for one version, a version series, an interval or the newest, via the apple-docs MCP server. Invoke as /emasoft-apple-documentation-plugin:adm-apple-ios-sdk-changelog with 18, 18.4, 14.5.1, 17-18, latest 3 or nothing for the newest. Use when asked what changed in an iOS release. Not for API docs (adm-apple-docs-search), Claude Code (adm-cc-changelog) or other platforms (their adm-apple-*-sdk-changelog skills).
 argument-hint: <version x | x.y | x.y.z | from-to interval | latest N, empty = latest>
 ---
 
-# /emasoft-apple-documentation-plugin:apple-ios-sdk-changelog
+# /emasoft-apple-documentation-plugin:adm-apple-ios-sdk-changelog
 
-Companion of `apple-docs-search`. Show the iOS SDK release notes the user asked for, read live with `get_apple_sdk_changelog` (a deterministic read: no Jev, no cost). In Claude Code the tool is named `mcp__plugin_emasoft-apple-documentation-plugin_apple-docs__get_apple_sdk_changelog`. From 13.1 on, Apple publishes one shared "iOS & iPadOS" notes page per version, so the output covers both; say so when presenting it (earlier pages, such as 12.x, 13, 16 and 16.1, are iOS-only). Never answer from memory: cite each page title exactly as returned.
+Companion of `adm-apple-docs-search`. Show the iOS SDK release notes the user asked for, read live with `get_apple_sdk_changelog` (a deterministic read: no Jev, no cost). In Claude Code the tool is named `mcp__plugin_emasoft-apple-documentation-plugin_apple-docs__get_apple_sdk_changelog`. From 13.1 on, Apple publishes one shared "iOS & iPadOS" notes page per version, so the output covers both; say so when presenting it (earlier pages, such as 12.x, 13, 16 and 16.1, are iOS-only). Never answer from memory: cite each page title exactly as returned.
 
 The argument is `$ARGUMENTS`. Normalize it, then map it to exactly one call. Normalizing: trim it and collapse inner whitespace to single spaces; treat `latest` or `newest` (any case) as empty; strip one leading `v` or `V` from each bound; read `A - B` (spaced hyphen) and an en dash `A–B` as `A-B`. Every call carries `"platform": "ios"`.
 

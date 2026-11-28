@@ -1,6 +1,6 @@
 ---
-name: cc-docs-search
-description: Looks up the official Claude Code documentation (https://code.claude.com/docs/llms.txt) through the apple-docs MCP server instead of answering from memory. Use when the user asks how a Claude Code feature, setting, hook, plugin, skill, subagent, MCP server configuration, CLI flag, slash command or environment variable works, or what the docs say about it. Do not use for Apple, Swift or Xcode documentation (use apple-docs-search), for general programming questions, or for anything outside code.claude.com.
+name: adm-cc-docs-search
+description: Looks up the official Claude Code documentation (https://code.claude.com/docs/llms.txt) through the apple-docs MCP server instead of answering from memory. Use when the user asks how a Claude Code feature, setting, hook, plugin, skill, subagent, MCP server configuration, CLI flag, slash command or environment variable works, or what the docs say about it. Do not use for Apple, Swift or Xcode documentation (use adm-apple-docs-search), for general programming questions, or for anything outside code.claude.com.
 ---
 
 # Claude Code documentation search
@@ -71,4 +71,4 @@ Measured on 2026-10-27, one run of 9 queries at the default and at 20/20 limits:
 - `Jev selection failed: ...` with any other cause (rate limit, server error, timeout after the built-in retries): retry at most once later; if it fails again, report it.
 - `exceeded the whole-tool deadline` (`TIMEOUT`): retry at most once with a smaller `maxPages`; if it times out again, report it.
 - Empty result: not an error; retry with a more specific term or the page name.
-- To read the changelog for one version, an interval or the newest version, the user can invoke the companion skill `/cc-changelog`.
+- To read the changelog for one version, an interval or the newest version, the user can invoke the companion skill `/adm-cc-changelog`.
