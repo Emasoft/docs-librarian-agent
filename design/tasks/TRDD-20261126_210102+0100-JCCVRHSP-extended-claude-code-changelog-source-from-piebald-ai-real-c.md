@@ -4,7 +4,7 @@ title: Extended Claude Code changelog source from Piebald-AI real-claude-code-ch
 column: dev
 status: tasked
 created: 2026-11-26T21:01:02+0100
-updated: 2026-11-28T10:44:59+0100
+updated: 2026-11-28T11:17:50+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -15,7 +15,7 @@ mandated-by: none
 approved: true
 approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-11-26T21:01:02+0100
-implementation-commits: [9c3c997, b32456e, 5fc1232, e486315]
+implementation-commits: [9c3c997, b32456e, 5fc1232, e486315, 691f7ed]
 ---
 
 # Extended Claude Code changelog source from Piebald-AI real-claude-code-changelog
@@ -54,3 +54,4 @@ Measured 2026-11-26 on README.md at main (pushed 2026-11-25): 109 version sectio
 - 2026-11-28 10:40, build step (a) gate PASSED (raw: reports_dev/cc-docs/20261128-extended-cap6k-measure.json, same 3 paraphrases, newest 50): row cap 6 KB gives 515 windows, 2.92 MB, about 5,400 characters per window (up to 9 per response, an upper bound since the header and listings share the budget); the top window holds the target item in 3 of 3 (4 KB and 12 KB: 2 of 3); $0.031 per search. All 109 versions at 6 KB: 665 windows, 3.59 MB (65% of the window cap, 86% of the payload cap). DECISION (revision 3 of the build proposal): row cap 6 KB for the extended pool; default scope newest 50 or the pool caps, whichever binds first; loadPicked gets a newest-first onBlock callback instead of a separate expandOne; page rejected on search; assertSourceArgs shared with the read side; paginate exported; an extended pool-messages object without dates. Spec: design/specs/SPEC-JCCVRHSP-inc3-extended-search.md.
 - 2026-11-28 10:50, step (a) landed in e486315: buildItemWindows in scoring-windows.ts, returning ItemWindow (text, windowIndex, windowCount, label; no range or prefix), errors ErrorType.UNKNOWN with "(internal invariant)"; 11 tests; official windower pinned by a sha256 test. Review notes on this round: (1) revision 3 of the build proposal had no harness review round of its own before the worker started; its decisions are the ones reviewed in revisions 1 and 2 plus the 6 KB cap and the onBlock callback. (2) Correct wording of the 6 KB choice: no worse than 4 KB and 12 KB on 3 queries (a one-query difference cannot rank them); chosen for window-cap headroom (665 of 1,024 for all versions). (3) The authoritative spec is design/specs/SPEC-JCCVRHSP-inc3-extended-search.md; the docs_dev draft is not maintained. (4) Raw-file provenance: 20261128-extended-cap-measure.json came from caps [12288, 4096], 20261128-extended-cap6k-measure.json from [6144]; scripts_dev/measure-extended-cap.ts now holds [6144]. (5) Session measurement spend, Jev-reported: about $0.47.
 - Note 2026-11-28: specgrep does not index design/specs/SPEC-JCCVRHSP-inc3-extended-search.md (no spec record format), so it cannot edit it; the step (a) shape fixed above (ItemWindow in scoring-windows.ts) is authoritative here and is passed to the step (b) worker in its prompt.
+- 2026-11-28 11:20, step (b) landed in 691f7ed: scoreExtendedChangelog in the new src/tools/cc-docs/cc-changelog-extended-search.ts returns the scored windows plus scope facts (searched, totalVersions, readmeEtag, defaultScope, stoppedBy count|cap, nextOlder) for step (c). loadPicked, assertCoverage and selectBlocks are exported; loadPicked has an optional onBlock. Until step (c), searchClaudeCodeChangelog fails fast for source extended and definitions.ts does not advertise the new arguments, so step (c) and (d) must land before any release. The 30 README blocks the parser skipped in the step (a) real-data check are exactly the 30 cut-short blocks (checked 10:53: 109 total, 30 fail, 30 of them cut short). Full jest suite still owed before the push.
