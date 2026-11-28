@@ -37,6 +37,8 @@ import {
   type ChangelogBlock,
   type ChangelogRequest,
 } from './cc-docs-changelog.js';
+import { assembleExtendedChangelogSearch } from './cc-changelog-extended-assemble.js';
+import { scoreExtendedChangelog } from './cc-changelog-extended-search.js';
 import { assertSelectedHaveText, loadChangelogBlocks } from './cc-docs-changelog-cache.js';
 import { measureRow, scoreJevPool, windowToJevRow, type JevPoolMessages, type Pass2Options } from './cc-docs-pass2.js';
 import { buildScoringWindows, DEFAULT_ROW_CAP_BYTES } from './scoring-windows.js';
@@ -53,7 +55,7 @@ export interface ChangelogSearchRequest extends ChangelogRequest {
 export interface ChangelogSearchOptions extends Pass2Options {
   /** Defaults to CC_DOCS_RESPONSE_CHAR_LIMIT; injectable so boundary tests need no 50,000-character fixture. */
   charLimit?: number;
-  /** Test seam: replaces the platform changelog cache directory. */
+  /** Test seam: replaces the platform cache directory of the searched source (the official changelog cache, or the extended one for source "extended"). */
   cacheDir?: string;
 }
 
@@ -353,12 +355,13 @@ export async function searchClaudeCodeChangelog(
 ): Promise<string> {
   opts.signal?.throwIfAborted();
   validateSearchRequest(request);
-  // WHY fail fast: the extended response is assembled by TRDD-JCCVRHSP increment 3 step (c); until it lands, running the official path with a source it ignores would answer from the wrong changelog.
-  if (request.source === 'extended') {
-    // WHY INVALID_INPUT, not UNKNOWN: the schema already accepts the argument, so a client must get an input error it can act on, not an internal-looking one.
-    throw new AppError({ type: ErrorType.INVALID_INPUT, message: 'search_claude_code_changelog does not support source "extended" yet (TRDD-JCCVRHSP increment 3 step c is not built).', suggestions: ['Search the official changelog (drop source), or read the extended one with get_claude_code_changelog {"source": "extended"}.'] });
-  }
   const maxResults = request.maxResults ?? JEV_CONFIG.DEFAULT_MAX_RESULTS;
+  // WHY a separate path and not a source switch inside the official one: the extended changelog has its own loader, window builder and response (TRDD-JCCVRHSP increment 3), and the official path below must stay byte-identical for source "official".
+  // WHY opts goes through whole: cacheDir is the cache directory of the source being searched, and the signal and Jev seams are shared.
+  if (request.source === 'extended') {
+    const { scored, jev, usage, scope } = await scoreExtendedChangelog(query, request, opts);
+    return assembleExtendedChangelogSearch({ query, badges: request.badges, scope, scored, jev, usage, maxResults }, { charLimit: opts.charLimit });
+  }
   const { blocks, warnings } = await loadChangelogBlocks(selectionOf(request), { fetchImpl: opts.fetchImpl, signal: opts.signal, cacheDir: opts.cacheDir });
   // A version, range or empty-range error is raised here, before any Jev call.
   const selected = select(blocks, selectionOf(request));

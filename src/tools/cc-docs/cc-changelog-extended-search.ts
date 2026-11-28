@@ -15,7 +15,7 @@ import { assertCoverage, loadPicked, parseExtendedItems, selectBlocks, type Exte
 import type { ChangelogSearchRequest } from './cc-docs-changelog-search.js';
 import { invalidInput, versionScopeOf } from './cc-docs-changelog.js';
 import { measureRow, scoreJevPool, windowToJevRow, type JevPoolMessages, type Pass2Options } from './cc-docs-pass2.js';
-import { buildItemWindows, EXTENDED_ROW_CAP_BYTES } from './scoring-windows.js';
+import { buildItemWindows, EXTENDED_ROW_CAP_BYTES, itemWindowText } from './scoring-windows.js';
 
 // The caller-worded Jev pool errors of the extended search; the suggestion names only what the extended source accepts (no dates).
 const EXTENDED_POOL_MESSAGES: JevPoolMessages = {
@@ -36,7 +36,8 @@ export interface ExtendedWindowPayload {
   /** `window N/M`. */
   label: string;
   text: string;
-  /** The version's block, release-file text included. */
+  /** Index, in the badge-filtered items of the version, of the window's first item: the read side page of the hit follows from it. */
+  firstItem: number;
   block: ExtendedChangelogBlock;
 }
 
@@ -44,8 +45,8 @@ export interface ExtendedWindowPayload {
 export interface ExtendedScopeFacts {
   /** The versions searched, newest first, release-file text included. */
   searched: ExtendedChangelogBlock[];
-  /** Versions in the extended changelog. */
-  totalVersions: number;
+  /** The README's block list, newest first (the cut-short blocks beyond the searched ones keep their README text): the read side coverage sentence and its page plan need it, and its length is the number of versions in the extended changelog. */
+  allBlocks: ExtendedChangelogBlock[];
   readmeEtag: string | null;
   /** True when the request named no latest, version, range or allVersions. */
   defaultScope: boolean;
@@ -85,10 +86,32 @@ function entriesOf(block: ExtendedChangelogBlock, request: ChangelogSearchReques
   const wanted = request.badges;
   const items = parseExtendedItems(block).filter(i => wanted === undefined || (i.badge !== null && wanted.includes(i.badge)));
   const measure = (evidence: string, label: string): number => measureRow(windowToJevRow(EXTENDED_PAGE, [block.version], evidence, label));
-  return buildItemWindows(items, measure, EXTENDED_ROW_CAP_BYTES).map(w => {
+  // WHY the items are re-walked: buildItemWindows packs whole items in order and returns only the window text, while the response (step c) needs each window's first item to find its page on the read side. The re-join must reproduce each window text exactly, or the item order assumption is wrong and the page would be too.
+  let cursor = 0;
+  const entries = buildItemWindows(items, measure, EXTENDED_ROW_CAP_BYTES).map(w => {
+    const firstItem = cursor;
+    let joined = '';
+    while (joined.length < w.text.length) {
+      if (cursor >= items.length) {
+        throw invariant(`the window ${w.label} of ${block.version} is longer than the items left to build it.`);
+      }
+      const text = itemWindowText(items[cursor++]);
+      joined = joined === '' ? text : `${joined}\n${text}`;
+    }
+    if (joined !== w.text) {
+      throw invariant(`the window ${w.label} of ${block.version} is not made of consecutive whole items.`);
+    }
     const row = windowToJevRow(EXTENDED_PAGE, [block.version], w.text, w.label);
-    return { payload: { version: block.version, windowIndex: w.windowIndex, windowCount: w.windowCount, label: w.label, text: w.text, block }, row, rowBytes: measureRow(row) };
+    return { payload: { version: block.version, windowIndex: w.windowIndex, windowCount: w.windowCount, label: w.label, text: w.text, firstItem, block }, row, rowBytes: measureRow(row) };
   });
+  if (cursor !== items.length) {
+    throw invariant(`the windows of ${block.version} cover ${cursor} of its ${items.length} items.`);
+  }
+  return entries;
+}
+
+function invariant(message: string): AppError {
+  return new AppError({ type: ErrorType.UNKNOWN, message: `Claude Code extended changelog search: internal invariant: ${message}` });
 }
 
 /**
@@ -153,6 +176,6 @@ export async function scoreExtendedChangelog(query: string, request: ChangelogSe
     scored,
     jev,
     usage,
-    scope: { searched, totalVersions: blocks.length, readmeEtag, defaultScope: !explicit, stoppedBy: nextOlder === null ? null : stoppedByCap ? 'cap' : 'count', nextOlder },
+    scope: { searched, allBlocks: blocks, readmeEtag, defaultScope: !explicit, stoppedBy: nextOlder === null ? null : stoppedByCap ? 'cap' : 'count', nextOlder },
   };
 }

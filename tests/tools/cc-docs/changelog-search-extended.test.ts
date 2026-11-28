@@ -170,10 +170,20 @@ describe('TRDD-JCCVRHSP increment 3 (b): the search request', () => {
     expect(() => searchClaudeCodeChangelogSchema.parse({ query: 'q', badges: ['nope'] })).toThrow();
   });
 
-  it('searchClaudeCodeChangelog does not answer an extended request from the official changelog before step (c)', async () => {
-    const error = await failure(searchClaudeCodeChangelog('q', { source: 'extended', latest: 1 }, { env: ENV, fetchImpl: makeWorld(makeSpecs(2, false)).fetchImpl }));
-    expect(error.message).toContain('does not support source "extended" yet');
-    expect(error.type).toBe(ErrorType.INVALID_INPUT);
+  it('searchClaudeCodeChangelog answers an extended request from the extended changelog (step c)', async () => {
+    // WHY its own cache directory: this describe has none, and a search without one would write the platform cache.
+    const cacheDir = mkdtempSync(path.join(os.tmpdir(), 'apple-docs-cc-extended-search-'));
+    jevScoreCache.clear();
+    try {
+      const world = makeWorld(makeSpecs(2, false));
+      const text = await searchClaudeCodeChangelog('effort', { source: 'extended', latest: 1 }, { env: ENV, fetchImpl: world.fetchImpl, sleep: noSleep, cacheDir });
+      expect(text).toContain(CC_EXTENDED_CHANGELOG_REPO_URL);
+      expect(text).toContain('Searched version 2.1.200');
+      expect(text).toContain('get_claude_code_changelog {"version": "2.1.200", "source": "extended", "page": 1}');
+      expect(world.calls).toContain(CC_EXTENDED_CHANGELOG_README_URL);
+    } finally {
+      rmSync(cacheDir, { recursive: true, force: true });
+    }
   });
 });
 
@@ -204,7 +214,7 @@ describe('TRDD-JCCVRHSP increment 3 (b): the extended scored pool', () => {
     expect(scope.searched).toHaveLength(50);
     expect(scope.searched[0].version).toBe('2.1.200');
     expect(scope.searched[49].version).toBe('2.1.151');
-    expect(scope.totalVersions).toBe(60);
+    expect(scope.allBlocks).toHaveLength(60);
     expect(scope.stoppedBy).toBe('count');
     expect(scope.nextOlder).toBe('2.1.150');
     expect(scope.readmeEtag).toBe('"r1"');
@@ -279,7 +289,7 @@ describe('TRDD-JCCVRHSP increment 3 (b): the extended scored pool', () => {
     expect(scope.defaultScope).toBe(false);
     expect(scope.stoppedBy).toBeNull();
     expect(scope.nextOlder).toBeNull();
-    expect(scope.totalVersions).toBe(10);
+    expect(scope.allBlocks).toHaveLength(10);
     expect(releaseCalls(world)).toEqual(['2.1.195.md', '2.1.194.md', '2.1.193.md']);
     // The windows are built from the expanded text: the release-file-only item is in the rows.
     expect(scored.map(s => s.payload.text).every(t => t.includes('extra item of'))).toBe(true);

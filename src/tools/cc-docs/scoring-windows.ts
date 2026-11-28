@@ -610,6 +610,14 @@ function itemFail(message: string): never {
 }
 
 /**
+ * The text one item contributes to a window: its topic line (when it has one) above its own line. WHY exported: the extended
+ * search maps each window back to its first item by re-joining these texts, so the formula must live in one place.
+ */
+export function itemWindowText(item: ExtendedItem): string {
+  return (item.topic === null ? '' : `${item.topic}\n`) + item.line;
+}
+
+/**
  * Split the items of ONE extended changelog block (from parseExtendedItems) into scoring windows of whole items.
  *
  * WHY item windows exist: the official window builder buildScoringWindows refuses the extended text. A <details> block of
@@ -629,7 +637,7 @@ export function buildItemWindows(items: ExtendedItem[], measure: MeasureRow, row
   const texts: string[] = [];
   let current = '';
   for (const item of items) {
-    const itemText = (item.topic === null ? '' : `${item.topic}\n`) + item.line;
+    const itemText = itemWindowText(item);
     // '' marks 'no window open'; safe because an item line is a non-empty source line (parseExtendedItems skips blank lines).
     const joined = current === '' ? itemText : `${current}\n${itemText}`;
     if (measure(joined, WIDEST_LABEL) <= rowCapBytes) {
