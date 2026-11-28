@@ -4,7 +4,7 @@ title: Extended Claude Code changelog source from Piebald-AI real-claude-code-ch
 column: dev
 status: tasked
 created: 2026-11-26T21:01:02+0100
-updated: 2026-11-28T11:24:29+0100
+updated: 2026-11-28T11:38:50+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -15,7 +15,7 @@ mandated-by: none
 approved: true
 approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-11-26T21:01:02+0100
-implementation-commits: [9c3c997, b32456e, 5fc1232, e486315, 691f7ed, d9ef81f]
+implementation-commits: [9c3c997, b32456e, 5fc1232, e486315, 691f7ed, d9ef81f, 4da55a3]
 ---
 
 # Extended Claude Code changelog source from Piebald-AI real-claude-code-changelog
@@ -56,3 +56,4 @@ Measured 2026-11-26 on README.md at main (pushed 2026-11-25): 109 version sectio
 - Note 2026-11-28: specgrep does not index design/specs/SPEC-JCCVRHSP-inc3-extended-search.md (no spec record format), so it cannot edit it; the step (a) shape fixed above (ItemWindow in scoring-windows.ts) is authoritative here and is passed to the step (b) worker in its prompt.
 - 2026-11-28 11:20, step (b) landed in 691f7ed: scoreExtendedChangelog in the new src/tools/cc-docs/cc-changelog-extended-search.ts returns the scored windows plus scope facts (searched, totalVersions, readmeEtag, defaultScope, stoppedBy count|cap, nextOlder) for step (c). loadPicked, assertCoverage and selectBlocks are exported; loadPicked has an optional onBlock. Until step (c), searchClaudeCodeChangelog fails fast for source extended and definitions.ts does not advertise the new arguments, so step (c) and (d) must land before any release. The 30 README blocks the parser skipped in the step (a) real-data check are exactly the 30 cut-short blocks (checked 10:53: 109 total, 30 fail, 30 of them cut short). Full jest suite still owed before the push.
 - 2026-11-28 11:35, review fixes on step (b) in d9ef81f: the interim fail-fast for source extended is now INVALID_INPUT with a suggestion (was UNKNOWN); the badges filter matches the read side exactly (cc-changelog-extended.ts:804, items with no badge dropped in both); nextOlder has its WHY comment. The step (b) tests were read by the main agent: the count cap, window cap and payload cap stops, the newest-alone throw, the explicit-scope pool error, and the in-range-only fetch are each asserted (changelog-search-extended.test.ts:200-300). Next: step (c), assembly.
+- 2026-11-28 11:55, step (c) landed in 4da55a3: assembleExtendedChangelogSearch (sibling of the official assembler; whole scored windows only), shared EXTENDED_SOURCE_LINE and EXTENDED_LEGEND_LINE, readExtendedChangelog paging through an exported layoutExtended, ready read calls whose page is the read side page of the best hit first item (test: page P holds the item, P-1 does not, with and without badges). Scope facts: totalVersions became allBlocks. Read output verified byte-identical to the previous commit on 8 of 8 real requests (scripts_dev/compare-read-head.ts; raw reports_dev/cc-docs/20261128-read-head-compare.txt). Next: step (d) docs, including definitions.ts, which still does not advertise source and badges for search; the full jest suite is owed before the push.
