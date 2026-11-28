@@ -210,7 +210,7 @@ describe('cc-docs tool definitions (TRDD-WXJTXCAY increment 2)', () => {
     expect(props.source.description).toContain('whole item windows (6 KB each)');
     expect(props.source.description).toContain('about $0.03 per default extended search');
     expect(props.badges.description).toContain('Extended source only');
-    expect(def.description).toContain('about $0.03 per default extended search, ceiling about $0.04 at the caps');
+    expect(def.description).toContain('about $0.03 per default extended search, estimated ceiling about $0.04 at the caps (not measured)');
     expect(typeof toolHandlers[CHANGELOG_SEARCH_TOOL]).toBe('function');
   });
 
