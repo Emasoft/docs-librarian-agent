@@ -1642,10 +1642,26 @@ def run_gate(root: Path) -> int:
     # No shell -> skip. Shell present but `shellcheck` absent -> WARN+skip (CI's
     # Mega-Linter BASH_SHELLCHECK backstops); shellcheck ran + found issues -> BLOCK.
     cprint(f"\n{BLUE}[G2f] Shell lint (shellcheck, issue #175)...{NC}")
-    _shell_scripts = [
+    _sh_candidates = [
         s for s in list(root.rglob("*.sh")) + list(root.rglob("*.bash"))
         if not any(part in _compiled_skip for part in s.relative_to(root).parts)
     ]
+    # WHY ship-only (TRDD-MK1FVPR7): CI lints the checked-out artifact, which never
+    # holds a gitignored untracked file; CPV ci-preflight drops those too (issue #176).
+    # Linting them here blocked the 2.2.0 push on two zsh scratch scripts in
+    # scripts_dev/ that CI never sees. `git check-ignore` does not report a TRACKED
+    # file even when it matches .gitignore, so a tracked script (it ships) stays linted.
+    # Exit 0 = some ignored, 1 = none ignored; anything else means git could not
+    # answer, so the gate blocks instead of guessing which scripts ship.
+    _ci_ign = subprocess.run(
+        [_exe("git"), "check-ignore", "-z", "--stdin"],  # -z: NUL-separated, so git never quotes a path
+        input="\0".join(str(s.relative_to(root)) for s in _sh_candidates),
+        cwd=str(root), capture_output=True, text=True, timeout=120)
+    if _ci_ign.returncode not in (0, 1):
+        cprint(f"  {RED}BLOCKED: git check-ignore exited {_ci_ign.returncode} -- cannot tell which shell scripts ship.{NC}")
+        return 1
+    _unshipped_sh = {p for p in _ci_ign.stdout.split("\0") if p}
+    _shell_scripts = [s for s in _sh_candidates if str(s.relative_to(root)) not in _unshipped_sh]
     if not _shell_scripts:
         cprint(f"  {GREEN}No shell scripts -- skipped.{NC}")
     elif shutil.which("shellcheck") is None:
