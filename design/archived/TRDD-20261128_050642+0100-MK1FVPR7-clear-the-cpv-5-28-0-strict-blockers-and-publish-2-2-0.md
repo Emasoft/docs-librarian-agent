@@ -1,10 +1,10 @@
 ---
 trdd-id: MK1FVPR7
 title: Clear the CPV 5.28.0 strict blockers and publish 2.2.0
-column: dev
-status: tasked
+column: published
+status: archived
 created: 2026-11-28T05:06:42+0100
-updated: 2026-11-28T05:39:15+0100
+updated: 2026-11-28T06:00:34+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: infra
@@ -15,6 +15,8 @@ mandated-by: none
 approved: true
 approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-11-28T05:06:42+0100
+implementation-commits: [c2dbb23, 5a755ad, 54988e3, ec1a622, 3ccb105, bf8e61a, e5e74a4, 91ed439, 5d3ae0f, 130e3a1]
+release-via: publish
 ---
 
 # Clear the CPV 5.28.0 strict blockers and publish 2.2.0
@@ -24,6 +26,7 @@ Successor work card for the 2.2.0 release under CPV 5.28.0 (parent context TRDD-
 ## Approval log
 
 - 2026-11-28T05:06:42+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-11-28T06:00:34+0100 — PUBLISHED by main-agent@apple-docs-mcp. 2.2.0 released and CI green.
 
 ## Decisions 2026-11-28
 
@@ -39,3 +42,14 @@ D6 CI pre-flight (publish.py stage 8) at 5.28.0 failed 4 gates: cspell (12 domai
 D7 secret gate (stage 6) blocked on 3 unverified trufflehog matches in tracked reports: 2 NpmToken were session message UUIDs (35 distinct, redacted with sanitize-reports --extra); 1 Gitlab matched a docs heading slug (trufflehog:ignore on that line, reason inline). Rescan with publish.py arguments: 0 findings.
 Stale local tags v2.2.0 (a27d2d3) and emasoft-apple-documentation-plugin--v2.2.0 (592b542), both on 4906316 and never pushed, deleted before the run so git-cliff writes one 2.2.0 section. publish.py --dry-run: all 15 stages pass, 2.1.2 -> 2.2.0.
 Parked in git stash for the run, restore after it: the increment-2 stash of TRDD-JCCVRHSP and the janitor proposal card WBMGDN9I.
+D8 first real run: the push failed in the pre-push hook. publish.py --gate G2f shellchecked two gitignored zsh scratch scripts in scripts_dev/ (SC1071); the dry run does not fire the hook, so it missed this. Fixed in 130e3a1: G2f lints only shipped scripts (git check-ignore -z --stdin; verified a tracked file is not reported). The unpushed bump commit 1af71b9 stays (git-guard classes reset --keep as a hard reset); its two local tags were deleted and publish.py recreated them.
+RESULT 2026-11-28: 2.2.0 PUBLISHED. https://github.com/Emasoft/emasoft-apple-documentation-plugin/releases/tag/v2.2.0, CI green on 35b7f22b. The release notes were extended by hand with the 7f12c1f Jev behaviour-change list (carried from TRDD-SJW3ALXF). Stashes restored after the run.
+
+## Acceptance
+
+- [x] CPV 5.28.0 plugin --strict on the release tree: CRITICAL=0 MAJOR=0 MINOR=0 NIT=0 (publish.py stage 5 and the run in reports scratch real3.txt)
+- [x] CPV ci-preflight on the release tree: PARITY-CLEAN, FAIL=0 (publish.py stage 8)
+- [x] trufflehog with publish.py arguments: 0 findings (publish.py stage 6)
+- [x] Full test suite: 1630 passed, 14 skipped, 0 failed (publish.py stage 4 and the --gate run)
+- [x] No archived card edited; the reports stay tracked in reports/
+- [x] v2.2.0 released on GitHub, CI green on the released commit 35b7f22b

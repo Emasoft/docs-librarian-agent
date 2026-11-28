@@ -1,10 +1,10 @@
 ---
 trdd-id: BQLZAZHS
 title: Unblock the 2.2.0 release under CPV 5.23.0 strict validation
-column: blocked
-status: tasked
+column: superseded
+status: archived
 created: 2026-10-29T16:10:21+0100
-updated: 2026-11-26T20:53:51+0100
+updated: 2026-11-28T06:00:52+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: infra
@@ -16,12 +16,13 @@ approved: true
 approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-10-29T16:10:21+0100
 implementation-commits: [3a447bb, 971bea9, 6905d34, b29da66, 89e1505]
-pre-block-column: dev
+pre-block-column: 
 unblock-when: [issue:Emasoft/claude-plugins-validation#271, issue:Emasoft/claude-plugins-validation#272, issue:Emasoft/claude-plugins-validation#274, issue:Emasoft/claude-plugins-validation#275]
-blocked-by: [gh:Emasoft/claude-plugins-validation#271, gh:Emasoft/claude-plugins-validation#272, gh:Emasoft/claude-plugins-validation#274, gh:Emasoft/claude-plugins-validation#275, decision:user 2026-10-29 wait for the fix on CPV 271 and 272, decision:CPV must clear 5 REGEX_DOS MINOR and exclude design/archived markdownlint (2 MD056 NIT) - requested by cross-session message 2026-11-26 and not filed on GitHub]
+blocked-by: []
 review-after: 2026-11-12
 blocker-probe: sh -c 'a=$(gh issue view 271 --repo Emasoft/claude-plugins-validation --json state -q .state 2>/dev/null); b=$(gh issue view 272 --repo Emasoft/claude-plugins-validation --json state -q .state 2>/dev/null); [ "$a" = CLOSED ] && [ "$b" = CLOSED ] && echo BOTH-CLOSED || echo STILL-BLOCKED'
 blocker-holds-if: not-match:^BOTH-CLOSED$
+superseded-by: [MK1FVPR7]
 ---
 
 # Unblock the 2.2.0 release under CPV 5.23.0 strict validation
@@ -66,6 +67,7 @@ The local annotated tag v2.2.0 points at 4906316, the second version-bump commit
 - 2026-10-29T17:15:30+0100 — column → blocked. waiting on CPV fixes for claude-plugins-validation#271 and #272 (user decision 2026-10-29: "wait for the fix")
 - 2026-10-29 — USER decision on the bandit B607 findings: "wait for the fix" (no per-call exception; the release waits for CPV #271 and #272).
 - 2026-10-29 — blocked-by also names the two pending user decisions (worktree removal, reports/workers handling); without a decision ref, trddgrep validate falsely reports BLOCKER-RELEASED on gh:-only blockers (Emasoft/ai-maestro#188).
+- 2026-11-28T06:00:52+0100 — SUPERSEDED by main-agent@apple-docs-mcp. 2.2.0 released via TRDD-MK1FVPR7. Cleared blocked-by (--clear-blocker override).
 
 ## Decisions 2026-11-01
 
@@ -86,3 +88,4 @@ Carried from TRDD-SJW3ALXF (its Release notes section differs from the summary, 
 - 2026-11-26 measured after the local fixes and the user's revert of the archived card (reports_dev/cpv-issues/strict-validate-after-local-fixes.txt): CRITICAL=1 MAJOR=6 MINOR=5 NIT=3. The third NIT (MD009 trailing space in reports/workers/20261001_065200+0200-board-5.md:7, exposed by the escape strip) is fixed in 5a123a7. All remaining findings are CPV-owned: #271 (1 CRITICAL, 5 MAJOR), #274/#275 (1 MAJOR), REGEX_DOS request (5 MINOR), design/archived markdownlint request (2 NIT).
 - 2026-11-26 measured after 5a123a7 (reports_dev/cpv-issues/strict-validate-after-5a123a7.txt): CRITICAL=1 MAJOR=6 MINOR=5 NIT=2, all CPV-owned; no local finding left. CPV session status (later message 2026-11-26): 271/272 not started, filed as unverified leads on its card TRDD-1TKI6ORP; the 274/275 fix (8dc5afe0 plus test fix 8c1f77bd) is committed locally, not pushed; no release estimate, the release waits on an owner-approved push-guard step and a hash-manifest regeneration.
 - 2026-11-26 decisions and CPV answers. USER on pinning: chose "Wait for a CPV release (Recommended)" (no pin to an unreleased CPV commit). CPV keeps the INDIRECT_PROMPT_INJECT rule; the label at design/requirements/WXJTXCAY-cc-docs-increment-traps.md:122 was reworded to 'The corrected rule here:' (ba5a804). CPV is fixing SUPPLY_CHAIN; REGEX_DOS is CPV #264 class. RC-164: CPV suggested moving reports/workers/20260930_213500+0200-fastedit-jsdoc.md to reports_dev; USER refused: "if it is a report it must stay in reports and stay tracked. why do you want to move it to reports_dev? reports_dev is only for partial reports, intermediate reports and artifacts, that will be then put into the final report after being verified and merged. but the final reports must stay in the reports folder and gittracked." The 3 RC-164 MAJOR now depend on CPV.
+- 2026-11-28: goal met by the successor card TRDD-MK1FVPR7 (2.2.0 published, CI green). CPV 5.28.0 had shipped the canon _exe() fix for #272. The other blockers were cleared at their source (consent registry, report prose, regex rewrites, archive-scoped MD056, hono CVEs, cspell words, canon pre-push hook). GitHub still lists #271, #272, #274 and #275 as open.
