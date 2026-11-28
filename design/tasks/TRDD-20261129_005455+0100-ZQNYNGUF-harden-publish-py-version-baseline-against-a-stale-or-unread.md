@@ -4,7 +4,7 @@ title: Harden publish.py version baseline against a stale or unreadable origin
 column: todo
 status: tasked
 created: 2026-11-29T00:54:55+0100
-updated: 2026-11-29T00:54:55+0100
+updated: 2026-11-29T00:56:22+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: bugfix
@@ -28,3 +28,7 @@ Next: compare with the current CPV downstream canon (cpv-upgrade-agent / standar
 ## Approval log
 
 - 2026-11-29T00:54:55+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+
+## Decisions 2026-11-29
+
+2026-11-29 review of the diagnosis: the bump target is computed in main() (scripts/publish.py:3572-3586) as baseline = remote or local, with remote from _read_remote_version, then new_ver = bump_semver(baseline, bump_type); stage_bump only applies it. So the claim holds, but in order of likelihood: (1) the MAIN risk is a stale but readable origin/* ref, since nothing fetches before the read; (2) the fallback to local when every read fails is second. The acceptance item about an unreachable GitHub presumes a fetch step the code does not have yet; adding it is part of the fix. The upstream reference is Emasoft/claude-plugins-validation v5.32.1 (its TRDD-VCHYLHCV lives in that repo, not here). Which CPV file is the downstream canon must be confirmed with CPV before comparing (the v5.32.1 tree lists only scripts/publish.py by that name).
