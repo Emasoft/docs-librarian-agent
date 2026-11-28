@@ -68,6 +68,7 @@ All notable changes to this project will be documented in this file.
 - **skills:** End every changelog SKILL.md with a newline (TRDD-BQLZAZHS) (f4da720)
 - **apple-sdk:** Rewrite two slug/beta regexes without a nested quantified group (TRDD-MK1FVPR7) (5a755ad)
 - **deps:** Bump transitive hono 4.13.11 -> 4.13.20 and @hono/node-server 2.1.3 -> 2.1.11 (TRDD-MK1FVPR7) (bf8e61a)
+- **publish:** G2f shellchecks only shipped scripts, not gitignored scratch (TRDD-MK1FVPR7) (130e3a1)
 
 ### Documentation
 
@@ -354,6 +355,7 @@ All notable changes to this project will be documented in this file.
 - **publish:** Adopt the CPV 5.28.0 bandit canon — .bandit.yml and the _exe() helper (TRDD-MK1FVPR7) (3ccb105)
 - **cspell:** Accept 12 domain words found by the CPV CI pre-flight (TRDD-MK1FVPR7) (e5e74a4)
 - **hooks:** Take the CPV 5.28.0 canonical pre-push hook, shfmt-formatted (TRDD-MK1FVPR7) (91ed439)
+- Bump version to 2.2.0 (1af71b9)
 
 ### Refactor
 
