@@ -1,10 +1,10 @@
 ---
 trdd-id: JCCVRHSP
 title: Extended Claude Code changelog source from Piebald-AI real-claude-code-changelog
-column: dev
+column: testing
 status: tasked
 created: 2026-11-26T21:01:02+0100
-updated: 2026-11-28T11:40:47+0100
+updated: 2026-11-28T11:55:09+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -15,7 +15,7 @@ mandated-by: none
 approved: true
 approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-11-26T21:01:02+0100
-implementation-commits: [9c3c997, b32456e, 5fc1232, e486315, 691f7ed, d9ef81f, 4da55a3]
+implementation-commits: [9c3c997, b32456e, 5fc1232, e486315, 691f7ed, d9ef81f, 4da55a3, 1a6a500]
 ---
 
 # Extended Claude Code changelog source from Piebald-AI real-claude-code-changelog
@@ -58,3 +58,4 @@ Measured 2026-11-26 on README.md at main (pushed 2026-11-25): 109 version sectio
 - 2026-11-28 11:35, review fixes on step (b) in d9ef81f: the interim fail-fast for source extended is now INVALID_INPUT with a suggestion (was UNKNOWN); the badges filter matches the read side exactly (cc-changelog-extended.ts:804, items with no badge dropped in both); nextOlder has its WHY comment. The step (b) tests were read by the main agent: the count cap, window cap and payload cap stops, the newest-alone throw, the explicit-scope pool error, and the in-range-only fetch are each asserted (changelog-search-extended.test.ts:200-300). Next: step (c), assembly.
 - 2026-11-28 11:55, step (c) landed in 4da55a3: assembleExtendedChangelogSearch (sibling of the official assembler; whole scored windows only), shared EXTENDED_SOURCE_LINE and EXTENDED_LEGEND_LINE, readExtendedChangelog paging through an exported layoutExtended, ready read calls whose page is the read side page of the best hit first item (test: page P holds the item, P-1 does not, with and without badges). Scope facts: totalVersions became allBlocks. Read output verified byte-identical to the previous commit on 8 of 8 real requests (scripts_dev/compare-read-head.ts; raw reports_dev/cc-docs/20261128-read-head-compare.txt). Next: step (d) docs, including definitions.ts, which still does not advertise source and badges for search; the full jest suite is owed before the push.
 - 2026-11-28 12:10, review notes on step (c): (1) the read-output comparison was repeated on a FROZEN cache (one copy, every revalidation answered 304; raw reports_dev/cc-docs/20261128-read-head-compare-frozen.txt): 8 of 8 byte-identical, pre-step-(c) export against 4da55a3. (2) The page in a ready read call is the read page for the README revision whose ETag the search header prints; a newer upstream README between search and read can shift it. Step (d) docs must say so. (3) RELEASE BLOCKER until step (d) lands: definitions.ts does not declare source or badges for search_claude_code_changelog, so clients cannot discover the feature. (4) Step (d) also renames the assemble test whose title still says "equal" after it changed to own length + 1.
+- 2026-11-28 12:35, increment 3 COMPLETE: step (d) landed in 1a6a500 (definitions.ts declares source and badges for search; search-specific schema text; the search header prints the README revision via the shared extendedRevisionLine, so the page-validity claim is true; four READMEs and SKILL.md; the mistitled assemble test renamed). Main-agent review fixes in that commit: the ETag line added to the search header (the docs promised it, the code lacked it), and "the first line names the versions searched" corrected to "the response header" in five docs. All three increments are built. Left before release: the full jest suite (pre-push run), then publish, which waits on CPV #290.
