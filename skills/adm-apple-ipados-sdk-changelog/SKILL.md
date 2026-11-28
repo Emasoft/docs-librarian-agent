@@ -1,6 +1,6 @@
 ---
 name: adm-apple-ipados-sdk-changelog
-description: Reads Apple's official iPadOS SDK release notes for one version, a series, an interval or the newest, via the apple-docs MCP server. Invoke as /emasoft-apple-documentation-plugin:adm-apple-ipados-sdk-changelog with 18, 18.4, 14.5.1, 17-18, latest 3 or nothing. Use when asked what changed in an iPadOS release. Reads the shared iOS & iPadOS notes (plus the iPadOS-only page where Apple published one); versions before 13.1 are labelled as iOS pages. Not for API docs (adm-apple-docs-search), Claude Code (adm-cc-changelog) or other platforms (their adm-apple-*-sdk-changelog skills).
+description: Reads Apple's official iPadOS SDK release notes for one version, a series, an interval or the newest, via the apple-docs MCP server. Invoke as /emasoft-apple-documentation-plugin:adm-apple-ipados-sdk-changelog with 18, 18.4, 14.5.1, 17-18, latest 3 or nothing. Use when asked what changed in an iPadOS release (shared iOS & iPadOS notes). Not for API docs (adm-apple-docs-search), Claude Code (adm-cc-changelog) or other platforms (their adm-apple-*-sdk-changelog skills).
 argument-hint: <version x | x.y | x.y.z | from-to interval | latest N, empty = latest>
 ---
 
