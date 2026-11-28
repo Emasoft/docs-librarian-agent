@@ -5,7 +5,7 @@ description: Looks up the official Claude Code documentation (https://code.claud
 
 # Claude Code documentation search
 
-Verify Claude Code behaviour with the three `apple-docs` MCP tools rather than from memory, and cite the page URL plus breadcrumb (page title and heading path) of every section you rely on. In Claude Code the tools are named `mcp__plugin_emasoft-apple-documentation-plugin_apple-docs__<tool>`.
+Verify Claude Code behaviour with the four `apple-docs` MCP tools in the Tool routing table rather than from memory, and cite the page URL plus breadcrumb (page title and heading path) of every section you rely on. In Claude Code the tools are named `mcp__plugin_emasoft-apple-documentation-plugin_apple-docs__<tool>`.
 
 The docs are always read live: every search re-reads https://code.claude.com/docs/llms.txt and fetches every selected page live. Never describe the index as cached, static or obtained once, and never answer from a remembered copy of it; search again instead. Only the Jev relevance scores are reused: an identical search in the same server session is answered from cached scores, so read the results you have rather than repeating a search.
 
