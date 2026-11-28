@@ -392,12 +392,12 @@ describe('TRDD-JCCVRHSP increment 2 — items, source/badges/page validation, ba
   describe('parseExtendedItems on the real fixtures', () => {
     const blocks = splitExtendedChangelog(README);
 
-    it('finds exactly the badged items the regex finds in the README, and every unbadged bullet inside a block is a topic with children', () => {
+    it('finds exactly the badged items the regex finds in the README, and every bullet without a badge inside a block is a topic with children', () => {
       // WHY the link line is dropped here: the reader always expands a cut-short block before parsing it, so the parser rightly rejects the link line as an unknown shape.
       const items = blocks.flatMap(b => parseExtendedItems(truncationLinkOf(b) === null ? b : { ...b, text: b.text.split('\n').slice(0, -1).join('\n') }));
       // Regex over the whole README: the intro above "# Changelog" has no badged bullet.
       expect(items.filter(i => i.badge !== null)).toHaveLength(count(README, /^\s*- (🟢|🟡|🔴) /gm));
-      // Measured 2026-11-26: no leaf without a badge in any block (the four unbadged bullets outside blocks are the licence list).
+      // Measured 2026-11-26: no leaf without a badge in any block (the four bullets without a badge outside blocks are the license list).
       expect(items.filter(i => i.badge === null)).toEqual([]);
       expect(items.every(i => (i.topic === null) === !i.line.startsWith('  '))).toBe(true);
     });
@@ -538,7 +538,7 @@ describe('TRDD-JCCVRHSP increment 2 — items, source/badges/page validation, ba
   });
 
   describe('the response of the real 2.1.332 release', () => {
-    it('header: source and licence line verbatim, ETag, coverage, legend, completeness word, details count; one fetch of the README and one of the release file', async () => {
+    it('header: source and license line verbatim, ETag, coverage, legend, completeness word, details count; one fetch of the README and one of the release file', async () => {
       const world = makeWorld();
       const out = await read({ version: '2.1.332' }, world, { charLimit: HUGE });
       const lines = out.split('\n');
