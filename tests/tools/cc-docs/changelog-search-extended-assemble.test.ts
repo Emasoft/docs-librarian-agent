@@ -134,6 +134,10 @@ describe('TRDD-JCCVRHSP increment 3 (c): the extended search response', () => {
     const read = (await readExtendedChangelog({ source: 'extended', version: '2.1.200' }, { fetchImpl: world.fetchImpl, cacheDir: dir })).split('\n');
     expect(read).toContain(lines[0]);
     expect(read).toContain(lines[1]);
+    // The ready read calls' pages are valid for one README revision, so the search names it with the read side's own line.
+    const revision = read.find(l => l.startsWith('Source revision (README ETag): '));
+    expect(revision).toBeDefined();
+    expect(lines).toContain(revision);
   });
 
   it('names the versions searched in a default scope that reaches the oldest version, with no older-versions call', async () => {
@@ -237,7 +241,7 @@ describe('TRDD-JCCVRHSP increment 3 (c): the extended search response', () => {
     expect(shown).toBeLessThan(18);
   });
 
-  it('a limit one above the output length reproduces the output, and a limit below the fixed parts is an input error', async () => {
+  it('the limit that reproduces the output is its own length plus one, and a limit below the fixed parts is an input error', async () => {
     const world = makeWorld([bigSpec('2.1.200', 30), bigSpec('2.1.199', 30)]);
     const full = await search(world);
     jevScoreCache.clear();

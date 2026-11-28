@@ -235,7 +235,7 @@ Claude Code 会为插件 MCP 服务器的工具添加命名空间，因此工具
 | `search_claude_code_docs` | 搜索 Claude Code 文档 | code.claude.com/docs 实时索引，返回带 sectionId 的章节，需要 Jev |
 | `get_claude_code_doc_content` | 读取 Claude Code 文档页面或章节 | 页面 URL，或按 sectionId 读取单个章节 |
 | `get_claude_code_changelog` | 读取 Claude Code 更新日志中指定的版本 | `latest`、`version`（X.Y.Z）、`fromVersion`/`toVersion`（X.Y.Z 或 X.Y；X.Y 涵盖该小版本的所有 X.Y.z）三种方式中选一种（可另加 `fromDate`/`toDate`：YYYY-MM-DD，含两端；可单独使用，与其他方式同用时取交集），另可加 `tags`（如 VSCode 的方括号标签，忽略大小写、整词匹配）和 `categories`（Added、Changed、Improved、Fixed；Fixed 同时匹配 "N bug fixes"，Improved 同时匹配 "N improvements"），只保留这些版本中匹配的条目；可选 `source`（默认 `official`，或 `extended`：非官方的 Piebald-AI 更新日志，CC BY 4.0，可配合 `badges` `documented`/`wrong-version`/`undocumented` 与分页参数 `page`，从 1 开始），只返回对应版本块，无需 Jev |
-| `search_claude_code_changelog` | 按语义搜索 Claude Code 更新日志，返回最匹配的版本 | `query`，可选 `latest`、`version`、`fromVersion`/`toVersion`、`allVersions` 之一（默认搜索最新 50 个版本），另可加 `fromDate`/`toDate`（YYYY-MM-DD，含两端；指定日期后不再套用默认最新 50 个，并与版本方式取交集），另可加 `tags`/`categories`（同上；在范围确定之后应用，Jev 只评分保留的条目），`maxResults` 按版本数计数（1 到 20，默认 5），需要 Jev |
+| `search_claude_code_changelog` | 按语义搜索 Claude Code 更新日志，返回最匹配的版本 | `query`，可选 `latest`、`version`、`fromVersion`/`toVersion`、`allVersions` 之一（默认搜索最新 50 个版本），另可加 `fromDate`/`toDate`（YYYY-MM-DD，含两端；指定日期后不再套用默认最新 50 个，并与版本方式取交集），另可加 `tags`/`categories`（同上；在范围确定之后应用，Jev 只评分保留的条目），可选 `source`（默认 `official`，或 `extended`：非官方的 Piebald-AI 更新日志，CC BY 4.0，按完整条目窗口搜索；默认 extended 范围为最新 50 个版本，候选池将超出上限时更少；与之同用时 `tags`、`categories`、`fromDate`/`toDate` 和 `page` 会被拒绝；默认 extended 搜索约 3 美分，达到上限时最多约 4 美分，Jev 报告，2026-11-28），可配合 `badges` `documented`/`wrong-version`/`undocumented` 只保留这些条目；列出的每个版本都附带现成的 `get_claude_code_changelog` 调用；`maxResults` 按版本数计数（1 到 20，默认 5），需要 Jev |
 
 ## 技术架构
 
@@ -341,7 +341,7 @@ export APPLE_DOCS_MCP_WWDC_DATA_DIR=/path/to/wwdc-data
 ### Claude Code 文档搜索（需要 Jev）
 
 `search_claude_code_docs` 搜索 Claude Code 文档的实时索引 https://code.claude.com/docs/llms.txt（每次调用都重新读取，页面实时获取），并返回带 sectionId 的章节。`get_claude_code_doc_content` 读取页面 URL（https://code.claude.com/docs/en/....md）或按 sectionId 读取单个章节。 `get_claude_code_changelog` 读取实时更新日志，只返回所请求的版本块（`latest` N、单个 `version`，或 `fromVersion`/`toVersion` 范围）；用 `get_claude_code_doc_content` 读取更新日志页面（无论整页还是指定 sectionId）都会被拒绝。
-`search_claude_code_changelog` 通过一次 Jev 评分按语义搜索更新日志，返回最匹配的版本（默认搜索最新的 50 个版本；可用 `allVersions: true` 或 `fromVersion`/`toVersion` 范围扩大，`maxResults` 按版本数计数）。2026-10-27 实测：默认搜索约 0.6 美分，搜索全部版本约 1.3 至 1.5 美分。与 `search_claude_code_docs` 一样需要 Jev。
+`search_claude_code_changelog` 通过一次 Jev 评分按语义搜索更新日志，返回最匹配的版本（默认搜索最新的 50 个版本；可用 `allVersions: true` 或 `fromVersion`/`toVersion` 范围扩大，`maxResults` 按版本数计数）。2026-10-27 实测：默认搜索约 0.6 美分，搜索全部版本约 1.3 至 1.5 美分。使用 `source: "extended"`（非官方的 Piebald-AI 更新日志，CC BY 4.0）时，按 6 KB 的完整条目窗口搜索；默认范围为最新的 50 个版本，候选池将超出上限（1,024 个窗口、4 MiB）时更少，响应头会列出所搜索的版本。`badges`（`documented`、`wrong-version`、`undocumented`）只保留这些条目；`tags`、`categories`、`fromDate`/`toDate` 和 `page` 与之同用时会被拒绝。2026-11-28 实测（Jev 报告）：默认 extended 搜索约 3 美分，达到上限时最多约 4 美分。列出的每个版本都附带现成的 `get_claude_code_changelog` 调用，其 `page` 对响应头所指明的 README 版本（ETag）有效。与 `search_claude_code_docs` 一样需要 Jev。
 
 - `maxResults` 统计章节数，`maxPages` 统计页面数。两者都是 1 到 20 的整数，默认值为 5；更大的值会报错。`maxPages` 不超过 5 时总能处理；更大的值可能因池上限错误而失败，此时请减少页数或缩小查询范围后重试。查询在 JSON 编码后限制为 2,000 个字符。
 - 该搜索需要 Jev：只要设置了 `OPENROUTER_API_KEY` 或 `TYPESAFE_API_KEY`（或 `APPLE_DOCS_MCP_JEV_PROVIDER` 及其密钥），Jev 默认开启（见上方 Jev 部分）。设置 `APPLE_DOCS_MCP_JEV_RERANK=0` 或没有密钥时，搜索会在发出任何请求之前立即失败。没有 Jev 时没有回退方案。

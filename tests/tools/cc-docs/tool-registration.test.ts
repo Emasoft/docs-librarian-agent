@@ -191,7 +191,7 @@ describe('cc-docs tool definitions (TRDD-WXJTXCAY increment 2)', () => {
     expect(def.annotations?.readOnlyHint).toBe(true);
     expect(def.inputSchema.required).toEqual(['query']);
     const props = def.inputSchema.properties as Record<string, { type: string; description: string }>;
-    expect(Object.keys(props).sort()).toEqual(['allVersions', 'categories', 'fromDate', 'fromVersion', 'latest', 'maxResults', 'query', 'tags', 'toDate', 'toVersion', 'version']);
+    expect(Object.keys(props).sort()).toEqual(['allVersions', 'badges', 'categories', 'fromDate', 'fromVersion', 'latest', 'maxResults', 'query', 'source', 'tags', 'toDate', 'toVersion', 'version']);
     expect(props.tags).toMatchObject({ type: 'array', items: { type: 'string', minLength: 1 }, minItems: 1, maxItems: 20 });
     expect(props.categories).toMatchObject({ type: 'array', items: { type: 'string', minLength: 1 }, minItems: 1, maxItems: 20 });
     expect(props.latest).toMatchObject({ type: 'number', minimum: 1 });
@@ -205,6 +205,12 @@ describe('cc-docs tool definitions (TRDD-WXJTXCAY increment 2)', () => {
     expect(def.description).toContain('about 0.6 cents');
     expect(def.description).toContain('about 1.3 to 1.5 cents');
     expect(def.description).toContain('Requires Jev');
+    expect(props.source).toMatchObject({ type: 'string', enum: ['official', 'extended'], default: 'official' });
+    expect(props.badges).toMatchObject({ type: 'array', items: { type: 'string', enum: ['documented', 'wrong-version', 'undocumented'] }, minItems: 1, maxItems: 3 });
+    expect(props.source.description).toContain('whole item windows (6 KB each)');
+    expect(props.source.description).toContain('about $0.03 per default extended search');
+    expect(props.badges.description).toContain('Extended source only');
+    expect(def.description).toContain('about $0.03 per default extended search, ceiling about $0.04 at the caps');
     expect(typeof toolHandlers[CHANGELOG_SEARCH_TOOL]).toBe('function');
   });
 

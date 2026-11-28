@@ -22,7 +22,7 @@ import {
   WIDE_RECALL_CONFIG,
 } from '../../utils/constants.js';
 import type { JevResult } from '../../utils/jev-select.js';
-import { EXTENDED_LEGEND_LINE, EXTENDED_SOURCE_LINE, layoutExtended, type ExtendedBadge, type ExtendedChangelogBlock } from './cc-changelog-extended.js';
+import { EXTENDED_LEGEND_LINE, EXTENDED_SOURCE_LINE, extendedRevisionLine, layoutExtended, type ExtendedBadge, type ExtendedChangelogBlock } from './cc-changelog-extended.js';
 import type { ExtendedScopeFacts, ExtendedWindowPayload } from './cc-changelog-extended-search.js';
 import { compareBlocks } from './cc-docs-changelog.js';
 
@@ -132,6 +132,10 @@ function headChunk(input: ExtendedSearchAssembleInput): string {
     EXTENDED_LEGEND_LINE,
     `Searched ${span} (${scope.searched.length} of ${scope.allBlocks.length} versions in the extended changelog)${badges === undefined ? '' : `; badges ${badges.join(', ')}`}.`,
   ];
+  // WHY the revision line: each ready read call's page is valid for this README revision, which the tool description promises the header names.
+  if (scope.readmeEtag !== null) {
+    lines.push(extendedRevisionLine(scope.readmeEtag));
+  }
   if (scope.stoppedBy !== null) {
     if (scope.nextOlder === null) {
       throw internal('the default scope stopped early but names no older version.');
