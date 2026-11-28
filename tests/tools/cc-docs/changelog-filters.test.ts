@@ -408,6 +408,9 @@ describe('get_claude_code_changelog with tags and categories', () => {
     expect(() => getClaudeCodeChangelogSchema.parse({ latest: 1, categories: [''] })).toThrow();
     expect(() => getClaudeCodeChangelogSchema.parse({ latest: 1, tags: Array.from({ length: 21 }, (_, i) => `t${i}`) })).toThrow();
     expect(searchClaudeCodeChangelogSchema.parse({ query: 'x', tags: ['SDK'] }).tags).toEqual(['SDK']);
+    // TRDD-JCCVRHSP increment 2 adds source/badges/page to the get tool only; the search tool gets them in increment 3.
+    expect(getClaudeCodeChangelogSchema.parse({ latest: 1, tags: ['VSCode'] }).source).toBe('official');
+    expect(searchClaudeCodeChangelogSchema.parse({ query: 'x' })).not.toHaveProperty('source');
   });
 });
 

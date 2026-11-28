@@ -265,7 +265,8 @@ describe('readClaudeCodeChangelog selection', () => {
   it('latest 0 and 21 are rejected by the schema (never clamped)', () => {
     expect(() => getClaudeCodeChangelogSchema.parse({ latest: 0 })).toThrow();
     expect(() => getClaudeCodeChangelogSchema.parse({ latest: 21 })).toThrow();
-    expect(getClaudeCodeChangelogSchema.parse({ latest: 20 }).latest).toBe(20);
+    // The source default rides on every parsed request: the official path must keep working with it present (TRDD-JCCVRHSP).
+    expect(getClaudeCodeChangelogSchema.parse({ latest: 20 })).toMatchObject({ latest: 20, source: 'official' });
   });
 
   it('latest above the cap is INVALID_INPUT in the module too', async () => {

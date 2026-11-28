@@ -20,6 +20,7 @@ import { JEV_OFF_REASON, resolveJevBackend } from '../../utils/jev-select.js';
 import { fetchLiveIndex } from './live-index.js';
 import { readClaudeCodeDoc } from './cc-docs-direct-read.js';
 import { readClaudeCodeChangelog, type ChangelogRequest } from './cc-docs-changelog.js';
+import { readExtendedChangelog } from './cc-changelog-extended.js';
 import { searchClaudeCodeChangelog, validateSearchRequest, type ChangelogSearchRequest } from './cc-docs-changelog-search.js';
 import { scoreIndexPagesWithJev } from './cc-docs-search.js';
 import { fetchSelectedPages } from './cc-docs-fetch.js';
@@ -181,9 +182,9 @@ export async function handleGetClaudeCodeDocContent(url: string, sectionId?: str
 }
 
 /**
- * Handle get_claude_code_changelog (TRDD-WVPL9C17 increment 1): the requested version blocks only, no Jev
+ * Handle get_claude_code_changelog (TRDD-WVPL9C17 increment 1; source 'extended' is TRDD-JCCVRHSP): the requested version blocks only, no Jev
  * (see cc-docs-changelog.ts).
  */
 export async function handleGetClaudeCodeChangelog(request: ChangelogRequest): Promise<string> {
-  return readClaudeCodeChangelog(request);
+  return request.source === 'extended' ? readExtendedChangelog(request) : readClaudeCodeChangelog(request);
 }

@@ -164,13 +164,18 @@ describe('cc-docs tool definitions (TRDD-WXJTXCAY increment 2)', () => {
     expect(Object.keys(props).sort()).toEqual(['sectionId', 'url']);
   });
 
-  it('defines get_claude_code_changelog (latest/version/fromVersion/toVersion, none required) with a readOnly annotation and a registered handler', () => {
+  it('defines get_claude_code_changelog (latest/version/fromVersion/toVersion/dates/tags/categories/source/badges/page, none required) with a readOnly annotation and a registered handler', () => {
     const def = findDefinition(CHANGELOG_TOOL)!;
     expect(def).toBeDefined();
     expect(def.annotations?.readOnlyHint).toBe(true);
     expect(def.inputSchema.required).toBeUndefined();
     const props = def.inputSchema.properties as Record<string, { type: string; description: string }>;
-    expect(Object.keys(props).sort()).toEqual(['categories', 'fromDate', 'fromVersion', 'latest', 'tags', 'toDate', 'toVersion', 'version']);
+    expect(Object.keys(props).sort()).toEqual(['badges', 'categories', 'fromDate', 'fromVersion', 'latest', 'page', 'source', 'tags', 'toDate', 'toVersion', 'version']);
+    expect(props.source).toMatchObject({ type: 'string', enum: ['official', 'extended'], default: 'official' });
+    expect(props.badges).toMatchObject({ type: 'array', items: { type: 'string', enum: ['documented', 'wrong-version', 'undocumented'] }, minItems: 1, maxItems: 3 });
+    expect(props.page).toMatchObject({ type: 'integer', minimum: 1 });
+    expect(props.source.description).toContain('NO release dates');
+    expect(def.description).toContain('source selects the changelog');
     expect(props.tags).toMatchObject({ type: 'array', items: { type: 'string', minLength: 1 }, minItems: 1, maxItems: 20 });
     expect(props.categories).toMatchObject({ type: 'array', items: { type: 'string', minLength: 1 }, minItems: 1, maxItems: 20 });
     expect(props.tags.description).toContain('VSCode, Claude Tag, Cloud sessions, Code Review, Claude Code on the web, Remote Control, SDK, IDE, Windows');

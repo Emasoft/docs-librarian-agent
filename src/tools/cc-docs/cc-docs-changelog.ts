@@ -42,6 +42,12 @@ export interface ChangelogRequest {
   tags?: string[];
   /** Keep only bullets under one of these category headings: Added, Changed, Improved, Fixed (card R8). */
   categories?: string[];
+  /** Which source to read; absent means 'official'. 'extended' is the unofficial Piebald-AI changelog (TRDD-JCCVRHSP): it has no dates, tags or Added/Fixed headings. */
+  source?: 'official' | 'extended';
+  /** Extended source only: keep only items with these badges (🟢 documented, 🟡 documented in another version, 🔴 not documented). */
+  badges?: ('documented' | 'wrong-version' | 'undocumented')[];
+  /** Extended source only: 1-based page of the paged response; absent means page 1. */
+  page?: number;
 }
 
 export type ChangelogReadOptions = CcDocsReadOptions & { charLimit?: number; cacheDir?: string };
@@ -86,24 +92,24 @@ function parseVersion(version: string): Pick<ChangelogBlock, 'major' | 'minor' |
 }
 
 /** patch null = a partial X.Y range bound, which covers every X.Y.z (card decision E2). */
-interface VersionBound {
+export interface VersionBound {
   major: number;
   minor: number;
   patch: number | null;
 }
 
-function parseBound(value: string): VersionBound {
+export function parseBound(value: string): VersionBound {
   const parts = value.split('.').map(Number);
   return { major: parts[0], minor: parts[1], patch: parts.length === 3 ? parts[2] : null };
 }
 
 /** The lowest version a from-bound admits: X.Y.0 for a partial X.Y. */
-function fromEdge(from: VersionBound): Pick<ChangelogBlock, 'major' | 'minor' | 'patch'> {
+export function fromEdge(from: VersionBound): Pick<ChangelogBlock, 'major' | 'minor' | 'patch'> {
   return { major: from.major, minor: from.minor, patch: from.patch ?? 0 };
 }
 
 // WHY (major, minor) only for a partial to-bound: "2.1" must admit 2.1.0 up to the last 2.1.z, whatever z is on the page.
-function isAboveTo(version: Pick<ChangelogBlock, 'major' | 'minor' | 'patch'>, to: VersionBound): boolean {
+export function isAboveTo(version: Pick<ChangelogBlock, 'major' | 'minor' | 'patch'>, to: VersionBound): boolean {
   if (to.patch === null) {
     return version.major - to.major > 0 || (version.major === to.major && version.minor > to.minor);
   }
@@ -550,41 +556,77 @@ export function assertVersionArgs(request: Pick<ChangelogRequest, 'version' | 'f
   }
 }
 
+/**
+ * The source-specific argument rules, before any fetch. WHY each rejection: the extended source prints no release dates, no
+ * [tags] and no Added/Fixed headings, so those filters could only ever match nothing, silently; badges and page exist only there.
+ */
+export function assertSourceArgs(request: ChangelogRequest): void {
+  if (request.source === 'extended') {
+    if (hasDateBound(request)) {
+      throw invalidInput('fromDate and toDate are not accepted with source "extended": the extended changelog has no release dates.', ['Choose versions with latest, version or fromVersion/toVersion instead.']);
+    }
+    if (request.tags !== undefined) {
+      throw invalidInput('tags is not accepted with source "extended": the extended changelog has no [tags].', ['Use badges (documented, wrong-version, undocumented) to filter extended items.']);
+    }
+    if (request.categories !== undefined) {
+      throw invalidInput('categories is not accepted with source "extended": the extended changelog has no Added/Fixed headings.', ['Use badges (documented, wrong-version, undocumented) to filter extended items.']);
+    }
+    return;
+  }
+  if (request.badges !== undefined) {
+    throw invalidInput('badges is only accepted with source "extended".', ['Pass {"source": "extended"} to read the extended changelog, or drop badges.']);
+  }
+  if (request.page !== undefined) {
+    throw invalidInput('page is only accepted with source "extended": the official reader never pages.', ['Pass {"source": "extended"} to read the extended changelog, or drop page.']);
+  }
+}
+
+const EXTENDED_MODE_SUGGESTION = 'Use exactly one mode: {"latest": N}, {"version": "X.Y.Z"}, or {"fromVersion": "X.Y.Z", "toVersion": "X.Y.Z"} (either bound may be omitted).';
+
 // WHY separate from select(): request errors are raised before the 1.1 MB page is fetched.
-function validateRequest(request: ChangelogRequest): void {
+export function validateRequest(request: ChangelogRequest): void {
+  assertSourceArgs(request);
   const { latest, version, fromVersion, toVersion } = request;
+  const extended = request.source === 'extended';
+  const modeSuggestion = extended ? EXTENDED_MODE_SUGGESTION : MODE_SUGGESTION;
   const range = fromVersion !== undefined || toVersion !== undefined;
   const modes = [latest !== undefined, version !== undefined, range].filter(Boolean).length;
-  // WHY dates satisfy "no mode": a date bound is a scope on its own (all versions released in the dates); with a mode it is an AND.
+  // WHY dates satisfy "no mode": a date bound is a scope on its own (all versions released in the dates); with a mode it is an AND. The extended source has no dates, so there a mode is always required.
   if (modes === 0 && !hasDateBound(request)) {
     throw invalidInput(
-      hasBulletFilter(request)
-        ? 'No mode given: tags and categories only filter bullets inside a scope; also pass latest, version, fromVersion/toVersion, or fromDate/toDate.'
-        : 'No mode given: pass latest, version, fromVersion/toVersion, or fromDate/toDate.',
-      [MODE_SUGGESTION],
+      extended
+        ? 'No mode given: pass latest, version, or fromVersion/toVersion.'
+        : hasBulletFilter(request)
+          ? 'No mode given: tags and categories only filter bullets inside a scope; also pass latest, version, fromVersion/toVersion, or fromDate/toDate.'
+          : 'No mode given: pass latest, version, fromVersion/toVersion, or fromDate/toDate.',
+      [modeSuggestion],
     );
   }
   if (modes > 1) {
-    throw invalidInput('More than one mode given: latest, version and fromVersion/toVersion are mutually exclusive.', [MODE_SUGGESTION]);
+    throw invalidInput('More than one mode given: latest, version and fromVersion/toVersion are mutually exclusive.', [modeSuggestion]);
   }
   if (latest !== undefined && (!Number.isInteger(latest) || latest < 1 || latest > JEV_CONFIG.MAX_RESULTS)) {
-    throw invalidInput(`latest must be an integer from 1 to ${JEV_CONFIG.MAX_RESULTS}.`, [MODE_SUGGESTION]);
+    throw invalidInput(`latest must be an integer from 1 to ${JEV_CONFIG.MAX_RESULTS}.`, [modeSuggestion]);
   }
   assertVersionArgs({ version, fromVersion, toVersion });
   assertDateArgs(request);
   assertBulletFilterArgs(request);
 }
 
+// WHY pageLabel on select(): the NOT_FOUND texts name the source they came from; the extended reader passes its own label so its errors never say "Claude Code changelog page". The default keeps the official wording byte-identical.
+const OFFICIAL_PAGE_LABEL = 'the Claude Code changelog page';
+
 /** WHY exported: search_claude_code_changelog selects its blocks with the same rules (an empty request selects every block). */
-export function select(blocks: ChangelogBlock[], request: ChangelogRequest): ChangelogBlock[] {
+export function select<T extends ChangelogBlock>(blocks: T[], request: ChangelogRequest, pageLabel: string = OFFICIAL_PAGE_LABEL): T[] {
   const { latest, version, fromVersion, toVersion } = request;
   const dated = hasDateBound(request);
-  const pageSpan = `The page lists versions ${blocks[0].version} (newest) to ${blocks[blocks.length - 1].version} (oldest).`;
+  const subject = pageLabel === OFFICIAL_PAGE_LABEL ? 'The page' : `${pageLabel[0].toUpperCase()}${pageLabel.slice(1)}`;
+  const pageSpan = `${subject} lists versions ${blocks[0].version} (newest) to ${blocks[blocks.length - 1].version} (oldest).`;
   // The empty-result error of a date filter: the page's own date lines (as printed) show the caller where the data is.
   const noDates = (within: string): AppError =>
     new AppError({
       type: ErrorType.NOT_FOUND,
-      message: `No version${within} on the Claude Code changelog page was released in ${datesClause(request)}. The page's releases run from ${blocks[blocks.length - 1].dateLine} (${blocks[blocks.length - 1].version}) to ${blocks[0].dateLine} (${blocks[0].version}).`,
+      message: `No version${within} on ${pageLabel} was released in ${datesClause(request)}. The page's releases run from ${blocks[blocks.length - 1].dateLine} (${blocks[blocks.length - 1].version}) to ${blocks[0].dateLine} (${blocks[0].version}).`,
       suggestions: ['Widen fromDate/toDate, or drop them; both are inclusive YYYY-MM-DD dates.'],
     });
 
@@ -594,7 +636,7 @@ export function select(blocks: ChangelogBlock[], request: ChangelogRequest): Cha
     if (found === undefined) {
       throw new AppError({
         type: ErrorType.NOT_FOUND,
-        message: `Version ${version} is not on the Claude Code changelog page. ${pageSpan}`,
+        message: `Version ${version} is not on ${pageLabel}. ${pageSpan}`,
         suggestions: ['Pass {"latest": N} to cover the newest versions.'],
       });
     }
@@ -609,7 +651,7 @@ export function select(blocks: ChangelogBlock[], request: ChangelogRequest): Cha
     }
     // WHY the dates are applied before the cut: "latest 3 with toDate 2026-01-01" means the three newest versions released
     // by then; cutting first would almost always leave nothing. Stops at N hits, so older date lines are never parsed.
-    const hits: ChangelogBlock[] = [];
+    const hits: T[] = [];
     for (const b of blocks) {
       if (inDates(b, request)) {
         hits.push(b);
@@ -630,7 +672,7 @@ export function select(blocks: ChangelogBlock[], request: ChangelogRequest): Cha
     const partialNote = [fromVersion, toVersion].some(bound => bound !== undefined && PARTIAL_ARG.test(bound)) ? ' (a partial X.Y covers every X.Y.z)' : '';
     throw new AppError({
       type: ErrorType.NOT_FOUND,
-      message: `No version on the Claude Code changelog page is in the range ${fromVersion ?? 'oldest'} to ${toVersion ?? 'newest'}${partialNote}. ${pageSpan}`,
+      message: `No version on ${pageLabel} is in the range ${fromVersion ?? 'oldest'} to ${toVersion ?? 'newest'}${partialNote}. ${pageSpan}`,
       suggestions: ['Pass {"latest": N} to cover the newest versions.'],
     });
   }
@@ -698,6 +740,10 @@ function render(selected: ChangelogBlock[], total: number, newestOnPage: string,
 }
 
 export async function readClaudeCodeChangelog(request: ChangelogRequest, options: ChangelogReadOptions = {}): Promise<string> {
+  // WHY: the official reader must never answer a source: "extended" request with official text; the handler routes it to readExtendedChangelog.
+  if (request.source === 'extended') {
+    throw invalidInput('readClaudeCodeChangelog reads only the official changelog; source "extended" is read by readExtendedChangelog.', ['Call readExtendedChangelog for source "extended".']);
+  }
   validateRequest(request);
   const { charLimit = CC_DOCS_RESPONSE_CHAR_LIMIT, ...readOptions } = options;
   // WHY the whole request is the selection: the cache plans from it, and a request that selects the newest 4 is sent unconditionally.

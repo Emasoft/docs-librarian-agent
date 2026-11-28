@@ -14,8 +14,12 @@ process.env.NODE_ENV = 'test';
 // removed after it; tests that assert on cache files pass their own cacheDir option, which wins over this variable.
 const ccChangelogCacheDir = mkdtempSync(path.join(os.tmpdir(), 'apple-docs-cc-changelog-setup-'));
 process.env.APPLE_DOCS_MCP_CC_CHANGELOG_CACHE_DIR = ccChangelogCacheDir;
+// Same for the extended changelog cache (TRDD-JCCVRHSP): its own directory, never shared with the official one.
+const ccExtendedChangelogCacheDir = mkdtempSync(path.join(os.tmpdir(), 'apple-docs-cc-extended-setup-'));
+process.env.APPLE_DOCS_MCP_CC_EXTENDED_CHANGELOG_CACHE_DIR = ccExtendedChangelogCacheDir;
 afterAll(() => {
   rmSync(ccChangelogCacheDir, { recursive: true, force: true });
+  rmSync(ccExtendedChangelogCacheDir, { recursive: true, force: true });
 });
 
 // Hermetic Jev: selection is on by default when a provider key is in the environment (src/utils/jev-select.ts resolveJevBackend),
