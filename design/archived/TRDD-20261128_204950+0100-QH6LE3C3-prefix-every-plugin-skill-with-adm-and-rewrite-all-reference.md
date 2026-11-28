@@ -1,10 +1,10 @@
 ---
 trdd-id: QH6LE3C3
 title: Prefix every plugin skill with adm- and rewrite all references
-column: testing
-status: tasked
+column: published
+status: archived
 created: 2026-11-28T20:49:50+0100
-updated: 2026-11-28T21:05:20+0100
+updated: 2026-11-28T21:19:28+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: refactor
@@ -30,6 +30,7 @@ Excluded on purpose: src/ and the other tests (every hit there is the module cc-
 
 - 2026-11-28T20:49:50+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
 - 2026-11-28T21:05:20+0100 — column → testing by main-agent@apple-docs-mcp. rename landed, strict clean; full suite pending
+- 2026-11-28T21:19:28+0100 — PUBLISHED by main-agent@apple-docs-mcp. released in v3.0.0 (334147a): full suite 1706 passed, CI green, install smoke test passed.
 
 ## Acceptance criteria
 
@@ -37,7 +38,7 @@ Excluded on purpose: src/ and the other tests (every hit there is the module cc-
 - [x] No whole-token old skill name is left in skills/, the 4 READMEs or the skill-contract tests (adm_rename.py find mode: TOTAL 0)
 - [x] tests/skill-tool-names.test.ts and tests/skill-frontmatter.test.ts pass on HEAD (95 tests)
 - [x] CPV v5.32.0 --strict: CRITICAL=0 MAJOR=0 MINOR=0 NIT=0, exit 0 (two descriptions trimmed in ccb08a9)
-- [ ] Full test suite passes before the publish
+- [x] Full test suite passes before the publish
 
 ## Decisions 2026-11-28
 

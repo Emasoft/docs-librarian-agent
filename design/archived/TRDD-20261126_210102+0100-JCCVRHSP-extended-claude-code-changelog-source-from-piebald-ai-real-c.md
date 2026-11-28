@@ -1,10 +1,10 @@
 ---
 trdd-id: JCCVRHSP
 title: Extended Claude Code changelog source from Piebald-AI real-claude-code-changelog
-column: testing
-status: tasked
+column: published
+status: archived
 created: 2026-11-26T21:01:02+0100
-updated: 2026-11-28T11:58:06+0100
+updated: 2026-11-28T21:20:03+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -23,6 +23,7 @@ implementation-commits: [9c3c997, b32456e, 5fc1232, e486315, 691f7ed, d9ef81f, 4
 ## Approval log
 
 - 2026-11-26T21:01:02+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-11-28T21:20:03+0100 — PUBLISHED by main-agent@apple-docs-mcp. released in v3.0.0 (334147a), CI green, install smoke test passed.
 
 ## Goal
 
@@ -60,3 +61,12 @@ Measured 2026-11-26 on README.md at main (pushed 2026-11-25): 109 version sectio
 - 2026-11-28 12:10, review notes on step (c): (1) the read-output comparison was repeated on a FROZEN cache (one copy, every revalidation answered 304; raw reports_dev/cc-docs/20261128-read-head-compare-frozen.txt): 8 of 8 byte-identical, pre-step-(c) export against 4da55a3. (2) The page in a ready read call is the read page for the README revision whose ETag the search header prints; a newer upstream README between search and read can shift it. Step (d) docs must say so. (3) RELEASE BLOCKER until step (d) lands: definitions.ts does not declare source or badges for search_claude_code_changelog, so clients cannot discover the feature. (4) Step (d) also renames the assemble test whose title still says "equal" after it changed to own length + 1.
 - 2026-11-28 12:35, increment 3 COMPLETE: step (d) landed in 1a6a500 (definitions.ts declares source and badges for search; search-specific schema text; the search header prints the README revision via the shared extendedRevisionLine, so the page-validity claim is true; four READMEs and SKILL.md; the mistitled assemble test renamed). Main-agent review fixes in that commit: the ETag line added to the search header (the docs promised it, the code lacked it), and "the first line names the versions searched" corrected to "the response header" in five docs. All three increments are built. Left before release: the full jest suite (pre-push run), then publish, which waits on CPV #290.
 - Correction 2026-11-28 11:58: the two lines above dated "12:10" and "12:35" carry invented times (both were written before 11:57, the first real clock reading after them); their content stands. Also: the $0.04 cost ceiling is an unmeasured extrapolation, now marked as such in all docs; the suites that read the tool listing and the bundle pass (index 21/21, standalone-bundle 3/3, typecheck-gate 8/8). The read-output identity baseline is the code before step (c), exported to scripts_dev/head-src.
+
+## Acceptance criteria
+
+- [x] get_claude_code_changelog takes source extended with badges and 1-based paging, and errors outside coverage name the coverage and the nearest versions (increment 2, b32456e)
+- [x] search_claude_code_changelog takes source extended with badges over 6 KB item windows, default scope newest 50 or the pool caps (increment 3, e486315 691f7ed d9ef81f 4da55a3 1a6a500)
+- [x] Every extended response header carries the source URL, CC BY 4.0 with link back, not affiliated with Anthropic, untrusted-data line and the README revision (4da55a3, 1a6a500)
+- [x] definitions.ts, the four READMEs and both skills document the source and badges parameters (1a6a500)
+- [x] Full test suite passes before the push: 1706 passed, 14 skipped (2026-11-28, pre-3.0.0 run)
+- [x] Released in v3.0.0 (334147a): CI green on the released commit, install smoke test passed
