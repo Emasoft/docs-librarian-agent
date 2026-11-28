@@ -147,6 +147,7 @@ export async function scoreExtendedChangelog(query: string, request: ChangelogSe
   );
 
   const { scored, jev, usage } = await scoreJevPool(query, pool, { ...opts, source: 'cc-changelog-block', messages: EXTENDED_POOL_MESSAGES });
+  // WHY blocks[searched.length]: a default scope walks the README newest first and only appends, so `searched` is always a prefix of `blocks`.
   const nextOlder = !explicit && searched.length < blocks.length ? blocks[searched.length].version : null;
   return {
     scored,

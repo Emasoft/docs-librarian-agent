@@ -355,7 +355,8 @@ export async function searchClaudeCodeChangelog(
   validateSearchRequest(request);
   // WHY fail fast: the extended response is assembled by TRDD-JCCVRHSP increment 3 step (c); until it lands, running the official path with a source it ignores would answer from the wrong changelog.
   if (request.source === 'extended') {
-    throw new AppError({ type: ErrorType.UNKNOWN, message: 'Claude Code changelog search: source "extended" is not assembled yet (TRDD-JCCVRHSP increment 3 step c); scoreExtendedChangelog returns its scored pool.' });
+    // WHY INVALID_INPUT, not UNKNOWN: the schema already accepts the argument, so a client must get an input error it can act on, not an internal-looking one.
+    throw new AppError({ type: ErrorType.INVALID_INPUT, message: 'search_claude_code_changelog does not support source "extended" yet (TRDD-JCCVRHSP increment 3 step c is not built).', suggestions: ['Search the official changelog (drop source), or read the extended one with get_claude_code_changelog {"source": "extended"}.'] });
   }
   const maxResults = request.maxResults ?? JEV_CONFIG.DEFAULT_MAX_RESULTS;
   const { blocks, warnings } = await loadChangelogBlocks(selectionOf(request), { fetchImpl: opts.fetchImpl, signal: opts.signal, cacheDir: opts.cacheDir });

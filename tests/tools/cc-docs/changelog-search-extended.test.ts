@@ -172,7 +172,8 @@ describe('TRDD-JCCVRHSP increment 3 (b): the search request', () => {
 
   it('searchClaudeCodeChangelog does not answer an extended request from the official changelog before step (c)', async () => {
     const error = await failure(searchClaudeCodeChangelog('q', { source: 'extended', latest: 1 }, { env: ENV, fetchImpl: makeWorld(makeSpecs(2, false)).fetchImpl }));
-    expect(error.message).toContain('is not assembled yet');
+    expect(error.message).toContain('does not support source "extended" yet');
+    expect(error.type).toBe(ErrorType.INVALID_INPUT);
   });
 });
 

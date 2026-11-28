@@ -42911,7 +42911,7 @@ async function searchClaudeCodeChangelog(query, request, opts = {}) {
   opts.signal?.throwIfAborted();
   validateSearchRequest(request);
   if (request.source === "extended") {
-    throw new AppError({ type: "UNKNOWN" /* UNKNOWN */, message: 'Claude Code changelog search: source "extended" is not assembled yet (TRDD-JCCVRHSP increment 3 step c); scoreExtendedChangelog returns its scored pool.' });
+    throw new AppError({ type: "INVALID_INPUT" /* INVALID_INPUT */, message: 'search_claude_code_changelog does not support source "extended" yet (TRDD-JCCVRHSP increment 3 step c is not built).', suggestions: ['Search the official changelog (drop source), or read the extended one with get_claude_code_changelog {"source": "extended"}.'] });
   }
   const maxResults = request.maxResults ?? JEV_CONFIG.DEFAULT_MAX_RESULTS;
   const { blocks, warnings } = await loadChangelogBlocks(selectionOf(request), { fetchImpl: opts.fetchImpl, signal: opts.signal, cacheDir: opts.cacheDir });
