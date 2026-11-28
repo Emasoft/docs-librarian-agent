@@ -4,7 +4,7 @@ title: Clear the CPV 5.28.0 strict blockers and publish 2.2.0
 column: dev
 status: tasked
 created: 2026-11-28T05:06:42+0100
-updated: 2026-11-28T05:08:25+0100
+updated: 2026-11-28T05:39:15+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: infra
@@ -34,3 +34,8 @@ D2 demoted NIT x8 (TOKEN_STEAL x2, CMD_INJECTION x3, OBFUSCATION x2, SHELL_EXEC 
 D3 RC-164 MAJOR x3 (reports/workers/20260930_213500+0200-fastedit-jsdoc.md, fenced command transcript with shell redirects to .ts files) and the INTENT_SECURITY_DISABLE_INTENT CRITICAL (reports/cpv-agent/20261001_024054+0200-restructure-e-findings.md:16, quoting the old logger comment). Both reports stay in reports/ and stay tracked (owner ruling 2026-11-26). Measured in the lab: neither a text fence tag nor backticks clears them. Rewriting each command as a prose step (X, its output saved as Y) and naming the comment instead of quoting it clears all 4. The facts are unchanged; the verbatim text stays in git history.
 D4 REGEX_DOS MINOR x2. The CPV pattern \([^)]*\+\)\s*\* matches a quantified group that opens inside another group (only the bare dotted-number group is exempt, CPV #264). apple-sdk-parse.ts:71 BETA_ANNOUNCEMENT becomes a top-level alternation, the same language as \b(?:A|B)\b. In apple-sdk-index.ts:52 the macos prefix becomes macos(?:[-_][a-z][a-z-]*)?, which is linear with no nested group. It also accepts codenames with doubled or trailing hyphens; Apple slugs have none, and the existing comment already states the [a-z-]+ intent. Measured in the lab: both cleared.
 D5 MD056 NIT x2 in archived TRDD-U2RD1RG6:76-77. The card is not edited: trddgrep refuses (archived = immutable, TRDD-MQE5D28T D8), and the owner said 2026-11-28 (why are you touching archivied cards? open new cards). Remedy: design/archived/.markdownlint.json extends the root config and disables only MD056, scoped to the immutable folder where the finding cannot be fixed. CPV is asked to skip design/archived/ natively; delete this file once CPV ships that.
+Landed: c2dbb23 pin, 5a755ad regexes, 54988e3 reports + consent registry, ec1a622 archive markdownlint, 3ccb105 bandit canon (.bandit.yml + _exe), bf8e61a hono CVEs, e5e74a4 cspell words, 91ed439 canon pre-push (shfmt), 5d3ae0f secret-scan false positives.
+D6 CI pre-flight (publish.py stage 8) at 5.28.0 failed 4 gates: cspell (12 domain words), trivy (7 hono advisories, transitive via @modelcontextprotocol/sdk 1.32.2), bandit (no .bandit.yml; 26 B607), shfmt (pre-push indentation). Fixed at the source: words accepted; lockfile refreshed to hono 4.13.20 and @hono/node-server 2.1.11; canon .bandit.yml plus the canon _exe() helper ported by hand (--force-templates skips publish.py as ahead of canon, RC-PIPELINE-DRIFT-001); canon pre-push hook taken (shfmt-equal to ours). Pre-flight: PARITY-CLEAN.
+D7 secret gate (stage 6) blocked on 3 unverified trufflehog matches in tracked reports: 2 NpmToken were session message UUIDs (35 distinct, redacted with sanitize-reports --extra); 1 Gitlab matched a docs heading slug (trufflehog:ignore on that line, reason inline). Rescan with publish.py arguments: 0 findings.
+Stale local tags v2.2.0 (a27d2d3) and emasoft-apple-documentation-plugin--v2.2.0 (592b542), both on 4906316 and never pushed, deleted before the run so git-cliff writes one 2.2.0 section. publish.py --dry-run: all 15 stages pass, 2.1.2 -> 2.2.0.
+Parked in git stash for the run, restore after it: the increment-2 stash of TRDD-JCCVRHSP and the janitor proposal card WBMGDN9I.
