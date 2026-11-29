@@ -107,6 +107,7 @@ AND stage_validate / stage_tests / stage_lint all succeed.
 """
 
 import argparse
+import functools
 import json
 import os
 import re
@@ -2297,15 +2298,74 @@ def stage_consistency(root: Path) -> None:
         sys.exit(1)
     cprint(f"  {GREEN}Consistent.{NC}")
 
+
+@functools.lru_cache(maxsize=None)
+def _origin_state(root: Path) -> str:
+    """Classify origin and refresh its refs: "none" | "ok" | "unreachable".
+
+    "none": no `origin` remote (first release, nothing published yet).
+    "ok": `git fetch --no-tags origin` succeeded, so origin/* refs are current.
+    "unreachable": a remote is (or may be) configured but cannot be fetched.
+    `--no-tags`: a local tag that differs from origin's makes `--tags` exit 1.
+    Memoised: the fetch runs once per process per repo.
+    """
+    git = _exe("git")
+    env = {**os.environ, "LC_ALL": "C"}
+    try:
+        g = subprocess.run(
+            [git, "remote", "get-url", "origin"],
+            capture_output=True, text=True, cwd=str(root), check=False, timeout=15, env=env,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return "unreachable"
+    if g.returncode == 2 or (g.returncode == 128 and "not a git repository" in g.stderr):
+        return "none"
+    if g.returncode != 0:
+        return "unreachable"
+    for attempt, delay in enumerate((2, 5, 0)):
+        try:
+            f = subprocess.run(
+                [git, "fetch", "--no-tags", "origin"],
+                capture_output=True, text=True, cwd=str(root), check=False, timeout=60, env=env,
+            )
+            if f.returncode == 0:
+                return "ok"
+        except (OSError, subprocess.SubprocessError):
+            pass
+        if attempt < 2:
+            time.sleep(delay)
+    return "unreachable"
+
+
 def _read_remote_version(plugin_root: Path) -> str | None:
     """Read .claude-plugin/plugin.json's `version` from origin/master (or main).
 
     Idempotency baseline: the publish pipeline reads the REMOTE version, not
     the local one, so an interrupted publish that already bumped + committed
-    locally cannot double-bump on re-run. Returns None when offline / no
-    remote ref / file missing — caller must fall back to local baseline.
+    locally cannot double-bump on re-run. Fetches origin first and never
+    returns a stale or unknown version: returns None ONLY when there is no
+    origin or origin is an empty remote (first release, bumping from local is
+    correct); an unreachable origin, or an origin branch whose plugin.json
+    cannot be read, aborts the run with exit 1.
     """
-    for ref in ("origin/master", "origin/main", "origin/HEAD"):
+    # WHY (TRDD-ZQNYNGUF): this used to read the local origin/* refs with no
+    # fetch and return None on ANY failure, so `baseline = remote or local`
+    # silently bumped from the local version. On 2026-11-28 a fetch failed under
+    # load and CPV double-bumped that way. Stale/unknown must abort, never fall
+    # back. Interim guard until the CPV canon (gen_publish_py) ships the same
+    # logic; then this file is replaced by the canon.
+    state = _origin_state(plugin_root)
+    if state == "none":
+        return None
+    if state == "unreachable":
+        cprint(
+            f"{RED}BLOCKED: cannot fetch origin after 3 attempts — the published "
+            f"version is UNKNOWN, so no bump was made. Re-run publish.py when "
+            f"origin is reachable.{NC}"
+        )
+        sys.exit(1)
+    refs = ("origin/master", "origin/main", "origin/HEAD")
+    for ref in refs:
         try:
             r = subprocess.run(
                 [_exe("git"), "show", f"{ref}:.claude-plugin/plugin.json"],
@@ -2322,6 +2382,23 @@ def _read_remote_version(plugin_root: Path) -> str | None:
             continue
         if isinstance(v, str):
             return v
+    for ref in refs:
+        try:
+            p = subprocess.run(
+                [_exe("git"), "rev-parse", "--verify", "--quiet", ref],
+                capture_output=True, text=True, cwd=str(plugin_root),
+                check=False, timeout=15,
+            )
+            exists = p.returncode != 1
+        except (OSError, subprocess.SubprocessError):
+            exists = True
+        if exists:
+            cprint(
+                f"{RED}BLOCKED: origin branch {ref} exists but its "
+                f".claude-plugin/plugin.json could not be read — the published "
+                f"version is UNKNOWN, so no bump was made.{NC}"
+            )
+            sys.exit(1)
     return None
 
 
