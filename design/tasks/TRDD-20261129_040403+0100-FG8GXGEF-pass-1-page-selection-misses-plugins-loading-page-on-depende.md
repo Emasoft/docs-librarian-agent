@@ -4,7 +4,7 @@ title: Pass-1 page selection misses plugins loading page on dependency questions
 column: dev
 status: tasked
 created: 2026-11-29T04:04:03+0100
-updated: 2026-11-29T04:13:19+0100
+updated: 2026-11-29T04:25:34+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: bugfix
@@ -30,3 +30,4 @@ Live test 2026-11-29 (user query) of search_claude_code_docs. Query 1: 'a way to
 ## Decisions 2026-11-29
 
 Plan approved by the user 2026-11-29 (plan mode; plan file ~/.claude/plans/merry-drifting-rivest-of-2c41a56e-9b19-45d0-a661-e625e9c3cc88.md). Verified: pass-1 rows hold only title, url, summary, topics (cc-docs-search.ts:50-62); pass 1 reuses pickTop's precision cut (jev-select.ts:395-417), which kept 1 page on query 2; parseLiveIndex ignores H4 (live-index.ts:264-276). llms-full.txt (11.1 MB) parses to 221 pages, an exact match for the index; the target headings are there (loading.md 'Node.js package dependencies', components.md 'Install dependencies into the data directory'). Order: Part C measurement first (arms: summary vs heading rows x pickTop vs a recall floor, caps, H4 topics), then only the parts it justifies: A headings in rows, B pass-1 recall rule, A2 H4 topics. A failure to fetch or revalidate llms-full.txt fails the search.
+USER 2026-11-29 (verbatim): "you should use a fuzzy parser for the llms-full.txt, identifying the most likely urls to fetch from the link description and the link file name. after this initial filtering, you can use jev to further filter out the links that are not likely to be related to the query. then another script machinery should fetch each page and parse each markdown heading/paragraph/codeblock/section in a way to separate the topics without truncating them or losing the code examples. once the split is done, the sections extracted from the page should be ranked once again by jev against the query string, and the ones most relevant should be returned for the page. this should be repeated for each page link extracted from the llms.txt. all the results should be saved as a report file into reports folder (as usual) and the link returned to the main agent that made the query, so he can inspect the report with grep without being forced to read it all." This supersedes Parts A/B of the earlier plan; the redesign plan was approved the same day (~/.claude/plans/merry-drifting-rivest-of-2c41a56e-9b19-45d0-a661-e625e9c3cc88.md). Order: (1) corpus from llms.txt + llms-full.txt headings and a fuzzy BM25 ranker generalised from src/tools/wwdc/wwdc-rank.ts, (C) measure fuzzy top-K and the Jev page filter on the 18-label harness, (2) Jev page filter with heading evidence and a recall rule, (3) per-page section ranking, report file, short output, (4) docs, (5) release.
