@@ -1,10 +1,10 @@
 ---
 trdd-id: S7NC2L4X
 title: Land the open Dependabot updates and release 5.1.1
-column: dev
-status: tasked
+column: complete
+status: archived
 created: 2026-11-29T16:11:23+0100
-updated: 2026-11-29T16:50:17+0100
+updated: 2026-11-29T16:57:17+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: infra
@@ -48,3 +48,4 @@ implementation-commits: [74ba1c7, 3b39793, 56496ab, 6811d20, b05fb67, 0de0521, 5
 ## Approval log
 
 - 2026-11-29T16:11:23+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-11-29T16:57:17+0100 — COMPLETE by main-agent@apple-docs-mcp. released as v5.1.1; every acceptance box ticked; all landed pull requests closed.
