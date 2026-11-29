@@ -3271,8 +3271,8 @@ var require_utils = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path6) {
-      let input2 = path6;
+    function removeDotSegments(path8) {
+      let input2 = path8;
       const output2 = [];
       let nextSlash = -1;
       let len = 0;
@@ -3346,11 +3346,11 @@ var require_utils = __commonJS({
       }
       return output2.join("");
     }
-    function removeDotSegmentsRelative(path6) {
-      if (path6 === "" || path6[0] === "/") {
-        return removeDotSegments(path6);
+    function removeDotSegmentsRelative(path8) {
+      if (path8 === "" || path8[0] === "/") {
+        return removeDotSegments(path8);
       }
-      const segments = path6.split("/");
+      const segments = path8.split("/");
       const last2 = segments.length - 1;
       const output2 = [];
       let trailingDirectory = false;
@@ -3713,8 +3713,8 @@ var require_schemes = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path6 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path6 && path6 !== "/" ? path6 : void 0;
+        const path8 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path8 && path8 !== "/" ? path8 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -7265,7 +7265,7 @@ var require_dist = __commonJS({
 });
 
 // src/utils/constants.ts
-var API_LIMITS, SEARCH_DEPTH_LIMITS, CACHE_TTL, CACHE_SIZE, JEV_CONFIG, RANKING_CONFIG, WIDE_RECALL_CONFIG, PASS2_PAYLOAD_CAP_BYTES, CC_DOCS_RESPONSE_CHAR_LIMIT, CC_DOCS_MOVED_TARGET_DISPLAY_CHARS, CC_DOCS_QUERY_RESERVE_CHARS, CC_DOCS_SEARCH_HEADER_PREFIX, CC_DOCS_RESPONSE_SEPARATOR, CC_DOCS_QUERY_RESPONSE_CEILING_CHARS, CC_DOCS_QUERY_COST_CAP_CHARS, CC_DOCS_MAX_ENCODED_QUERY_CHARS, CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES, APPLE_SDK_MAX_PAGES, APPLE_SDK_MAX_CONCURRENT_PAGE_FETCHES, APPLE_SDK_RESPONSE_CHAR_LIMIT, CC_DOCS_CHANGELOG_URL, CC_EXTENDED_CHANGELOG_README_URL, CC_EXTENDED_CHANGELOG_RELEASES_BASE_URL, CC_EXTENDED_CHANGELOG_REPO_URL, CC_CHANGELOG_CACHE_KEEP_FRESH, CC_CHANGELOG_CACHE_DIR_NAME, CC_CHANGELOG_CACHE_DIR_ENV, CC_EXTENDED_CHANGELOG_CACHE_DIR_NAME, CC_EXTENDED_CHANGELOG_CACHE_DIR_ENV, CC_CHANGELOG_SEARCH_DEFAULT_LATEST, WWDC_RANK_CONFIG, SAFARI_USER_AGENTS, SAFARI_USER_AGENT_CATEGORIES, REQUEST_CONFIG, STDIN_EOF_BACKSTOP_MS, RATE_LIMIT, PROCESSING_LIMITS, ASSET_REFERENCE_TYPES, APPLE_URLS, WWDC_CONFIG, WWDC_DATA, ERROR_MESSAGES;
+var API_LIMITS, SEARCH_DEPTH_LIMITS, CACHE_TTL, CACHE_SIZE, JEV_CONFIG, RANKING_CONFIG, WIDE_RECALL_CONFIG, PASS2_PAYLOAD_CAP_BYTES, CC_DOCS_RESPONSE_CHAR_LIMIT, CC_DOCS_QUERY_RESERVE_CHARS, CC_DOCS_SEARCH_HEADER_PREFIX, CC_DOCS_RESPONSE_SEPARATOR, CC_DOCS_QUERY_RESPONSE_CEILING_CHARS, CC_DOCS_QUERY_COST_CAP_CHARS, CC_DOCS_MAX_ENCODED_QUERY_CHARS, APPLE_SDK_MAX_PAGES, APPLE_SDK_MAX_CONCURRENT_PAGE_FETCHES, APPLE_SDK_RESPONSE_CHAR_LIMIT, CC_DOCS_CHANGELOG_URL, CC_EXTENDED_CHANGELOG_README_URL, CC_EXTENDED_CHANGELOG_RELEASES_BASE_URL, CC_EXTENDED_CHANGELOG_REPO_URL, CC_CHANGELOG_CACHE_KEEP_FRESH, CC_CHANGELOG_CACHE_DIR_NAME, CC_CHANGELOG_CACHE_DIR_ENV, CC_EXTENDED_CHANGELOG_CACHE_DIR_NAME, CC_EXTENDED_CHANGELOG_CACHE_DIR_ENV, CC_CHANGELOG_SEARCH_DEFAULT_LATEST, CC_DOCS_FULL_URL, CC_DOCS_FULL_MAX_BYTES, CC_DOCS_CORPUS_CACHE_DIR_NAME, CC_DOCS_CORPUS_CACHE_DIR_ENV, CC_DOCS_SECTION_RANK_CONFIG, CC_DOCS_RECALL_CONFIG, CC_DOCS_REPORTS_DIR_ENV, CC_DOCS_REPORTS_SUBDIR, CC_DOCS_REPORT_SLUG_MAX_CHARS, WWDC_RANK_CONFIG, SAFARI_USER_AGENTS, SAFARI_USER_AGENT_CATEGORIES, REQUEST_CONFIG, STDIN_EOF_BACKSTOP_MS, RATE_LIMIT, PROCESSING_LIMITS, ASSET_REFERENCE_TYPES, APPLE_URLS, WWDC_CONFIG, WWDC_DATA, ERROR_MESSAGES;
 var init_constants = __esm({
   "src/utils/constants.ts"() {
     "use strict";
@@ -7400,14 +7400,12 @@ var init_constants = __esm({
     };
     PASS2_PAYLOAD_CAP_BYTES = 4 * 1024 * 1024;
     CC_DOCS_RESPONSE_CHAR_LIMIT = 5e4;
-    CC_DOCS_MOVED_TARGET_DISPLAY_CHARS = 200;
     CC_DOCS_QUERY_RESERVE_CHARS = 25e3;
     CC_DOCS_SEARCH_HEADER_PREFIX = "Claude Code docs search: ";
     CC_DOCS_RESPONSE_SEPARATOR = "\n\n";
     CC_DOCS_QUERY_RESPONSE_CEILING_CHARS = CC_DOCS_RESPONSE_CHAR_LIMIT - CC_DOCS_QUERY_RESERVE_CHARS - CC_DOCS_RESPONSE_SEPARATOR.length - CC_DOCS_SEARCH_HEADER_PREFIX.length;
     CC_DOCS_QUERY_COST_CAP_CHARS = 2e3;
     CC_DOCS_MAX_ENCODED_QUERY_CHARS = Math.min(CC_DOCS_QUERY_COST_CAP_CHARS, CC_DOCS_QUERY_RESPONSE_CEILING_CHARS);
-    CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES = 4;
     APPLE_SDK_MAX_PAGES = 20;
     APPLE_SDK_MAX_CONCURRENT_PAGE_FETCHES = 4;
     APPLE_SDK_RESPONSE_CHAR_LIMIT = 5e4;
@@ -7421,6 +7419,25 @@ var init_constants = __esm({
     CC_EXTENDED_CHANGELOG_CACHE_DIR_NAME = "cc-changelog-extended";
     CC_EXTENDED_CHANGELOG_CACHE_DIR_ENV = "APPLE_DOCS_MCP_CC_EXTENDED_CHANGELOG_CACHE_DIR";
     CC_CHANGELOG_SEARCH_DEFAULT_LATEST = 50;
+    CC_DOCS_FULL_URL = "https://code.claude.com/docs/llms-full.txt";
+    CC_DOCS_FULL_MAX_BYTES = 32 * 1024 * 1024;
+    CC_DOCS_CORPUS_CACHE_DIR_NAME = "cc-docs-corpus";
+    CC_DOCS_CORPUS_CACHE_DIR_ENV = "APPLE_DOCS_MCP_CC_DOCS_CORPUS_CACHE_DIR";
+    CC_DOCS_SECTION_RANK_CONFIG = {
+      WEIGHTS: { heading: 6, pageTitle: 2, slug: 2, body: 1, summary: 1, topics: 0.5 },
+      K1: 1.2,
+      // BM25 term-frequency saturation
+      B: 0.75
+      // BM25 field-length normalisation
+    };
+    CC_DOCS_RECALL_CONFIG = {
+      PAGES: 3,
+      BM25_SECTIONS: 20,
+      MAX_PAGES: 10
+    };
+    CC_DOCS_REPORTS_DIR_ENV = "APPLE_DOCS_MCP_REPORTS_DIR";
+    CC_DOCS_REPORTS_SUBDIR = "cc-docs-search";
+    CC_DOCS_REPORT_SLUG_MAX_CHARS = 60;
     WWDC_RANK_CONFIG = {
       WEIGHTS: { title: 6, topics: 2, code: 1.5, transcript: 1 },
       // field weights: a title hit outranks a transcript hit
@@ -8420,7 +8437,7 @@ var init_browser_headers = __esm({
 function parseUserAgent(userAgentString) {
   let browserType = "chrome";
   let version2 = "unknown";
-  let os4 = "unknown";
+  let os6 = "unknown";
   let osVersion = "unknown";
   let architecture;
   if (userAgentString.includes("Safari/") && userAgentString.includes("Version/")) {
@@ -8436,7 +8453,7 @@ function parseUserAgent(userAgentString) {
     }
     const macOSMatch = userAgentString.match(/Mac OS X (\d+)_(\d+)(?:_(\d+))?/);
     if (macOSMatch) {
-      os4 = "macOS";
+      os6 = "macOS";
       osVersion = macOSMatch[3] ? `${macOSMatch[1]}.${macOSMatch[2]}.${macOSMatch[3]}` : `${macOSMatch[1]}.${macOSMatch[2]}`;
     }
   } else if (userAgentString.includes("Chrome/") && !userAgentString.includes("Edg/")) {
@@ -8460,32 +8477,32 @@ function parseUserAgent(userAgentString) {
   }
   if (browserType !== "safari") {
     if (userAgentString.includes("Windows NT")) {
-      os4 = "Windows";
+      os6 = "Windows";
       const winMatch = userAgentString.match(/Windows NT ([\d.]+)/);
       if (winMatch) {
         osVersion = winMatch[1];
       }
     } else if (userAgentString.includes("Mac OS X")) {
-      os4 = "macOS";
+      os6 = "macOS";
       const macMatch = userAgentString.match(/Mac OS X ([\d_.]+)/);
       if (macMatch) {
         osVersion = macMatch[1].replace(/_/g, ".");
       }
     } else if (userAgentString.includes("Intel Mac OS X")) {
-      os4 = "macOS";
+      os6 = "macOS";
       const macMatch = userAgentString.match(/Intel Mac OS X ([\d.]+)/);
       if (macMatch) {
         osVersion = macMatch[1];
       }
     } else if (userAgentString.includes("Linux")) {
-      os4 = "Linux";
+      os6 = "Linux";
     }
   }
   return {
     userAgent: userAgentString,
     browserType,
     version: version2,
-    os: os4,
+    os: os6,
     osVersion,
     architecture
   };
@@ -10592,8 +10609,8 @@ function getSectionCategory(title) {
   }
   return "other";
 }
-function extractTechnologyFromPath(path6) {
-  const match = path6.match(/\/documentation\/updates\/([^/]+)/i);
+function extractTechnologyFromPath(path8) {
+  const match = path8.match(/\/documentation\/updates\/([^/]+)/i);
   if (match?.[1]) {
     return match[1].replace(/-/g, " ").split(" ").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
   }
@@ -12274,10 +12291,10 @@ function mergeDefs(...defs) {
 function cloneDef(schema) {
   return mergeDefs(schema._zod.def);
 }
-function getElementAtPath(obj, path6) {
-  if (!path6)
+function getElementAtPath(obj, path8) {
+  if (!path8)
     return obj;
-  return path6.reduce((acc, key) => acc?.[key], obj);
+  return path8.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -12617,11 +12634,11 @@ function explicitlyAborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path6, issues) {
+function prefixIssues(path8, issues) {
   return issues.map((iss) => {
     var _a7;
     (_a7 = iss).path ?? (_a7.path = []);
-    iss.path.unshift(path6);
+    iss.path.unshift(path8);
     return iss;
   });
 }
@@ -13071,16 +13088,16 @@ function flattenError(error62, mapper = (issue2) => issue2.message) {
 }
 function formatError(error62, mapper = (issue2) => issue2.message) {
   const fieldErrors = { _errors: [] };
-  const processError = (error63, path6 = []) => {
+  const processError = (error63, path8 = []) => {
     for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path6, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path8, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path6, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path8, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path6, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path8, ...issue2.path]);
       } else {
-        const fullpath = [...path6, ...issue2.path];
+        const fullpath = [...path8, ...issue2.path];
         if (fullpath.length === 0) {
           fieldErrors._errors.push(mapper(issue2));
         } else {
@@ -13119,17 +13136,17 @@ function formatError(error62, mapper = (issue2) => issue2.message) {
 }
 function treeifyError(error62, mapper = (issue2) => issue2.message) {
   const result = { errors: [] };
-  const processError = (error63, path6 = []) => {
+  const processError = (error63, path8 = []) => {
     var _a7;
     for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path6, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path8, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path6, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path8, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path6, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path8, ...issue2.path]);
       } else {
-        const fullpath = [...path6, ...issue2.path];
+        const fullpath = [...path8, ...issue2.path];
         if (fullpath.length === 0) {
           result.errors.push(mapper(issue2));
           continue;
@@ -13168,8 +13185,8 @@ function treeifyError(error62, mapper = (issue2) => issue2.message) {
 }
 function toDotPath(_path) {
   const segs = [];
-  const path6 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
-  for (const seg of path6) {
+  const path8 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
+  for (const seg of path8) {
     if (typeof seg === "number")
       segs.push(`[${seg}]`);
     else if (typeof seg === "symbol")
@@ -30752,13 +30769,13 @@ function resolveRef(ref, ctx) {
   if (!ref.startsWith("#")) {
     throw new Error("External $ref is not supported, only local refs (#/...) are allowed");
   }
-  const path6 = ref.slice(1).split("/").filter(Boolean);
-  if (path6.length === 0) {
+  const path8 = ref.slice(1).split("/").filter(Boolean);
+  if (path8.length === 0) {
     return ctx.rootSchema;
   }
   const defsKey = ctx.version === "draft-2020-12" ? "$defs" : "definitions";
-  if (path6[0] === defsKey) {
-    const key = path6[1] === void 0 ? void 0 : decodeJSONPointerSegment(path6[1]);
+  if (path8[0] === defsKey) {
+    const key = path8[1] === void 0 ? void 0 : decodeJSONPointerSegment(path8[1]);
     if (!key || !ctx.defs[key]) {
       throw new Error(`Reference not found: ${ref}`);
     }
@@ -34793,16 +34810,16 @@ function convertToJsonApiUrl(webUrl) {
     if (designJsonUrl) {
       return designJsonUrl;
     }
-    let path6 = urlObj.pathname;
-    if (path6.endsWith("/")) {
-      path6 = path6.slice(0, -1);
+    let path8 = urlObj.pathname;
+    if (path8.endsWith("/")) {
+      path8 = path8.slice(0, -1);
     }
-    if (path6.includes("/documentation/")) {
-      path6 = path6.replace("/documentation/", "");
-      return `https://developer.apple.com/tutorials/data/documentation/${path6}.json`;
+    if (path8.includes("/documentation/")) {
+      path8 = path8.replace("/documentation/", "");
+      return `https://developer.apple.com/tutorials/data/documentation/${path8}.json`;
     }
-    if (path6.includes("/tutorials/")) {
-      return `https://developer.apple.com/tutorials/data${path6}.json`;
+    if (path8.includes("/tutorials/")) {
+      return `https://developer.apple.com/tutorials/data${path8}.json`;
     }
     return webUrl;
   } catch {
@@ -34815,14 +34832,14 @@ function convertToDesignJsonApiUrl(webUrl) {
     if (urlObj.hostname !== "developer.apple.com") {
       return null;
     }
-    let path6 = urlObj.pathname;
-    if (path6.endsWith("/")) {
-      path6 = path6.slice(0, -1);
+    let path8 = urlObj.pathname;
+    if (path8.endsWith("/")) {
+      path8 = path8.slice(0, -1);
     }
-    if (path6 !== "/design/human-interface-guidelines" && !path6.startsWith("/design/human-interface-guidelines/")) {
+    if (path8 !== "/design/human-interface-guidelines" && !path8.startsWith("/design/human-interface-guidelines/")) {
       return null;
     }
-    const designPath = path6.replace("/design/", "");
+    const designPath = path8.replace("/design/", "");
     return `https://developer.apple.com/tutorials/data/design/${designPath}.json`;
   } catch {
     return null;
@@ -35486,7 +35503,7 @@ init_constants();
 init_cache();
 init_error();
 import { createHash } from "node:crypto";
-var matchStatement = (query, source = "docs") => source === "wwdc" ? `This WWDC session is what a developer looking for ${JSON.stringify(query)} should watch.` : source === "cc-changelog-block" ? `This version of the Claude Code changelog is what a developer looking for ${JSON.stringify(query)} should read. Its "title" names the version and ends in "window N/M" (a long version is split into windows), its "summary" is the release date, and its "evidence" is part of that version's release notes.` : source === "cc-docs-section" ? `This section of a Claude Code documentation page is what a developer looking for ${JSON.stringify(query)} should read. Its "title" is a breadcrumb ending in "window N/M", its "evidence" is part of that section's text, and its "topics" value is a list of the page's topic paths, separated by " | " (the first one is the primary path).` : source === "cc-docs" ? `This Claude Code documentation page is what a developer looking for ${JSON.stringify(query)} should read. Its "topics" value is a list of the topic paths the page is filed under, separated by " | " (the first one is the primary path).` : `This is the result a developer searching Apple developer documentation for ${JSON.stringify(query)} wants.`;
+var matchStatement = (query, source = "docs") => source === "wwdc" ? `This WWDC session is what a developer looking for ${JSON.stringify(query)} should watch.` : source === "cc-changelog-block" ? `This version of the Claude Code changelog is what a developer looking for ${JSON.stringify(query)} should read. Its "title" names the version and ends in "window N/M" (a long version is split into windows), its "summary" is the release date, and its "evidence" is part of that version's release notes.` : source === "cc-docs-section" ? `This section of a Claude Code documentation page is what a developer looking for ${JSON.stringify(query)} should read. Its "title" is a breadcrumb ending in "window N/M", its "evidence" is part of that section's text, and its "topics" value is a list of the page's topic paths, separated by " | " (the first one is the primary path).` : source === "cc-docs-page-headings" ? `This Claude Code documentation page is what a developer looking for ${JSON.stringify(query)} should read. Its "topics" value is a list of the topic paths the page is filed under, separated by " | " (the first one is the primary path), and its "evidence" lists the page section headings in document order, after "Sections: ", separated by "; ".` : source === "cc-docs" ? `This Claude Code documentation page is what a developer looking for ${JSON.stringify(query)} should read. Its "topics" value is a list of the topic paths the page is filed under, separated by " | " (the first one is the primary path).` : `This is the result a developer searching Apple developer documentation for ${JSON.stringify(query)} wants.`;
 var RETRYABLE = /* @__PURE__ */ new Set([408, 429, 500, 502, 503, 504, 529]);
 var NO_ESCAPE = "Retry with select: false to get the unfiltered results.";
 function resolveSelect(select3, env = process.env) {
@@ -36548,14 +36565,14 @@ init_search_framework_symbols();
 init_constants();
 var CC_DOCS_QUERY_TEXT = `Search query for the Claude Code documentation. Examples: "hooks", "subagents", "settings", "MCP configuration". The query must contain non-whitespace text; a blank query is rejected with an error. Limit: ${CC_DOCS_MAX_ENCODED_QUERY_CHARS.toLocaleString("en-US")} characters of JSON-encoded length: escaped characters (quotes, backslashes, newlines, tabs) count twice, other control characters six times. A longer query is rejected with an error before any request is made.`;
 var CC_DOCS_SECTION_ID_TEXT = "Exact sectionId returned by search_claude_code_docs (format <page-slug>--<heading-slug>[--...][~N]); omit it to read the whole page. The sectionId of a level-2 heading that has level-3 subsections returns only its lead (the text before the first subsection); each subsection has its own sectionId.";
-var CC_DOCS_MAX_PAGES_TEXT = `Maximum number of documentation PAGES fetched and searched by section (1 to ${JEV_CONFIG.MAX_RESULTS}, default 5); a larger value is rejected with an error. Up to 5 always fits; a higher value may fail with a pool-cap error (too many scoring windows or too large a payload): then retry with fewer pages or a narrower query. Counts pages, not sections; the changelog is never searched by section and does not use one of these slots except when maxPages is ${JEV_CONFIG.MAX_RESULTS}.`;
-var CC_DOCS_MAX_RESULTS_TEXT = `Maximum number of SECTIONS (units) returned (1 to ${JEV_CONFIG.MAX_RESULTS}, default 5); a larger value is rejected with an error. Counts sections, not pages; a context lead shown with a section does not count.`;
+var CC_DOCS_MAX_PAGES_TEXT = `Number of documentation PAGES the Jev page pass keeps for the section search (1 to ${CC_DOCS_RECALL_CONFIG.MAX_PAGES}, default ${CC_DOCS_RECALL_CONFIG.PAGES}); a larger value is rejected with an error. Counts pages, not sections. The changelog is scored by the page pass but never searched by section and never takes one of these slots. A higher value reads more pages' sections (more Jev section windows, a longer search); the best sections of the whole docs by BM25 are added regardless.`;
+var CC_DOCS_MAX_RESULTS_TEXT = `Maximum number of SECTIONS listed in the answer (1 to ${JEV_CONFIG.MAX_RESULTS}, default ${JEV_CONFIG.DEFAULT_MAX_RESULTS}); a larger value is rejected with an error. Counts sections, not pages; only sections scoring at least ${JEV_CONFIG.NO_STRONG_MATCH} are listed (the best one always is). The report file holds up to 4 times as many sections as are listed.`;
 var searchClaudeCodeDocsSchema = external_exports.object({
   query: external_exports.string().min(1).describe(CC_DOCS_QUERY_TEXT),
-  // WHY the cap: JEV_CONFIG.MAX_RESULTS (20) is both the pass-1 page-selection cap and the pass-2 selected-window cap,
-  // so a larger value used to be silently clamped; the user chose an error over the clamp (TRDD-WXJTXCAY Q2).
-  maxPages: external_exports.number().int().min(1).max(JEV_CONFIG.MAX_RESULTS).default(5).describe(CC_DOCS_MAX_PAGES_TEXT),
-  maxResults: external_exports.number().int().min(1).max(JEV_CONFIG.MAX_RESULTS).default(5).describe(CC_DOCS_MAX_RESULTS_TEXT)
+  // WHY the caps: maxResults is capped at JEV_CONFIG.MAX_RESULTS (20) and a larger value is an error, never clamped (TRDD-WXJTXCAY Q2);
+  // maxPages is capped at CC_DOCS_RECALL_CONFIG.MAX_PAGES (10) until a larger page count is measured (TRDD-FG8GXGEF Part 3c).
+  maxPages: external_exports.number().int().min(1).max(CC_DOCS_RECALL_CONFIG.MAX_PAGES).default(CC_DOCS_RECALL_CONFIG.PAGES).describe(CC_DOCS_MAX_PAGES_TEXT),
+  maxResults: external_exports.number().int().min(1).max(JEV_CONFIG.MAX_RESULTS).default(JEV_CONFIG.DEFAULT_MAX_RESULTS).describe(CC_DOCS_MAX_RESULTS_TEXT)
 });
 var getClaudeCodeDocContentSchema = external_exports.object({
   url: external_exports.string().min(1).describe("Claude Code docs page URL (https://code.claude.com/docs/en/... .md) returned by search_claude_code_docs"),
@@ -37699,7 +37716,7 @@ var toolDefinitions = [
   },
   {
     name: "search_claude_code_docs",
-    description: `Search the live Claude Code documentation index (https://code.claude.com/docs/llms.txt) for sections of Claude Code docs pages. Best for finding Claude Code CLI, hooks, settings, and usage documentation. Returns sections, not pages; a context lead (the parent section intro) may precede a subsection. The sectionIds can be used as-is with get_claude_code_doc_content. Sections that do not fit the ${CC_DOCS_RESPONSE_CHAR_LIMIT.toLocaleString("en-US")}-character response limit are listed with a ready get_claude_code_doc_content instruction. An over-budget section whose selected windows fit is partly shown: whole windows only, each labelled with its window number and score, and the section is still listed for a full read. That partial view is a SAMPLE of Jev's picks, not the complete list; for the full list read the listed section (Claude Code saves results over 50,000 characters to a file). The pass-2 counts line counts a partly shown section as both visible and omitted. The changelog is never searched by section; when it matches, the response carries a pointer line naming search_claude_code_changelog and get_claude_code_changelog. Latency: one live index fetch, one live page fetch per selected page (at most maxPages, at most ${CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES} in flight), and two Jev passes (pages, then sections); the whole call has a ${WIDE_RECALL_CONFIG.DEADLINE_MS / 1e3} s deadline and fails as a whole with TIMEOUT, never partially. Failure: any other selected-page fetch failure, any Jev failure, or the deadline fails the whole search; there is no unranked fallback. A selected page that redirects off code.claude.com is reported as moved (with its target) and not searched, and the search continues. Requires Jev, which is on by default when OPENROUTER_API_KEY or TYPESAFE_API_KEY (or APPLE_DOCS_MCP_JEV_PROVIDER and its key) is set; APPLE_DOCS_MCP_JEV_RERANK=0 turns it off, and then this search fails before any request. Cost, measured 2026-10-27 over 9 queries: under 1.5 cents per search (median 0.6 to 0.8 cents), most of it the second Jev pass; the single-pass cost quoted for the Apple search tools does not apply.`,
+    description: `Search the live Claude Code documentation (https://code.claude.com/docs/llms.txt and llms-full.txt) for SECTIONS of Claude Code docs pages. Best for finding Claude Code CLI, hooks, settings, and usage documentation. Returns a SHORT answer and writes the full text to a Markdown report file. The answer has the query, a "Best match: strong | weak | none (best score ...)" line (a score band, not a claim that the docs answer the query: strong is a best-section score of at least ${JEV_CONFIG.WEAK_MATCH}, weak at least ${JEV_CONFIG.NO_STRONG_MATCH}, otherwise none), "Report: <absolute path>", one line per listed section (page > heading path | sectionId | score | the line range of the section in the report and of its best-scoring window), the changelog pointer line when the changelog page matches, and the verbatim best-scoring window of the #1 section only (labelled; the answer may be elsewhere in that section, so read the listed report lines). Read or grep the report file for the full section text (code blocks intact, never truncated); the sectionIds can be used as-is with get_claude_code_doc_content. Report location: APPLE_DOCS_MCP_REPORTS_DIR if set, else $CLAUDE_PROJECT_DIR/reports/cc-docs-search/, else a folder under the system temporary directory; the server never deletes reports, and a failed write fails the search. The report holds every section scoring at least ${JEV_CONFIG.NO_STRONG_MATCH} (at least the best one, at most 4 times maxResults). The changelog is never searched by section; when it matches, the answer carries a pointer line naming search_claude_code_changelog and get_claude_code_changelog. Latency: one live index fetch, one revalidation of llms-full.txt (about 11 MB, cached on disk and revalidated with If-Modified-Since on every call; a cold start downloads it), then two Jev passes (pages by their headings, then the windows of the sections); the whole call has a ${WIDE_RECALL_CONFIG.DEADLINE_MS / 1e3} s deadline and fails as a whole with TIMEOUT, never partially. Failure: any fetch failure (no stale cache is served), any Jev failure, a report write failure or the deadline fails the whole search; there is no unranked fallback. Requires Jev, which is on by default when OPENROUTER_API_KEY or TYPESAFE_API_KEY (or APPLE_DOCS_MCP_JEV_PROVIDER and its key) is set; APPLE_DOCS_MCP_JEV_RERANK=0 turns it off, and then this search fails before any request. Cost: the Jev usage of each call is the last line of the answer; measured on 2026-11-29 with 4 live queries (Jev-reported), a search cost 0.84 to 1.34 cents and took 4.3 to 6.6 s, and two early runs took 22 s (their cause was not measured).`,
     inputSchema: {
       type: "object",
       properties: {
@@ -37710,7 +37727,7 @@ var toolDefinitions = [
         maxPages: {
           type: "number",
           minimum: 1,
-          maximum: JEV_CONFIG.MAX_RESULTS,
+          maximum: CC_DOCS_RECALL_CONFIG.MAX_PAGES,
           description: CC_DOCS_MAX_PAGES_TEXT
         },
         maxResults: {
@@ -39607,13 +39624,13 @@ function hasControlChar(text3) {
   }
   return false;
 }
-function assertUsableTopicPath(path6) {
-  if (!path6.includes(TOPIC_PATH_SEPARATOR) && !hasControlChar(path6)) {
+function assertUsableTopicPath(path8) {
+  if (!path8.includes(TOPIC_PATH_SEPARATOR) && !hasControlChar(path8)) {
     return;
   }
   throw new AppError({
     type: "PARSE_ERROR" /* PARSE_ERROR */,
-    message: `Claude Code docs index contains a malformed topic path: ${JSON.stringify(path6)}`,
+    message: `Claude Code docs index contains a malformed topic path: ${JSON.stringify(path8)}`,
     suggestions: [
       `A topic path must not contain the ${JSON.stringify(TOPIC_PATH_SEPARATOR)} separator: it would merge two topics into one.`,
       "A topic path must not contain control characters: they break the Jev prompt line structure.",
@@ -39669,17 +39686,17 @@ function parseLiveIndex(body) {
     }
     placements++;
     const topicParts = [h2, h3].filter((p) => p !== null);
-    const path6 = topicParts.join("/");
-    assertUsableTopicPath(path6);
+    const path8 = topicParts.join("/");
+    assertUsableTopicPath(path8);
     const index2 = h3 === null ? -1 : h3Index;
     const existing = byUrl.get(canonical);
     if (existing) {
-      existing.placements.push({ h2, h3, path: path6, h3Index: index2 });
+      existing.placements.push({ h2, h3, path: path8, h3Index: index2 });
       continue;
     }
     byUrl.set(canonical, {
       page: { url: canonical, title, topic: "", summary },
-      placements: [{ h2, h3, path: path6, h3Index: index2 }]
+      placements: [{ h2, h3, path: path8, h3Index: index2 }]
     });
     seen.add(canonical);
   }
@@ -39989,12 +40006,12 @@ function maskInlineCode(content) {
   const runs = [...content.matchAll(/`+/g)];
   let masked = content;
   for (let a = 0; a < runs.length; a++) {
-    const open3 = runs[a];
-    const close = runs.slice(a + 1).find((run) => run[0].length === open3[0].length);
+    const open4 = runs[a];
+    const close = runs.slice(a + 1).find((run) => run[0].length === open4[0].length);
     if (close === void 0) {
       continue;
     }
-    const from = open3.index;
+    const from = open4.index;
     const to = close.index + close[0].length;
     masked = masked.slice(0, from) + " ".repeat(to - from) + masked.slice(to);
     a = runs.indexOf(close);
@@ -40280,7 +40297,7 @@ function findInlineSpans(lines, first2, last2) {
         const start = at(j, c);
         const name = tag2[2];
         if (tag2[1] === "/") {
-          const index2 = openElements.map((open3) => open3.name).lastIndexOf(name);
+          const index2 = openElements.map((open4) => open4.name).lastIndexOf(name);
           if (index2 >= 0) {
             spans.push({ kind: "element", start: openElements[index2].start, end: at(end2.line, end2.col) });
             openElements.length = index2;
@@ -40403,24 +40420,24 @@ function assertNonEmptyPageText(url2, text3) {
 function hasNonWhitespaceText(bodyStart, bodyEnd, text3) {
   return text3.slice(bodyStart, bodyEnd).trim().length > 0;
 }
-function closeUnit(text3, open3, bodyEnd) {
+function closeUnit(text3, open4, bodyEnd) {
   return {
-    headingPath: [open3.headingText],
-    body: text3.slice(open3.bodyStart, bodyEnd),
-    byteRange: { start: open3.start, end: bodyEnd },
+    headingPath: [open4.headingText],
+    body: text3.slice(open4.bodyStart, bodyEnd),
+    byteRange: { start: open4.start, end: bodyEnd },
     level: 2,
     parentStart: null,
-    ...open3.anchor === void 0 ? {} : { anchor: open3.anchor }
+    ...open4.anchor === void 0 ? {} : { anchor: open4.anchor }
   };
 }
-function closeChildUnit(text3, open3, bodyEnd) {
+function closeChildUnit(text3, open4, bodyEnd) {
   return {
-    headingPath: [open3.parentHeadingText, open3.headingText],
-    body: text3.slice(open3.bodyStart, bodyEnd),
-    byteRange: { start: open3.start, end: bodyEnd },
+    headingPath: [open4.parentHeadingText, open4.headingText],
+    body: text3.slice(open4.bodyStart, bodyEnd),
+    byteRange: { start: open4.start, end: bodyEnd },
     level: 3,
-    parentStart: open3.parentStart,
-    ...open3.anchor === void 0 ? {} : { anchor: open3.anchor }
+    parentStart: open4.parentStart,
+    ...open4.anchor === void 0 ? {} : { anchor: open4.anchor }
   };
 }
 var ANCHOR_PATTERN = /^ {0,3}<a\s(?:[^>]*\s)?(?:id|name)\s*=\s*(?:"([^"]*)"|'([^']*)')[^>]*>(?:\s*<\/a\s*>)?\s*$/i;
@@ -40488,7 +40505,7 @@ function countHeadingLinesInside(lines, i, end2) {
 function buildSectionTree(text3, diagnostics) {
   const lines = scanLines(text3);
   const units = [];
-  let open3 = null;
+  let open4 = null;
   let openChild = null;
   let fence = null;
   let pendingAnchor = null;
@@ -40569,17 +40586,17 @@ function buildSectionTree(text3, diagnostics) {
     const captured = pendingAnchor;
     pendingAnchor = null;
     if (heading.level === 3) {
-      if (open3 === null) {
+      if (open4 === null) {
         continue;
       }
       const boundary2 = captured === null ? heading.lineStart : captured.start;
       if (openChild === null) {
-        const leadPushed = hasNonWhitespaceText(open3.bodyStart, boundary2, text3);
+        const leadPushed = hasNonWhitespaceText(open4.bodyStart, boundary2, text3);
         if (leadPushed) {
-          units.push(closeUnit(text3, open3, boundary2));
+          units.push(closeUnit(text3, open4, boundary2));
         }
-        open3.leadParentStart = leadPushed ? open3.start : null;
-        open3.hasH3Child = true;
+        open4.leadParentStart = leadPushed ? open4.start : null;
+        open4.hasH3Child = true;
       } else {
         units.push(closeChildUnit(text3, openChild, boundary2));
       }
@@ -40590,8 +40607,8 @@ function buildSectionTree(text3, diagnostics) {
         start: boundary2,
         headingText: heading.text,
         bodyStart: heading.bodyStart,
-        parentHeadingText: open3.headingText,
-        parentStart: open3.leadParentStart,
+        parentHeadingText: open4.headingText,
+        parentStart: open4.leadParentStart,
         anchor: captured?.value
       };
       continue;
@@ -40604,10 +40621,10 @@ function buildSectionTree(text3, diagnostics) {
       units.push(closeChildUnit(text3, openChild, boundary));
       openChild = null;
     }
-    if (open3 !== null && !open3.hasH3Child) {
-      units.push(closeUnit(text3, open3, boundary));
+    if (open4 !== null && !open4.hasH3Child) {
+      units.push(closeUnit(text3, open4, boundary));
     }
-    open3 = {
+    open4 = {
       start: boundary,
       headingText: heading.text,
       bodyStart: heading.bodyStart,
@@ -40622,8 +40639,8 @@ function buildSectionTree(text3, diagnostics) {
   if (openChild !== null) {
     units.push(closeChildUnit(text3, openChild, text3.length));
   }
-  if (open3 !== null && !open3.hasH3Child) {
-    units.push(closeUnit(text3, open3, text3.length));
+  if (open4 !== null && !open4.hasH3Child) {
+    units.push(closeUnit(text3, open4, text3.length));
   }
   if (diagnostics !== void 0) {
     Object.assign(diagnostics, counters);
@@ -42812,8 +42829,8 @@ ${itemText}`;
 
 // src/tools/cc-docs/cc-docs-pass2.ts
 function windowToJevRow(page, headingPath, evidence, label) {
-  const breadcrumb2 = [page.title, ...headingPath].join(" > ");
-  const row = { title: `${breadcrumb2} (${label})` };
+  const breadcrumb = [page.title, ...headingPath].join(" > ");
+  const row = { title: `${breadcrumb} (${label})` };
   if (page.summary) {
     row.summary = page.summary;
   }
@@ -42828,16 +42845,6 @@ function windowToJevRow(page, headingPath, evidence, label) {
 function measureRow(row) {
   return Buffer.byteLength(JSON.stringify({ ...row, id: `r${JEV_CONFIG.BATCH_SIZE - 1}` }), "utf8");
 }
-var PASS2_POOL_MESSAGES = {
-  messagePrefix: "Claude Code docs pass 2",
-  emptyMessage: "Claude Code docs pass 2 found no scoring windows in the fetched pages; nothing to score.",
-  poolWhat: "the pool of scoring windows",
-  entryNoun: "windows",
-  payloadWhat: "the pool payload",
-  dropSentence: "Scoring fewer than every window would silently drop sections Jev must see.",
-  // WHY (D-F1, TRDD-224NHLVB): the caps stay and the search fails fast, so the error itself must tell the agent to lower maxPages (5 always fits).
-  suggestion: "Select fewer pages (lower maxPages; 5 or fewer always fits) or narrow the query."
-};
 function overCap(opts, what, observed, cap) {
   const { messages } = opts;
   return new AppError({
@@ -42885,48 +42892,40 @@ async function scoreJevPool(query, entries, opts) {
   const scored = entries.map((entry, i) => ({ payload: entry.payload, score: jev.scores[i] }));
   return { scored, jev, usage: formatJevUsage(jev) };
 }
-async function scorePass2Windows(query, fetched, opts = {}) {
-  opts.signal?.throwIfAborted();
-  const pool = [];
-  for (const fetchedPage of fetched) {
-    const { text: text3, units, ids, parentIds } = resolvePageSections(fetchedPage.page.url, fetchedPage.text);
-    units.forEach((u, i) => {
-      const measure = (evidence, label) => measureRow(windowToJevRow(fetchedPage.page, u.headingPath, evidence, label));
-      const windows2 = buildScoringWindows(text3, u.byteRange, { measureRow: measure, rowCapBytes: DEFAULT_ROW_CAP_BYTES });
-      const unit = {
-        id: ids[i],
-        parentId: parentIds[i],
-        headingPath: u.headingPath,
-        level: u.level,
-        byteRange: u.byteRange,
-        body: u.body,
-        text: text3.slice(u.byteRange.start, u.byteRange.end),
-        page: fetchedPage
-      };
-      for (const w of windows2) {
-        const row = windowToJevRow(fetchedPage.page, u.headingPath, w.text, w.label);
+function buildPageUnitWindows(page, pageText, keepIds) {
+  const { text: text3, units, ids, parentIds } = resolvePageSections(page.url, pageText);
+  const out = [];
+  units.forEach((u, i) => {
+    if (keepIds !== void 0 && !keepIds.has(ids[i])) {
+      return;
+    }
+    const measure = (evidence, label) => measureRow(windowToJevRow(page, u.headingPath, evidence, label));
+    const windows = buildScoringWindows(text3, u.byteRange, { measureRow: measure, rowCapBytes: DEFAULT_ROW_CAP_BYTES });
+    const unit = {
+      id: ids[i],
+      parentId: parentIds[i],
+      headingPath: u.headingPath,
+      level: u.level,
+      byteRange: u.byteRange,
+      body: u.body,
+      text: text3.slice(u.byteRange.start, u.byteRange.end)
+    };
+    out.push({
+      unit,
+      windows: windows.map((w) => {
+        const row = windowToJevRow(page, u.headingPath, w.text, w.label);
         const rowBytes = measureRow(row);
         if (rowBytes > DEFAULT_ROW_CAP_BYTES) {
           throw new AppError({
             type: "UNKNOWN" /* UNKNOWN */,
-            message: `Claude Code docs pass 2: internal invariant: the scoring row of ${fetchedPage.page.url} > ${u.headingPath.join(" > ")} (${w.label}) is ${rowBytes} B, above the row cap (${DEFAULT_ROW_CAP_BYTES} B).`
+            message: `Claude Code docs: internal invariant: the scoring row of ${page.url} > ${u.headingPath.join(" > ")} (${w.label}) is ${rowBytes} B, above the row cap (${DEFAULT_ROW_CAP_BYTES} B).`
           });
         }
-        pool.push({
-          payload: { unit, windowIndex: w.windowIndex, windowCount: w.windowCount, label: w.label, range: w.range, prefix: w.prefix },
-          row,
-          rowBytes
-        });
-      }
+        return { windowIndex: w.windowIndex, windowCount: w.windowCount, label: w.label, range: w.range, prefix: w.prefix, row, rowBytes };
+      })
     });
-  }
-  const { scored, jev, usage } = await scoreJevPool(query, pool, {
-    ...opts,
-    source: "cc-docs-section",
-    messages: PASS2_POOL_MESSAGES
   });
-  const windows = scored.map(({ payload, score }) => ({ ...payload, score }));
-  return { windows, jev, usage };
+  return out;
 }
 
 // src/tools/cc-docs/cc-changelog-extended-search.ts
@@ -43259,9 +43258,285 @@ async function searchClaudeCodeChangelog(query, request, opts = {}) {
   );
 }
 
-// src/tools/cc-docs/cc-docs-search.ts
+// src/tools/cc-docs/docs-corpus.ts
 init_error();
 init_constants();
+init_logger();
+import { createHash as createHash5, randomBytes as randomBytes3 } from "node:crypto";
+import { mkdir as mkdir3, readFile as readFile3, rename as rename3, unlink as unlink3, writeFile as writeFile3 } from "node:fs/promises";
+import os4 from "node:os";
+import path5 from "node:path";
+var TEXT_FILE = "llms-full.txt";
+var META_FILE = "meta.json";
+var HEADING_PATTERN = /^ {0,3}(#{2,4})[ \t]+(.*\S)[ \t]*$/;
+var PAGE_SOURCE_PATTERN = /^Source:[ \t]+(\S+)[ \t]*$/;
+var ROOT_RELATIVE_DOCS_LINK = /\]\(\/docs\//g;
+var ABSOLUTE_DOCS_LINK = `](https://${CC_DOCS_HOST}/docs/`;
+var NEWLINE_ENTITY = "&#xA;";
+function parseFullDocs(text3) {
+  const lines = text3.split(/\r?\n/);
+  const starts = [];
+  const fenced = new Array(lines.length).fill(false);
+  let fence = null;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (fence !== null) {
+      fenced[i] = true;
+      if (closesFence(line, fence)) {
+        fence = null;
+      }
+      continue;
+    }
+    const opened = opensFence(line);
+    if (opened !== null) {
+      fenced[i] = true;
+      fence = opened;
+      continue;
+    }
+    if (line.startsWith("# ")) {
+      const source = PAGE_SOURCE_PATTERN.exec(lines[i + 1] ?? "");
+      if (source !== null) {
+        starts.push({ line: i, url: source[1].endsWith(".md") ? source[1] : `${source[1]}.md`, headings: [] });
+        continue;
+      }
+    }
+    const heading = HEADING_PATTERN.exec(line);
+    if (heading !== null && starts.length > 0) {
+      starts[starts.length - 1].headings.push({ level: heading[1].length, text: heading[2] });
+    }
+  }
+  if (starts.length === 0) {
+    throw new AppError({
+      type: "PARSE_ERROR" /* PARSE_ERROR */,
+      message: 'llms-full.txt holds no page (no "# Title" line followed by a "Source: <url>" line).',
+      suggestions: ["Retry later; if the failure persists the llms-full.txt format has changed and needs a source update."]
+    });
+  }
+  const decodedLine = (i) => fenced[i] ? lines[i] : lines[i].replaceAll(NEWLINE_ENTITY, "\n");
+  const pages = /* @__PURE__ */ new Map();
+  starts.forEach((start, k) => {
+    const end2 = k + 1 < starts.length ? starts[k + 1].line : lines.length;
+    const bodyLines = [decodedLine(start.line)];
+    for (let i = start.line + 2; i < end2; i++) {
+      bodyLines.push(decodedLine(i));
+    }
+    const body = bodyLines.join("\n").replace(ROOT_RELATIVE_DOCS_LINK, ABSOLUTE_DOCS_LINK);
+    const earlier = pages.get(start.url);
+    if (earlier === void 0) {
+      pages.set(start.url, { body, headings: start.headings });
+    } else if (earlier.body !== body) {
+      throw new AppError({
+        type: "PARSE_ERROR" /* PARSE_ERROR */,
+        message: `llms-full.txt holds the page ${start.url} twice with different bodies; which copy is current cannot be known.`,
+        suggestions: ["Retry later; if the failure persists the llms-full.txt format has changed and needs a source update."]
+      });
+    }
+  });
+  return pages;
+}
+function resolveDocsCorpusCacheDir(override) {
+  if (override !== void 0) {
+    return override;
+  }
+  const fromEnv = process.env[CC_DOCS_CORPUS_CACHE_DIR_ENV];
+  if (fromEnv !== void 0 && fromEnv !== "") {
+    return fromEnv;
+  }
+  let root2;
+  if (process.platform === "darwin") {
+    root2 = path5.join(os4.homedir(), "Library", "Caches");
+  } else {
+    const xdg = process.env.XDG_CACHE_HOME;
+    root2 = xdg !== void 0 && xdg !== "" ? xdg : path5.join(os4.homedir(), ".cache");
+  }
+  return path5.join(root2, "apple-docs-mcp", CC_DOCS_CORPUS_CACHE_DIR_NAME);
+}
+var isEnoent3 = (error62) => error62?.code === "ENOENT";
+var sha256Of = (text3) => createHash5("sha256").update(text3, "utf8").digest("hex");
+var SHA256_HEX = /^[0-9a-f]{64}$/;
+function parseMeta(raw) {
+  let value;
+  try {
+    value = JSON.parse(raw);
+  } catch (error62) {
+    return `cache meta does not parse (${error62 instanceof Error ? error62.message : String(error62)})`;
+  }
+  const m = value;
+  if (typeof m !== "object" || m === null || m.lastModified !== null && typeof m.lastModified !== "string" || typeof m.sha256 !== "string" || !SHA256_HEX.test(m.sha256) || typeof m.bytes !== "number" || !Number.isInteger(m.bytes) || m.bytes < 0) {
+    return "cache meta has the wrong shape";
+  }
+  return m;
+}
+async function readCache(dir) {
+  let rawMeta;
+  try {
+    rawMeta = await readFile3(path5.join(dir, META_FILE), "utf8");
+  } catch (error62) {
+    if (isEnoent3(error62)) {
+      return null;
+    }
+    logger.warn(`docs corpus cache: unreadable (${error62 instanceof Error ? error62.message : String(error62)}); cold start`);
+    return null;
+  }
+  const meta3 = parseMeta(rawMeta);
+  if (typeof meta3 === "string") {
+    logger.warn(`docs corpus cache: ${meta3}; cold start (one unconditional request, cache rewritten)`);
+    return null;
+  }
+  let text3;
+  try {
+    text3 = await readFile3(path5.join(dir, TEXT_FILE), "utf8");
+  } catch (error62) {
+    logger.warn(`docs corpus cache: text unreadable (${error62 instanceof Error ? error62.message : String(error62)}); cold start`);
+    return null;
+  }
+  if (sha256Of(text3) !== meta3.sha256) {
+    logger.warn("docs corpus cache: text does not match its recorded sha256; cold start (one unconditional request, cache rewritten)");
+    return null;
+  }
+  return { meta: meta3, text: text3 };
+}
+function cacheError3(message, error62) {
+  return new AppError({
+    type: "CACHE_ERROR" /* CACHE_ERROR */,
+    message: `${message}: ${error62 instanceof Error ? error62.message : String(error62)}`,
+    originalError: error62 instanceof Error ? error62 : void 0,
+    suggestions: ["The docs corpus cache directory holds only regenerable files; it can be deleted and is rebuilt on the next call."]
+  });
+}
+async function writeFileAtomic(file2, content) {
+  const tmp = `${file2}.tmp-${process.pid}-${randomBytes3(4).toString("hex")}`;
+  try {
+    await mkdir3(path5.dirname(file2), { recursive: true });
+    await writeFile3(tmp, content, "utf8");
+    await rename3(tmp, file2);
+  } catch (error62) {
+    try {
+      await unlink3(tmp);
+    } catch {
+    }
+    throw cacheError3(`Cannot write the docs corpus cache ${file2}`, error62);
+  }
+}
+async function writeCache(dir, text3, meta3) {
+  await writeFileAtomic(path5.join(dir, TEXT_FILE), text3);
+  await writeFileAtomic(path5.join(dir, META_FILE), JSON.stringify(meta3));
+}
+async function fetchFullDocs(options, ifModifiedSince) {
+  const fetchImpl = options.fetchImpl ?? globalThis.fetch;
+  const headers = { "Cache-Control": "no-cache" };
+  if (ifModifiedSince !== void 0) {
+    headers["If-Modified-Since"] = ifModifiedSince;
+  }
+  try {
+    options.signal?.throwIfAborted();
+    const response = await fetchImpl(CC_DOCS_FULL_URL, { headers, redirect: "follow", signal: options.signal });
+    if (response.status === 304) {
+      if (ifModifiedSince === void 0) {
+        throw new AppError({
+          type: "NETWORK_ERROR" /* NETWORK_ERROR */,
+          message: `${CC_DOCS_FULL_URL} answered 304 to an unconditional request.`,
+          suggestions: ["Retry the request; no cached or stale fallback is used."]
+        });
+      }
+      return { notModified: true };
+    }
+    const { text: text3, finalUrl, lastModified } = await fetchTextWithLimits(CC_DOCS_FULL_URL, { headers, redirect: "follow" }, CC_DOCS_FULL_MAX_BYTES, () => Promise.resolve(response));
+    if (new URL(finalUrl).hostname !== CC_DOCS_HOST) {
+      throw new AppError({
+        type: "NETWORK_ERROR" /* NETWORK_ERROR */,
+        message: `${CC_DOCS_FULL_URL} redirected to another host (${finalUrl}).`,
+        suggestions: ["Retry later; the docs host should serve llms-full.txt itself."]
+      });
+    }
+    return { notModified: false, text: text3, lastModified };
+  } catch (error62) {
+    if (options.signal?.aborted) {
+      throw options.signal.reason;
+    }
+    if (error62 instanceof AppError) {
+      throw error62;
+    }
+    throw new AppError({
+      type: "NETWORK_ERROR" /* NETWORK_ERROR */,
+      message: `Claude Code docs corpus fetch failed for ${CC_DOCS_FULL_URL}: ${error62 instanceof Error ? error62.message : String(error62)}`,
+      suggestions: ["Check network connectivity; the corpus is revalidated live on every call with no stale fallback."]
+    });
+  }
+}
+var slugOf = (url2) => (url2.split("/").pop() ?? "").replace(/\.md$/, "");
+function sectionsOf(url2, body) {
+  const resolved = resolvePageSections(url2, body);
+  return resolved.units.map((unit, i) => ({
+    id: resolved.ids[i],
+    parentId: resolved.parentIds[i],
+    headingPath: [...unit.headingPath],
+    level: unit.level,
+    body: unit.body
+  }));
+}
+function joinCorpus(index2, fullPages) {
+  let missingHeadings = 0;
+  const pages = index2.pages.map((p) => {
+    const full = fullPages.get(p.url);
+    if (full === void 0) {
+      missingHeadings++;
+    }
+    return {
+      url: p.url,
+      slug: slugOf(p.url),
+      title: p.title,
+      summary: p.summary,
+      topicPaths: p.topicPaths,
+      headings: full?.headings ?? [],
+      // WHY the body is kept: the section pass (cc-docs-recall.ts) windows the exact stripped unit text production pass 2 windows, and a section's own body is the text AFTER its heading line, which is not that text.
+      body: full?.body ?? "",
+      sections: full === void 0 ? [] : sectionsOf(p.url, full.body)
+    };
+  });
+  return { pages, missingHeadings };
+}
+function flattenSections(pages) {
+  return pages.flatMap((page) => page.sections.map((section) => ({
+    pageUrl: page.url,
+    pageTitle: page.title,
+    slug: page.slug,
+    summary: page.summary,
+    topicPaths: page.topicPaths,
+    ...section
+  })));
+}
+var lastParse = null;
+function parseMemoized(text3, sha2563) {
+  if (lastParse?.sha256 !== sha2563) {
+    lastParse = { sha256: sha2563, pages: parseFullDocs(text3) };
+  }
+  return lastParse.pages;
+}
+async function loadDocsCorpus(options = {}) {
+  const dir = resolveDocsCorpusCacheDir(options.cacheDir);
+  const cache = await readCache(dir);
+  const [index2, full] = await Promise.all([
+    options.index ?? fetchLiveIndex({ fetchImpl: options.fetchImpl, signal: options.signal }),
+    fetchFullDocs(options, cache?.meta.lastModified ?? void 0)
+  ]);
+  if (full.notModified) {
+    const { meta: meta3, text: text3 } = cache;
+    const fullPages2 = parseMemoized(text3, meta3.sha256);
+    return { ...joinCorpus(index2, fullPages2), lastModified: meta3.lastModified };
+  }
+  const sha2563 = sha256Of(full.text);
+  const fullPages = parseMemoized(full.text, sha2563);
+  const joined = joinCorpus(index2, fullPages);
+  await writeCache(dir, full.text, { lastModified: full.lastModified, sha256: sha2563, bytes: Buffer.byteLength(full.text, "utf8") });
+  return { ...joined, lastModified: full.lastModified };
+}
+
+// src/tools/cc-docs/cc-docs-recall.ts
+init_error();
+init_constants();
+
+// src/tools/cc-docs/cc-docs-search.ts
 function liveIndexPageToJevRow(page) {
   const row = { title: page.title, url: page.url };
   if (page.summary) {
@@ -43273,104 +43548,425 @@ function liveIndexPageToJevRow(page) {
   }
   return row;
 }
-async function scoreIndexPagesWithJev(query, pages, opts = {}) {
-  if (pages.length > WIDE_RECALL_CONFIG.MAX_CANDIDATES) {
+
+// src/tools/cc-docs/docs-fuzzy-rank.ts
+init_constants();
+var WORD_SPLIT2 = /[^a-z0-9@#+]+/;
+var esc3 = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+function foldedSectionFields(s) {
+  return {
+    heading: fold(s.headingPath.join("\n")),
+    pageTitle: fold(s.pageTitle),
+    slug: fold(s.slug),
+    body: fold(s.body),
+    summary: fold(s.summary ?? ""),
+    topics: fold(s.topicPaths.join(" "))
+  };
+}
+function countMatches(text3, re) {
+  let n = 0;
+  re.lastIndex = 0;
+  while (re.exec(text3)) {
+    n++;
+  }
+  return n;
+}
+function bm25f(query, items, k, fields, config2) {
+  const terms = tokens(query);
+  if (!terms.length || !items.length || k <= 0) {
+    return [];
+  }
+  const { WEIGHTS, K1: K12, B: B2 } = config2;
+  const fieldNames = Object.keys(WEIGHTS);
+  const docs = items.map(fields);
+  const vocab = /* @__PURE__ */ new Set();
+  const avgLen = {};
+  for (const f of fieldNames) {
+    let total = 0;
+    for (const d of docs) {
+      total += d[f].length;
+      for (const w of d[f].split(WORD_SPLIT2)) {
+        if (w.length >= WWDC_RANK_CONFIG.VOCAB_MIN_LEN) {
+          vocab.add(w);
+        }
+      }
+    }
+    avgLen[f] = total / docs.length;
+  }
+  const matchers = terms.map((t) => new RegExp(
+    `(?<![a-z0-9])(${expandTerm(t, vocab).map(esc3).join("|")})${t.length >= WWDC_RANK_CONFIG.PREFIX_MIN_LEN ? `[a-z0-9]{0,${WWDC_RANK_CONFIG.PREFIX_SUFFIX_MAX}}` : ""}(?![a-z0-9])`,
+    "g"
+  ));
+  const wtf = matchers.map((re) => docs.map((d) => {
+    let sum = 0;
+    for (const f of fieldNames) {
+      const tf = countMatches(d[f], re);
+      if (tf) {
+        sum += WEIGHTS[f] * tf / (1 - B2 + B2 * d[f].length / (avgLen[f] || 1));
+      }
+    }
+    return sum;
+  }));
+  const n = docs.length;
+  const idf = wtf.map((col) => {
+    const df = col.filter((x) => x > 0).length;
+    return Math.log(1 + (n - df + 0.5) / (df + 0.5));
+  });
+  const ranked = [];
+  items.forEach((item, di) => {
+    let covered = 0;
+    let score = 0;
+    wtf.forEach((col, i) => {
+      if (col[di] > 0) {
+        covered++;
+        score += idf[i] * col[di] * (K12 + 1) / (col[di] + K12);
+      }
+    });
+    if (covered) {
+      ranked.push({ item, score: score * (covered / terms.length) ** 2, covered, total: terms.length });
+    }
+  });
+  return ranked.sort((a, b) => b.score - a.score).slice(0, k);
+}
+function rankDocsSections(query, sections, k) {
+  return bm25f(query, sections, k, foldedSectionFields, CC_DOCS_SECTION_RANK_CONFIG).map((h) => ({ section: h.item, score: h.score, covered: h.covered, total: h.total }));
+}
+
+// src/tools/cc-docs/cc-docs-recall.ts
+var WIDEST_PAGE_LABEL = windowLabel(MAX_WINDOW_COUNT, MAX_WINDOW_COUNT);
+function headingRowsOf(page) {
+  const base = liveIndexPageToJevRow(page);
+  const texts = page.headings.map((h) => h.text);
+  if (texts.length === 0) {
+    return [base];
+  }
+  const make = (headingTexts, label) => ({
+    ...base,
+    ...label === null ? {} : { title: `${base.title} (${label})` },
+    evidence: "Sections: " + headingTexts.join("; ")
+  });
+  const whole = make(texts, null);
+  if (measureRow(whole) <= DEFAULT_ROW_CAP_BYTES) {
+    return [whole];
+  }
+  const groups = [];
+  let current = [];
+  for (const text3 of texts) {
+    const trial = [...current, text3];
+    if (measureRow(make(trial, WIDEST_PAGE_LABEL)) <= DEFAULT_ROW_CAP_BYTES) {
+      current = trial;
+      continue;
+    }
+    if (current.length === 0) {
+      throw new AppError({
+        type: "PARSE_ERROR" /* PARSE_ERROR */,
+        message: `Claude Code docs recall: the heading "${text3.slice(0, 80)}" of ${page.url} does not fit one page row (cap ${DEFAULT_ROW_CAP_BYTES} B) on its own.`,
+        suggestions: ["The llms-full.txt heading format has changed; the page row builder needs a source update."]
+      });
+    }
+    groups.push(current);
+    current = [text3];
+  }
+  groups.push(current);
+  return groups.map((group, k) => make(group, windowLabel(k + 1, groups.length)));
+}
+function buildHeadingPageRows(pages) {
+  const rows = [];
+  const pageOf = [];
+  pages.forEach((page, pageIndex) => {
+    for (const row of headingRowsOf(page)) {
+      rows.push(row);
+      pageOf.push(pageIndex);
+    }
+  });
+  return { rows, pageOf };
+}
+function topPagesByScore(scores, n) {
+  return scores.map((score, index2) => ({ score, index: index2 })).sort((a, b) => b.score - a.score || a.index - b.index).slice(0, n).map((entry) => entry.index);
+}
+var ZERO_COST = { requests: 0, inputTokens: 0, costUsd: 0, costEstimated: false };
+var costOf = (jev) => ({ requests: jev.requests, inputTokens: jev.inputTokens, costUsd: jev.costUsd, costEstimated: jev.costEstimated });
+var addCost = (a, b) => ({
+  requests: a.requests + b.requests,
+  inputTokens: a.inputTokens + b.inputTokens,
+  costUsd: a.costUsd + b.costUsd,
+  costEstimated: a.costEstimated || b.costEstimated
+});
+function windowText2(recalled, window) {
+  const { byteRange, text: text3 } = recalled.unit;
+  if (window.range.start < byteRange.start || window.range.end > byteRange.end || window.range.start > window.range.end) {
     throw new AppError({
-      type: "INVALID_INPUT" /* INVALID_INPUT */,
-      message: `Claude Code docs index has ${pages.length} candidate pages, above the active Jev candidate cap (${WIDE_RECALL_CONFIG.MAX_CANDIDATES}). Scoring fewer than every candidate would silently drop pages Jev must see.`,
-      suggestions: ["Retry later; if the index keeps growing, the cap needs a documented bump in the source."]
+      type: "UNKNOWN" /* UNKNOWN */,
+      message: `Claude Code docs recall: internal invariant: the window ${window.label} of ${recalled.section.id} has the range ${window.range.start}..${window.range.end}, outside the unit ${byteRange.start}..${byteRange.end}.`
     });
   }
-  const rows = pages.map(liveIndexPageToJevRow);
-  const jev = await selectWithJev(query, rows, {
-    maxResults: opts.maxSelectedPages,
-    source: "cc-docs",
+  return window.prefix + text3.slice(window.range.start - byteRange.start, window.range.end - byteRange.start);
+}
+var RECALL_POOL_MESSAGES = {
+  messagePrefix: "Claude Code docs recall",
+  emptyMessage: "Claude Code docs recall: no scoring windows to score.",
+  poolWhat: "a chunk of scoring windows",
+  entryNoun: "windows",
+  payloadWhat: "the chunk payload",
+  dropSentence: "Scoring fewer than every window would silently drop sections.",
+  suggestion: "Lower CC_DOCS_RECALL_CONFIG (PAGES or BM25_SECTIONS)."
+};
+async function recallSections(query, corpus, opts = {}) {
+  opts.signal?.throwIfAborted();
+  const chunkSize = opts.chunkSize ?? WIDE_RECALL_CONFIG.MAX_CANDIDATES;
+  if (!Number.isInteger(chunkSize) || chunkSize < 1) {
+    throw new AppError({ type: "INVALID_INPUT" /* INVALID_INPUT */, message: `Claude Code docs recall: chunkSize must be an integer of at least 1, got ${chunkSize}.` });
+  }
+  const bm25Count = opts.bm25Sections ?? CC_DOCS_RECALL_CONFIG.BM25_SECTIONS;
+  const pageCount = opts.pages ?? CC_DOCS_RECALL_CONFIG.PAGES;
+  if (!Number.isInteger(pageCount) || pageCount < 1) {
+    throw new AppError({ type: "INVALID_INPUT" /* INVALID_INPUT */, message: `Claude Code docs recall: pages must be an integer of at least 1, got ${pageCount}.` });
+  }
+  const { rows, pageOf } = buildHeadingPageRows(corpus.pages);
+  if (rows.length === 0) {
+    throw new AppError({ type: "INVALID_INPUT" /* INVALID_INPUT */, message: "Claude Code docs recall: the corpus has no pages." });
+  }
+  if (rows.length > WIDE_RECALL_CONFIG.MAX_CANDIDATES) {
+    throw new AppError({
+      type: "INVALID_INPUT" /* INVALID_INPUT */,
+      message: `Claude Code docs recall: the page pass has ${rows.length} rows, above the cap (${WIDE_RECALL_CONFIG.MAX_CANDIDATES}).`
+    });
+  }
+  const pageJev = await selectWithJev(query, rows, {
+    source: "cc-docs-page-headings",
+    maxResults: 1,
     env: opts.env,
     fetchImpl: opts.fetchImpl,
     signal: opts.signal,
     sleep: opts.sleep
   });
-  const selected = jev.selected.map((s) => ({ index: s.index, score: s.score, page: pages[s.index] }));
+  if (pageJev.scores.length !== rows.length || !pageJev.scores.every(Number.isFinite)) {
+    throw new AppError({
+      type: "UNKNOWN" /* UNKNOWN */,
+      message: `Claude Code docs recall: internal invariant: Jev returned ${pageJev.scores.length} scores for ${rows.length} page rows, or a non-finite score.`
+    });
+  }
+  const pageScores = new Array(corpus.pages.length).fill(-Infinity);
+  pageJev.scores.forEach((score, r) => {
+    pageScores[pageOf[r]] = Math.max(pageScores[pageOf[r]], score);
+  });
+  const excluded = new Set(opts.sectionsExclude ?? []);
+  const searchableIndices = corpus.pages.flatMap((page, i) => excluded.has(page.url) ? [] : [i]);
+  const searchable = searchableIndices.map((i) => corpus.pages[i]);
+  const keptIndices = topPagesByScore(searchableIndices.map((i) => pageScores[i]), pageCount).map((k) => searchableIndices[k]);
+  const keptPages = keptIndices.map((i) => corpus.pages[i]);
+  const bm25 = bm25Count === 0 ? [] : rankDocsSections(query, flattenSections(searchable), bm25Count).map((r) => r.section);
+  const seen = /* @__PURE__ */ new Set();
+  const pool = [...bm25, ...flattenSections(keptPages)].filter((section) => {
+    if (seen.has(section.id)) {
+      return false;
+    }
+    seen.add(section.id);
+    return true;
+  });
+  const idsOfPage = /* @__PURE__ */ new Map();
+  for (const section of pool) {
+    const ids = idsOfPage.get(section.pageUrl);
+    if (ids === void 0) {
+      idsOfPage.set(section.pageUrl, /* @__PURE__ */ new Set([section.id]));
+    } else {
+      ids.add(section.id);
+    }
+  }
+  const windowsOfId = /* @__PURE__ */ new Map();
+  const unitOfId = /* @__PURE__ */ new Map();
+  for (const page of corpus.pages) {
+    const ids = idsOfPage.get(page.url);
+    if (ids === void 0) {
+      continue;
+    }
+    for (const { unit, windows } of buildPageUnitWindows(page, page.body, ids)) {
+      windowsOfId.set(unit.id, windows);
+      unitOfId.set(unit.id, unit);
+    }
+  }
+  const entries = pool.flatMap((section, sectionIndex) => {
+    const windows = windowsOfId.get(section.id);
+    if (windows === void 0) {
+      throw new AppError({
+        type: "UNKNOWN" /* UNKNOWN */,
+        message: `Claude Code docs recall: internal invariant: section ${section.id} of ${section.pageUrl} has no unit in the page body.`
+      });
+    }
+    return windows.map((window) => ({ payload: { sectionIndex, window }, row: window.row, rowBytes: window.rowBytes }));
+  });
+  const scoredWindows = pool.map(() => []);
+  let sectionCost = ZERO_COST;
+  let chunks = 0;
+  for (let from = 0; from < entries.length; from += chunkSize) {
+    const { scored, jev } = await scoreJevPool(query, entries.slice(from, from + chunkSize), {
+      source: "cc-docs-section",
+      messages: RECALL_POOL_MESSAGES,
+      env: opts.env,
+      fetchImpl: opts.fetchImpl,
+      signal: opts.signal,
+      sleep: opts.sleep
+    });
+    sectionCost = addCost(sectionCost, costOf(jev));
+    chunks++;
+    for (const { payload, score } of scored) {
+      const { windowIndex, windowCount, label, range, prefix } = payload.window;
+      scoredWindows[payload.sectionIndex].push({ windowIndex, windowCount, label, range, prefix, score });
+    }
+  }
+  const recalled = pool.map((section, i) => {
+    const windows = scoredWindows[i];
+    const bestWindow2 = windows.reduce((best, w) => w.score > best.score ? w : best);
+    return { index: i, entry: { section, unit: unitOfId.get(section.id), score: bestWindow2.score, windows, bestWindow: bestWindow2 } };
+  });
+  recalled.sort((a, b) => b.entry.score - a.entry.score || a.index - b.index);
+  const pageCost = costOf(pageJev);
   return {
-    selected,
-    noStrongMatch: jev.noStrongMatch,
-    weakMatch: jev.weakMatch,
-    jev,
-    usage: formatJevUsage(jev)
+    sections: recalled.map((r) => r.entry),
+    pageUrls: keptPages.map((p) => p.url),
+    pageScores,
+    pageCost,
+    sectionCost,
+    cost: addCost(pageCost, sectionCost),
+    pageRows: rows.length,
+    poolSections: pool.length,
+    poolWindows: entries.length,
+    chunks
   };
 }
 
-// src/tools/cc-docs/cc-docs-fetch.ts
+// src/tools/cc-docs/cc-docs-report.ts
 init_error();
 init_constants();
-function failSelectedPage(page, cause) {
-  const reason2 = cause instanceof Error ? cause.message : String(cause);
-  return new AppError({
-    type: "NETWORK_ERROR" /* NETWORK_ERROR */,
-    message: `Claude Code docs selected page failed: "${page.page.title}" (${page.page.url}): ${reason2}`,
-    suggestions: ["Retry the search; a selected page must succeed or the whole search fails (no partial results)."]
-  });
-}
-async function fetchSelectedPages(selected, options = {}) {
-  if (selected.length === 0) {
-    throw new AppError({
-      type: "INVALID_INPUT" /* INVALID_INPUT */,
-      message: "Claude Code docs search selected no pages; nothing to fetch."
-    });
+import { mkdir as mkdir4, open as open2, unlink as unlink4 } from "node:fs/promises";
+import os5 from "node:os";
+import path6 from "node:path";
+var breadcrumbOf = (r) => [r.section.pageTitle, ...r.section.headingPath].join(" > ");
+var newlinesIn = (text3) => text3.split("\n").length - 1;
+function renderReport(input2) {
+  const lines = [
+    `# Claude Code docs search: ${JSON.stringify(input2.query)}`,
+    "",
+    `- llms-full.txt Last-Modified: ${input2.lastModified ?? "not sent by the server"}`,
+    `- ${input2.bestMatchLine}`,
+    `- ${input2.usage}`,
+    `- Pages kept by the page pass: ${input2.recall.pageUrls.join(", ")}`,
+    `- Pool: ${input2.recall.poolSections} sections, ${input2.recall.poolWindows} windows scored in ${input2.recall.chunks} chunk(s); page pass rows: ${input2.recall.pageRows}`,
+    `- Reported sections: ${input2.sections.length}`
+  ];
+  if (input2.changelogPointer !== null) {
+    lines.push("", input2.changelogPointer);
   }
-  options.signal?.throwIfAborted();
-  const inflight = /* @__PURE__ */ new Map();
-  const fetchPageImpl = options.fetchPageImpl ?? ((url2, opts) => fetchClaudeCodeDocPage(url2, { signal: opts?.signal, inflight, fetchImpl: options.fetchImpl }));
-  const local = new AbortController();
-  const fetchSignal = options.signal ? AbortSignal.any([options.signal, local.signal]) : local.signal;
-  try {
-    const results = /* @__PURE__ */ new Map();
-    const movedResults = /* @__PURE__ */ new Map();
-    let next2 = 0;
-    let failure2;
-    const worker = async () => {
-      while (next2 < selected.length && failure2 === void 0) {
-        options.signal?.throwIfAborted();
-        const item = selected[next2++];
-        try {
-          const fetched = await fetchPageImpl(item.page.url, { signal: fetchSignal });
-          results.set(item.index, { index: item.index, score: item.score, page: item.page, text: fetched.text });
-        } catch (error62) {
-          if (options.signal?.aborted) {
-            throw options.signal.reason;
-          }
-          if (error62 instanceof CcDocsOffHostRedirectError) {
-            movedResults.set(item.index, { index: item.index, score: item.score, page: item.page, targetUrl: error62.targetUrl });
-            continue;
-          }
-          if (failure2 === void 0) {
-            failure2 = { item, error: error62 };
-            local.abort();
-          }
-          return;
-        }
-      }
-    };
-    await Promise.all(
-      Array.from({ length: Math.min(CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES, selected.length) }, worker)
-    );
-    if (failure2 !== void 0) {
-      throw failSelectedPage(failure2.item, failure2.error);
+  const byPage = /* @__PURE__ */ new Map();
+  for (const recalled of input2.sections) {
+    const group = byPage.get(recalled.section.pageUrl);
+    if (group === void 0) {
+      byPage.set(recalled.section.pageUrl, [recalled]);
+    } else {
+      group.push(recalled);
     }
-    options.signal?.throwIfAborted();
-    return {
-      fetched: selected.filter((s) => results.has(s.index)).map((s) => results.get(s.index)),
-      moved: selected.filter((s) => movedResults.has(s.index)).map((s) => movedResults.get(s.index))
-    };
-  } finally {
-    local.abort();
+  }
+  const ranges = /* @__PURE__ */ new Map();
+  for (const group of byPage.values()) {
+    lines.push("", `## ${group[0].section.pageTitle}`);
+    for (const recalled of group) {
+      const { section, unit, bestWindow: bestWindow2 } = recalled;
+      const blockStart = lines.length + 2;
+      lines.push(
+        "",
+        `### ${breadcrumbOf(recalled)}`,
+        `sectionId: ${section.id} | score: ${recalled.score.toFixed(3)} | best window: ${bestWindow2.label}`,
+        section.pageUrl,
+        ""
+      );
+      const textStart = lines.length + 1;
+      for (const line of unit.text.replace(/\n$/, "").split("\n")) {
+        lines.push(line);
+      }
+      const offsetStart = bestWindow2.range.start - unit.byteRange.start;
+      const offsetEnd = bestWindow2.range.end - unit.byteRange.start;
+      const windowStartLine = textStart + newlinesIn(unit.text.slice(0, offsetStart));
+      const windowEndLine = windowStartLine + newlinesIn(unit.text.slice(offsetStart, offsetEnd).replace(/\n+$/, ""));
+      ranges.set(section.id, { block: { start: blockStart, end: lines.length }, bestWindow: { start: windowStartLine, end: windowEndLine } });
+    }
+  }
+  return { text: lines.join("\n") + "\n", ranges };
+}
+function resolveReportsDir(env = process.env) {
+  const override = env[CC_DOCS_REPORTS_DIR_ENV];
+  if (override !== void 0 && override !== "") {
+    if (!path6.isAbsolute(override)) {
+      throw new AppError({
+        type: "INVALID_INPUT" /* INVALID_INPUT */,
+        message: `${CC_DOCS_REPORTS_DIR_ENV} must be an absolute path, got ${JSON.stringify(override)}.`,
+        suggestions: [`Set ${CC_DOCS_REPORTS_DIR_ENV} to an absolute directory.`]
+      });
+    }
+    return override;
+  }
+  const project = env.CLAUDE_PROJECT_DIR;
+  if (project !== void 0 && project !== "") {
+    return path6.join(project, "reports", CC_DOCS_REPORTS_SUBDIR);
+  }
+  return path6.join(os5.tmpdir(), "apple-docs-mcp", CC_DOCS_REPORTS_SUBDIR);
+}
+function reportSlug(query) {
+  const slug = query.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+/, "").slice(0, CC_DOCS_REPORT_SLUG_MAX_CHARS).replace(/-+$/, "");
+  return slug === "" ? "query" : slug;
+}
+function reportTimestamp(now) {
+  const pad = (n) => String(n).padStart(2, "0");
+  const offsetMinutes = -now.getTimezoneOffset();
+  const sign = offsetMinutes >= 0 ? "+" : "-";
+  const abs = Math.abs(offsetMinutes);
+  return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}${sign}${pad(Math.floor(abs / 60))}${pad(abs % 60)}`;
+}
+var MAX_NAME_ATTEMPTS = 1e3;
+async function writeNewFile(dir, stem, text3) {
+  for (let attempt = 1; attempt <= MAX_NAME_ATTEMPTS; attempt++) {
+    const file2 = path6.join(dir, attempt === 1 ? `${stem}.md` : `${stem}-${attempt}.md`);
+    let handle;
+    try {
+      handle = await open2(file2, "wx");
+    } catch (error62) {
+      if (error62.code === "EEXIST") {
+        continue;
+      }
+      throw error62;
+    }
+    try {
+      await handle.writeFile(text3, "utf8");
+    } catch (error62) {
+      await handle.close();
+      await unlink4(file2);
+      throw error62;
+    }
+    await handle.close();
+    return file2;
+  }
+  throw new Error(`no free file name for ${stem}.md after ${MAX_NAME_ATTEMPTS} attempts`);
+}
+async function writeSearchReport(input2, opts = {}) {
+  const rendered = renderReport(input2);
+  const dir = resolveReportsDir(opts.env);
+  const stem = `${reportTimestamp(opts.now ?? /* @__PURE__ */ new Date())}-${reportSlug(input2.query)}`;
+  try {
+    await mkdir4(dir, { recursive: true });
+    const file2 = await writeNewFile(dir, stem, rendered.text);
+    return { path: file2, ranges: rendered.ranges };
+  } catch (error62) {
+    throw new AppError({
+      type: "CACHE_ERROR" /* CACHE_ERROR */,
+      message: `Cannot write the search report in ${dir}: ${error62 instanceof Error ? error62.message : String(error62)}`,
+      originalError: error62 instanceof Error ? error62 : void 0,
+      suggestions: [`Set ${CC_DOCS_REPORTS_DIR_ENV} to an absolute directory the server can write to.`]
+    });
   }
 }
 
 // src/tools/cc-docs/cc-docs-assemble.ts
 init_error();
 init_constants();
-var SEPARATOR3 = CC_DOCS_RESPONSE_SEPARATOR;
 function ccDocsSearchHeader(query) {
   return `${CC_DOCS_SEARCH_HEADER_PREFIX}${JSON.stringify(query)}`;
 }
@@ -43391,222 +43987,47 @@ function assertCcDocsQueryFits(query) {
     });
   }
 }
-var pageUrl = (u) => u.page.page.url;
-var unitKey = (url2, id) => `${url2}\0${id}`;
-var breadcrumb = (u) => [u.page.page.title, ...u.headingPath].join(" > ");
-function internal3(message) {
-  return new AppError({ type: "UNKNOWN" /* UNKNOWN */, message: `Claude Code docs assembly: internal invariant: ${message}` });
-}
-function selectCandidates(input2, pass2) {
-  const rankByUrl = new Map(input2.fetched.map((f, i) => [f.page.url, i]));
-  const best = /* @__PURE__ */ new Map();
-  for (const sel of pass2.jev.selected) {
-    const w = pass2.windows[sel.index];
-    if (w === void 0) {
-      throw internal3(`selected window index ${sel.index} is outside the ${pass2.windows.length} scored windows.`);
-    }
-    const key = unitKey(pageUrl(w.unit), w.unit.id);
-    const prev2 = best.get(key);
-    if (prev2 === void 0) {
-      best.set(key, { unit: w.unit, score: w.score, windows: [w] });
-    } else {
-      prev2.windows.push(w);
-      prev2.score = Math.max(prev2.score, w.score);
-    }
-  }
-  const ranked = [...best.values()].map((b) => {
-    const rank = rankByUrl.get(pageUrl(b.unit));
-    if (rank === void 0) {
-      throw internal3(`the selected unit ${b.unit.id} belongs to ${pageUrl(b.unit)}, which is not among the fetched pages.`);
-    }
-    return { unit: b.unit, score: b.score, rank, lead: null, windows: b.windows };
-  });
-  ranked.sort((a, b) => b.score - a.score || a.rank - b.rank || a.unit.byteRange.start - b.unit.byteRange.start);
-  const survivors = ranked.slice(0, input2.maxResults);
-  if (survivors.length > JEV_CONFIG.MAX_RESULTS) {
-    throw internal3(`${survivors.length} units survived the cut, above the selection cap ${JEV_CONFIG.MAX_RESULTS}.`);
-  }
-  const survivorKeys = new Set(survivors.map((s) => unitKey(pageUrl(s.unit), s.unit.id)));
-  const unitsByKey = new Map(pass2.windows.map((w) => [unitKey(pageUrl(w.unit), w.unit.id), w.unit]));
-  for (const s of survivors) {
-    if (s.unit.parentId === null) {
-      continue;
-    }
-    const leadKey = unitKey(pageUrl(s.unit), s.unit.parentId);
-    if (survivorKeys.has(leadKey)) {
-      continue;
-    }
-    const lead = unitsByKey.get(leadKey);
-    if (lead === void 0) {
-      throw internal3(`the unit ${s.unit.id} of ${pageUrl(s.unit)} names the lead ${s.unit.parentId}, which has no scored window.`);
-    }
-    s.lead = lead;
-  }
-  return { survivors, matched: ranked.length };
-}
-function unitBlock(u, note, scoreText) {
-  return [`## ${breadcrumb(u)}${note}`, `sectionId: ${u.id} | ${pageUrl(u)} | ${scoreText}`, "", u.text].join("\n");
-}
-function partialBlock3(s, shownWindows, notShown, note) {
-  const u = s.unit;
-  const M = shownWindows[0].windowCount;
-  const more = notShown > 0 ? `; ${notShown} more selected ${notShown === 1 ? "window" : "windows"} did not fit` : "";
-  const lines = [
-    `## ${breadcrumb(u)}${note} [partly shown: windows ${shownWindows.map((w) => w.windowIndex).join(", ")} of ${M}${more}; the whole section is ${u.text.length.toLocaleString("en-US")} characters, listed below]`,
-    `sectionId: ${u.id} | ${pageUrl(u)} | best window score ${s.score.toFixed(3)}`
-  ];
-  for (const w of shownWindows) {
-    if (w.range.start < u.byteRange.start || w.range.end > u.byteRange.end || w.range.start > w.range.end) {
-      throw internal3(`the window ${w.windowIndex} of ${u.id} has the range ${w.range.start}..${w.range.end}, outside the unit ${u.byteRange.start}..${u.byteRange.end}.`);
-    }
-    lines.push("", `### window ${w.windowIndex}/${M} (score ${w.score.toFixed(3)})`, w.prefix + u.text.slice(w.range.start - u.byteRange.start, w.range.end - u.byteRange.start));
-  }
-  return lines.join("\n");
-}
-function listingLine2(u) {
-  const url2 = pageUrl(u);
-  return `- ${breadcrumb(u)} | ${url2} | sectionId ${u.id} | read it with get_claude_code_doc_content {"url": ${JSON.stringify(url2)}, "sectionId": ${JSON.stringify(u.id)}}`;
-}
-function ccDocsMovedLine(m) {
-  const shown = m.target.length <= CC_DOCS_MOVED_TARGET_DISPLAY_CHARS ? m.target : `${m.target.slice(0, CC_DOCS_MOVED_TARGET_DISPLAY_CHARS)}\u2026 (target URL is ${m.target.length} characters, shown truncated)`;
-  return `Moved outside the docs host (not searched): ${m.title} ${m.url} now at ${shown}.`;
-}
 function ccDocsChangelogPointer(url2, score) {
   return `Changelog: ${url2} matched in pass 1 (score ${score.toFixed(3)}). Search versions with search_claude_code_changelog {"query": "...", "latest": N}; read with get_claude_code_changelog.`;
 }
-var yesNo3 = (flag) => flag ? "yes" : "no";
-function pass1Chunk(p) {
-  return [
-    `Pass 1 (pages): ${p.candidatePages} candidate pages, ${p.selectedPages} selected, ${p.fetchedPages} fetched. Weak match: ${yesNo3(p.weakMatch)}. No strong match: ${yesNo3(p.noStrongMatch)}.`,
-    p.usage
-  ].join("\n");
+function bestMatchBand(score) {
+  if (score >= JEV_CONFIG.WEAK_MATCH) {
+    return "strong";
+  }
+  return score >= JEV_CONFIG.NO_STRONG_MATCH ? "weak" : "none";
 }
-function pass2Chunk(pass2, c) {
-  return [
-    `Pass 2 (sections): ${c.windowsScored} windows scored, ${c.windowsSelected} selected; ${c.unitsSelected} units selected of ${c.unitsMatched} matched, ${c.unitsVisible} visible (context leads included), ${c.unitsOmitted} omitted by the size budget. Weak match: ${yesNo3(pass2.jev.weakMatch)}. No strong match: ${yesNo3(pass2.jev.noStrongMatch)}.`,
-    pass2.usage
-  ].join("\n");
+function bestMatchLine(score) {
+  return `Best match: ${bestMatchBand(score)} (best score ${score.toFixed(3)})`;
 }
-function assembleCcDocsSearch(input2, opts = {}) {
-  const charLimit = opts.charLimit ?? CC_DOCS_RESPONSE_CHAR_LIMIT;
-  if (!Number.isInteger(input2.maxResults) || input2.maxResults < 1) {
-    throw new AppError({
-      type: "INVALID_INPUT" /* INVALID_INPUT */,
-      message: `Claude Code docs assembly: maxResults must be a positive integer, got ${input2.maxResults}.`
-    });
+function assembleInlineOutput(input2) {
+  if (input2.listed.length === 0) {
+    throw new AppError({ type: "UNKNOWN" /* UNKNOWN */, message: "Claude Code docs search: internal invariant: no section to list." });
   }
-  const pass2 = "notRun" in input2.pass2 ? null : input2.pass2;
-  const { survivors, matched } = pass2 === null ? { survivors: [], matched: 0 } : selectCandidates(input2, pass2);
-  const cost = (chunk) => chunk.length + SEPARATOR3.length;
-  const noStrongNote = pass2?.jev.noStrongMatch === true ? " [no strong match: the single best section]" : "";
-  const blockOf = (s) => unitBlock(s.unit, noStrongNote, `score ${s.score.toFixed(3)}`);
-  const leadBlockOf = (s) => {
-    if (s.lead === null) {
-      throw internal3("leadBlockOf called for a unit without a lead.");
-    }
-    return unitBlock(s.lead, " [context lead of the section below]", "context lead, not scored on its own");
-  };
-  const fixedChunks = (counts2) => {
-    const chunks2 = [ccDocsSearchHeader(input2.query), pass1Chunk(input2.pass1)];
-    if (pass2 === null) {
-      chunks2.push(`Pass 2: not run \u2014 ${input2.pass2.notRun}`);
-    } else if (counts2 !== null) {
-      chunks2.push(pass2Chunk(pass2, counts2));
-    }
-    for (const m of input2.moved) {
-      chunks2.push(ccDocsMovedLine(m));
-    }
-    if (input2.changelog !== void 0) {
-      chunks2.push(
-        ccDocsChangelogPointer(input2.changelog.url, input2.changelog.score)
-      );
-    }
-    if (input2.diagnostics !== "") {
-      chunks2.push(input2.diagnostics);
-    }
-    return chunks2;
-  };
-  const omittedHeader = "Sections omitted by the size budget (read each one with the instruction on its line):";
-  const counts = (visible, omitted2) => ({
-    windowsScored: pass2?.windows.length ?? 0,
-    windowsSelected: pass2?.jev.selected.length ?? 0,
-    unitsMatched: matched,
-    unitsSelected: survivors.length,
-    unitsVisible: visible,
-    unitsOmitted: omitted2
-  });
-  const worstCase = { ...counts(2 * survivors.length, survivors.length), unitsMatched: pass2?.jev.selected.length ?? 0 };
-  const fixedCost = [...fixedChunks(worstCase), ...pass2 === null ? [] : [omittedHeader]].reduce((sum, c) => sum + cost(c), 0);
-  const listAllCost = survivors.reduce((sum, s) => sum + cost(listingLine2(s.unit)), 0);
-  if (fixedCost + listAllCost > charLimit) {
-    throw new AppError({
-      type: "INVALID_INPUT" /* INVALID_INPUT */,
-      message: `Claude Code docs search: the fixed parts (${fixedCost} characters) plus the listing of the selected sections (${listAllCost} characters) exceed the ${charLimit} limit; the cause is the section listing (page data longer than the measured reserve allows) or the query (${JSON.stringify(input2.query).length} characters once JSON-encoded), so lower maxResults or shorten the query.`,
-      suggestions: ["Lower maxResults.", "Shorten the query."]
-    });
-  }
-  let remaining = charLimit - fixedCost - listAllCost;
-  const shown = /* @__PURE__ */ new Set();
-  const shownLeadKeys = /* @__PURE__ */ new Set();
-  for (const s of survivors) {
-    const leadKey = s.lead === null ? null : unitKey(pageUrl(s.lead), s.lead.id);
-    const leadCost = s.lead !== null && leadKey !== null && !shownLeadKeys.has(leadKey) ? cost(leadBlockOf(s)) : 0;
-    const total = cost(blockOf(s)) + leadCost;
-    if (total <= remaining) {
-      remaining -= total;
-      shown.add(s);
-      if (leadKey !== null) {
-        shownLeadKeys.add(leadKey);
-      }
-    }
-  }
-  const partials = [];
-  for (const s of survivors) {
-    if (shown.has(s) || cost(blockOf(s)) <= remaining) {
-      continue;
-    }
-    const order = [...s.windows].sort((a, b) => b.score - a.score || a.windowIndex - b.windowIndex);
-    let chosen = [];
-    let chosenBlock = "";
-    for (const w of order) {
-      const trial = [...chosen, w].sort((a, b) => a.windowIndex - b.windowIndex);
-      const block = partialBlock3(s, trial, order.length - trial.length, noStrongNote);
-      if (cost(block) <= remaining) {
-        chosen = trial;
-        chosenBlock = block;
-      }
-    }
-    if (chosen.length > 0) {
-      remaining -= cost(chosenBlock);
-      partials.push({ s, block: chosenBlock });
-    }
-  }
-  const parts = [];
-  const emittedLeads = /* @__PURE__ */ new Set();
-  for (const s of shown) {
-    parts.push({ rank: s.rank, start: s.unit.byteRange.start, block: blockOf(s) });
-    if (s.lead !== null) {
-      const leadKey = unitKey(pageUrl(s.lead), s.lead.id);
-      if (!emittedLeads.has(leadKey)) {
-        emittedLeads.add(leadKey);
-        parts.push({ rank: s.rank, start: s.lead.byteRange.start, block: leadBlockOf(s) });
-      }
-    }
-  }
-  for (const p of partials) {
-    parts.push({ rank: p.s.rank, start: p.s.unit.byteRange.start, block: p.block });
-  }
-  parts.sort((a, b) => a.rank - b.rank || a.start - b.start);
-  const omitted = survivors.filter((s) => !shown.has(s)).sort((a, b) => a.rank - b.rank || a.unit.byteRange.start - b.unit.byteRange.start);
-  const chunks = [
-    // A partly shown unit counts as visible AND stays omitted (it keeps its listing line): the omitted header and counts wording are inside the measured query reserve, so they are not reworded for it.
-    ...fixedChunks(pass2 === null ? null : counts(shown.size + emittedLeads.size + partials.length, omitted.length)),
-    ...parts.map((p) => p.block),
-    ...omitted.length > 0 ? [omittedHeader, ...omitted.map((s) => listingLine2(s.unit))] : []
+  const lines = [
+    ccDocsSearchHeader(input2.query),
+    bestMatchLine(input2.bestScore),
+    `Report: ${input2.reportPath}  (grep it; full section text, code intact)`,
+    ...input2.listed.map(({ recalled, ranges }, i) => {
+      const { section } = recalled;
+      const where = [section.pageTitle, ...section.headingPath].join(" > ");
+      return `${i + 1}. ${where} | ${section.id} | ${recalled.score.toFixed(3)} | report lines ${ranges.block.start}-${ranges.block.end} (best window ${ranges.bestWindow.start}-${ranges.bestWindow.end})`;
+    })
   ];
-  const output2 = chunks.join(SEPARATOR3);
-  if (output2.length > charLimit) {
-    throw internal3(`the assembled response is ${output2.length} characters, above the ${charLimit} limit.`);
+  if (input2.changelogPointer !== null) {
+    lines.push(input2.changelogPointer);
+  }
+  const top = input2.listed[0];
+  const output2 = [
+    lines.join("\n"),
+    `Best-scoring part of #1 (${top.recalled.bestWindow.label}; the answer may be elsewhere in the section, see report lines ${top.ranges.block.start}-${top.ranges.block.end}):
+${windowText2(top.recalled, top.recalled.bestWindow)}`,
+    input2.usage
+  ].join("\n\n");
+  if (output2.length > CC_DOCS_RESPONSE_CHAR_LIMIT) {
+    throw new AppError({
+      type: "UNKNOWN" /* UNKNOWN */,
+      message: `Claude Code docs search: internal invariant: the inline output is ${output2.length} characters, above the ${CC_DOCS_RESPONSE_CHAR_LIMIT} limit.`
+    });
   }
   return output2;
 }
@@ -43644,42 +44065,40 @@ async function runUnderDeadline(opts, what, work) {
     controller.abort();
   }
 }
+var REPORTED_PER_LISTED = 4;
 async function handleSearchClaudeCodeDocs(query, maxPages, maxResults, opts = {}) {
   assertCcDocsQueryFits(query);
   assertJevOn(opts.env, "Claude Code docs search");
   const run = async (signal) => {
     const index2 = await fetchLiveIndex({ fetchImpl: opts.fetchImpl, signal });
-    const pass1 = await scoreIndexPagesWithJev(query, index2.pages, {
-      maxSelectedPages: maxPages + 1,
+    const corpus = await loadDocsCorpus({ index: index2, fetchImpl: opts.fetchImpl, signal });
+    const recall = await recallSections(query, corpus, {
       env: opts.env,
       fetchImpl: opts.fetchImpl,
       signal,
-      sleep: opts.sleep
+      sleep: opts.sleep,
+      pages: maxPages,
+      sectionsExclude: [CC_DOCS_CHANGELOG_URL]
     });
-    const changelogPick = pass1.selected.find((s) => s.page.url === CC_DOCS_CHANGELOG_URL);
-    const changelog = changelogPick ? { url: CC_DOCS_CHANGELOG_URL, score: changelogPick.score } : void 0;
-    const toFetch = pass1.selected.filter((s) => s.page.url !== CC_DOCS_CHANGELOG_URL).slice(0, maxPages);
-    const { fetched, moved } = toFetch.length > 0 ? await fetchSelectedPages(toFetch, { fetchImpl: opts.fetchImpl, signal }) : { fetched: [], moved: [] };
-    const pass2 = fetched.length > 0 ? await scorePass2Windows(query, fetched, { env: opts.env, fetchImpl: opts.fetchImpl, signal, sleep: opts.sleep }) : { notRun: moved.length > 0 ? "every selected page moved outside the docs host" : "only the changelog was selected" };
-    return assembleCcDocsSearch({
-      query,
-      pass1: {
-        candidatePages: index2.pages.length,
-        // WHY not pass1.selected.length: that also counts the spare pick (maxPages + 1) and the changelog, which the search
-        // never keeps as a page. Report the pages the search kept: the fetched candidates, plus the changelog pointer.
-        selectedPages: toFetch.length + (changelog ? 1 : 0),
-        fetchedPages: fetched.length,
-        weakMatch: pass1.weakMatch,
-        noStrongMatch: pass1.noStrongMatch,
-        usage: pass1.usage
-      },
-      fetched,
-      moved: moved.map((m) => ({ title: m.page.title, url: m.page.url, target: m.targetUrl })),
-      pass2,
-      maxResults,
-      changelog,
-      diagnostics: `Diagnostics: totalEntries=${index2.counts.totalEntries}, retainedPages=${index2.counts.retainedPages}, placements=${index2.counts.placements}, excluded=${index2.counts.excluded}.`
+    if (recall.sections.length === 0) {
+      throw new AppError({ type: "UNKNOWN" /* UNKNOWN */, message: "Claude Code docs search: internal invariant: the recall returned no section." });
+    }
+    const bestScore = recall.sections[0].score;
+    const passing = recall.sections.filter((s) => s.score >= JEV_CONFIG.NO_STRONG_MATCH);
+    const reported = (passing.length > 0 ? passing : recall.sections.slice(0, 1)).slice(0, maxResults * REPORTED_PER_LISTED);
+    const changelogIndex = corpus.pages.findIndex((p) => p.url === CC_DOCS_CHANGELOG_URL);
+    const changelogScore = changelogIndex === -1 ? void 0 : recall.pageScores[changelogIndex];
+    const changelogPointer = changelogScore !== void 0 && changelogScore >= JEV_CONFIG.WEAK_MATCH ? ccDocsChangelogPointer(CC_DOCS_CHANGELOG_URL, changelogScore) : null;
+    const usage = formatJevUsage(recall.cost);
+    const report = await writeSearchReport({ query, lastModified: corpus.lastModified, bestMatchLine: bestMatchLine(bestScore), usage, recall, sections: reported, changelogPointer });
+    const listed = reported.slice(0, maxResults).map((recalled) => {
+      const ranges = report.ranges.get(recalled.section.id);
+      if (ranges === void 0) {
+        throw new AppError({ type: "UNKNOWN" /* UNKNOWN */, message: `Claude Code docs search: internal invariant: the report has no ranges for ${recalled.section.id}.` });
+      }
+      return { recalled, ranges };
     });
+    return assembleInlineOutput({ query, bestScore, reportPath: report.path, listed, changelogPointer, usage });
   };
   return runUnderDeadline(opts, "Claude Code docs search", run);
 }
@@ -43797,25 +44216,25 @@ function parseReleaseNotesPage(json2, slug) {
   const overview = [];
   let firstOverviewParagraph;
   const sections = [];
-  const open3 = {};
+  const open4 = {};
   let inOverview = true;
   const openSection = (framework, level, area) => {
-    if (level === 3 && open3.section?.level === 2 && open3.section.kinds.length === 0) {
-      sections.splice(sections.indexOf(open3.section), 1);
+    if (level === 3 && open4.section?.level === 2 && open4.section.kinds.length === 0) {
+      sections.splice(sections.indexOf(open4.section), 1);
     }
     const section = area === void 0 ? { framework, level, kinds: [] } : { framework, level, area, kinds: [] };
     sections.push(section);
-    open3.section = section;
-    open3.kind = void 0;
+    open4.section = section;
+    open4.kind = void 0;
     return section;
   };
   const openKind = (section, kind) => {
     const opened = { kind, entries: [] };
     section.kinds.push(opened);
-    open3.kind = opened;
+    open4.kind = opened;
     return opened;
   };
-  const currentKind = () => open3.kind ?? openKind(open3.section ?? openSection(NO_FRAMEWORK_HEADING, 3), NO_KIND_HEADING);
+  const currentKind = () => open4.kind ?? openKind(open4.section ?? openSection(NO_FRAMEWORK_HEADING, 3), NO_KIND_HEADING);
   for (const part of root2.primaryContentSections) {
     const partNode = asNode(part);
     if (partNode.kind !== "content") {
@@ -43831,26 +44250,26 @@ function parseReleaseNotesPage(json2, slug) {
         const text3 = node2.text.trim();
         if (node2.level === 2 && text3 === "Overview") {
           inOverview = true;
-          open3.section = void 0;
-          open3.kind = void 0;
-          open3.area = void 0;
+          open4.section = void 0;
+          open4.kind = void 0;
+          open4.area = void 0;
         } else if (node2.level === 2) {
           inOverview = false;
-          open3.area = text3;
+          open4.area = text3;
           openSection(text3, 2);
-        } else if (node2.level === 3 && open3.area !== void 0) {
+        } else if (node2.level === 3 && open4.area !== void 0) {
           inOverview = false;
-          if (open3.section?.level === 2 && !h4FollowsBeforeNextH2OrH3(blocks, index2)) {
-            openKind(open3.section, text3);
+          if (open4.section?.level === 2 && !h4FollowsBeforeNextH2OrH3(blocks, index2)) {
+            openKind(open4.section, text3);
           } else {
-            openSection(text3, 3, open3.area);
+            openSection(text3, 3, open4.area);
           }
         } else if (node2.level === 3) {
           inOverview = false;
           openSection(text3, 3);
         } else if (node2.level === 4) {
           inOverview = false;
-          openKind(open3.section ?? openSection(NO_FRAMEWORK_HEADING, 3), text3);
+          openKind(open4.section ?? openSection(NO_FRAMEWORK_HEADING, 3), text3);
         } else if (inOverview) {
           overview.push(`**${text3}**`);
         } else {
@@ -45387,8 +45806,8 @@ function processSampleCodeNodes(nodes, sampleCodes, frameworkMap, featuredIds, c
     }
   }
 }
-function extractFrameworkFromPath(path6) {
-  const match = path6.match(/^\/documentation\/([^\/]+)\//);
+function extractFrameworkFromPath(path8) {
+  const match = path8.match(/^\/documentation\/([^\/]+)\//);
   if (match) {
     const framework = match[1];
     if (framework === "samplecode" || framework === "documentation") {
@@ -45398,8 +45817,8 @@ function extractFrameworkFromPath(path6) {
   }
   return null;
 }
-function pathToDocUrl(path6) {
-  return `doc://com.apple.documentation${path6}`;
+function pathToDocUrl(path8) {
+  return `doc://com.apple.documentation${path8}`;
 }
 function applySampleCodeFilters(sampleCodes, filters2) {
   return sampleCodes.filter((code) => {
@@ -59873,11 +60292,11 @@ var load = getLoad(parse9, (dom, options) => options._useHtmlParser2 ? esm_defau
 init_cache();
 init_constants();
 init_http_client();
-import { createHash as createHash5, randomUUID } from "node:crypto";
+import { createHash as createHash6, randomUUID } from "node:crypto";
 import { mkdtempSync } from "node:fs";
-import { mkdir as mkdir3, open as open2, readFile as readFile3, readdir, rm, stat } from "node:fs/promises";
+import { mkdir as mkdir5, open as open3, readFile as readFile4, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import path5 from "node:path";
+import path7 from "node:path";
 var APPLE_DESIGN_DOWNLOAD_HOSTS = /* @__PURE__ */ new Set([
   "developer.apple.com",
   "docs-assets.developer.apple.com",
@@ -60168,7 +60587,7 @@ async function listCachedDesignResources() {
 }
 async function readCachedDesignResource(uri) {
   const cachedResource = await getCachedResourceForRead(uri);
-  const data2 = await readFile3(cachedResource.filePath);
+  const data2 = await readFile4(cachedResource.filePath);
   return {
     contents: [
       {
@@ -60196,10 +60615,10 @@ async function resolvePersistedCachedResource(uri) {
   if (!parsedUri) {
     return void 0;
   }
-  const cacheDirectory = path5.resolve(getDesignCacheDirectory());
-  const filePath = path5.resolve(cacheDirectory, parsedUri.cacheFilename);
-  const relativePath = path5.relative(cacheDirectory, filePath);
-  if (relativePath.startsWith("..") || path5.isAbsolute(relativePath)) {
+  const cacheDirectory = path7.resolve(getDesignCacheDirectory());
+  const filePath = path7.resolve(cacheDirectory, parsedUri.cacheFilename);
+  const relativePath = path7.relative(cacheDirectory, filePath);
+  if (relativePath.startsWith("..") || path7.isAbsolute(relativePath)) {
     return void 0;
   }
   let fileStats;
@@ -60239,7 +60658,7 @@ function parseCachedResourceUri(uri) {
   if (!hash2 || !/^[a-f0-9]{64}$/.test(hash2)) {
     return void 0;
   }
-  if (!cacheFilename || cacheFilename.includes("\\") || cacheFilename.includes("\0") || cacheFilename === "." || cacheFilename === ".." || cacheFilename !== path5.basename(cacheFilename) || !cacheFilename.startsWith(`${hash2}-`)) {
+  if (!cacheFilename || cacheFilename.includes("\\") || cacheFilename.includes("\0") || cacheFilename === "." || cacheFilename === ".." || cacheFilename !== path7.basename(cacheFilename) || !cacheFilename.startsWith(`${hash2}-`)) {
     return void 0;
   }
   return {
@@ -60598,7 +61017,7 @@ async function downloadDesignResourceToCache(resource, byteLimit, normalizedSour
     cacheFilename,
     filePath
   } = await withDesignCacheWriteLock(async () => {
-    await mkdir3(cacheDirectory, { recursive: true, mode: 448 });
+    await mkdir5(cacheDirectory, { recursive: true, mode: 448 });
     await assertDesignCacheCapacity(cacheDirectory, data2.length);
     return await writeExclusiveDesignCacheFile(cacheDirectory, hash2, filename, data2);
   });
@@ -60628,7 +61047,7 @@ async function createDownloadedResourceContent(cachedResource) {
     )
   ];
   if (isImageMimeType(cachedResource.mimeType) && cachedResource.size <= DEFAULT_INLINE_DOWNLOAD_IMAGE_MAX_BYTES) {
-    const data2 = await readFile3(cachedResource.filePath);
+    const data2 = await readFile4(cachedResource.filePath);
     content.push({
       type: "image",
       data: data2.toString("base64"),
@@ -61223,7 +61642,7 @@ function isResourceCatalogLink(link, href, label) {
   }
   const parsedUrl = safeUrl(href);
   const pathname = parsedUrl?.pathname ?? href;
-  const extension = path5.extname(pathname).toLowerCase();
+  const extension = path7.extname(pathname).toLowerCase();
   if (DIRECT_RESOURCE_EXTENSIONS.has(extension)) {
     return true;
   }
@@ -61461,7 +61880,7 @@ function inferFormat(url2, label) {
     return "sketch";
   }
   const parsedUrl = safeUrl(url2);
-  const extension = path5.extname(parsedUrl?.pathname ?? url2).replace(".", "").toLowerCase();
+  const extension = path7.extname(parsedUrl?.pathname ?? url2).replace(".", "").toLowerCase();
   if (extension) {
     return extension;
   }
@@ -61472,7 +61891,7 @@ function detectMimeType(contentType, url2) {
     return contentType.split(";")[0].trim().toLowerCase();
   }
   const parsedUrl = safeUrl(url2);
-  const extension = path5.extname(parsedUrl?.pathname ?? url2).toLowerCase();
+  const extension = path7.extname(parsedUrl?.pathname ?? url2).toLowerCase();
   switch (extension) {
     case ".dmg":
       return "application/x-apple-diskimage";
@@ -61554,9 +61973,9 @@ async function assertDesignCacheCapacity(cacheDirectory, incomingBytes) {
 async function writeExclusiveDesignCacheFile(cacheDirectory, hash2, filename, data2) {
   for (let attemptCount = 0; attemptCount < 3; attemptCount++) {
     const cacheFilename = createCacheFilename(hash2, filename);
-    const filePath = path5.join(cacheDirectory, cacheFilename);
+    const filePath = path7.join(cacheDirectory, cacheFilename);
     try {
-      const fileHandle = await open2(filePath, "wx", 384);
+      const fileHandle = await open3(filePath, "wx", 384);
       let writeError;
       try {
         await fileHandle.writeFile(data2);
@@ -61624,7 +62043,7 @@ async function getDirectoryFileBytes(directory) {
   let totalBytes = 0;
   for (const entry of entries) {
     if (entry.isFile()) {
-      totalBytes += await getFileSize(path5.join(directory, entry.name));
+      totalBytes += await getFileSize(path7.join(directory, entry.name));
     }
   }
   return totalBytes;
@@ -61656,7 +62075,7 @@ function getDesignCacheDirectory() {
     return configuredCacheDirectory;
   }
   if (!defaultDesignCacheDirectory) {
-    defaultDesignCacheDirectory = mkdtempSync(path5.join(tmpdir(), "apple-docs-mcp-design-"));
+    defaultDesignCacheDirectory = mkdtempSync(path7.join(tmpdir(), "apple-docs-mcp-design-"));
   }
   return defaultDesignCacheDirectory;
 }
@@ -61690,7 +62109,7 @@ function resourceMatchesPlatform(resource, platform) {
 }
 function getFilenameFromUrl(url2) {
   const parsedUrl = safeUrl(url2);
-  const basename = path5.basename(parsedUrl?.pathname ?? url2);
+  const basename = path7.basename(parsedUrl?.pathname ?? url2);
   return basename || "apple-design-resource";
 }
 function sanitizeFilename(filename) {
@@ -61705,10 +62124,10 @@ function normalizeWhitespace(value) {
   return value.replace(/\s+/g, " ").trim();
 }
 function hashString(value) {
-  return createHash5("sha256").update(value).digest("hex");
+  return createHash6("sha256").update(value).digest("hex");
 }
 function hashBuffer(value) {
-  return createHash5("sha256").update(value).digest("hex");
+  return createHash6("sha256").update(value).digest("hex");
 }
 function getIdentifierTitle(identifier) {
   return identifier.split("/").pop() ?? identifier;
