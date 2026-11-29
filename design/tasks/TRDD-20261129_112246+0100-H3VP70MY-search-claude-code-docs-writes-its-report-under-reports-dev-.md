@@ -4,7 +4,7 @@ title: search_claude_code_docs writes its report under reports_dev, not reports
 column: human_review
 status: tasked
 created: 2026-11-29T11:22:46+0100
-updated: 2026-11-29T11:44:38+0100
+updated: 2026-11-29T11:55:28+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -32,6 +32,7 @@ implementation-commits: [2282906]
 - Not changed: archived TRDD-FG8GXGEF and its design/specs files (historical); the tracked agent report reports/cc-docs-search/20261029_143829+0100-test-run-and-live-check.md (a final report, not a search report); docs_dev/ and reports_dev/ scratch copies.
 - No migration of reports already written: the user said from now on.
 - LANDED 2026-11-29 in 2282906 (source, docs, rebuilt bundle; checks in reports/cheap-worker/20261129_113801+0100-h3vp70my-reports-dev.md, bundle-freshness re-run by the main agent, exit 0). Waits only on the release decision: the running 5.0.0 server still writes to reports/cc-docs-search/.
+- GitHub issue Emasoft/emasoft-apple-documentation-plugin#18 (filed 2026-11-29 by the 3-pillars-tasks-management main agent) asks for this exact change. After the release that ships 2282906, comment on it with the version and close it. The worker step log moved to reports_dev/cheap-worker/ (raw output).
 
 ## Acceptance criteria
 
