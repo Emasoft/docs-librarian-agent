@@ -13,9 +13,9 @@ module.exports = {
   testTimeout: 120000,
   maxWorkers: 1, // Run tests serially to avoid network conflicts (and CPU oversubscription)
   // WHY no forceExit (TRDD-QTGO9IRI): forceExit: true made Jest exit even when a test left a
-  // timer, socket or child process open, and printed "Force exiting Jest" on every run, so a leak
-  // could never show. Without it, a leaked handle shows up as "Jest did not exit one second after
-  // the test run has completed" and the run does not end; --detectOpenHandles then names it.
+  // handle open, and printed "Force exiting Jest" on every run, so a leak could never show.
+  // Without it, Jest prints "Jest did not exit one second after the test run has completed"
+  // when something keeps the process alive; rerun with --detectOpenHandles to look for it.
   transform: {
     '^.+\\.ts$': ['ts-jest', {
       useESM: false,
