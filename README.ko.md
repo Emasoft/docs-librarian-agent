@@ -1,45 +1,56 @@
 # Emasoft Apple Documentation 플러그인
 
 <!--BADGES-START-->
-[![버전](https://img.shields.io/badge/version-2.0.0-blue)](https://github.com/Emasoft/emasoft-apple-documentation-plugin/releases)
-[![라이선스: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Version](https://img.shields.io/badge/version-4.0.0-blue)](https://github.com/Emasoft/emasoft-apple-documentation-plugin/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 <!--BADGES-END-->
 
 Claude Code용 Apple 개발자 문서: iOS, macOS, watchOS, tvOS, visionOS 문서, 프레임워크, API, SwiftUI, UIKit 및 WWDC 비디오를 검색하고, Swift/Objective-C 코드 예제, API 레퍼런스 및 기술 가이드를 Claude Code 세션에서 바로 확인할 수 있습니다. 플러그인에 MCP(모델 컨텍스트 프로토콜) 서버가 포함되어 있으므로 플러그인만 설치하면 됩니다.
+
+이 플러그인은 13개의 스킬(`/emasoft-apple-documentation-plugin:eadp-<name>`)도 제공합니다. Apple 문서 검색, 플랫폼별 Apple SDK 릴리스 노트, Claude Code 문서 검색 및 변경 내역입니다([스킬](#스킬) 참조).
 
 이 플러그인(`emasoft-apple-documentation-plugin`)은 kimsungwhee의 [kimsungwhee/apple-docs-mcp](https://github.com/kimsungwhee/apple-docs-mcp)(MIT 라이선스)를 기반으로 합니다. 독립된 포크이며 Claude Code 플러그인으로 다시 패키징되었습니다. npm에는 게시되지 않습니다.
 
 [English](README.md) | [日本語](README.ja.md) | **한국어** | [简体中文](README.zh-CN.md)
 
-> **참고**: 이 한국어 버전은 영어 버전보다 늦게 업데이트될 수 있습니다. 설치, 설정, 개발 섹션은 영어 README를 기계 번역한 것입니다. 최신의 정확한 정보는 [영어 README](README.md)를 참조하세요.
+**목차**
 
-## 기능
+- [빠른 시작](#빠른-시작)
+  - [요구 사항](#요구-사항)
+  - [Claude Code 세션에서](#claude-code-세션에서)
+  - [터미널에서](#터미널에서)
+  - [업데이트 및 제거](#업데이트-및-제거)
+  - [문제 해결](#문제-해결)
+- [기능](#기능)
+- [사용 예제](#사용-예제)
+  - [검색 및 문서 액세스](#검색-및-문서-액세스)
+  - [Apple Design 및 HIG](#apple-design-및-hig)
+  - [프레임워크, API 및 플랫폼](#프레임워크-api-및-플랫폼)
+  - [업데이트, 개요 및 샘플 코드](#업데이트-개요-및-샘플-코드)
+  - [WWDC 비디오](#wwdc-비디오)
+  - [고급 사용법](#고급-사용법)
+- [스킬](#스킬)
+  - [릴리스 노트 스킬](#릴리스-노트-스킬)
+- [도구](#도구)
+- [기술 아키텍처](#기술-아키텍처)
+  - [성능 기능](#성능-기능)
+  - [캐싱 전략](#캐싱-전략)
+- [WWDC 데이터](#wwdc-데이터)
+- [설정](#설정)
+  - [Jev 시맨틱 선택 (키가 설정되어 있으면 기본 켜짐, 유료)](#jev-시맨틱-선택-키가-설정되어-있으면-기본-켜짐-유료)
+- [Claude Code 문서 검색 (Jev 필요)](#claude-code-문서-검색-jev-필요)
+- [개발](#개발)
+- [기여](#기여)
+- [라이선스](#라이선스)
+- [면책조항](#면책조항)
 
-- **스마트 검색**: SwiftUI, UIKit, Foundation, CoreData, ARKit 등 Apple 개발자 문서 지능형 검색
-- **완전한 문서 액세스**: Swift, Objective-C 및 프레임워크 문서를 위한 Apple JSON API 완전 액세스
-- **Apple Design 및 HIG 액세스**: Human Interface Guidelines JSON, Apple Design 페이지 및 Design Resources 카탈로그 항목 읽기
-- **디자인 리소스 미리보기**: Apple 제공 HIG 이미지와 리소스 썸네일을 MCP 이미지 콘텐츠 블록으로 반환
-- **다운로드 가능한 디자인 리소스**: Apple에서 직접 호스팅하는 템플릿, 폰트, 도구, 아카이브를 로컬 MCP 리소스 캐시에 다운로드
-- **프레임워크 인덱스**: iOS, macOS, watchOS, tvOS, visionOS 프레임워크의 계층적 API 구조 탐색
-- **기술 카탈로그**: SwiftUI, UIKit, Metal, Core ML, Vision, ARKit을 포함한 Apple 기술 탐색
-- **문서 업데이트**: WWDC 2025/2026 발표, iOS 27, macOS 27 및 최신 SDK 릴리스 추적
-- **기술 개요**: Swift, SwiftUI, UIKit 및 모든 Apple 개발 플랫폼의 포괄적인 가이드
-- **샘플 코드 라이브러리**: iOS, macOS 및 크로스 플랫폼 개발을 위한 Swift 및 Objective-C 코드 예제
-- **WWDC 비디오 라이브러리**: WWDC 2014-2026 세션 검색, 트랜스크립트, Swift/SwiftUI 코드 예제 및 리소스 포함 (데이터는 처음 사용할 때 한 번만 다운로드됩니다)
-- **관련 API 발견**: SwiftUI 뷰, UIKit 컨트롤러 및 프레임워크별 API 관계 찾기
-- **플랫폼 호환성**: iOS 13+, macOS 10.15+, watchOS 6+, tvOS 13+, visionOS 호환성 분석
-- **고성능**: Xcode, Swift Playgrounds 및 AI 기반 개발 환경에 최적화
-- **스마트 UserAgent 풀**: 자동 장애 복구 및 성능 모니터링을 갖춘 지능형 UserAgent 로테이션 시스템
-- **멀티플랫폼**: 완전한 iOS, iPadOS, macOS, watchOS, tvOS, visionOS 문서 지원
-- **베타 및 상태 추적**: 베타 및 신규 출시 API, 사용 중단된 UIKit 메서드, 새로운 SwiftUI 기능 추적
-
-## 설치
+## 빠른 시작
 
 ### 요구 사항
 
 - [Claude Code](https://code.claude.com/docs/en/overview)
 - `PATH`에 있는 `node`(Node.js 22 이상). Claude Code는 포함된 서버를 `node`로 실행하며, 네이티브 설치 프로그램은 Node.js를 포함하지 않습니다. `node --version`으로 확인하세요.
-- WWDC 데이터를 위한 약 11 MB의 디스크 공간. WWDC 도구를 처음 사용할 때 한 번만 다운로드됩니다("WWDC 데이터" 참조).
+- WWDC 데이터를 위한 약 11 MB의 디스크 공간. WWDC 도구를 처음 사용할 때 한 번만 다운로드됩니다([WWDC 데이터](#wwdc-데이터) 참조).
 
 ### Claude Code 세션에서
 
@@ -64,75 +75,83 @@ claude plugin update emasoft-apple-documentation-plugin@emasoft-plugins
 claude plugin uninstall emasoft-apple-documentation-plugin
 ```
 
-### Claude Code의 도구 이름
-
-Claude Code는 플러그인 MCP 서버의 도구에 네임스페이스를 붙이므로, 도구 `search_apple_docs`는 `mcp__plugin_emasoft-apple-documentation-plugin_apple-docs__search_apple_docs`로 표시됩니다. 이 이름을 직접 입력할 필요는 없습니다. 필요한 내용을 설명하면 Claude가 알맞은 도구를 선택합니다.
-
 ### 문제 해결
 
 - **서버가 시작되지 않거나 `/mcp`에 실패로 표시되나요?** Claude Code는 `node` 명령으로 서버를 실행합니다. GUI 앱은 셸의 `PATH`를 상속하지 않을 수 있습니다. 터미널에서 `which node`를 실행하고, 해당 디렉터리가 Claude Code를 시작하는 프로세스의 `PATH`에 포함되어 있는지 확인하세요. 플러그인에는 Node.js 22 이상이 필요합니다.
 - **`search_apple_docs`가 아무것도 반환하지 않거나 오류가 나나요?** developer.apple.com의 검색 페이지가 내부적으로 사용하는 비공개 Apple 검색 백엔드(`devintserv.msc.sbz.apple.com`)에 의존합니다. Apple이 응답 형식을 변경하면 이 플러그인이 따라잡을 때까지 `search_apple_docs`가 동작하지 않을 수 있습니다. `get_apple_doc_content`, `search_framework_symbols` 및 WWDC 도구는 이 엔드포인트에 의존하지 않으므로 계속 동작합니다.
 - **`search_apple_docs`가 느린가요?** Apple이 전체 결과를 스트리밍으로 보내므로 검색에는 보통 5~25초(중앙값 약 10초)가 걸립니다. 10분 이내에 같은 쿼리를 반복하면 로컬 캐시에서 응답합니다.
 
+## 기능
+
+- **스마트 검색**: SwiftUI, UIKit, Foundation, CoreData, ARKit 등 Apple 개발자 문서 지능형 검색
+- **완전한 문서 액세스**: Swift, Objective-C 및 프레임워크 문서를 위한 Apple JSON API 완전 액세스
+- **Apple Design 및 HIG 액세스**: Human Interface Guidelines JSON, Apple Design 페이지 및 Design Resources 카탈로그 항목 읽기
+- **디자인 리소스 미리보기**: Apple 제공 HIG 이미지와 리소스 썸네일을 MCP 이미지 콘텐츠 블록으로 반환
+- **다운로드 가능한 디자인 리소스**: Apple에서 직접 호스팅하는 템플릿, 폰트, 도구, 아카이브를 로컬 MCP 리소스 캐시에 다운로드
+- **프레임워크 인덱스**: iOS, macOS, watchOS, tvOS, visionOS 프레임워크의 계층적 API 구조 탐색
+- **기술 카탈로그**: SwiftUI, UIKit, Metal, Core ML, Vision, ARKit을 포함한 Apple 기술 탐색
+- **문서 업데이트**: WWDC 2025/2026 발표, iOS 27, macOS 27 및 최신 SDK 릴리스 추적
+- **기술 개요**: Swift, SwiftUI, UIKit 및 모든 Apple 개발 플랫폼의 포괄적인 가이드
+- **샘플 코드 라이브러리**: iOS, macOS 및 크로스 플랫폼 개발을 위한 Swift 및 Objective-C 코드 예제
+- **WWDC 비디오 라이브러리**: WWDC 2014-2026 세션 검색, 트랜스크립트, Swift/SwiftUI 코드 예제 및 리소스 포함 (데이터는 처음 사용할 때 한 번만 다운로드됩니다)
+- **관련 API 발견**: SwiftUI 뷰, UIKit 컨트롤러 및 프레임워크별 API 관계 찾기
+- **플랫폼 호환성**: iOS 13+, macOS 10.15+, watchOS 6+, tvOS 13+, visionOS 호환성 분석
+- **고성능**: Xcode, Swift Playgrounds 및 AI 기반 개발 환경에 최적화
+- **스마트 UserAgent 풀**: 자동 장애 복구 및 성능 모니터링을 갖춘 지능형 UserAgent 로테이션 시스템
+- **멀티플랫폼**: 완전한 iOS, iPadOS, macOS, watchOS, tvOS, visionOS 문서 지원
+- **베타 및 상태 추적**: 베타 및 신규 출시 API, 사용 중단된 UIKit 메서드, 새로운 SwiftUI 기능 추적
+
 ## 사용 예제
 
 자연어로 Claude에게 요청하면 알맞은 도구가 선택됩니다. 예:
 
-### 스마트 검색
+### 검색 및 문서 액세스
 
 ```text
 "SwiftUI 애니메이션 검색"
-"CoreML 모델 로딩 방법 찾기"
+"withAnimation API 문서 찾기"
 "Swift async/await 패턴 찾아보기"
-"AlarmKit 스케줄링 예제 보여줘"
-```
-
-### 프레임워크 심화 탐구
-
-```text
+"UITableView 델리게이트 메서드 보여줘"
+"Core Data NSPersistentContainer 예제 검색"
+"AVFoundation 비디오 재생 API 찾기"
 "SwiftUI 프레임워크의 상세 정보 가져오기"
-"iOS 18 프레임워크의 새로운 기능은?"
-"Vision 프레임워크 기능에 대해 알려줘"
-"모든 WeatherKit API 보여줘"
+"관련 API와 함께 withAnimation API 보여줘"
+"SwiftData의 플랫폼 호환성 가져오기"
+"유사한 API와 함께 UIViewController 문서 열기"
+"NSManagedObjectContext 문서 보여줘"
+"URLSession async/await 메서드 가져오기"
 ```
 
 ### Apple Design 및 HIG
 
 ```text
 "레이아웃에 대한 Apple Design 문서 검색"
+"색상에 대한 HIG 페이지 읽기"
 "iOS 템플릿용 Apple Design Resources 나열"
 "이 resourceId로 Apple Design 리소스 다운로드"
 "레이아웃 HIG 페이지의 Apple Design 예제 보여줘"
 ```
 
-### API 탐색
+### 프레임워크, API 및 플랫폼
 
 ```text
-"UIViewController 라이프사이클 메서드 보여줘"
-"SwiftData 모델 생성 세부사항 가져오기"
-"AlarmAttributes 속성은 무엇인가?"
-"모든 ARKit 앵커 타입 나열"
-```
-
-### 샘플 코드 및 튜토리얼
-
-```text
-"알람 스케줄링 샘플 코드 찾기"
-"SwiftUI 튜토리얼 예제 보여줘"
-"카메라 캡처 샘플 코드 가져오기"
-"Core Data 마이그레이션 예제 찾기"
-```
-
-### 기술 발견
-
-```text
+"SwiftUI 프레임워크 API 인덱스 보여줘"
+"이름이 UIView*와 일치하는 UIKit 클래스 나열"
+"ARKit 프레임워크 구조 탐색"
+"WeatherKit API 계층 구조 가져오기"
+"Core ML 모델 로딩 API 탐색"
+"Vision 프레임워크 이미지 분석 API 보여줘"
+"UIViewController와 관련된 API 찾기"
+"withAnimation과 유사한 API 보여줘"
+"SwiftData 문서의 모든 참조 가져오기"
+"Core Data NSManagedObject의 대안 찾기"
 "iOS 최신 버전의 모든 베타 프레임워크 나열"
 "그래픽 & 게임 기술 보여줘"
 "어떤 머신러닝 프레임워크가 사용 가능한가?"
-"모든 watchOS 프레임워크 탐색"
+"Vision 프레임워크의 플랫폼 호환성 분석"
 ```
 
-### 문서 업데이트
+### 업데이트, 개요 및 샘플 코드
 
 ```text
 "최신 WWDC 업데이트 보여줘"
@@ -140,21 +159,11 @@ Claude Code는 플러그인 MCP 서버의 도구에 네임스페이스를 붙이
 "iOS 기술 업데이트 가져오기"
 "Xcode 릴리스 노트 보여줘"
 "최신 업데이트에서 베타 기능 찾기"
-```
-
-### 기술 개요
-
-```text
 "앱 디자인과 UI의 기술 개요 보여줘"
 "게임 개발을 위한 포괄적인 가이드 가져오기"
 "AI 및 머신러닝 개요 탐색"
 "iOS 전용 기술 가이드 보여줘"
 "데이터 관리 기술 개요 가져오기"
-```
-
-### 샘플 코드 라이브러리
-
-```text
 "SwiftUI 샘플 코드 프로젝트 보여줘"
 "머신러닝 샘플 코드 찾기"
 "UIKit 예제 프로젝트 가져오기"
@@ -163,7 +172,7 @@ Claude Code는 플러그인 MCP 서버의 도구에 네임스페이스를 붙이
 "베타 샘플 코드 프로젝트만 보여줘"
 ```
 
-### WWDC 비디오 검색
+### WWDC 비디오
 
 ```text
 "SwiftUI에 대한 WWDC 비디오 검색"
@@ -172,21 +181,11 @@ Claude Code는 플러그인 MCP 서버의 도구에 네임스페이스를 붙이
 "async/await WWDC 강연 검색"
 "Swift 동시성에 대한 WWDC 비디오 찾기"
 "접근성 주제의 WWDC 세션 보여줘"
-```
-
-### WWDC 비디오 상세 정보
-
-```text
 "WWDC 세션 10176의 상세 정보 가져와"
 "WWDC23 SwiftData 세션의 대본 보여줘"
 "WWDC 비디오 10019의 코드 예제 가져오기"
 "Vision Pro WWDC 세션의 리소스 보여줘"
 "Meet async/await in Swift 세션의 대본 가져와"
-```
-
-### WWDC 주제 및 연도
-
-```text
 "모든 WWDC 주제 나열"
 "Swift 주제의 WWDC 비디오 보여줘"
 "개발자 도구에 대한 WWDC 비디오 가져오기"
@@ -195,7 +194,44 @@ Claude Code는 플러그인 MCP 서버의 도구에 네임스페이스를 붙이
 "머신러닝 WWDC 콘텐츠 가져오기"
 ```
 
-## 사용 가능한 도구
+### 고급 사용법
+
+```text
+"플랫폼 분석과 함께 @State의 관련 API 찾기"
+"SwiftUI 문서의 모든 참조 해결"
+"Vision 프레임워크의 플랫폼 호환성 분석 가져오기"
+"심층 검색으로 UIViewController와 유사한 API 찾기"
+```
+
+## 스킬
+
+이 플러그인은 13개의 스킬을 제공합니다. `/emasoft-apple-documentation-plugin:eadp-<name>` 형식으로 호출합니다(`eadp`는 Emasoft Apple Documentation Plugin의 약자). `eadp-the-skills-menu`(에이전트가 스킬을 고르기 위해 불러오는 카탈로그)를 제외한 모든 스킬은 포함된 `apple-docs` MCP 서버를 통해 문서를 실시간으로 읽고, 기억에 의존해 답하는 대신 근거로 삼은 페이지를 인용합니다.
+
+| 스킬 | 호출 | 기능 |
+|------|------|------|
+| `eadp-apple-docs-search` | `/emasoft-apple-documentation-plugin:eadp-apple-docs-search` | 공식 Apple 문서를 조회합니다: Swift, SwiftUI, UIKit, AppKit 및 Objective-C API, 사용 가능 여부와 사용 중단, Human Interface Guidelines, 디자인 리소스, 샘플 코드, 기술 개요, WWDC 세션 |
+| `eadp-apple-ios-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-ios-sdk-changelog` | iOS SDK 릴리스 노트(13.1부터는 버전마다 공유 "iOS & iPadOS" 페이지 하나) |
+| `eadp-apple-ipados-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-ipados-sdk-changelog` | iPadOS SDK 릴리스 노트(공유 "iOS & iPadOS" 페이지의 별칭이며, iPadOS 16은 자체 페이지가 있음) |
+| `eadp-apple-macos-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-macos-sdk-changelog` | macOS SDK 릴리스 노트(AppKit 및 Foundation 주제 페이지는 제외하고 헤더에 개수를 표시) |
+| `eadp-apple-safari-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-safari-sdk-changelog` | Safari 릴리스 노트(Safari Technology Preview는 다루지 않음) |
+| `eadp-apple-swift-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-swift-sdk-changelog` | Xcode 릴리스 노트에서 읽은 Swift 툴체인 노트. 인수는 Xcode 버전이며 Swift 버전이 아님 |
+| `eadp-apple-tvos-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-tvos-sdk-changelog` | tvOS SDK 릴리스 노트 |
+| `eadp-apple-visionos-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-visionos-sdk-changelog` | visionOS SDK 릴리스 노트(첫 페이지는 visionOS 1.0이며, Apple은 visionOS 패치 페이지를 게시하지 않음) |
+| `eadp-apple-watchos-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-watchos-sdk-changelog` | watchOS SDK 릴리스 노트 |
+| `eadp-apple-xcode-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-xcode-sdk-changelog` | Swift 툴체인 섹션을 포함한 Xcode 릴리스 노트 |
+| `eadp-cc-changelog` | `/emasoft-apple-documentation-plugin:eadp-cc-changelog` | 한 버전, 구간 또는 최신 버전의 Claude Code 변경 내역 |
+| `eadp-cc-docs-search` | `/emasoft-apple-documentation-plugin:eadp-cc-docs-search` | 기억에 의존해 답하는 대신 공식 Claude Code 문서(code.claude.com/docs)를 조회합니다 |
+| `eadp-the-skills-menu` | 사용자가 호출할 수 없음 | 이 플러그인의 스킬 카탈로그. 에이전트가 `Skill()`로 불러와 실행 시점에 하위 스킬을 고릅니다 |
+
+### 릴리스 노트 스킬
+
+아홉 개의 Apple SDK 변경 내역 스킬(`eadp-apple-*-sdk-changelog`)은 각각 버전(`18`, `18.4`), 구간(`17-18`), `latest N` 또는 최신 버전을 뜻하는 빈 값을 받아 단일 도구 `get_apple_sdk_changelog`로 릴리스 노트를 읽습니다. 결정적인 읽기이며 Jev도, 비용도 없습니다. 버전은 해당 플랫폼에 존재해야 합니다(예: watchOS에는 18이 없습니다). Swift 스킬은 `26` 같은 Xcode 버전을 받아 Xcode 릴리스 노트에서 Swift 툴체인 항목을 읽습니다.
+
+`/emasoft-apple-documentation-plugin:eadp-cc-changelog <semver 버전 또는 구간, 비우면 최신 버전>`은 `get_claude_code_changelog`로 한 버전(`2.1.300`), 구간(`2.1.300-2.1.310`) 또는 최신 버전의 Claude Code 변경 내역을 읽습니다.
+
+## 도구
+
+포함된 MCP 서버는 플러그인 안에서 `apple-docs`라는 이름이므로 Claude Code는 각 도구를 `mcp__plugin_emasoft-apple-documentation-plugin_apple-docs__<tool>` 형식으로 표시합니다. 도구 `search_apple_docs`는 `mcp__plugin_emasoft-apple-documentation-plugin_apple-docs__search_apple_docs`로 표시됩니다. 이 이름을 직접 입력할 필요는 없습니다. 필요한 내용을 설명하면 Claude가 알맞은 도구를 선택합니다.
 
 | 도구 | 설명 | 주요 기능 |
 |------|------|----------|
@@ -224,8 +260,8 @@ Claude Code는 플러그인 MCP 서버의 도구에 네임스페이스를 붙이
 | `list_wwdc_years` | 사용 가능한 모든 WWDC 연도 나열 | 비디오 개수 및 통계와 함께 연도 정보 |
 | `search_claude_code_docs` | Claude Code 문서 검색 | code.claude.com/docs 라이브 인덱스와 llms-full.txt, 짧은 답변과 섹션 전체 본문이 담긴 보고서 파일 반환, Jev 필요 |
 | `get_claude_code_doc_content` | Claude Code 문서 페이지 또는 섹션 읽기 | 페이지 URL 또는 sectionId로 지정한 섹션 하나 |
-| `get_claude_code_changelog` | Claude Code 변경 이력에서 지정한 버전만 읽기 | `latest`, `version`(X.Y.Z), `fromVersion`/`toVersion`(X.Y.Z 또는 X.Y, X.Y는 모든 X.Y.z 포함) 중 하나(선택적으로 `fromDate`/`toDate`: YYYY-MM-DD, 양 끝 포함, 단독 사용 가능하며 다른 지정과는 AND), 선택적으로 `tags`(VSCode 같은 괄호 태그, 대소문자 무시, 단어 전체 일치)와 `categories`(Added, Changed, Improved, Fixed; Fixed는 "N bug fixes", Improved는 "N improvements"도 포함)로 해당 버전의 일치하는 항목만 남김, 선택 `source`(기본 `official`, 또는 `extended`: 비공식 Piebald-AI 변경 이력, CC BY 4.0, `badges` `documented`/`wrong-version`/`undocumented` 및 1부터 시작하는 `page` 사용 가능), 해당 버전 블록만 반환, Jev 불필요 |
-| `search_claude_code_changelog` | Claude Code 변경 이력을 의미 기반으로 검색하여 가장 잘 맞는 버전 반환 | `query`, 선택적으로 `latest`, `version`, `fromVersion`/`toVersion`, `allVersions` 중 하나(기본값은 최신 50개 버전), 선택적으로 `fromDate`/`toDate`(YYYY-MM-DD, 양 끝 포함, 날짜를 주면 기본 최신 50개 제한이 적용되지 않고 버전 지정과는 AND), 선택적으로 `tags`/`categories`(위와 동일, 범위 지정 후 적용되며 Jev는 남은 항목만 평가), 선택 `source`(기본 `official`, 또는 `extended`: 비공식 Piebald-AI 변경 이력, CC BY 4.0, 항목 단위 윈도우로 검색, extended의 기본 범위는 최신 50개 버전이며 후보 풀이 상한을 넘으면 그보다 적음, extended에서는 `tags`, `categories`, `fromDate`/`toDate`, `page`가 거부됨, 기본 extended 검색은 약 3센트, 상한에서는 추정 최대 약 4센트(미측정), Jev 보고, 2026-11-28)와 해당 항목만 남기는 `badges` `documented`/`wrong-version`/`undocumented`, 목록에 나오는 각 버전에는 `get_claude_code_changelog` 호출 예가 붙음, `maxResults`는 버전 수(1~20, 기본 5), Jev 필요 |
+| `get_claude_code_changelog` | Claude Code 변경 이력에서 지정한 버전만 읽기 | `latest`, `version`(X.Y.Z), `fromVersion`/`toVersion`(X.Y.Z 또는 X.Y, X.Y는 모든 X.Y.z 포함) 중 정확히 하나, 선택적으로 `fromDate`/`toDate`(YYYY-MM-DD, 양 끝 포함, 단독으로도 충분하며 어느 한 모드를 좁히는 데에도 사용 가능), 선택적으로 `tags`(VSCode 같은 괄호 태그, 단어 전체 일치, 대소문자 무시)와 `categories`(Added, Changed, Improved, Fixed; Fixed는 "N bug fixes", Improved는 "N improvements"도 포함)로 해당 버전의 일치하는 항목만 남김, 선택 `source`(기본 `official`, 또는 `extended`: 비공식 Piebald-AI 변경 이력, CC BY 4.0, `badges` `documented`/`wrong-version`/`undocumented` 및 답이 여러 페이지일 때 1부터 시작하는 `page` 사용 가능), 해당 버전 블록만 반환, Jev 불필요 |
+| `search_claude_code_changelog` | Claude Code 변경 이력을 의미 기반으로 검색하여 가장 잘 맞는 버전 반환 | `query`, 선택적으로 `latest`, `version`, `fromVersion`/`toVersion` 또는 `allVersions`(기본값은 최신 50개 버전), 선택적으로 `fromDate`/`toDate`(YYYY-MM-DD, 양 끝 포함, 날짜 경계를 주면 기본 최신 50개 대신 적용되며 어느 한 모드를 좁힘), 선택적으로 `tags`/`categories`(위와 동일, 범위 지정 후 적용되며 Jev는 남은 항목만 평가), 선택 `source`(기본 `official`, 또는 `extended`: 비공식 Piebald-AI 변경 이력, CC BY 4.0, 항목 단위 윈도우로 검색, extended의 기본 범위는 최신 50개 버전이며 후보 풀이 상한을 넘으면 그보다 적고, extended에서는 `tags`, `categories`, `fromDate`/`toDate`, `page`가 거부됨, 기본 extended 검색은 약 3센트, 상한에서는 추정 최대 약 4센트(미측정), Jev 보고, 2026-11-28)와 해당 항목만 남기는 `badges` `documented`/`wrong-version`/`undocumented`, 목록에 나오는 각 버전에는 `get_claude_code_changelog` 호출 예가 붙음, `maxResults`는 버전 수(1~20, 기본 5), Jev 필요 |
 
 ## 기술 아키텍처
 
@@ -294,7 +330,7 @@ export APPLE_DOCS_MCP_WWDC_DATA_DIR=/path/to/wwdc-data
 | 변수 | 설명 | 기본값 |
 |------|------|--------|
 | `APPLE_DOCS_MCP_CACHE_DIR` | 다운로드한 Apple Design 파일의 디렉터리(`CLAUDE_PLUGIN_DATA`가 설정되지 않은 경우 WWDC 데이터도) | 서버 프로세스마다 생성되는 임시 디렉터리 (WWDC 데이터: `~/.cache/apple-docs-mcp`) |
-| `APPLE_DOCS_MCP_WWDC_DATA_DIR` | 이미 풀어 둔 WWDC 데이터 아카이브의 디렉터리. 설정하면 다운로드하지 않습니다("WWDC 데이터" 참조) | 설정 안 함: 처음 사용할 때 다운로드 |
+| `APPLE_DOCS_MCP_WWDC_DATA_DIR` | 이미 풀어 둔 WWDC 데이터 아카이브의 디렉터리. 설정하면 다운로드하지 않습니다([WWDC 데이터](#wwdc-데이터) 참조) | 설정 안 함: 처음 사용할 때 다운로드 |
 | `APPLE_DOCS_MCP_CACHE_MAX_BYTES` | 다운로드 캐시의 크기 제한(바이트) | 1073741824 (1 GiB) |
 | `MCP_DEBUG` | `true`로 설정하면 디버그 로그 활성화 | 꺼짐 |
 | `DEFAULT_ACCEPT_LANGUAGE` | Apple 서버로 보내는 Accept-Language 헤더 | `en-US,en;q=0.9` |
@@ -311,7 +347,7 @@ export APPLE_DOCS_MCP_WWDC_DATA_DIR=/path/to/wwdc-data
 
 서버에는 12개 이상의 사전 구성된 UserAgent 문자열(macOS, Windows, Linux의 Chrome, Firefox, Safari, Edge) 풀이 포함되어 있으며, 자동 장애 복구와 함께 로테이션됩니다.
 
-### Jev 시맨틱 선택(키가 있으면 기본 켜짐, 유료)
+### Jev 시맨틱 선택 (키가 설정되어 있으면 기본 켜짐, 유료)
 
 `search_wwdc_content`와 `search_apple_docs`는 Jev 관련도 점수 서비스를 사용해 결과를 쿼리와 가장 잘 맞는 소수(기본 5개, 최대 20개)로 좁히고, 각 결과에 관련도 점수를 함께 표시할 수 있습니다. 키가 발견되면 기본으로 켜집니다. `OPENROUTER_API_KEY`가 설정되어 있으면 그것을, 없으면 `TYPESAFE_API_KEY`를 사용합니다. 또는 `APPLE_DOCS_MCP_JEV_PROVIDER`로 제공자를 선택하고 해당 제공자의 키(`TYPESAFE_API_KEY`, `OPENROUTER_API_KEY`, 또는 `JEV_GATEWAY_URL`과 `JEV_GATEWAY_API_KEY`. `gateway`는 명시적으로 설정한 경우에만 사용)를 설정합니다. **환경에 이런 키가 있으면 검색할 때마다 Jev 크레딧이 소모됩니다.** 서버는 시작할 때 제공자 이름과 끄는 방법을 알리는 한 줄을 stderr에 출력합니다. 키가 있어도 Jev를 끄려면 `APPLE_DOCS_MCP_JEV_RERANK=0`을 설정하세요. 확인 가능한 제공자가 없는데 `APPLE_DOCS_MCP_JEV_RERANK=1`을 설정한 경우와 `0`, `1` 이외의 값은 오류입니다. 키를 찾지 못하면 Jev는 꺼지고 Apple 및 WWDC 검색은 선택 없이 실행됩니다.
 
@@ -328,7 +364,7 @@ export APPLE_DOCS_MCP_WWDC_DATA_DIR=/path/to/wwdc-data
 
 선택 설계는 [jgrep](https://github.com/kyu1204/jgrep)(MIT)에서 이식했습니다.
 
-### Claude Code 문서 검색(Jev 필요)
+## Claude Code 문서 검색 (Jev 필요)
 
 `search_claude_code_docs`는 Claude Code 문서를 검색합니다. 대상은 인덱스 https://code.claude.com/docs/llms.txt(호출할 때마다 실시간으로 가져옴)와 llms-full.txt(약 11 MB, 디스크에 캐시되고 호출할 때마다 If-Modified-Since로 재검증되며, 콜드 스타트 시에는 내려받음)입니다. 짧은 답변을 반환하고, 일치한 섹션의 전체 본문을 보고서 파일에 씁니다. `get_claude_code_doc_content`는 페이지 URL(https://code.claude.com/docs/en/....md) 또는 sectionId로 지정한 섹션 하나를 읽습니다. `get_claude_code_changelog`는 라이브 변경 이력을 읽어 요청한 버전 블록만(`latest` N, 단일 `version` 또는 `fromVersion`/`toVersion` 범위) 반환합니다. `get_claude_code_doc_content`로 변경 이력 페이지를 읽는 것(페이지 전체든 sectionId 지정이든)은 거부됩니다.
 `search_claude_code_changelog`는 Jev 한 번의 점수 계산으로 변경 이력을 의미 기반으로 검색하여 가장 잘 맞는 버전을 반환합니다(기본값은 최신 50개 버전이며, `allVersions: true` 또는 `fromVersion`/`toVersion` 범위로 넓힐 수 있고, `maxResults`는 버전 수를 셉니다). 2026-10-27 측정으로 기본 검색은 약 0.6센트, 전체 버전은 약 1.3~1.5센트입니다. `source: "extended"`(비공식 Piebald-AI 변경 이력, CC BY 4.0)에서는 6 KB 항목 단위 윈도우로 검색합니다. 기본 범위는 최신 50개 버전이며 후보 풀이 상한(1,024개 윈도우, 4 MiB)을 넘으면 그보다 적고, 응답 헤더에 검색한 버전이 표시됩니다. `badges`(`documented`, `wrong-version`, `undocumented`)는 해당 항목만 남기며, `tags`, `categories`, `fromDate`/`toDate`, `page`는 거부됩니다. 2026-11-28 측정(Jev 보고)으로 기본 extended 검색은 약 3센트, 상한에서는 추정 최대 약 4센트(미측정)입니다. 목록에 나오는 각 버전에는 `get_claude_code_changelog` 호출 예가 붙고, 그 `page`는 응답 헤더에 표시된 README 리비전(ETag)에 대해 유효합니다. `search_claude_code_docs`와 마찬가지로 Jev가 필요합니다.
@@ -340,9 +376,7 @@ export APPLE_DOCS_MCP_WWDC_DATA_DIR=/path/to/wwdc-data
 - 이 검색에는 Jev가 필요합니다. `OPENROUTER_API_KEY` 또는 `TYPESAFE_API_KEY`(또는 `APPLE_DOCS_MCP_JEV_PROVIDER`와 해당 키)가 설정되어 있으면 Jev는 기본으로 켜집니다(위의 Jev 섹션 참조). `APPLE_DOCS_MCP_JEV_RERANK=0`이거나 키가 없으면 검색은 요청을 보내기 전에 즉시 실패합니다. Jev 없이 사용하는 대체 경로는 없습니다.
 - 2026-11-29 실측(라이브 쿼리 4개, Jev 보고): 검색 1회당 0.84~1.34센트, 호출 1회당 4.3~6.6초입니다. 초기의 두 번의 실행은 22초가 걸렸으며, 그 원인은 측정하지 않았습니다.
 - 가져오기 실패(오래된 캐시는 사용하지 않음), Jev 실패, 보고서 파일 쓰기 실패 또는 120초 기한 초과 중 하나라도 발생하면 호출 전체가 실패합니다. 부분 결과도, 순위 없는 대체 경로도 없습니다.
-- 자세한 사용법은 플러그인의 `adm-cc-docs-search` 스킬을 참조하세요.
-- 보조 스킬 `/emasoft-apple-documentation-plugin:adm-cc-changelog <semver 버전 또는 구간, 비우면 최신 버전>` 은 `get_claude_code_changelog` 로 한 버전(`2.1.300`), 구간(`2.1.300-2.1.310`) 또는 최신 버전의 변경 내역을 읽습니다.
-- Apple SDK 변경 내역 스킬: `/emasoft-apple-documentation-plugin:adm-apple-ios-sdk-changelog`, `/emasoft-apple-documentation-plugin:adm-apple-ipados-sdk-changelog`, `/emasoft-apple-documentation-plugin:adm-apple-macos-sdk-changelog`, `/emasoft-apple-documentation-plugin:adm-apple-watchos-sdk-changelog`, `/emasoft-apple-documentation-plugin:adm-apple-tvos-sdk-changelog`, `/emasoft-apple-documentation-plugin:adm-apple-visionos-sdk-changelog`, `/emasoft-apple-documentation-plugin:adm-apple-xcode-sdk-changelog`, `/emasoft-apple-documentation-plugin:adm-apple-swift-sdk-changelog`, `/emasoft-apple-documentation-plugin:adm-apple-safari-sdk-changelog`. 모두 버전(`18`, `18.4`), 구간(`17-18`), `latest N` 또는 빈 값(최신)을 받아 단일 도구 `get_apple_sdk_changelog` 로 Apple 릴리스 노트를 읽습니다(버전은 해당 플랫폼에 존재해야 합니다. Swift 스킬은 Xcode 버전(예: `26`)을 받아 Xcode 릴리스 노트에서 Swift 툴체인 항목을 읽습니다).
+- 플러그인의 `eadp-cc-docs-search` 스킬이 사용법을 자세히 다룹니다. 보조 스킬 `eadp-cc-changelog`는 변경 내역을 읽습니다([스킬](#스킬) 참조).
 
 ## 개발
 
