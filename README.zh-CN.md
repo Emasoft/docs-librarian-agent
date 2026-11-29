@@ -1,45 +1,56 @@
 # Emasoft Apple Documentation 插件
 
 <!--BADGES-START-->
-[![版本](https://img.shields.io/badge/version-2.0.0-blue)](https://github.com/Emasoft/emasoft-apple-documentation-plugin/releases)
-[![许可证: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Version](https://img.shields.io/badge/version-4.0.0-blue)](https://github.com/Emasoft/emasoft-apple-documentation-plugin/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 <!--BADGES-END-->
 
 面向 Claude Code 的 Apple 开发者文档：搜索 iOS、macOS、watchOS、tvOS 和 visionOS 文档、框架、API、SwiftUI、UIKit 和 WWDC 视频，并直接在 Claude Code 会话中获取 Swift/Objective-C 代码示例、API 参考和技术指南。插件内置了 MCP（模型上下文协议）服务器，因此只需安装插件即可使用。
+
+插件还附带 13 个技能（`/emasoft-apple-documentation-plugin:eadp-<name>`）：Apple 文档搜索、按平台划分的 Apple SDK 发行说明，以及 Claude Code 文档搜索和更新日志（见[技能](#技能)）。
 
 本插件（`emasoft-apple-documentation-plugin`）基于 kimsungwhee 的 [kimsungwhee/apple-docs-mcp](https://github.com/kimsungwhee/apple-docs-mcp)（MIT 许可证）。它是一个独立的 fork，已重新打包为 Claude Code 插件，不会发布到 npm。
 
 [English](README.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | **简体中文**
 
-> **注**: 本简体中文版可能落后于英文版更新。安装、配置和开发部分由英文版 README 机器翻译而来。最新、最准确的信息请参阅[英文版 README](README.md)。
+**目录**
 
-## 功能特性
+- [快速开始](#快速开始)
+  - [要求](#要求)
+  - [在 Claude Code 会话中](#在-claude-code-会话中)
+  - [在终端中](#在终端中)
+  - [更新和卸载](#更新和卸载)
+  - [故障排除](#故障排除)
+- [功能特性](#功能特性)
+- [使用示例](#使用示例)
+  - [搜索和文档访问](#搜索和文档访问)
+  - [Apple Design 和 HIG](#apple-design-和-hig)
+  - [框架、API 和平台](#框架api-和平台)
+  - [更新、概览和示例代码](#更新概览和示例代码)
+  - [WWDC 视频](#wwdc-视频)
+  - [高级用法](#高级用法)
+- [技能](#技能)
+  - [发布说明技能](#发布说明技能)
+- [工具](#工具)
+- [技术架构](#技术架构)
+  - [性能特性](#性能特性)
+  - [缓存策略](#缓存策略)
+- [WWDC 数据](#wwdc-数据)
+- [配置](#配置)
+  - [Jev 语义筛选（设置密钥后默认开启，付费）](#jev-语义筛选设置密钥后默认开启付费)
+- [Claude Code 文档搜索（需要 Jev）](#claude-code-文档搜索需要-jev)
+- [开发](#开发)
+- [贡献](#贡献)
+- [许可证](#许可证)
+- [免责声明](#免责声明)
 
-- **智能搜索**: 智能搜索 SwiftUI、UIKit、Foundation、CoreData、ARKit 等 Apple 开发者文档
-- **完整文档访问**: 完全访问 Apple JSON API，获取 Swift、Objective-C 和框架文档
-- **Apple Design 和 HIG 访问**: 读取 Human Interface Guidelines JSON、Apple Design 页面和 Design Resources 目录条目
-- **设计资源预览**: 以 MCP 图像内容块的形式返回 Apple 提供的 HIG 图片和资源缩略图
-- **可下载的设计资源**: 将 Apple 直接托管的模板、字体、工具和压缩包下载到本地 MCP 资源缓存
-- **框架索引**: 浏览 iOS、macOS、watchOS、tvOS、visionOS 框架的分层 API 结构
-- **技术目录**: 探索包括 SwiftUI、UIKit、Metal、Core ML、Vision 和 ARKit 在内的 Apple 技术
-- **文档更新**: 跟踪 WWDC 2025/2026 公告、iOS 27、macOS 27 和最新 SDK 发布
-- **技术概览**: Swift、SwiftUI、UIKit 和所有 Apple 开发平台的综合指南
-- **示例代码库**: iOS、macOS 和跨平台开发的 Swift 和 Objective-C 代码示例
-- **WWDC 视频库**: 搜索 WWDC 2014-2026 会议，包含文字记录、Swift/SwiftUI 代码示例和资源 (数据在首次使用时下载一次)
-- **相关 API 发现**: 查找 SwiftUI 视图、UIKit 控制器和框架特定的 API 关系
-- **平台兼容性**: iOS 13+、macOS 10.15+、watchOS 6+、tvOS 13+、visionOS 兼容性分析
-- **高性能**: 针对 Xcode、Swift Playgrounds 和 AI 驱动的开发环境进行优化
-- **智能 UserAgent 池**: 具备自动故障恢复和性能监控的智能 UserAgent 轮换系统
-- **多平台**: 完整的 iOS、iPadOS、macOS、watchOS、tvOS 和 visionOS 文档支持
-- **Beta 和状态跟踪**: Beta 和新发布的 API、已弃用的 UIKit 方法、新 SwiftUI 功能跟踪
-
-## 安装
+## 快速开始
 
 ### 要求
 
 - [Claude Code](https://code.claude.com/docs/en/overview)
 - `PATH` 中的 `node`（Node.js 22 或更高版本）。Claude Code 使用 `node` 运行内置服务器，而其原生安装程序不附带 Node.js。可用 `node --version` 检查。
-- WWDC 数据约占 11 MB 磁盘空间，在首次使用 WWDC 工具时下载一次 (见“WWDC 数据”)。
+- WWDC 数据约占 11 MB 磁盘空间，在首次使用 WWDC 工具时下载一次（见 [WWDC 数据](#wwdc-数据)）。
 
 ### 在 Claude Code 会话中
 
@@ -64,76 +75,83 @@ claude plugin update emasoft-apple-documentation-plugin@emasoft-plugins
 claude plugin uninstall emasoft-apple-documentation-plugin
 ```
 
-### Claude Code 中的工具名称
-
-Claude Code 会为插件 MCP 服务器的工具添加命名空间，因此工具 `search_apple_docs` 显示为 `mcp__plugin_emasoft-apple-documentation-plugin_apple-docs__search_apple_docs`。您无需输入这些名称：描述您的需求，Claude 会选择合适的工具。
-
 ### 故障排除
 
 - **服务器无法启动，或 `/mcp` 显示失败？** Claude Code 使用命令 `node` 启动服务器。GUI 应用不一定会继承 shell 的 `PATH`：请在终端运行 `which node`，并确认该目录在启动 Claude Code 的进程的 `PATH` 中。插件需要 Node.js 22 或更高版本。
 - **`search_apple_docs` 没有返回结果或报错？** 它依赖 developer.apple.com 搜索页面内部使用的未公开 Apple 搜索后端（`devintserv.msc.sbz.apple.com`）。如果 Apple 更改了响应格式，在本插件跟进之前 `search_apple_docs` 可能无法工作。`get_apple_doc_content`、`search_framework_symbols` 和 WWDC 工具不依赖该端点，仍可正常使用。
 - **`search_apple_docs` 很慢？** Apple 以流式方式返回完整结果集，因此一次搜索通常需要 5 到 25 秒（中位数约 10 秒）。10 分钟内重复相同查询会直接使用本地缓存。
 
+## 功能特性
+
+- **智能搜索**: 智能搜索 SwiftUI、UIKit、Foundation、CoreData、ARKit 等 Apple 开发者文档
+- **完整文档访问**: 完全访问 Apple JSON API，获取 Swift、Objective-C 和框架文档
+- **Apple Design 和 HIG 访问**: 读取 Human Interface Guidelines JSON、Apple Design 页面和 Design Resources 目录条目
+- **设计资源预览**: 以 MCP 图像内容块的形式返回 Apple 提供的 HIG 图片和资源缩略图
+- **可下载的设计资源**: 将 Apple 直接托管的模板、字体、工具和压缩包下载到本地 MCP 资源缓存
+- **框架索引**: 浏览 iOS、macOS、watchOS、tvOS、visionOS 框架的分层 API 结构
+- **技术目录**: 探索包括 SwiftUI、UIKit、Metal、Core ML、Vision 和 ARKit 在内的 Apple 技术
+- **文档更新**: 跟踪 WWDC 2025/2026 公告、iOS 27、macOS 27 和最新 SDK 发布
+- **技术概览**: Swift、SwiftUI、UIKit 和所有 Apple 开发平台的综合指南
+- **示例代码库**: iOS、macOS 和跨平台开发的 Swift 和 Objective-C 代码示例
+- **WWDC 视频库**: 搜索 WWDC 2014-2026 会议，包含文字记录、Swift/SwiftUI 代码示例和资源 (数据在首次使用时下载一次)
+- **相关 API 发现**: 查找 SwiftUI 视图、UIKit 控制器和框架特定的 API 关系
+- **平台兼容性**: iOS 13+、macOS 10.15+、watchOS 6+、tvOS 13+、visionOS 兼容性分析
+- **高性能**: 针对 Xcode、Swift Playgrounds 和 AI 驱动的开发环境进行优化
+- **智能 UserAgent 池**: 具备自动故障恢复和性能监控的智能 UserAgent 轮换系统
+- **多平台**: 完整的 iOS、iPadOS、macOS、watchOS、tvOS 和 visionOS 文档支持
+- **Beta 和状态跟踪**: Beta 和新发布的 API、已弃用的 UIKit 方法、新 SwiftUI 功能跟踪
+
 ## 使用示例
 
 用自然语言询问 Claude，它会选择合适的工具。示例：
 
-### 智能搜索
+### 搜索和文档访问
 
 ```text
 "搜索 SwiftUI 动画"
 "查找 withAnimation API 文档"
 "查询 Swift 中的 async/await 模式"
-"显示 AlarmKit 调度示例"
-```
-
-### 文档访问
-
-```text
+"显示 UITableView 的代理方法"
+"搜索 Core Data NSPersistentContainer 示例"
+"查找 AVFoundation 视频播放 API"
 "获取 SwiftUI 框架的详细信息"
 "显示 withAnimation API 及相关 API"
 "获取 SwiftData 的平台兼容性"
 "访问 UIViewController 文档及类似 API"
+"显示 NSManagedObjectContext 文档"
+"获取 URLSession 的 async/await 方法"
 ```
 
 ### Apple Design 和 HIG
 
 ```text
 "搜索关于布局的 Apple Design 文档"
+"阅读关于颜色的 HIG 页面"
 "列出适用于 iOS 模板的 Apple Design Resources"
 "下载此 resourceId 对应的 Apple Design 资源"
 "显示布局 HIG 页面的 Apple Design 示例"
 ```
 
-### 框架探索
+### 框架、API 和平台
 
 ```text
 "显示 SwiftUI 框架 API 索引"
-"列出所有 UIKit 类和方法"
 "列出名称匹配 UIView* 的 UIKit 类"
 "浏览 ARKit 框架结构"
 "获取 WeatherKit API 层次结构"
-```
-
-### API 发现
-
-```text
+"探索 Core ML 模型加载 API"
+"显示 Vision 框架图像分析 API"
 "查找与 UIViewController 相关的 API"
 "显示与 withAnimation 类似的 API"
 "获取 SwiftData 文档中的所有引用"
 "发现 Core Data NSManagedObject 的替代方案"
-```
-
-### 技术和平台分析
-
-```text
 "列出 iOS 最新版本中的所有 Beta 框架"
 "显示图形和游戏技术"
 "有哪些机器学习框架可用？"
 "分析 Vision 框架的平台兼容性"
 ```
 
-### 文档更新
+### 更新、概览和示例代码
 
 ```text
 "显示最新的 WWDC 更新"
@@ -141,21 +159,11 @@ Claude Code 会为插件 MCP 服务器的工具添加命名空间，因此工具
 "获取 iOS 的技术更新"
 "显示 Xcode 的发布说明"
 "查找最新更新中的 beta 功能"
-```
-
-### 技术概览
-
-```text
 "显示应用设计和 UI 的技术概览"
 "获取游戏开发的综合指南"
 "探索 AI 和机器学习概览"
 "显示 iOS 特定的技术指南"
 "获取数据管理技术概览"
-```
-
-### 示例代码库
-
-```text
 "显示 SwiftUI 示例代码项目"
 "查找机器学习示例代码"
 "获取 UIKit 示例项目"
@@ -164,30 +172,20 @@ Claude Code 会为插件 MCP 服务器的工具添加命名空间，因此工具
 "仅显示测试版示例代码项目"
 ```
 
-### WWDC 视频搜索
+### WWDC 视频
 
 ```text
 "搜索关于 SwiftUI 的 WWDC 视频"
 "查找机器学习的 WWDC 会议"
-"显示 WWDC 2024 视频"
+"显示 WWDC 2026 视频"
 "搜索 async/await WWDC 演讲"
 "查找关于 Swift 并发的 WWDC 视频"
 "显示无障碍主题的 WWDC 会议"
-```
-
-### WWDC 视频详情
-
-```text
 "获取 WWDC 会议 10176 的详情"
 "显示 WWDC23 SwiftData 会议的文字记录"
 "获取 WWDC 视频 10019 的代码示例"
 "显示 Vision Pro WWDC 会议的资源"
 "获取 Meet async/await in Swift 会议的文字记录"
-```
-
-### WWDC 主题和年份
-
-```text
 "列出所有 WWDC 主题"
 "显示 Swift 主题的 WWDC 视频"
 "获取关于开发者工具的 WWDC 视频"
@@ -205,7 +203,35 @@ Claude Code 会为插件 MCP 服务器的工具添加命名空间，因此工具
 "深度搜索与 UIViewController 类似的 API"
 ```
 
-## 可用工具
+## 技能
+
+插件内置 13 个技能。以 `/emasoft-apple-documentation-plugin:eadp-<name>` 的形式调用（`eadp` 是 Emasoft Apple Documentation Plugin 的缩写）。除 `eadp-the-skills-menu`（供智能体加载以挑选技能的目录）外，每个技能都通过内置的 `apple-docs` MCP 服务器实时读取文档，并引用所依据的页面，而不是凭记忆回答。
+
+| 技能 | 调用方式 | 功能 |
+|------|----------|------|
+| `eadp-apple-docs-search` | `/emasoft-apple-documentation-plugin:eadp-apple-docs-search` | 查询 Apple 官方文档：Swift、SwiftUI、UIKit、AppKit 和 Objective-C API，可用性与弃用信息，Human Interface Guidelines，设计资源，示例代码，技术概览和 WWDC 会议 |
+| `eadp-apple-ios-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-ios-sdk-changelog` | iOS SDK 发行说明（自 13.1 起，每个版本共用一个“iOS & iPadOS”页面） |
+| `eadp-apple-ipados-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-ipados-sdk-changelog` | iPadOS SDK 发行说明（共用“iOS & iPadOS”页面的别名；iPadOS 16 有自己的页面） |
+| `eadp-apple-macos-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-macos-sdk-changelog` | macOS SDK 发行说明（AppKit 和 Foundation 主题页面被排除，并计入标题行） |
+| `eadp-apple-safari-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-safari-sdk-changelog` | Safari 发行说明（不涵盖 Safari Technology Preview） |
+| `eadp-apple-swift-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-swift-sdk-changelog` | 从 Xcode 发行说明中读取的 Swift 工具链说明；参数是 Xcode 版本，而不是 Swift 版本 |
+| `eadp-apple-tvos-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-tvos-sdk-changelog` | tvOS SDK 发行说明 |
+| `eadp-apple-visionos-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-visionos-sdk-changelog` | visionOS SDK 发行说明（第一个页面是 visionOS 1.0；Apple 没有发布过 visionOS 补丁版本页面） |
+| `eadp-apple-watchos-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-watchos-sdk-changelog` | watchOS SDK 发行说明 |
+| `eadp-apple-xcode-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-xcode-sdk-changelog` | Xcode 发行说明，包括其中的 Swift 工具链部分 |
+| `eadp-cc-changelog` | `/emasoft-apple-documentation-plugin:eadp-cc-changelog` | 某个版本、某个版本区间或最新版本的 Claude Code 更新日志 |
+| `eadp-cc-docs-search` | `/emasoft-apple-documentation-plugin:eadp-cc-docs-search` | 查询 Claude Code 官方文档（code.claude.com/docs），而不是凭记忆回答 |
+| `eadp-the-skills-menu` | 不可由用户调用 | 本插件的技能目录；智能体通过 `Skill()` 加载它，以便在运行时挑选下游技能 |
+
+### 发布说明技能
+
+九个 Apple SDK 更新日志技能（`eadp-apple-*-sdk-changelog`）都接受一个版本（`18`、`18.4`）、一个版本区间（`17-18`）、`latest N`，或留空表示最新版本，并通过唯一的工具 `get_apple_sdk_changelog` 读取发行说明。这是确定性的读取：不使用 Jev，不产生费用。该版本必须存在于该平台（例如 watchOS 没有 18）。Swift 技能接受 Xcode 版本（例如 `26`），并从 Xcode 发行说明中读取 Swift 工具链部分。
+
+`/emasoft-apple-documentation-plugin:eadp-cc-changelog <semver 版本或版本区间，留空为最新版本>` 通过 `get_claude_code_changelog` 读取单个版本（`2.1.300`）、版本区间（`2.1.300-2.1.310`）或最新版本的 Claude Code 更新日志。
+
+## 工具
+
+内置 MCP 服务器在插件中名为 `apple-docs`，因此 Claude Code 将每个工具显示为 `mcp__plugin_emasoft-apple-documentation-plugin_apple-docs__<tool>`：工具 `search_apple_docs` 显示为 `mcp__plugin_emasoft-apple-documentation-plugin_apple-docs__search_apple_docs`。您无需输入这些名称：描述您的需求，Claude 会选择合适的工具。
 
 | 工具 | 描述 | 主要功能 |
 |------|------|----------|
@@ -304,7 +330,7 @@ export APPLE_DOCS_MCP_WWDC_DATA_DIR=/path/to/wwdc-data
 | 变量 | 描述 | 默认值 |
 |------|------|--------|
 | `APPLE_DOCS_MCP_CACHE_DIR` | 已下载 Apple Design 文件的目录 (未设置 `CLAUDE_PLUGIN_DATA` 时也用于 WWDC 数据) | 每个服务器进程的临时目录 (WWDC 数据：`~/.cache/apple-docs-mcp`) |
-| `APPLE_DOCS_MCP_WWDC_DATA_DIR` | 已解压的 WWDC 数据压缩包所在目录；设置后不会下载 | 未设置：首次使用时下载 |
+| `APPLE_DOCS_MCP_WWDC_DATA_DIR` | 已解压的 WWDC 数据压缩包所在目录；设置后不会下载（见 [WWDC 数据](#wwdc-数据)） | 未设置：首次使用时下载 |
 | `APPLE_DOCS_MCP_CACHE_MAX_BYTES` | 下载缓存的大小上限（字节） | 1073741824 (1 GiB) |
 | `MCP_DEBUG` | 设为 `true` 以启用调试日志 | 关闭 |
 | `DEFAULT_ACCEPT_LANGUAGE` | 发送给 Apple 服务器的 Accept-Language 请求头 | `en-US,en;q=0.9` |
@@ -338,7 +364,7 @@ export APPLE_DOCS_MCP_WWDC_DATA_DIR=/path/to/wwdc-data
 
 筛选设计移植自 [jgrep](https://github.com/kyu1204/jgrep)（MIT）。
 
-### Claude Code 文档搜索（需要 Jev）
+## Claude Code 文档搜索（需要 Jev）
 
 `search_claude_code_docs` 搜索 Claude Code 文档：索引 https://code.claude.com/docs/llms.txt（每次调用都实时获取）和 llms-full.txt（约 11 MB，缓存在磁盘上，每次调用都用 If-Modified-Since 重新校验；冷启动时会下载）。它返回简短回答，并把匹配章节的完整正文写入报告文件。`get_claude_code_doc_content` 读取页面 URL（https://code.claude.com/docs/en/....md）或按 sectionId 读取单个章节。 `get_claude_code_changelog` 读取实时更新日志，只返回所请求的版本块（`latest` N、单个 `version`，或 `fromVersion`/`toVersion` 范围）；用 `get_claude_code_doc_content` 读取更新日志页面（无论整页还是指定 sectionId）都会被拒绝。
 `search_claude_code_changelog` 通过一次 Jev 评分按语义搜索更新日志，返回最匹配的版本（默认搜索最新的 50 个版本；可用 `allVersions: true` 或 `fromVersion`/`toVersion` 范围扩大，`maxResults` 按版本数计数）。2026-10-27 实测：默认搜索约 0.6 美分，搜索全部版本约 1.3 至 1.5 美分。使用 `source: "extended"`（非官方的 Piebald-AI 更新日志，CC BY 4.0）时，按 6 KB 的完整条目窗口搜索；默认范围为最新的 50 个版本，候选池将超出上限（1,024 个窗口、4 MiB）时更少，响应头会列出所搜索的版本。`badges`（`documented`、`wrong-version`、`undocumented`）只保留这些条目；`tags`、`categories`、`fromDate`/`toDate` 和 `page` 与之同用时会被拒绝。2026-11-28 实测（Jev 报告）：默认 extended 搜索约 3 美分，达到上限时估计最多约 4 美分（未实测）。列出的每个版本都附带现成的 `get_claude_code_changelog` 调用，其 `page` 对响应头所指明的 README 版本（ETag）有效。与 `search_claude_code_docs` 一样需要 Jev。
@@ -350,9 +376,7 @@ export APPLE_DOCS_MCP_WWDC_DATA_DIR=/path/to/wwdc-data
 - 该搜索需要 Jev：只要设置了 `OPENROUTER_API_KEY` 或 `TYPESAFE_API_KEY`（或 `APPLE_DOCS_MCP_JEV_PROVIDER` 及其密钥），Jev 默认开启（见上方 Jev 部分）。设置 `APPLE_DOCS_MCP_JEV_RERANK=0` 或没有密钥时，搜索会在发出任何请求之前立即失败。没有 Jev 时没有回退方案。
 - 2026-11-29 实测（4 个实时查询，Jev 报告）：每次搜索 0.84 至 1.34 美分，每次调用 4.3 至 6.6 秒。早期有两次运行耗时 22 秒，其原因未经测量。
 - 任何获取失败（不使用过期缓存）、任何 Jev 失败、报告文件写入失败或 120 秒期限到期，都会使整个调用失败。没有部分结果，也没有未排序的回退方案。
-- 插件的 `adm-cc-docs-search` 技能详细介绍了用法。
-- 配套技能 `/emasoft-apple-documentation-plugin:adm-cc-changelog <semver 版本或版本区间，留空为最新版本>` 通过 `get_claude_code_changelog` 读取单个版本（`2.1.300`）、版本区间（`2.1.300-2.1.310`）或最新版本的更新日志。
-- Apple SDK 更新日志技能：`/emasoft-apple-documentation-plugin:adm-apple-ios-sdk-changelog`, `/emasoft-apple-documentation-plugin:adm-apple-ipados-sdk-changelog`, `/emasoft-apple-documentation-plugin:adm-apple-macos-sdk-changelog`, `/emasoft-apple-documentation-plugin:adm-apple-watchos-sdk-changelog`, `/emasoft-apple-documentation-plugin:adm-apple-tvos-sdk-changelog`, `/emasoft-apple-documentation-plugin:adm-apple-visionos-sdk-changelog`, `/emasoft-apple-documentation-plugin:adm-apple-xcode-sdk-changelog`, `/emasoft-apple-documentation-plugin:adm-apple-swift-sdk-changelog`, `/emasoft-apple-documentation-plugin:adm-apple-safari-sdk-changelog`。每个技能接受版本（`18`、`18.4`）、版本区间（`17-18`）、`latest N` 或留空（最新版本），并通过唯一的工具 `get_apple_sdk_changelog` 读取 Apple 发行说明（版本必须存在于该平台；Swift 技能接受 Xcode 版本（例如 `26`），并从 Xcode 发行说明中读取 Swift 工具链部分）。
+- 插件的 `eadp-cc-docs-search` 技能详细介绍了用法。其配套技能 `eadp-cc-changelog` 读取更新日志（见[技能](#技能)）。
 
 ## 开发
 
