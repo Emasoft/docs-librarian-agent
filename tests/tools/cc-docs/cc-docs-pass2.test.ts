@@ -18,9 +18,9 @@ import {
   scoreJevPool,
   scorePass2Windows,
   windowToJevRow,
+  type FetchedSelectedPage,
   type Pass2Result,
 } from '../../../src/tools/cc-docs/cc-docs-pass2.js';
-import type { FetchedSelectedPage } from '../../../src/tools/cc-docs/cc-docs-fetch.js';
 import { resolvePageSections } from '../../../src/tools/cc-docs/page-sections.js';
 import { formatJevUsage, matchStatement, selectWithJev, type JevRow } from '../../../src/utils/jev-select.js';
 import * as jevSelect from '../../../src/utils/jev-select.js';

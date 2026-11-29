@@ -3,12 +3,18 @@
  *
  * Public surface (card Requirements): search_claude_code_docs { query,
  * maxPages?, maxResults? } and get_claude_code_doc_content { url, sectionId? }.
- * Both limits default to 5 and are capped at JEV_CONFIG.MAX_RESULTS (a larger value is
- * rejected with an error, never clamped).
+ * maxPages defaults to 3 (capped at CC_DOCS_RECALL_CONFIG.MAX_PAGES) and maxResults to 5 (capped at JEV_CONFIG.MAX_RESULTS); a larger
+ * value is rejected with an error, never clamped.
  */
 
 import { z } from 'zod';
-import { CC_CHANGELOG_SEARCH_DEFAULT_LATEST, CC_DOCS_MAX_ENCODED_QUERY_CHARS, CC_DOCS_RESPONSE_CHAR_LIMIT, JEV_CONFIG } from '../utils/constants.js';
+import {
+  CC_CHANGELOG_SEARCH_DEFAULT_LATEST,
+  CC_DOCS_MAX_ENCODED_QUERY_CHARS,
+  CC_DOCS_RECALL_CONFIG,
+  CC_DOCS_RESPONSE_CHAR_LIMIT,
+  JEV_CONFIG,
+} from '../utils/constants.js';
 
 /**
  * Shared public-contract text for the search parameters. definitions.ts imports
@@ -17,17 +23,17 @@ import { CC_CHANGELOG_SEARCH_DEFAULT_LATEST, CC_DOCS_MAX_ENCODED_QUERY_CHARS, CC
 export const CC_DOCS_QUERY_TEXT = `Search query for the Claude Code documentation. Examples: "hooks", "subagents", "settings", "MCP configuration". The query must contain non-whitespace text; a blank query is rejected with an error. Limit: ${CC_DOCS_MAX_ENCODED_QUERY_CHARS.toLocaleString('en-US')} characters of JSON-encoded length: escaped characters (quotes, backslashes, newlines, tabs) count twice, other control characters six times. A longer query is rejected with an error before any request is made.`;
 // WHY the lead-only sentence: a level-2 heading with level-3 subsections is split into its lead plus one unit per subsection, so its sectionId alone never returns the subsections.
 export const CC_DOCS_SECTION_ID_TEXT = 'Exact sectionId returned by search_claude_code_docs (format <page-slug>--<heading-slug>[--...][~N]); omit it to read the whole page. The sectionId of a level-2 heading that has level-3 subsections returns only its lead (the text before the first subsection); each subsection has its own sectionId.';
-// WHY (D-F1, TRDD-224NHLVB): the pass-2 pool caps stay (1,024 windows, 4 MiB) because the measured worst case at maxPages 20 is 1,820 windows and 4,527,823 B; so the text must say that only maxPages up to 5 always fits.
-export const CC_DOCS_MAX_PAGES_TEXT = `Maximum number of documentation PAGES fetched and searched by section (1 to ${JEV_CONFIG.MAX_RESULTS}, default 5); a larger value is rejected with an error. Up to 5 always fits; a higher value may fail with a pool-cap error (too many scoring windows or too large a payload): then retry with fewer pages or a narrower query. Counts pages, not sections; the changelog is never searched by section and does not use one of these slots except when maxPages is ${JEV_CONFIG.MAX_RESULTS}.`;
-export const CC_DOCS_MAX_RESULTS_TEXT = `Maximum number of SECTIONS (units) returned (1 to ${JEV_CONFIG.MAX_RESULTS}, default 5); a larger value is rejected with an error. Counts sections, not pages; a context lead shown with a section does not count.`;
+// WHY the maximum is stated: a larger maxPages is rejected, never clamped; 10 is the cap until a larger count is measured (TRDD-FG8GXGEF Part 3c).
+export const CC_DOCS_MAX_PAGES_TEXT = `Number of documentation PAGES the Jev page pass keeps for the section search (1 to ${CC_DOCS_RECALL_CONFIG.MAX_PAGES}, default ${CC_DOCS_RECALL_CONFIG.PAGES}); a larger value is rejected with an error. Counts pages, not sections. The changelog is scored by the page pass but never searched by section and never takes one of these slots. A higher value reads more pages' sections (more Jev section windows, a longer search); the best sections of the whole docs by BM25 are added regardless.`;
+export const CC_DOCS_MAX_RESULTS_TEXT = `Maximum number of SECTIONS listed in the answer (1 to ${JEV_CONFIG.MAX_RESULTS}, default ${JEV_CONFIG.DEFAULT_MAX_RESULTS}); a larger value is rejected with an error. Counts sections, not pages; only sections scoring at least ${JEV_CONFIG.NO_STRONG_MATCH} are listed (the best one always is). The report file holds up to 4 times as many sections as are listed.`;
 
 /** Schema for search_claude_code_docs */
 export const searchClaudeCodeDocsSchema = z.object({
   query: z.string().min(1).describe(CC_DOCS_QUERY_TEXT),
-  // WHY the cap: JEV_CONFIG.MAX_RESULTS (20) is both the pass-1 page-selection cap and the pass-2 selected-window cap,
-  // so a larger value used to be silently clamped; the user chose an error over the clamp (TRDD-WXJTXCAY Q2).
-  maxPages: z.number().int().min(1).max(JEV_CONFIG.MAX_RESULTS).default(5).describe(CC_DOCS_MAX_PAGES_TEXT),
-  maxResults: z.number().int().min(1).max(JEV_CONFIG.MAX_RESULTS).default(5).describe(CC_DOCS_MAX_RESULTS_TEXT),
+  // WHY the caps: maxResults is capped at JEV_CONFIG.MAX_RESULTS (20) and a larger value is an error, never clamped (TRDD-WXJTXCAY Q2);
+  // maxPages is capped at CC_DOCS_RECALL_CONFIG.MAX_PAGES (10) until a larger page count is measured (TRDD-FG8GXGEF Part 3c).
+  maxPages: z.number().int().min(1).max(CC_DOCS_RECALL_CONFIG.MAX_PAGES).default(CC_DOCS_RECALL_CONFIG.PAGES).describe(CC_DOCS_MAX_PAGES_TEXT),
+  maxResults: z.number().int().min(1).max(JEV_CONFIG.MAX_RESULTS).default(JEV_CONFIG.DEFAULT_MAX_RESULTS).describe(CC_DOCS_MAX_RESULTS_TEXT),
 });
 
 /** Schema for get_claude_code_doc_content */

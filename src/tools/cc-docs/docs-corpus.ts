@@ -360,6 +360,10 @@ async function fetchFullDocs(options: DocsCorpusOptions, ifModifiedSince: string
     }
     return { notModified: false, text, lastModified };
   } catch (error) {
+    // WHY the abort reason passes through unwrapped: the search tool's contract is that a caller abort fails with the caller's own reason and a deadline with its TIMEOUT; wrapping it in a NETWORK_ERROR would turn both into a network failure that never happened.
+    if (options.signal?.aborted) {
+      throw options.signal.reason;
+    }
     if (error instanceof AppError) {
       throw error;
     }

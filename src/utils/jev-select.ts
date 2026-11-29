@@ -502,7 +502,7 @@ export async function selectWithJev(query: string, candidates: JevRow[], opts: J
 const groupThousands = (n: number): string => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
 /** One-line Jev cost for the tool output; undefined jev = the route never called Jev (e.g. maxResults 1). */
-export function formatJevUsage(jev: JevResult | undefined): string {
+export function formatJevUsage(jev: Pick<JevResult, 'requests' | 'inputTokens' | 'costUsd' | 'costEstimated'> | undefined): string {
   if (jev === undefined) {
     return 'Jev: not called';
   }

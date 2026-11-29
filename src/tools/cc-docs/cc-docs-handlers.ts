@@ -1,34 +1,30 @@
 /**
- * TRDD-WXJTXCAY increment 2+4+6+8c — orchestration handlers for the Claude Code
- * docs tools.
+ * TRDD-WXJTXCAY increment 2+4+6+8c, TRDD-FG8GXGEF Part 3c — orchestration handlers for the Claude Code docs tools.
  *
- * Search (increment 8c, work order design/tasks/WXJTXCAY-inc8-work-order.md):
- * fetch+parse the live index, Jev pass 1 scores every page (all-or-nothing),
- * the changelog is dropped from the selection (D4) and the rest sliced to
- * maxPages, ONLY those pages are fetched (raw text), Jev pass 2 scores every
- * section window of the fetched pages, and assembleCcDocsSearch renders the
- * response (maxResults counts UNITS, D5/D10). One whole-tool deadline and
- * AbortController, owned here, covers all four network stages (D9).
+ * Search (Part 3c): live index, docs corpus (llms.txt joined with llms-full.txt), recallSections (Jev page pass + BM25
+ * sections, then Jev section windows), a report file with the full text of the reported sections, and a short inline answer
+ * (maxResults counts listed SECTIONS, maxPages the pages the Jev page pass keeps). One whole-tool deadline and AbortController,
+ * owned here, covers every network stage.
  *
  * The content handler delegates to the direct read (live index membership,
  * stripped text, exact-sectionId unit slice, see cc-docs-direct-read.ts).
  */
 
 import { AppError, ErrorType } from '../../types/error.js';
-import { CC_DOCS_CHANGELOG_URL, WIDE_RECALL_CONFIG } from '../../utils/constants.js';
-import { JEV_OFF_REASON, resolveJevBackend } from '../../utils/jev-select.js';
+import { CC_DOCS_CHANGELOG_URL, JEV_CONFIG, WIDE_RECALL_CONFIG } from '../../utils/constants.js';
+import { formatJevUsage, JEV_OFF_REASON, resolveJevBackend } from '../../utils/jev-select.js';
 import { fetchLiveIndex } from './live-index.js';
 import { readClaudeCodeDoc } from './cc-docs-direct-read.js';
 import { readClaudeCodeChangelog, type ChangelogRequest } from './cc-docs-changelog.js';
 import { readExtendedChangelog } from './cc-changelog-extended.js';
 import { searchClaudeCodeChangelog, validateSearchRequest, type ChangelogSearchRequest } from './cc-docs-changelog-search.js';
-import { scoreIndexPagesWithJev } from './cc-docs-search.js';
-import { fetchSelectedPages } from './cc-docs-fetch.js';
-import { scorePass2Windows } from './cc-docs-pass2.js';
-import { assembleCcDocsSearch, assertCcDocsQueryFits } from './cc-docs-assemble.js';
+import { loadDocsCorpus } from './docs-corpus.js';
+import { recallSections } from './cc-docs-recall.js';
+import { writeSearchReport } from './cc-docs-report.js';
+import { assembleInlineOutput, assertCcDocsQueryFits, bestMatchLine, ccDocsChangelogPointer } from './cc-docs-assemble.js';
 
 export interface SearchClaudeCodeDocsOptions {
-  /** Network seam shared by the index fetch, both Jev passes and the page fetches. */
+  /** Network seam shared by the index fetch, the llms-full.txt revalidation and both Jev passes. */
   fetchImpl?: typeof fetch;
   env?: NodeJS.ProcessEnv;
   sleep?: (ms: number) => Promise<void>;
@@ -81,13 +77,19 @@ async function runUnderDeadline(
   }
 }
 
+/** Reported sections per listed section: the report keeps more than the inline list shows, so a caller can read past the first answers without a second search. */
+const REPORTED_PER_LISTED = 4;
+
 /**
- * Handle search_claude_code_docs.
+ * Handle search_claude_code_docs (TRDD-FG8GXGEF Part 3c).
+ *
+ * Flow: live index, then the docs corpus (llms.txt joined with llms-full.txt, revalidated live on every call), then
+ * recallSections (Jev page pass over page headings + BM25 sections, section windows scored by Jev), then the report file,
+ * then the short inline answer. The changelog page is scored by the page pass but never searched by section.
  *
  * Error contract: the whole-tool deadline fails the call with TIMEOUT; a caller abort fails it with the caller's own
- * reason; a selected page that redirects off the docs host is reported as moved and the search continues; every other
- * stage error (preflight, selected-page failure, Jev failure, assembly invariant) passes through
- * unwrapped. There is never a partial result.
+ * reason; every other stage error (preflight, corpus fetch, Jev failure, report write failure) passes through unwrapped.
+ * There is never a partial result and never a stale-cache fallback.
  */
 export async function handleSearchClaudeCodeDocs(
   query: string,
@@ -96,56 +98,46 @@ export async function handleSearchClaudeCodeDocs(
   opts: SearchClaudeCodeDocsOptions = {},
 ): Promise<string> {
   // WHY first, before the Jev-off check, the deadline timer and the controller: a bad input is reported before a
-  // configuration problem, and a rejected query must arm nothing and make no request (no index fetch, no Jev call);
-  // the late gate in the assembler would only fire after paid pass-1 and pass-2 calls.
+  // configuration problem, and a rejected query must arm nothing and make no request (no index fetch, no Jev call).
   assertCcDocsQueryFits(query);
   assertJevOn(opts.env, 'Claude Code docs search');
   const run = async (signal: AbortSignal): Promise<string> => {
     const index = await fetchLiveIndex({ fetchImpl: opts.fetchImpl, signal });
-    // D4/D10: ask pass 1 for one spare pick so a selected changelog consumes no maxPages slot. With maxPages 20 the
-    // request is 21 and selectWithJev clamps it to 20 (JEV_CONFIG.MAX_RESULTS), so a picked changelog then costs one
-    // of the 20 slots: maxPages 20 gets no spare pick.
-    const pass1 = await scoreIndexPagesWithJev(query, index.pages, {
-      maxSelectedPages: maxPages + 1,
+    const corpus = await loadDocsCorpus({ index, fetchImpl: opts.fetchImpl, signal });
+    // WHY sectionsExclude: the changelog (1.1 MB of version blocks) is never searched by section, and must not take one of the
+    // maxPages slots either; recallSections still scores it in the page pass, which gives the pointer line below its score.
+    const recall = await recallSections(query, corpus, {
       env: opts.env,
       fetchImpl: opts.fetchImpl,
       signal,
       sleep: opts.sleep,
+      pages: maxPages,
+      sectionsExclude: [CC_DOCS_CHANGELOG_URL],
     });
-    const changelogPick = pass1.selected.find(s => s.page.url === CC_DOCS_CHANGELOG_URL);
-    const changelog = changelogPick ? { url: CC_DOCS_CHANGELOG_URL, score: changelogPick.score } : undefined;
-    // Remove the changelog BEFORE the slice so it never takes a maxPages slot (the pass-1 order is score-then-index,
-    // so the cut is deterministic).
-    const toFetch = pass1.selected.filter(s => s.page.url !== CC_DOCS_CHANGELOG_URL).slice(0, maxPages);
+    if (recall.sections.length === 0) {
+      throw new AppError({ type: ErrorType.UNKNOWN, message: 'Claude Code docs search: internal invariant: the recall returned no section.' });
+    }
+    const bestScore = recall.sections[0].score;
+    // Sections at or above NO_STRONG_MATCH; when none reaches it the best one is still reported, labelled by the band line.
+    const passing = recall.sections.filter(s => s.score >= JEV_CONFIG.NO_STRONG_MATCH);
+    const reported = (passing.length > 0 ? passing : recall.sections.slice(0, 1)).slice(0, maxResults * REPORTED_PER_LISTED);
+    const changelogIndex = corpus.pages.findIndex(p => p.url === CC_DOCS_CHANGELOG_URL);
+    const changelogScore = changelogIndex === -1 ? undefined : recall.pageScores[changelogIndex];
+    const changelogPointer =
+      changelogScore !== undefined && changelogScore >= JEV_CONFIG.WEAK_MATCH ? ccDocsChangelogPointer(CC_DOCS_CHANGELOG_URL, changelogScore) : null;
+    const usage = formatJevUsage(recall.cost);
 
-    const { fetched, moved } =
-      toFetch.length > 0 ? await fetchSelectedPages(toFetch, { fetchImpl: opts.fetchImpl, signal }) : { fetched: [], moved: [] };
-    // WHY two reasons: pass 2 runs on the fetched pages only, so an empty `fetched` has two distinct causes and the
-    // response must say which (a moved page is not the same as nothing selected).
-    const pass2 =
-      fetched.length > 0
-        ? await scorePass2Windows(query, fetched, { env: opts.env, fetchImpl: opts.fetchImpl, signal, sleep: opts.sleep })
-        : { notRun: moved.length > 0 ? 'every selected page moved outside the docs host' : 'only the changelog was selected' };
-
-    return assembleCcDocsSearch({
-      query,
-      pass1: {
-        candidatePages: index.pages.length,
-        // WHY not pass1.selected.length: that also counts the spare pick (maxPages + 1) and the changelog, which the search
-        // never keeps as a page. Report the pages the search kept: the fetched candidates, plus the changelog pointer.
-        selectedPages: toFetch.length + (changelog ? 1 : 0),
-        fetchedPages: fetched.length,
-        weakMatch: pass1.weakMatch,
-        noStrongMatch: pass1.noStrongMatch,
-        usage: pass1.usage,
-      },
-      fetched,
-      moved: moved.map(m => ({ title: m.page.title, url: m.page.url, target: m.targetUrl })),
-      pass2,
-      maxResults,
-      changelog,
-      diagnostics: `Diagnostics: totalEntries=${index.counts.totalEntries}, retainedPages=${index.counts.retainedPages}, placements=${index.counts.placements}, excluded=${index.counts.excluded}.`,
+    // WHY the report is written BEFORE the inline text is built: the inline text prints the report path and line ranges, and a
+    // failed write must fail the call instead of returning an answer that points at nothing.
+    const report = await writeSearchReport({ query, lastModified: corpus.lastModified, bestMatchLine: bestMatchLine(bestScore), usage, recall, sections: reported, changelogPointer });
+    const listed = reported.slice(0, maxResults).map(recalled => {
+      const ranges = report.ranges.get(recalled.section.id);
+      if (ranges === undefined) {
+        throw new AppError({ type: ErrorType.UNKNOWN, message: `Claude Code docs search: internal invariant: the report has no ranges for ${recalled.section.id}.` });
+      }
+      return { recalled, ranges };
     });
+    return assembleInlineOutput({ query, bestScore, reportPath: report.path, listed, changelogPointer, usage });
   };
 
   return runUnderDeadline(opts, 'Claude Code docs search', run);

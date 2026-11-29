@@ -48,24 +48,7 @@ jest.mock('../../../src/tools/cc-docs/live-index.js', () => ({
   fetchClaudeCodeDocPage: jest.fn(),
 }));
 
-jest.mock('../../../src/tools/cc-docs/cc-docs-search.js', () => ({
-  scoreIndexPagesWithJev: jest.fn(),
-  liveIndexPageToJevRow: jest.fn(),
-}));
-
-jest.mock('../../../src/tools/cc-docs/cc-docs-fetch.js', () => ({
-  fetchSelectedPages: jest.fn(),
-}));
-
-jest.mock('../../../src/tools/cc-docs/cc-docs-pass2.js', () => ({
-  scorePass2Windows: jest.fn(),
-}));
-
-jest.mock('../../../src/tools/cc-docs/cc-docs-assemble.js', () => ({
-  assembleCcDocsSearch: jest.fn(),
-  // The handler calls the preflight first; it is covered by cc-docs-assemble.test.ts and search-handler.test.ts.
-  assertCcDocsQueryFits: jest.fn(),
-}));
+// The search pipeline (corpus, recall, report) is not mocked: search-handler.test.ts runs it against a fake network.
 
 import { toolDefinitions } from '../../../src/tools/definitions.js';
 import { handleToolCall, toolHandlers } from '../../../src/tools/handlers.js';
@@ -74,25 +57,16 @@ import {
   fetchClaudeCodeDocPage,
 } from '../../../src/tools/cc-docs/live-index.js';
 import { searchClaudeCodeDocsSchema } from '../../../src/schemas/cc-docs.schema.js';
-import { scoreIndexPagesWithJev } from '../../../src/tools/cc-docs/cc-docs-search.js';
-import { fetchSelectedPages } from '../../../src/tools/cc-docs/cc-docs-fetch.js';
-import { scorePass2Windows } from '../../../src/tools/cc-docs/cc-docs-pass2.js';
-import { assembleCcDocsSearch } from '../../../src/tools/cc-docs/cc-docs-assemble.js';
 import {
   CC_CHANGELOG_SEARCH_DEFAULT_LATEST,
-  CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES,
   CC_DOCS_MAX_ENCODED_QUERY_CHARS,
-  CC_DOCS_RESPONSE_CHAR_LIMIT,
+  CC_DOCS_RECALL_CONFIG,
   JEV_CONFIG,
   WIDE_RECALL_CONFIG,
 } from '../../../src/utils/constants.js';
 
 const mockedFetchLiveIndex = jest.mocked(fetchLiveIndex);
 const mockedFetchClaudeCodeDocPage = jest.mocked(fetchClaudeCodeDocPage);
-const mockedScoreIndexPagesWithJev = jest.mocked(scoreIndexPagesWithJev);
-const mockedFetchSelectedPages = jest.mocked(fetchSelectedPages);
-const mockedScorePass2Windows = jest.mocked(scorePass2Windows);
-const mockedAssembleCcDocsSearch = jest.mocked(assembleCcDocsSearch);
 
 const SEARCH_TOOL = 'search_claude_code_docs';
 const CONTENT_TOOL = 'get_claude_code_doc_content';
@@ -122,7 +96,7 @@ describe('cc-docs tool definitions (TRDD-WXJTXCAY increment 2)', () => {
     expect(def).toBeDefined();
     expect(def!.description).toContain('Claude Code');
     expect(def!.description).toContain('code.claude.com/docs');
-    expect(def!.description).toContain("are listed with a ready get_claude_code_doc_content instruction. An over-budget section whose selected windows fit is partly shown: whole windows only, each labelled with its window number and score, and the section is still listed for a full read. That partial view is a SAMPLE of Jev's picks, not the complete list; for the full list read the listed section (Claude Code saves results over 50,000 characters to a file). The pass-2 counts line counts a partly shown section as both visible and omitted.");
+    expect(def!.description).toContain('Returns a SHORT answer and writes the full text to a Markdown report file');
     expect(def!.annotations?.readOnlyHint).toBe(true);
     expect(def!.annotations?.title).toBe('Search Claude Code Docs');
   });
@@ -232,29 +206,39 @@ describe('cc-docs tool definitions (TRDD-WXJTXCAY increment 2)', () => {
     expect(text).toMatch(/not sections/i);
   });
 
-  it('def-cost-measured: the search description states the Jev requirement and the measured cost in cents', () => {
+  it('def-cost-unmeasured: the search description states the Jev requirement and does not quote a cost of the old flow', () => {
     const text = findDefinition(SEARCH_TOOL)!.description!;
     expect(text).toContain('Requires Jev');
-    expect(text).not.toContain('not yet characterised');
-    expect(text).toMatch(/\bcents?\b/i);
-    expect(text).toContain('median 0.6 to 0.8 cents');
-    expect(text).not.toContain('well under a cent');
+    expect(text).not.toContain('median 0.6 to 0.8 cents');
+    expect(text).toContain('has not been measured yet');
     expect(text).toContain('on by default when OPENROUTER_API_KEY or TYPESAFE_API_KEY');
     expect(text).toContain('APPLE_DOCS_MCP_JEV_RERANK=0 turns it off');
   });
 
-  it('def-maxima-published: maxPages and maxResults publish minimum 1, maximum JEV_CONFIG.MAX_RESULTS and say so in the text', () => {
+  it('def-band-text: the description defines the Best match bands with the JEV_CONFIG thresholds and says the band is not a claim that the docs answer', () => {
+    const text = findDefinition(SEARCH_TOOL)!.description!;
+    expect(text).toContain('Best match: strong | weak | none');
+    expect(text).toContain(`strong is a best-section score of at least ${JEV_CONFIG.WEAK_MATCH}, weak at least ${JEV_CONFIG.NO_STRONG_MATCH}`);
+    expect(text).toContain('not a claim that the docs answer the query');
+  });
+
+  it('def-maxima-published: maxPages publishes 1 to CC_DOCS_RECALL_CONFIG.MAX_PAGES, maxResults 1 to JEV_CONFIG.MAX_RESULTS, and the texts say so', () => {
+    const maxima = { maxPages: CC_DOCS_RECALL_CONFIG.MAX_PAGES, maxResults: JEV_CONFIG.MAX_RESULTS };
     for (const name of ['maxPages', 'maxResults'] as const) {
       const prop = searchProps()[name] as unknown as { minimum: number; maximum: number; description: string };
       expect(prop.minimum).toBe(1);
-      expect(prop.maximum).toBe(JEV_CONFIG.MAX_RESULTS);
-      expect(prop.description).toContain(`1 to ${JEV_CONFIG.MAX_RESULTS}`);
+      expect(prop.maximum).toBe(maxima[name]);
+      expect(prop.description).toContain(`1 to ${maxima[name]}`);
     }
+    expect(searchProps().maxPages.description).toContain(`default ${CC_DOCS_RECALL_CONFIG.PAGES}`);
   });
 
-  it('schema-maxpages-max-20: the schema accepts maxPages up to JEV_CONFIG.MAX_RESULTS and rejects above it and 0', () => {
-    expect(searchClaudeCodeDocsSchema.parse({ query: 'q', maxPages: JEV_CONFIG.MAX_RESULTS }).maxPages).toBe(JEV_CONFIG.MAX_RESULTS);
-    expect(() => searchClaudeCodeDocsSchema.parse({ query: 'q', maxPages: JEV_CONFIG.MAX_RESULTS + 1 })).toThrow();
+  it('schema-maxpages-max-10: the schema defaults maxPages to CC_DOCS_RECALL_CONFIG.PAGES, accepts up to MAX_PAGES and rejects above it and 0', () => {
+    expect(searchClaudeCodeDocsSchema.parse({ query: 'q' }).maxPages).toBe(CC_DOCS_RECALL_CONFIG.PAGES);
+    expect(CC_DOCS_RECALL_CONFIG.PAGES).toBe(3);
+    expect(CC_DOCS_RECALL_CONFIG.MAX_PAGES).toBe(10);
+    expect(searchClaudeCodeDocsSchema.parse({ query: 'q', maxPages: CC_DOCS_RECALL_CONFIG.MAX_PAGES }).maxPages).toBe(CC_DOCS_RECALL_CONFIG.MAX_PAGES);
+    expect(() => searchClaudeCodeDocsSchema.parse({ query: 'q', maxPages: CC_DOCS_RECALL_CONFIG.MAX_PAGES + 1 })).toThrow();
     expect(() => searchClaudeCodeDocsSchema.parse({ query: 'q', maxPages: 0 })).toThrow();
   });
 
@@ -264,15 +248,15 @@ describe('cc-docs tool definitions (TRDD-WXJTXCAY increment 2)', () => {
     expect(() => searchClaudeCodeDocsSchema.parse({ query: 'q', maxResults: 0 })).toThrow();
   });
 
-  it('def-no-stale-latency: the search description derives its latency numbers from the constants', () => {
+  it('def-no-stale-latency: the search description derives its latency numbers from the constants and names the report file and the corpus fetch', () => {
     const text = findDefinition(SEARCH_TOOL)!.description!;
     expect(text).not.toContain('one fresh index fetch per call');
+    expect(text).not.toContain('in flight');
     expect(text).toContain('Jev');
+    expect(text).toContain('llms-full.txt');
+    expect(text).toContain('Report: <absolute path>');
+    expect(text).toContain('APPLE_DOCS_MCP_REPORTS_DIR');
     expect(text).toContain(`${WIDE_RECALL_CONFIG.DEADLINE_MS / 1000} s deadline`);
-    expect(text).toContain(`${CC_DOCS_RESPONSE_CHAR_LIMIT.toLocaleString('en-US')}-character response limit`);
-    expect(typeof CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES).toBe('number');
-    expect(CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES).toBeGreaterThan(0);
-    expect(text).toContain(`at most ${CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES} in flight`);
   });
 });
 
@@ -295,44 +279,7 @@ describe('cc-docs handler registration and dispatch (TRDD-WXJTXCAY increment 2)'
     expect(typeof toolHandlers[CONTENT_TOOL]).toBe('function');
   });
 
-  it('dispatches search_claude_code_docs through handleToolCall: index, pass 1 (maxPages + 1), fetch, pass 2, assembly (increment 8c)', async () => {
-    const pages = [
-      { url: 'https://code.claude.com/docs/en/getting-started.md', title: 'Getting started', topic: 'Getting started', topicPaths: ['Getting started'] },
-      { url: 'https://code.claude.com/docs/en/cli-reference.md', title: 'CLI reference', topic: 'Getting started/CLI reference', topicPaths: ['Getting started/CLI reference'] },
-    ];
-    mockedFetchLiveIndex.mockResolvedValue({
-      pages,
-      counts: { totalEntries: 2, retainedPages: 2, placements: 2, excluded: 0 },
-    });
-    mockedScoreIndexPagesWithJev.mockResolvedValue({
-      selected: [{ index: 1, score: 0.9, page: pages[1] }],
-      noStrongMatch: false,
-      weakMatch: false,
-      jev: {} as never,
-      usage: '1 request',
-    });
-    const fetched = [{ index: 1, score: 0.9, page: pages[1], text: '# CLI reference\n\nFetched page body.' }];
-    mockedFetchSelectedPages.mockResolvedValue({ fetched, moved: [] });
-    const pass2 = { windows: [], jev: {} as never, usage: 'pass 2 usage' };
-    mockedScorePass2Windows.mockResolvedValue(pass2);
-    mockedAssembleCcDocsSearch.mockReturnValue('ASSEMBLED RESPONSE');
-
-    const result = await handleToolCall(SEARCH_TOOL, { query: 'hooks' }, mockServer);
-    expect(result.isError).toBeUndefined();
-    expect(result.content).toHaveLength(1);
-    expect(result.content[0].type).toBe('text');
-    const text = result.content[0].type === 'text' ? result.content[0].text : '';
-    expect(text).toBe('ASSEMBLED RESPONSE');
-    // Default maxPages 5: pass 1 is asked for one spare pick (the changelog needs no slot, D4/D10).
-    expect(mockedFetchLiveIndex).toHaveBeenCalledTimes(1);
-    expect(mockedScoreIndexPagesWithJev).toHaveBeenCalledWith('hooks', pages, expect.objectContaining({ maxSelectedPages: 6 }));
-    expect(mockedFetchSelectedPages).toHaveBeenCalledTimes(1);
-    expect(mockedScorePass2Windows).toHaveBeenCalledWith('hooks', fetched, expect.any(Object));
-    expect(mockedAssembleCcDocsSearch).toHaveBeenCalledWith(
-      expect.objectContaining({ query: 'hooks', fetched, pass2, maxResults: 5 }),
-    );
-    expect(mockedFetchClaudeCodeDocPage).not.toHaveBeenCalled();
-  });
+  // The success dispatch of search_claude_code_docs (index, corpus, recall, report, inline answer) runs against a fake network in search-handler.test.ts; here the handler would need the real llms-full.txt fetch.
   it('dispatches get_claude_code_doc_content through handleToolCall and returns the fetched page text', async () => {
     mockedFetchLiveIndex.mockResolvedValue({
       pages: [{ url: 'https://code.claude.com/docs/en/hooks.md', title: 'Hooks', topic: 'Hooks', topicPaths: ['Hooks'] }],
@@ -374,9 +321,9 @@ describe('cc-docs handler registration and dispatch (TRDD-WXJTXCAY increment 2)'
     expect(result.content[0]).toMatchObject({ type: 'text' });
   });
 
-  it('dispatch-rejects-maxpages-above-cap: maxPages and maxResults above JEV_CONFIG.MAX_RESULTS are an error before any request', async () => {
+  it('dispatch-rejects-maxpages-above-cap: maxPages above CC_DOCS_RECALL_CONFIG.MAX_PAGES and maxResults above JEV_CONFIG.MAX_RESULTS are an error before any request', async () => {
     for (const args of [
-      { query: 'hooks', maxPages: JEV_CONFIG.MAX_RESULTS + 1 },
+      { query: 'hooks', maxPages: CC_DOCS_RECALL_CONFIG.MAX_PAGES + 1 },
       { query: 'hooks', maxResults: JEV_CONFIG.MAX_RESULTS + 1 },
     ]) {
       const result = await handleToolCall(SEARCH_TOOL, args, mockServer);

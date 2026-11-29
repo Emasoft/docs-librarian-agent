@@ -2,8 +2,8 @@
  * TRDD-FG8GXGEF Part 3a — the recall module: the union of the Jev heading-page pass and the BM25 section ranker.
  *
  * What it answers: which SECTIONS of the Claude Code docs should the agent read for a query. Measured basis (Part 2, run 2,
- * arm U): 20 of 20 labelled sections found, hit@1 16 of 20, median 3410 characters read. Not wired into the tool yet
- * (Part 3c does that); this module is pure apart from the Jev calls.
+ * arm U): 20 of 20 labelled sections found, hit@1 16 of 20, median 3410 characters read. Wired into search_claude_code_docs by
+ * Part 3c (cc-docs-handlers.ts); this module is pure apart from the Jev calls.
  *
  * Steps: (1) page pass: every docs page is one Jev row (index fields plus "Sections: <H2-H4 headings>"), a page score is the
  * max over its rows, the top CC_DOCS_RECALL_CONFIG.PAGES pages are kept by a plain top-N; (2) the BM25 side adds the top
@@ -15,7 +15,7 @@
 import { AppError, ErrorType } from '../../types/error.js';
 import { CC_DOCS_RECALL_CONFIG, WIDE_RECALL_CONFIG } from '../../utils/constants.js';
 import { selectWithJev, type JevResult, type JevRow } from '../../utils/jev-select.js';
-import { buildPageUnitWindows, measureRow, scoreJevPool, type JevPoolMessages, type PageUnitWindow } from './cc-docs-pass2.js';
+import { buildPageUnitWindows, measureRow, scoreJevPool, type JevPoolMessages, type PageUnit, type PageUnitWindow } from './cc-docs-pass2.js';
 import { liveIndexPageToJevRow } from './cc-docs-search.js';
 import { flattenSections, type DocsCorpus, type DocsCorpusPage, type DocsCorpusSection } from './docs-corpus.js';
 import { rankDocsSections } from './docs-fuzzy-rank.js';
@@ -36,9 +36,8 @@ const WIDEST_PAGE_LABEL = windowLabel(MAX_WINDOW_COUNT, MAX_WINDOW_COUNT);
  * cut only on heading boundaries (no heading text is dropped), each titled "(window N/M)" like pass 2.
  */
 function headingRowsOf(page: DocsCorpusPage): JevRow[] {
-  // WHY the topic: liveIndexPageToJevRow takes a LiveIndexPage, whose compatibility field `topic` it never reads; it
-  // reads only title, url, summary and topicPaths, so the primary path fills the field.
-  const base = liveIndexPageToJevRow({ url: page.url, title: page.title, summary: page.summary, topicPaths: page.topicPaths, topic: page.topicPaths[0] ?? '' });
+  // WHY the narrow page type: liveIndexPageToJevRow reads only title, url, summary and topicPaths, so the corpus page is passed as it is.
+  const base = liveIndexPageToJevRow(page);
   const texts = page.headings.map(h => h.text);
   if (texts.length === 0) {
     // A page missing from llms-full.txt (or with no H2-H4) keeps its plain index row: Jev still scores it on title, summary and topics.
@@ -134,6 +133,8 @@ export interface RecallWindow {
 
 export interface RecalledSection {
   section: DocsCorpusSection;
+  /** The unit the section resolves to: its text (stripped page text at byteRange, heading line included) is what the windows are cut from. */
+  unit: PageUnit;
   /** The best window score. */
   score: number;
   /** Every window of the section, in window order. */
@@ -141,11 +142,28 @@ export interface RecalledSection {
   bestWindow: RecallWindow;
 }
 
+/**
+ * The text of one window of a recalled section: the unit text sliced at the window range (both are UTF-16 ranges into the
+ * stripped page text), with the repeated table header in front when there is one. It is exactly the evidence Jev scored.
+ */
+export function windowText(recalled: RecalledSection, window: RecallWindow): string {
+  const { byteRange, text } = recalled.unit;
+  if (window.range.start < byteRange.start || window.range.end > byteRange.end || window.range.start > window.range.end) {
+    throw new AppError({
+      type: ErrorType.UNKNOWN,
+      message: `Claude Code docs recall: internal invariant: the window ${window.label} of ${recalled.section.id} has the range ${window.range.start}..${window.range.end}, outside the unit ${byteRange.start}..${byteRange.end}.`,
+    });
+  }
+  return window.prefix + text.slice(window.range.start - byteRange.start, window.range.end - byteRange.start);
+}
+
 export interface RecallResult {
   /** The pool sections, best score first; ties keep pool order (BM25 sections first, then the kept pages' sections). */
   sections: RecalledSection[];
   /** The URLs of the kept pages, best page score first. */
   pageUrls: string[];
+  /** The page-pass score of EVERY corpus page, in corpus order (an excluded page included): a page split into several rows has its best row's score. */
+  pageScores: number[];
   pageCost: RecallCost;
   sectionCost: RecallCost;
   /** pageCost + sectionCost. */
@@ -167,6 +185,10 @@ export interface RecallOptions {
   chunkSize?: number;
   /** Test seam: sections the BM25 side adds (default CC_DOCS_RECALL_CONFIG.BM25_SECTIONS); 0 skips the BM25 side. */
   bm25Sections?: number;
+  /** Pages the page pass keeps, by plain top-N (default CC_DOCS_RECALL_CONFIG.PAGES); the tool parameter maxPages. */
+  pages?: number;
+  /** Page URLs scored by the page pass but never searched by section (default none); the handler passes the changelog. */
+  sectionsExclude?: readonly string[];
 }
 
 const RECALL_POOL_MESSAGES: JevPoolMessages = {
@@ -190,6 +212,10 @@ export async function recallSections(query: string, corpus: DocsCorpus, opts: Re
     throw new AppError({ type: ErrorType.INVALID_INPUT, message: `Claude Code docs recall: chunkSize must be an integer of at least 1, got ${chunkSize}.` });
   }
   const bm25Count = opts.bm25Sections ?? CC_DOCS_RECALL_CONFIG.BM25_SECTIONS;
+  const pageCount = opts.pages ?? CC_DOCS_RECALL_CONFIG.PAGES;
+  if (!Number.isInteger(pageCount) || pageCount < 1) {
+    throw new AppError({ type: ErrorType.INVALID_INPUT, message: `Claude Code docs recall: pages must be an integer of at least 1, got ${pageCount}.` });
+  }
 
   // 1. Page pass.
   const { rows, pageOf } = buildHeadingPageRows(corpus.pages);
@@ -223,12 +249,18 @@ export async function recallSections(query: string, corpus: DocsCorpus, opts: Re
   pageJev.scores.forEach((score, r) => {
     pageScores[pageOf[r]] = Math.max(pageScores[pageOf[r]], score);
   });
-  const keptIndices = topPagesByScore(pageScores, CC_DOCS_RECALL_CONFIG.PAGES);
+  // WHY the exclusion happens HERE and not on the scores: an excluded page (the changelog) keeps its page score (returned in
+  // pageScores, the caller reads it), but must neither take one of the N slots nor add sections to the pool, so the kept pages
+  // are the top N of the pages that remain.
+  const excluded = new Set(opts.sectionsExclude ?? []);
+  const searchableIndices = corpus.pages.flatMap((page, i) => (excluded.has(page.url) ? [] : [i]));
+  const searchable = searchableIndices.map(i => corpus.pages[i]);
+  const keptIndices = topPagesByScore(searchableIndices.map(i => pageScores[i]), pageCount).map(k => searchableIndices[k]);
   const keptPages = keptIndices.map(i => corpus.pages[i]);
 
   // 2. Union pool: BM25 sections first (their rank order), then the kept pages' sections (page rank order, document order
   // inside a page), deduplicated by sectionId (the first occurrence stays, so a section both sides found keeps its BM25 place).
-  const bm25 = bm25Count === 0 ? [] : rankDocsSections(query, flattenSections(corpus.pages), bm25Count).map(r => r.section);
+  const bm25 = bm25Count === 0 ? [] : rankDocsSections(query, flattenSections(searchable), bm25Count).map(r => r.section);
   const seen = new Set<string>();
   const pool = [...bm25, ...flattenSections(keptPages)].filter(section => {
     if (seen.has(section.id)) {
@@ -249,6 +281,7 @@ export async function recallSections(query: string, corpus: DocsCorpus, opts: Re
     }
   }
   const windowsOfId = new Map<string, PageUnitWindow[]>();
+  const unitOfId = new Map<string, PageUnit>();
   for (const page of corpus.pages) {
     const ids = idsOfPage.get(page.url);
     if (ids === undefined) {
@@ -256,6 +289,7 @@ export async function recallSections(query: string, corpus: DocsCorpus, opts: Re
     }
     for (const { unit, windows } of buildPageUnitWindows(page, page.body, ids)) {
       windowsOfId.set(unit.id, windows);
+      unitOfId.set(unit.id, unit);
     }
   }
   const entries = pool.flatMap((section, sectionIndex) => {
@@ -298,7 +332,8 @@ export async function recallSections(query: string, corpus: DocsCorpus, opts: Re
     const windows = scoredWindows[i];
     // Strict > keeps the earliest window on a tie. Every pool section has at least one window (buildScoringWindows never returns none).
     const bestWindow = windows.reduce((best, w) => (w.score > best.score ? w : best));
-    return { index: i, entry: { section, score: bestWindow.score, windows, bestWindow } };
+    // WHY the unit rides along: the report writes the FULL unit text (stripped page text at the unit byteRange), and the inline output the best window text; both are cut from it (see windowText).
+    return { index: i, entry: { section, unit: unitOfId.get(section.id) as PageUnit, score: bestWindow.score, windows, bestWindow } };
   });
   recalled.sort((a, b) => b.entry.score - a.entry.score || a.index - b.index);
 
@@ -306,6 +341,7 @@ export async function recallSections(query: string, corpus: DocsCorpus, opts: Re
   return {
     sections: recalled.map(r => r.entry),
     pageUrls: keptPages.map(p => p.url),
+    pageScores,
     pageCost,
     sectionCost,
     cost: addCost(pageCost, sectionCost),

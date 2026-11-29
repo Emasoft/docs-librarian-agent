@@ -14,7 +14,7 @@
  */
 
 import { measureRow } from '../../../src/tools/cc-docs/cc-docs-pass2.js';
-import { buildHeadingPageRows, recallSections, topPagesByScore } from '../../../src/tools/cc-docs/cc-docs-recall.js';
+import { buildHeadingPageRows, recallSections, topPagesByScore, windowText } from '../../../src/tools/cc-docs/cc-docs-recall.js';
 import { joinCorpus, parseFullDocs, type DocsCorpus, type DocsCorpusPage } from '../../../src/tools/cc-docs/docs-corpus.js';
 import type { LiveIndex } from '../../../src/tools/cc-docs/live-index.js';
 import { resolvePageSections } from '../../../src/tools/cc-docs/page-sections.js';
@@ -249,5 +249,53 @@ describe('recallSections', () => {
     const provider = fakeProvider(scorer());
     await expect(recallSections('q', FOUR_PAGES(), { env: ENV, fetchImpl: provider.fetchImpl, sleep: noSleep, chunkSize: 0 })).rejects.toThrow(/chunkSize/);
     expect(provider.requests).toHaveLength(0);
+  });
+
+  // TRDD-FG8GXGEF Part 3c: the options the wired search uses.
+  const urlOf = (slug: string): string => `https://code.claude.com/docs/en/${slug}.md`;
+
+  it('keeps pages = N pages when the option is given and rejects a value below 1 or a fraction before any request', async () => {
+    const provider = fakeProvider(scorer());
+    const r = await recallSections('anything', FOUR_PAGES(), { env: ENV, fetchImpl: provider.fetchImpl, sleep: noSleep, bm25Sections: 0, pages: 1 });
+    expect(r.pageUrls).toEqual([urlOf('alpha')]);
+    expect(idsOf(r)).toEqual(['alpha', 'alpha--install', 'alpha--frobnicate']);
+    const before = provider.requests.length;
+    for (const pages of [0, 1.5, -1]) {
+      await expect(recallSections('q', FOUR_PAGES(), { env: ENV, fetchImpl: provider.fetchImpl, sleep: noSleep, pages })).rejects.toThrow(/pages must be an integer/);
+    }
+    expect(provider.requests).toHaveLength(before);
+  });
+
+  it('returns the page score of every corpus page in corpus order, a split page by its best row', async () => {
+    const provider = fakeProvider(scorer());
+    const r = await recallSections('anything', FOUR_PAGES(), { env: ENV, fetchImpl: provider.fetchImpl, sleep: noSleep, bm25Sections: 0 });
+    expect(r.pageScores).toEqual([0.9, 0.8, 0.7, 0.1]);
+  });
+
+  it('sectionsExclude: the page is scored and returned in pageScores but never takes a kept slot and adds no section, BM25 included', async () => {
+    const provider = fakeProvider(scorer());
+    // "frobnicate" matches only an Alpha section, and Alpha is the best page: both ways into the pool are closed by the exclusion.
+    const r = await recallSections('frobnicate', FOUR_PAGES(), { env: ENV, fetchImpl: provider.fetchImpl, sleep: noSleep, pages: 2, sectionsExclude: [urlOf('alpha')] });
+    expect(r.pageScores[0]).toBe(0.9);
+    expect(r.pageUrls).toEqual([urlOf('beta'), urlOf('gamma')]);
+    expect(idsOf(r).some(id => id.startsWith('alpha'))).toBe(false);
+    expect(idsOf(r)).toEqual(['beta', 'beta--usage', 'gamma', 'gamma--config']);
+  });
+
+  it('without sectionsExclude (the default is none) the same page takes the first kept slot and its sections enter the pool', async () => {
+    const provider = fakeProvider(scorer());
+    const r = await recallSections('frobnicate', FOUR_PAGES(), { env: ENV, fetchImpl: provider.fetchImpl, sleep: noSleep, pages: 2 });
+    expect(r.pageUrls).toEqual([urlOf('alpha'), urlOf('beta')]);
+    expect(idsOf(r)).toContain('alpha--frobnicate');
+    expect(idsOf(r)).toEqual(['alpha--frobnicate', 'alpha', 'alpha--install', 'beta', 'beta--usage']);
+  });
+
+  it('windowText cuts the best window out of the unit text; the unit text is the stripped page text at the unit range', async () => {
+    const provider = fakeProvider(scorer());
+    const r = await recallSections('anything', FOUR_PAGES(), { env: ENV, fetchImpl: provider.fetchImpl, sleep: noSleep, bm25Sections: 0, pages: 1 });
+    const install = r.sections.find(s => s.section.id === 'alpha--install');
+    expect(install).toBeDefined();
+    expect(install!.unit.text).toBe('## Install\n\nInstall text.\n\n');
+    expect(windowText(install!, install!.bestWindow)).toBe(install!.unit.text);
   });
 });

@@ -139,39 +139,10 @@ export const PASS2_PAYLOAD_CAP_BYTES = 4 * 1024 * 1024;
 // this limit minus the rendered fixed parts and the listing of all units; CC_DOCS_QUERY_RESERVE_CHARS below is used only by the query preflight.
 export const CC_DOCS_RESPONSE_CHAR_LIMIT = 50_000;
 
-// Claude Code docs search (TRDD-WXJTXCAY inc 9c, Q8 option 2): longest off-host redirect target the moved-page line
-// prints before it cuts the target and says so. The target is display-only and never fetched.
-export const CC_DOCS_MOVED_TARGET_DISPLAY_CHARS = 200;
-// Claude Code docs search (TRDD-WXJTXCAY inc 9b, re-measured in 9c): characters of the response that are NOT the query
-// line: every other fixed chunk (pass 1 and pass 2 count lines, up to JEV_CONFIG.MAX_RESULTS moved-page lines, changelog
-// pointer, diagnostics, omitted header, separators) at worst-case widths plus the listing line of JEV_CONFIG.MAX_RESULTS
-// (20) units. CC_DOCS_QUERY_RESPONSE_CEILING_CHARS below is derived from this reserve (response limit minus reserve, header
-// prefix and separator); the preflight enforces the smaller cost cap CC_DOCS_MAX_ENCODED_QUERY_CHARS, so the
-// assembler gate cannot fire for a query within the ceiling unless the listing exceeds the measured worst case. WHY a constant
-// and not an exact bound: the listing depends on page headings and ids that the handler has not fetched yet, and an
-// assembler that dropped listing lines would break the rule that an omitted section is always listed.
-// MEASURED 2026-10-27 on the corpus snapshot cc-corpus-5c (taken from the live corpus), method (repeat it to re-measure, e.g. when the fixed chunks change, or when
-// JEV_CONFIG.MAX_RESULTS or CC_DOCS_MOVED_TARGET_DISPLAY_CHARS changes (the reserve covers exactly that many listing
-// and moved lines); script: scripts_dev/measure-cc-docs-reserve-9c.ts): (1) the corpus snapshot scripts_dev/cc-corpus-5c
-// (fetchLiveIndex plus fetchClaudeCodeDocPage for every indexed page: 203 pages, 275 entries; claude-tag.md fails because
-// it redirects off-host, so 201 pages were parsed with resolvePageSections, changelog excluded, it is never searched by
-// section), 4,727 units. (2) The listing line of a unit is
-//   "- <title > headings> | <url> | sectionId <id> | read it with get_claude_code_doc_content {"url": <json url>, "sectionId": <json id>}"
-// and the 20 longest lines measured 600 to 705 characters. (3) A moved-page line is ccDocsMovedLine(title, url, target):
-// the target is cut to CC_DOCS_MOVED_TARGET_DISPLAY_CHARS (200) characters plus an announced marker, so its width is
-// bounded; with the widest index page (title 99 characters, URL 54) and a 5,000-character target it is 457 characters, and
-// 20 of them are counted (a conservative bound: moved plus fetched pages never exceed maxPages <= 20, but the reserve
-// counts 20 moved lines AND 20 listing lines together). (4) Those 20 units with maximum-width counts and usage lines,
-// weak and no-strong flags set, a changelog pointer, a diagnostics line and the 20 moved lines went into the REAL
-// assembleCcDocsSearch, and a binary search found the longest query it accepts: 27,304 raw characters, a header line of
-// 27,331 characters plus 2 for the separator, so the worst non-query cost is 50,000 - 27,333 = 22,667 (of which the 20
-// listing lines are 12,677 and the 20 moved lines 9,180; without moved lines the same method gives the 9b figure 13,487).
-// 25,000 leaves a margin of 2,333 (10 percent) for longer headings on future pages; page data beyond it still ends in
-// the assembler gate (INVALID_INPUT), kept as the backstop. The guarantee test fixture (query-bound-guarantees-late-gate) is
-// stricter than this corpus measurement: its worst non-query cost is about 24,109, a margin of about 891, so a wording
-// change that grows the fixed chunks by more than that turns the test red first. HONEST LIMIT: the bound holds for titles and page URLs up to
-// the measured widths; a longer title or URL, like longer headings, is covered only by that kept late gate. The moved
-// target needs no such caveat: it is cut to the display bound, so no target URL can trip the gate.
+// Claude Code docs query ceiling (TRDD-WXJTXCAY inc 9b/9c; kept by TRDD-FG8GXGEF Part 3c): characters of the response assumed NOT to
+// be the query line. Part 3c replaced the assembled 50,000-character response with a short inline answer (at most 20 listing
+// lines of about 700 characters, the changelog pointer and one best window of at most 12 KB), so the reserve is generous and the
+// limit actually enforced is the cost cap CC_DOCS_QUERY_COST_CAP_CHARS below; the changelog search tools share the same limit.
 export const CC_DOCS_QUERY_RESERVE_CHARS = 25_000;
 
 /** First line of a Claude Code docs search response is this prefix followed by the JSON-encoded query. */
@@ -196,11 +167,6 @@ export const CC_DOCS_QUERY_COST_CAP_CHARS = 2_000;
 // ceiling. WHY here and not in the assembler: the zod schema and the tool definition print it into the query description
 // and must not import the assembler.
 export const CC_DOCS_MAX_ENCODED_QUERY_CHARS = Math.min(CC_DOCS_QUERY_COST_CAP_CHARS, CC_DOCS_QUERY_RESPONSE_CEILING_CHARS);
-
-// WHY here and not in cc-docs-fetch.ts: definitions.ts renders this number into the tool description, and must not import
-// runtime fetch code for one value; test mocks of cc-docs-fetch also cannot replace it here.
-/** How many selected Claude Code doc pages may be in flight at once. */
-export const CC_DOCS_MAX_CONCURRENT_PAGE_FETCHES = 4;
 
 // Apple SDK release-notes tool (TRDD-U2RD1RG6 increment 3). WHY 20: every selected page is one request (a call costs 1 + k
 // requests) and one response carries 50,000 characters, so more pages could never be shown; a larger `latest` or a
@@ -272,11 +238,20 @@ export const CC_DOCS_SECTION_RANK_CONFIG = {
 // Claude Code docs recall (cc-docs-recall.ts, TRDD-FG8GXGEF Part 3a): the union of the Jev heading-page pass and the BM25
 // section ranker. Values from the Part 2 measurement (run 2, arm U: found 20 of 20 labelled sections, hit@1 16 of 20, median
 // 3410 characters read). PAGES: pages kept by plain top-N of the page scores (no precision cut: that was the root bug of the
-// card). BM25_SECTIONS: sections the BM25 side adds to the pool; 0 turns the BM25 side off.
+// card). BM25_SECTIONS: sections the BM25 side adds to the pool; 0 turns the BM25 side off. MAX_PAGES: the upper bound of the tool
+// parameter maxPages until a larger page count is measured (Part 3c; the measured best is PAGES).
 export const CC_DOCS_RECALL_CONFIG = {
   PAGES: 3,
   BM25_SECTIONS: 20,
+  MAX_PAGES: 10,
 } as const;
+
+// Claude Code docs search report files (cc-docs-report.ts, TRDD-FG8GXGEF Part 3c). Directory order: this env var, then
+// $CLAUDE_PROJECT_DIR/reports/<subdir>, then <os tmpdir>/apple-docs-mcp/<subdir> (never process.cwd(): an MCP server's cwd can be
+// a plugin cache that an update wipes). The slug is cut to the max length; nothing is ever deleted by the server.
+export const CC_DOCS_REPORTS_DIR_ENV = 'APPLE_DOCS_MCP_REPORTS_DIR';
+export const CC_DOCS_REPORTS_SUBDIR = 'cc-docs-search';
+export const CC_DOCS_REPORT_SLUG_MAX_CHARS = 60;
 
 // WWDC relevance ranking (src/tools/wwdc/wwdc-rank.ts); values come from the measured prototype v4 in
 // reports/advisor/20261002_001347+0200-search-quality-advice.md (Appendix A).

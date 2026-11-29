@@ -23,10 +23,20 @@
 import { AppError, ErrorType } from '../../types/error.js';
 import { JEV_CONFIG, PASS2_PAYLOAD_CAP_BYTES, WIDE_RECALL_CONFIG } from '../../utils/constants.js';
 import { formatJevUsage, selectWithJev, type JevResult, type JevRow, type JevSource } from '../../utils/jev-select.js';
-import type { FetchedSelectedPage } from './cc-docs-fetch.js';
 import type { LiveIndexPage } from './live-index.js';
 import { resolvePageSections } from './page-sections.js';
 import { buildScoringWindows, DEFAULT_ROW_CAP_BYTES } from './scoring-windows.js';
+
+/** One page of the pass-2 pool: its index entry and the page text (RAW: resolvePageSections strips it, once). */
+export interface FetchedSelectedPage {
+  /** Index of the page in the candidate list the caller scored. */
+  index: number;
+  /** The caller's page score. */
+  score: number;
+  page: LiveIndexPage;
+  /** The page text, RAW (injected blockquote and widgets still present). */
+  text: string;
+}
 
 /** The section unit a scored window belongs to, with everything assembly needs to return it whole. */
 export interface Pass2Unit {
