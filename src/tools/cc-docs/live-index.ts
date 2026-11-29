@@ -523,7 +523,6 @@ export async function fetchClaudeCodeDocPage(
       try {
         response = await fetchImpl(currentUrl, {
           // WHY If-Modified-Since only on hop 0: a redirect resolves to a different URL, whose Last-Modified is unrelated.
-          // WHY If-Modified-Since only on hop 0: a redirect resolves to a different URL, whose Last-Modified is unrelated.
           headers: hop === 0 && options.ifModifiedSince !== undefined ? { ...noCacheHeaders(), 'If-Modified-Since': options.ifModifiedSince } : noCacheHeaders(),
           redirect: 'manual',
           signal: options.signal,
