@@ -7,28 +7,32 @@ description: Looks up the official Claude Code documentation (https://code.claud
 
 Verify Claude Code behaviour with the four `apple-docs` MCP tools in the Tool routing table rather than from memory, and cite the page URL plus breadcrumb (page title and heading path) of every section you rely on. In Claude Code the tools are named `mcp__plugin_emasoft-apple-documentation-plugin_apple-docs__<tool>`.
 
-The docs are always read live: every search re-reads https://code.claude.com/docs/llms.txt and fetches every selected page live. Never describe the index as cached, static or obtained once, and never answer from a remembered copy of it; search again instead. Only the Jev relevance scores are reused: an identical search in the same server session is answered from cached scores, so read the results you have rather than repeating a search.
+The docs are read live where it matters. Every search fetches the index https://code.claude.com/docs/llms.txt live. The page text comes from llms-full.txt (about 11 MB), which is cached on disk and revalidated with If-Modified-Since on every call; a cold start downloads it. Pages are not fetched one by one. Never answer from a remembered copy of the docs; search again instead. Only the Jev relevance scores are reused: an identical search in the same server session is answered from cached scores, so read the results you have rather than repeating a search.
 
 ## Decision flow
 
 1. Question about a Claude Code feature, setting, hook, plugin, skill, subagent, MCP, CLI flag or environment variable: `search_claude_code_docs` with a specific term.
-2. Read the best result: call `get_claude_code_doc_content` with the page URL and, to read one section, its `sectionId`. The `sectionId` of a level-2 heading that has level-3 subsections returns only its lead (the text before the first subsection); each subsection has its own `sectionId`. Without `sectionId` it returns the whole page, except for the changelog, which it refuses with or without `sectionId` (see Changelog).
-3. Empty result: search again with a more specific identifier or the page name (see Writing queries).
-4. A page listed as moved: see Failure behaviour.
+2. Read the `Best match` line, then the #1 window in the answer. Read the report line ranges listed per section, or grep the report file, for the full text. Call `get_claude_code_doc_content` only for a section that is not in the report; give it the page URL and the `sectionId`. The `sectionId` of a level-2 heading that has level-3 subsections returns only its lead (the text before the first subsection). Without `sectionId` it returns the whole page, except for the changelog, which it refuses (see Changelog).
+3. `Best match: weak` or `none`: read the pointed report lines before concluding, then search again with a more specific identifier or the page name (see Writing queries).
+4. A failed search: see Failure behaviour.
 5. A Jev error: see Error recovery.
 
 ## Tool routing
 
 | Need | Tool | Key parameters |
 |---|---|---|
-| Find sections of the Claude Code docs | `search_claude_code_docs` | `query`, `maxPages` (default 5), `maxResults` (default 5) |
+| Find sections of the Claude Code docs | `search_claude_code_docs` | `query`, `maxPages` (1 to 10, default 3), `maxResults` (1 to 20, default 5) |
 | Read a page or one section | `get_claude_code_doc_content` | `url` (required), `sectionId` |
 | Read specific Claude Code versions from the changelog | `get_claude_code_changelog` | exactly one of `latest` (1 to 20), `version` (X.Y.Z), or `fromVersion` / `toVersion` (inclusive range of X.Y.Z or X.Y bounds; a partial X.Y covers every X.Y.z); optional `fromDate` / `toDate` (YYYY-MM-DD, inclusive; enough on their own), optional `tags` / `categories` (keep only matching bullets; see below); optional `source` `extended` (unofficial Piebald-AI changelog) with `badges` and a 1-based `page` |
 | Find Claude Code versions in the changelog by meaning | `search_claude_code_changelog` | `query` (required), at most one of `latest` (any N >= 1), `version`, `fromVersion` / `toVersion`, `allVersions` (default: newest 50 versions), optional `fromDate` / `toDate` (YYYY-MM-DD, inclusive; a date bound replaces the default newest 50), optional `tags` / `categories` (keep only matching bullets; see below), optional `source` `extended` (unofficial Piebald-AI changelog) with `badges`, `maxResults` (1 to 20, default 5, counts versions) |
 
-- `maxResults` counts SECTIONS (units) returned; `maxPages` counts PAGES fetched and searched. Both take whole numbers from 1 to 20; any other value is an error, not silently cut. `maxPages` up to 5 always fits; above 5 the search may fail with a pool-cap error (see Error recovery).
+- `maxResults` (1 to 20, default 5) counts the sections listed in the answer. `maxPages` (1 to 10, default 3) counts the pages the Jev page pass keeps; the BM25 sections are added regardless. Any other value is an error, not silently cut.
 - The query is limited to 2,000 characters counted after JSON encoding (a quote, backslash, newline or tab counts twice, other control characters six times). A longer query is rejected before any request is made.
-- Results are sections with sectionIds. Copy a sectionId verbatim from a result; never construct one. A context lead (the parent section intro) may precede a subsection and does not count toward `maxResults`. Sections that do not fit the 50,000-character response limit are listed with a ready `get_claude_code_doc_content` instruction. An over-budget section whose selected windows fit is partly shown: whole windows only, each labelled with its window number and score, and the section is still listed for a full read. That partial view is a SAMPLE of Jev's picks, not the complete list; for the full list read the listed section. The counts line counts a partly shown section as both visible and omitted. A list query's response can be close to 50,000 characters, and Claude Code saves a result over 50,000 characters to a file.
+- Results are sections with sectionIds. Copy a sectionId verbatim from the answer or the report; never construct one.
+- The answer is short: the query line; `Best match: strong | weak | none (best score X)`; `Report: <absolute path>`; one line per listed section (`page > heading path | sectionId | score | report lines A-B (best window C-D)`); the changelog pointer line when the changelog matches; the best-scoring window of section #1, verbatim and labelled as a partial view; and the Jev usage line.
+- The report file is Markdown. It holds the full text of every reported section, code blocks intact and never truncated, grouped by page. It holds every section scoring at least 0.3 (at least the best one, at most 4 times `maxResults`). The server never deletes reports.
+- The report folder is `APPLE_DOCS_MCP_REPORTS_DIR` (must be absolute), else `$CLAUDE_PROJECT_DIR/reports/cc-docs-search/`, else a folder under the system temporary directory. The name is `<YYYYMMDD_HHMMSS+HHMM>-<query-slug>.md`, with `-2`, `-3` on a clash. The server reads `$CLAUDE_PROJECT_DIR` at start. MCP clients other than Claude Code do not set it and get the temporary folder.
+- Pipeline: one Jev pass scores every page by its headings and keeps the top `maxPages` pages. The 20 best sections of the whole docs by BM25 are added. One Jev pass then scores the windows of all those sections.
 - `get_claude_code_doc_content` needs a URL that starts with `https://code.claude.com/docs/en/` and ends in `.md`, as returned by the search. The bare page slug as `sectionId` (for example `hooks` or `agent-sdk/typescript`) reads the page intro, the text before the first section, when the page has text before its first section; otherwise the read is NOT_FOUND. The changelog is refused (see Changelog).
 - The changelog is never searched by section. When it matches, the response carries a pointer line naming `search_claude_code_changelog` and `get_claude_code_changelog`.
 
@@ -48,27 +52,32 @@ With `source: "extended"` (the unofficial Piebald-AI changelog, CC BY 4.0) the s
 
 ## Writing queries
 
-- Specific identifiers and plain questions about one feature work: in the 2026-10-27 measurement, `PreToolUse hook`, `plugin.json`, `CLAUDE_CODE_AUTO_COMPACT_WINDOW` and "how can a subagent be restricted to a subset of tools" each returned matching sections. The tool's own examples are `hooks`, `subagents`, `settings` and `MCP configuration`.
-- List-style queries such as "all slash commands" show the selected windows of a big reference table, labelled `[partly shown: windows ...]` with each window's number and score. That is a SAMPLE of Jev's picks, not the whole list. For the complete list read the section with the instruction listed under the omitted sections (`get_claude_code_doc_content` with the page URL and `sectionId`). Such a response can be close to 50,000 characters, and Claude Code saves a result over 50,000 characters to a file.
-- Raise `maxResults` or `maxPages` only when the first search missed; the defaults of 5 are enough for a single-feature question. `maxPages` up to 5 always fits; a higher value (up to 20) may fail with a pool-cap error (more than 1,024 scoring windows or a payload over 4 MiB): on that error, retry with fewer pages or a narrower query.
+- Specific identifiers and plain questions about one feature work. The tool's own examples are `hooks`, `subagents`, `settings` and `MCP configuration`.
+- Read the `Best match` line first. `strong` means the best score is at least 0.5 and the docs probably answer the query. `weak` (at least 0.3) and `none` are indeterminate: read the pointed report lines before concluding. A band is never a verdict that the docs do not cover the topic.
+- The answer shows only the best-scoring window of section #1, labelled as a partial view. For the full text, read the report line ranges listed per section, or grep the report file.
+- List-style queries such as "all slash commands" are only partly shown in the answer. Read the listed report lines for the whole table.
+- Raise `maxResults` (1 to 20, default 5) or `maxPages` (1 to 10, default 3) only when the first search missed. The 20 best sections of the whole docs by BM25 are added whatever `maxPages` is.
 
 ## Cost and latency
 
-Measured on 2026-10-27, one run of 9 queries at the default and at 20/20 limits: a search costs under 1.5 cents (median 0.6 to 0.8 cents, maximum 1.3 cents) and the call took about 1.5 to 4.5 seconds. Both depend on the network and the Jev provider. Most of the cost is the second Jev pass over page sections. The whole call has a 120 s deadline and fails as a whole with `TIMEOUT`.
+Measured on 2026-11-29 with 4 live queries (Jev-reported): a search costs 0.84 to 1.34 cents and takes 4.3 to 6.6 seconds. When the Jev provider is slow it takes longer; two runs took 22 seconds. The whole call has a 120 s deadline and fails as a whole with `TIMEOUT`.
 
 ## Failure behaviour
 
-- A selected page that redirects off code.claude.com is listed as moved, with its new address (shortened to 200 characters), and the search continues on the other pages. `get_claude_code_doc_content` cannot read the moved page, because its address is not on code.claude.com: report the new address to the user, or open it with a general web tool if one is available.
-- Any other selected-page fetch failure fails the whole search. Results are never silently partial: moved pages and sections over the response limit are listed explicitly.
+- Any fetch failure, any Jev failure, a report write failure or the 120 s deadline fails the whole search. The server serves no stale cache.
+- Results are never partial and never unranked: the search either returns the whole answer and its report file or returns an error.
+- There are no moved pages any more: the pages are read from llms-full.txt, not fetched one by one.
 
 ## Error recovery
 
 - `Claude Code docs search: the query is N characters once JSON-encoded ... above the 2000 limit`: shorten the query.
-- `maxPages` or `maxResults` outside 1 to 20 is rejected: use a whole number from 1 to 20.
-- `Claude Code docs pass 2: ... is N, above the cap (...)` (`INVALID_INPUT`): `maxPages` above 5 selected too much text. Retry with fewer pages (5 or fewer) or a narrower query.
+- `maxPages` outside 1 to 10 is rejected, and so is `maxResults` outside 1 to 20: use a whole number in range.
+- `APPLE_DOCS_MCP_REPORTS_DIR must be an absolute path`: tell the user to set it to an absolute folder or to unset it.
+- `Cannot write the search report in <dir>`: the search fails. Tell the user to set `APPLE_DOCS_MCP_REPORTS_DIR` to a writable absolute folder.
 - `Claude Code docs search requires Jev, which is off: APPLE_DOCS_MCP_JEV_RERANK=0 turns it off, or no provider key was found (set APPLE_DOCS_MCP_JEV_PROVIDER and its key, or OPENROUTER_API_KEY or TYPESAFE_API_KEY).`: a configuration problem. Tell the user to set a provider key and unset `APPLE_DOCS_MCP_JEV_RERANK=0`; do not retry.
 - `Jev selection failed: ...` with a configuration cause (`APPLE_DOCS_MCP_JEV_RERANK must be 0 or 1 (got "...")`, `APPLE_DOCS_MCP_JEV_RERANK=1 needs a provider: ...`, `APPLE_DOCS_MCP_JEV_PROVIDER must be one of ... (got "...")`, `provider "..." needs <KEY> to be set`, or an HTTP 401 or 403 from the provider): a configuration problem. Tell the user which variable to set or check; do not retry.
 - `Jev selection failed: ...` with any other cause (rate limit, server error, timeout after the built-in retries): retry at most once later; if it fails again, report it.
+- A failed fetch of the index or of llms-full.txt fails the whole search, and no stale cache is served: retry at most once later; if it fails again, report it.
 - `exceeded the whole-tool deadline` (`TIMEOUT`): retry at most once with a smaller `maxPages`; if it times out again, report it.
-- Empty result: not an error; retry with a more specific term or the page name.
+- `Best match: weak` or `none`: not an error. Read the pointed report lines before concluding, then retry with a more specific term or the page name.
 - To read the changelog for one version, an interval or the newest version, the user can invoke the companion skill `/emasoft-apple-documentation-plugin:adm-cc-changelog`.

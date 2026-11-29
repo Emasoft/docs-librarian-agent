@@ -27,7 +27,7 @@ Catalog of the 12 skills of the `emasoft-apple-documentation-plugin` plugin. It 
 
 ## Output
 
-This catalog returns nothing itself. The loaded skill produces the output (documentation pages or release notes read live, with their source titles or URLs).
+This catalog returns nothing itself. The loaded skill produces the output (documentation sections or release notes with their source titles or URLs; the Claude Code docs index and the changelog are read live, and llms-full.txt is revalidated on every call).
 
 ## Error Handling
 
@@ -196,9 +196,9 @@ No standalone skills were discovered for this plugin.
 
 **Load with:** `Skill({skill: "emasoft-apple-documentation-plugin:adm-cc-docs-search", args: "PreToolUse hook"})`
 
-**Inputs:** a specific term or plain question about one Claude Code feature; optional `maxPages` and `maxResults` (1 to 20).
+**Inputs:** a specific term or plain question about one Claude Code feature; optional `maxPages` (1 to 10) and `maxResults` (1 to 20).
 
-**Outputs:** documentation sections read live, cited by page URL and breadcrumb; changelog versions found by meaning when asked.
+**Outputs:** a short answer plus a report file with the full text of the matching Claude Code docs sections, cited by page URL and breadcrumb; changelog versions found by meaning when asked.
 
 **Dependencies:** search_claude_code_docs, get_claude_code_doc_content, get_claude_code_changelog, search_claude_code_changelog. The two search tools require Jev (a provider key) and spend a little credit; there is no unranked fallback.
 
