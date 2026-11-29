@@ -1,10 +1,10 @@
 ---
 trdd-id: H3VP70MY
 title: search_claude_code_docs writes its report under reports_dev, not reports
-column: dev
+column: human_review
 status: tasked
 created: 2026-11-29T11:22:46+0100
-updated: 2026-11-29T11:35:39+0100
+updated: 2026-11-29T11:44:38+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -15,6 +15,7 @@ mandated-by: none
 approved: true
 approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-11-29T11:22:46+0100
+implementation-commits: [2282906]
 ---
 
 # search_claude_code_docs writes its report under reports_dev, not reports
@@ -30,16 +31,18 @@ approval-datetime: 2026-11-29T11:22:46+0100
 - Files: src/tools/cc-docs/cc-docs-report.ts (resolveReportsDir), src/utils/constants.ts (comment), src/tools/definitions.ts (tool description), tests/tools/cc-docs/cc-docs-report.test.ts, skills/eadp-cc-docs-search/SKILL.md, README.md, README.ja.md, README.ko.md, README.zh-CN.md, servers/apple-docs/index.js (rebuilt bundle).
 - Not changed: archived TRDD-FG8GXGEF and its design/specs files (historical); the tracked agent report reports/cc-docs-search/20261029_143829+0100-test-run-and-live-check.md (a final report, not a search report); docs_dev/ and reports_dev/ scratch copies.
 - No migration of reports already written: the user said from now on.
+- LANDED 2026-11-29 in 2282906 (source, docs, rebuilt bundle; checks in reports/cheap-worker/20261129_113801+0100-h3vp70my-reports-dev.md, bundle-freshness re-run by the main agent, exit 0). Waits only on the release decision: the running 5.0.0 server still writes to reports/cc-docs-search/.
 
 ## Acceptance criteria
 
-- [ ] resolveReportsDir returns <CLAUDE_PROJECT_DIR>/reports_dev/cc-docs-search when only CLAUDE_PROJECT_DIR is set
-- [ ] tests/tools/cc-docs/cc-docs-report.test.ts passes
-- [ ] tool description, skill and the 4 READMEs name reports_dev/cc-docs-search/
-- [ ] server bundle rebuilt and committed
-- [ ] npx tsc --noEmit and npx eslint on the changed files are clean
-- [ ] the installed plugin writes its search reports to reports_dev/cc-docs-search/ (needs a release, a plugin update and a restart; until then the live 5.0.0 server still writes to reports/cc-docs-search/, so move any report it writes there)
+- [x] resolveReportsDir returns <CLAUDE_PROJECT_DIR>/reports_dev/cc-docs-search when only CLAUDE_PROJECT_DIR is set
+- [x] tests/tools/cc-docs/cc-docs-report.test.ts passes
+- [x] tool description, skill and the 4 READMEs name reports_dev/cc-docs-search/
+- [x] server bundle rebuilt and committed
+- [x] npx tsc --noEmit and npx eslint on the changed files are clean
+- [ ] the installed plugin writes its search reports to reports_dev/cc-docs-search/ (needs a release, a plugin update and a restart; until then the live 5.0.0 server still writes to reports/cc-docs-search/, so move any report it writes into reports_dev/cc-docs-search/)
 
 ## Approval log
 
 - 2026-11-29T11:22:46+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-11-29T11:44:38+0100 — column → human_review by main-agent@apple-docs-mcp. code landed in 2282906 and checked; the release (outward-facing publish) is the user's decision
