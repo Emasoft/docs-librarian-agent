@@ -8,7 +8,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { toolDefinitions } from '../src/tools/definitions.js';
 import { APPLE_SDK_PLATFORM_SOURCE } from '../src/tools/apple-sdk/apple-sdk-index.js';
-import { APPLE_SDK_MAX_PAGES, APPLE_SDK_RESPONSE_CHAR_LIMIT } from '../src/utils/constants.js';
+import { APPLE_SDK_MAX_PAGES, APPLE_SDK_RESPONSE_CHAR_LIMIT, CC_DOCS_RECALL_CONFIG } from '../src/utils/constants.js';
+import { CC_DOCS_MAX_PAGES_TEXT } from '../src/schemas/cc-docs.schema.js';
 
 const skillDir = path.resolve(__dirname, '..', 'skills', 'adm-apple-docs-search');
 const files = [
@@ -36,14 +37,17 @@ describe('adm-apple-docs-search skill', () => {
 const changelogSkill = readFileSync(path.resolve(__dirname, '..', 'skills', 'adm-cc-changelog', 'SKILL.md'), 'utf8');
 const changelogSchema = readFileSync(path.resolve(__dirname, '..', 'src', 'schemas', 'cc-docs.schema.ts'), 'utf8');
 
-describe('adm-cc-docs-search maxPages guidance (D-F1)', () => {
+// TRDD-FG8GXGEF: maxPages now counts the pages the Jev page pass keeps (1 to MAX_PAGES, default PAGES); the old
+// 'up to 5 always fits' pool-cap guidance (D-F1) no longer applies, because the recall module chunks the Jev pool.
+describe('adm-cc-docs-search maxPages guidance', () => {
   const docsSkill = readFileSync(path.resolve(__dirname, '..', 'skills', 'adm-cc-docs-search', 'SKILL.md'), 'utf8');
-  it('SKILL.md says maxPages up to 5 always fits and no longer says up to 20', () => {
-    expect(docsSkill).toContain('`maxPages` up to 5 always fits');
-    expect(docsSkill).not.toContain('(up to 20) only when');
+  const range = '`maxPages` (1 to ' + CC_DOCS_RECALL_CONFIG.MAX_PAGES + ', default ' + CC_DOCS_RECALL_CONFIG.PAGES + ')';
+  it('SKILL.md states the maxPages range and default from the constants, and drops the old pool-cap guidance', () => {
+    expect(docsSkill).toContain(range);
+    expect(docsSkill).not.toContain('up to 5 always fits');
   });
-  it('the maxPages schema text says up to 5 always fits', () => {
-    expect(changelogSchema).toContain('Up to 5 always fits');
+  it('the maxPages schema text states the same range and default', () => {
+    expect(CC_DOCS_MAX_PAGES_TEXT).toContain('(1 to ' + CC_DOCS_RECALL_CONFIG.MAX_PAGES + ', default ' + CC_DOCS_RECALL_CONFIG.PAGES + ')');
   });
 });
 
