@@ -269,6 +269,15 @@ export const CC_DOCS_SECTION_RANK_CONFIG = {
   B: 0.75, // BM25 field-length normalisation
 } as const;
 
+// Claude Code docs recall (cc-docs-recall.ts, TRDD-FG8GXGEF Part 3a): the union of the Jev heading-page pass and the BM25
+// section ranker. Values from the Part 2 measurement (run 2, arm U: found 20 of 20 labelled sections, hit@1 16 of 20, median
+// 3410 characters read). PAGES: pages kept by plain top-N of the page scores (no precision cut: that was the root bug of the
+// card). BM25_SECTIONS: sections the BM25 side adds to the pool; 0 turns the BM25 side off.
+export const CC_DOCS_RECALL_CONFIG = {
+  PAGES: 3,
+  BM25_SECTIONS: 20,
+} as const;
+
 // WWDC relevance ranking (src/tools/wwdc/wwdc-rank.ts); values come from the measured prototype v4 in
 // reports/advisor/20261002_001347+0200-search-quality-advice.md (Appendix A).
 export const WWDC_RANK_CONFIG = {

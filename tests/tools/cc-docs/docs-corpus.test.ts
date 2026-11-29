@@ -240,6 +240,16 @@ describe('TRDD-FG8GXGEF — loadDocsCorpus', () => {
     expect(flat.map(s => s.id)).toContain('quickstart--step-2-log-in');
   });
 
+  it('keeps the llms-full.txt body of each page (the text its sections are cut from), and an empty body for a page missing from it', async () => {
+    const world = makeWorld();
+    const corpus = await loadDocsCorpus({ fetchImpl: world.fetchImpl, cacheDir });
+    const full = parseFullDocs(FULL_TEXT);
+    expect(corpus.pages[0].body).toBe(full.get(OVERVIEW)?.body);
+    expect(corpus.pages[0].body.startsWith('# Overview\n')).toBe(true);
+    expect(corpus.pages[1].body).toBe(full.get(QUICKSTART)?.body);
+    expect(corpus.pages[3].body).toBe('');
+  });
+
   it('accepts an already fetched index and then requests only llms-full.txt', async () => {
     const world = makeWorld();
     const requested: string[] = [];

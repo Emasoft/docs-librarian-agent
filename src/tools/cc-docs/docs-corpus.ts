@@ -69,6 +69,8 @@ export interface DocsCorpusPage {
   summary: string | undefined;
   topicPaths: string[];
   headings: PageHeadings;
+  /** The parseFullDocs body of the page (what its sections are cut from); '' for a page missing from llms-full.txt. */
+  body: string;
   /** The page's sections in document order; [] for a page missing from llms-full.txt. */
   sections: DocsSection[];
 }
@@ -399,6 +401,8 @@ export function joinCorpus(index: LiveIndex, fullPages: ReadonlyMap<string, Full
       summary: p.summary,
       topicPaths: p.topicPaths,
       headings: full?.headings ?? [],
+      // WHY the body is kept: the section pass (cc-docs-recall.ts) windows the exact stripped unit text production pass 2 windows, and a section's own body is the text AFTER its heading line, which is not that text.
+      body: full?.body ?? '',
       sections: full === undefined ? [] : sectionsOf(p.url, full.body),
     };
   });

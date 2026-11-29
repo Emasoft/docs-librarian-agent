@@ -219,6 +219,78 @@ export async function scoreJevPool<T>(
   return { scored, jev, usage: formatJevUsage(jev) };
 }
 
+/** The section unit of one page as the window builder returns it: a Pass2Unit before the fetched page is attached. */
+export type PageUnit = Omit<Pass2Unit, 'page'>;
+
+/** One scoring window of a unit with its Jev row; rowBytes is the measured size of the row, already checked against the row cap. */
+export interface PageUnitWindow {
+  windowIndex: number;
+  windowCount: number;
+  label: string;
+  range: { start: number; end: number };
+  prefix: string;
+  row: JevRow;
+  rowBytes: number;
+}
+
+/** One unit of a page with all its scoring windows, in window order. */
+export interface PageUnitWindows {
+  unit: PageUnit;
+  windows: PageUnitWindow[];
+}
+
+/**
+ * The scoring windows of the units of ONE page: resolvePageSections over the page text, then buildScoringWindows per unit,
+ * measuring each row exactly as it will be sent. Extracted from scorePass2Windows so that pass 2 and the recall module
+ * (cc-docs-recall.ts) window a unit the same way: one builder means a window is the same row in both.
+ *
+ * `pageText` is the raw text resolvePageSections strips (the fetched live page in pass 2, the llms-full.txt body in the
+ * recall module). `keepIds`, when given, limits the result to the units whose sectionId is in it (resolving still walks
+ * the whole page: ids are derived from every unit); absent keeps every unit. Units come back in document order.
+ */
+export function buildPageUnitWindows(
+  page: Pick<LiveIndexPage, 'title' | 'url' | 'summary' | 'topicPaths'>,
+  pageText: string,
+  keepIds?: ReadonlySet<string>,
+): PageUnitWindows[] {
+  const { text, units, ids, parentIds } = resolvePageSections(page.url, pageText);
+  const out: PageUnitWindows[] = [];
+  units.forEach((u, i) => {
+    if (keepIds !== undefined && !keepIds.has(ids[i])) {
+      return;
+    }
+    const measure = (evidence: string, label: string): number =>
+      measureRow(windowToJevRow(page, u.headingPath, evidence, label));
+    const windows = buildScoringWindows(text, u.byteRange, { measureRow: measure, rowCapBytes: DEFAULT_ROW_CAP_BYTES });
+    const unit: PageUnit = {
+      id: ids[i],
+      parentId: parentIds[i],
+      headingPath: u.headingPath,
+      level: u.level,
+      byteRange: u.byteRange,
+      body: u.body,
+      text: text.slice(u.byteRange.start, u.byteRange.end),
+    };
+    out.push({
+      unit,
+      windows: windows.map(w => {
+        const row = windowToJevRow(page, u.headingPath, w.text, w.label);
+        const rowBytes = measureRow(row);
+        // Fail fast: buildScoringWindows measures rows while building them, so a final label that differs from its
+        // measured one could push a row over the cap; assembly must never receive an oversize row.
+        if (rowBytes > DEFAULT_ROW_CAP_BYTES) {
+          throw new AppError({
+            type: ErrorType.UNKNOWN,
+            message: `Claude Code docs pass 2: internal invariant: the scoring row of ${page.url} > ${u.headingPath.join(' > ')} (${w.label}) is ${rowBytes} B, above the row cap (${DEFAULT_ROW_CAP_BYTES} B).`,
+          });
+        }
+        return { windowIndex: w.windowIndex, windowCount: w.windowCount, label: w.label, range: w.range, prefix: w.prefix, row, rowBytes };
+      }),
+    });
+  });
+  return out;
+}
+
 /**
  * Jev pass 2 over the fetched pages. Any preflight, page-parsing, window-building or Jev failure
  * propagates (all-or-nothing); an aborted signal fails the call with no partial result.
@@ -231,39 +303,17 @@ export async function scorePass2Windows(
   opts.signal?.throwIfAborted();
   const pool: { payload: WindowPayload; row: JevRow; rowBytes: number }[] = [];
   for (const fetchedPage of fetched) {
-    const { text, units, ids, parentIds } = resolvePageSections(fetchedPage.page.url, fetchedPage.text);
-    units.forEach((u, i) => {
-      const measure = (evidence: string, label: string): number =>
-        measureRow(windowToJevRow(fetchedPage.page, u.headingPath, evidence, label));
-      const windows = buildScoringWindows(text, u.byteRange, { measureRow: measure, rowCapBytes: DEFAULT_ROW_CAP_BYTES });
-      const unit: Pass2Unit = {
-        id: ids[i],
-        parentId: parentIds[i],
-        headingPath: u.headingPath,
-        level: u.level,
-        byteRange: u.byteRange,
-        body: u.body,
-        text: text.slice(u.byteRange.start, u.byteRange.end),
-        page: fetchedPage,
-      };
+    for (const { unit: pageUnit, windows } of buildPageUnitWindows(fetchedPage.page, fetchedPage.text)) {
+      // One Pass2Unit object per unit, shared by all its windows (assembly groups windows by it).
+      const unit: Pass2Unit = { ...pageUnit, page: fetchedPage };
       for (const w of windows) {
-        const row = windowToJevRow(fetchedPage.page, u.headingPath, w.text, w.label);
-        const rowBytes = measureRow(row);
-        // Fail fast: buildScoringWindows measures rows while building them, so a final label that differs from its
-        // measured one could push a row over the cap; assembly must never receive an oversize row.
-        if (rowBytes > DEFAULT_ROW_CAP_BYTES) {
-          throw new AppError({
-            type: ErrorType.UNKNOWN,
-            message: `Claude Code docs pass 2: internal invariant: the scoring row of ${fetchedPage.page.url} > ${u.headingPath.join(' > ')} (${w.label}) is ${rowBytes} B, above the row cap (${DEFAULT_ROW_CAP_BYTES} B).`,
-          });
-        }
         pool.push({
           payload: { unit, windowIndex: w.windowIndex, windowCount: w.windowCount, label: w.label, range: w.range, prefix: w.prefix },
-          row,
-          rowBytes,
+          row: w.row,
+          rowBytes: w.rowBytes,
         });
       }
-    });
+    }
   }
   // Defensive fail-fast: resolvePageSections already rejects an empty stripped page, and a nonempty one always yields at least one unit, so an empty pool should be unreachable here.
   const { scored, jev, usage } = await scoreJevPool(query, pool, {
