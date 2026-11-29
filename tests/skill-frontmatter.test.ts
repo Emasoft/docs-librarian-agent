@@ -49,13 +49,16 @@ describe('SKILL.md frontmatter', () => {
   });
 });
 
-// WHY: Claude Code substitutes $0, $1, ... in a skill body with the positional
-// arguments of the invocation. adm-cc-docs-search once said 'about $0.03 per
-// search', and loading it with the args 'a way to ...' rendered 'about a.03'.
-// Money amounts in a SKILL.md must be written without a dollar sign before a digit.
+// WHY: Claude Code substitutes $N (shorthand for $ARGUMENTS[N]) in a skill's content with
+// the N-th argument of the invocation (docs: skills.md, Available string substitutions).
+// adm-cc-docs-search once said 'about $0.03 per search', and loading it with the args
+// 'a way to ...' rendered 'about a.03'. A literal amount must be written without a bare
+// dollar sign before a digit, or escaped as \$1.00, which the docs define as literal.
+// Only SKILL.md is checked: the substitution applies to the skill content, while files
+// under references/ are read later with the Read tool.
 describe('SKILL.md body', () => {
-  it.each(skillDirs)('%s has no $<digit>, which Claude Code would replace with an argument', (dir) => {
+  it.each(skillDirs)('%s has no unescaped $<digit>, which Claude Code would replace with an argument', (dir) => {
     const text = readFileSync(path.join(skillsRoot, dir, 'SKILL.md'), 'utf8');
-    expect(text.match(/\$[0-9]/g) ?? []).toEqual([]);
+    expect(text.match(/(?<!\\)\$[0-9]/g) ?? []).toEqual([]);
   });
 });
