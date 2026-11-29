@@ -31,7 +31,7 @@ implementation-commits: [2282906]
 - Files: src/tools/cc-docs/cc-docs-report.ts (resolveReportsDir), src/utils/constants.ts (comment), src/tools/definitions.ts (tool description), tests/tools/cc-docs/cc-docs-report.test.ts, skills/eadp-cc-docs-search/SKILL.md, README.md, README.ja.md, README.ko.md, README.zh-CN.md, servers/apple-docs/index.js (rebuilt bundle).
 - Not changed: archived TRDD-FG8GXGEF and its design/specs files (historical); the tracked agent report reports/cc-docs-search/20261029_143829+0100-test-run-and-live-check.md (a final report, not a search report); docs_dev/ and reports_dev/ scratch copies.
 - No migration of reports already written: the user said from now on.
-- LANDED 2026-11-29 in 2282906 (source, docs, rebuilt bundle; checks in reports/cheap-worker/20261129_113801+0100-h3vp70my-reports-dev.md, bundle-freshness re-run by the main agent, exit 0). Waits only on the release decision: the running 5.0.0 server still writes to reports/cc-docs-search/.
+- LANDED 2026-11-29 in 2282906 (source, docs, rebuilt bundle; checks in the worker step log committed in 5a43c20 (reports/cheap-worker/20261129_113801+0100-h3vp70my-reports-dev.md, untracked again in 5208d65; read it with git show 5a43c20:<that path>), bundle-freshness re-run by the main agent, exit 0). Waits only on the release decision: the running 5.0.0 server still writes to reports/cc-docs-search/.
 - GitHub issue Emasoft/emasoft-apple-documentation-plugin#18 (filed 2026-11-29 by the 3-pillars-tasks-management main agent) asks for this exact change. After the release that ships 2282906, comment on it with the version and close it. The worker step log moved to reports_dev/cheap-worker/ (raw output).
 
 ## Acceptance criteria
