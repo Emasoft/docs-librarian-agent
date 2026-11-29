@@ -3,13 +3,15 @@
 Owner card: `design/tasks/TRDD-20261129_040403+0100-FG8GXGEF-*.md` (decision 05:55: build arm U). Not wired into the
 tool yet (Part 3c does that). Measured basis: Part 2 run 2 (U found 20/20, hit@1 16/20, median 3410 chars read).
 
-## Facts this rests on (verified 2026-11-29)
+## Facts this rests on (read in the code 2026-11-29; line numbers approximate, locate with tldr)
 
-- Jev asks one question per row (`src/utils/jev-select.ts:241-243`, "Look only at the row with id rN"), caches scores per
-  row (`cacheKey(model, statement, row)`), and already splits rows into batches (`selectWithJev`, lines 459-462). So a
-  pool scored in consecutive chunks of at most `WIDE_RECALL_CONFIG.MAX_CANDIDATES` rows is the same mechanism as one
-  call. `scoreJevPool` (`cc-docs-pass2.ts:171`) throws above that cap; `selectWithJev` silently slices to it (line 446),
-  so chunking must happen BEFORE either is called.
+- Jev asks one question per row (`src/utils/jev-select.ts` postBatch, "Look only at the row with id rN"), caches scores
+  per row (`cacheKey(model, statement, row)`), and already splits rows into batches (`selectWithJev`). Chunking a pool
+  into consecutive pieces of at most `WIDE_RECALL_CONFIG.MAX_CANDIDATES` rows is therefore more batches of the same
+  mechanism. ASSUMPTION, not measured: rows of one batch share a request, so batch composition could still shift a
+  score; the multi-chunk path never ran in Part 2 (max 1 chunk), and the fake-fetch test cannot test model behaviour.
+  `scoreJevPool` (`cc-docs-pass2.ts`) throws above the cap and `selectWithJev` silently slices to it, so chunking must
+  happen BEFORE either is called.
 - U beat J3 on hit@1 mostly by noise (5 of 6 better ranks were sections J3 also had); BM25 added one real rescue. Keep
   the BM25 size a constant; 0 must disable the BM25 side cleanly.
 
