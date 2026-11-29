@@ -1,10 +1,10 @@
 ---
 trdd-id: 4ZA7GM1I
 title: llm-ext classify fallback when Jev selection fails
-column: todo
+column: backburner
 status: tasked
 created: 2026-11-15T17:34:00+0100
-updated: 2026-11-15T23:14:02+0100
+updated: 2026-11-29T09:42:35+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -28,6 +28,7 @@ pre-block-column:
 - STATE: todo. Unblocked 2026-11-15T23:15+0100: llm-ext 14.3.0 is installed (its bin/llm-ext prints 14.3.0) and the user's settings.yaml has active_classifier: or-jev and an or-jev profile with max_requests_per_call: 16 (grep-checked). Design only; no code written. The build waits for a reviewed proposal.
 - GOTCHA: in this session the llm-ext on PATH still prints 14.2.0, because a running Claude Code session keeps its old plugin bin dir (llm-externalizer session). The server inherits PATH from the client that starts it, so it may run 14.2.0 (no local fallback, exit 3 on a 402) until the client restarts. The error must name the version it ran.
 - NEXT ACTION: propose the build (PROPOSAL marker, harness review), then build src/utils/llm-ext-classify.ts and the jev-select.ts hook via a worker. The time budget is the server's own WIDE_RECALL_CONFIG.DEADLINE_MS (120000 ms, src/utils/constants.ts:115, one deadline per tool call), not the client's MCP_TOOL_TIMEOUT: pass the remaining deadline as --command_timeout.
+RE-MEASURED 2026-11-29 on llm-ext 14.7.18 (raw output in reports_dev/llm-ext-fallback/), one run each: (a) classify rank on 8 items with the or-jev profile answered in 1 s through remote Jev (typesafe/jev-1.14 via OpenRouter); that leg uses the same OPENROUTER_API_KEY and model family as this server, so it fails whenever this server Jev fails and is not an independent fallback. (b) The same 8 items with --profile local-decision (elephant-1): exit 124 after 170 s with 1 of 8 scored, because llm-ext queued local inference while CPU was 95-100% busy (load average 33-39 on 14 cores for 15+ minutes, from other sessions running tests). The search deadline is WIDE_RECALL_CONFIG.DEADLINE_MS 120000 per tool call, and since 4.0.0 one cc-docs search scores hundreds of rows (pass 1 over 221 pages, then sections). Also, selectWithJev returns scores[] for EVERY row and the 4.0.0 callers read them (recall union, pinDirectTop reads scores[0]), so a shortlist-only fallback would need a defined score for unscored rows, which the design does not give. DECISION 2026-11-29 (main agent, USER delegated: "decide by yourself. just base your decisions on verified facts"): do NOT build now. Parked in backburner. Resume only when the local path is measured to score the needed rows within the deadline on this machine under its normal load, and with a design for unscored rows.
 
 ## Goal
 
@@ -72,3 +73,4 @@ User, 2026-11-15, verbatim: "use the llm-ext as classifier model fallback if jev
 
 - 2026-11-15T17:34:00+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
 - 2026-11-15T23:14:02+0100 — column → todo by main-agent@apple-docs-mcp. llm-ext 14.3.0 installed and or-jev profile restored, both checked 2026-11-15 Cleared blocked-by (--clear-blocker override).
+- 2026-11-29T09:42:35+0100 — column → backburner by main-agent@apple-docs-mcp. measured 2026-11-29: the remote llm-ext leg shares the Jev key; the local leg scored 1 of 8 in 170 s against a 120 s deadline
