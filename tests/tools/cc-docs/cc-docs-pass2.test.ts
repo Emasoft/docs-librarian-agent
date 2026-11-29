@@ -1,27 +1,27 @@
 /**
- * TRDD-WXJTXCAY increment 8a — Jev pass 2: scoring of section windows.
+ * TRDD-FG8GXGEF Part 3e: the window/row builder and the Jev pool scorer of cc-docs-pass2.ts.
  *
- * Contract under test (work order design/tasks/WXJTXCAY-inc8-work-order.md, D1-D3, D5, D11, slice 8a):
+ * Contract under test (work order design/tasks/WXJTXCAY-inc8-work-order.md, D1-D3, D5, D11):
  * - each window is one Jev row: page-title breadcrumb, the page synopsis as summary (never the parent
  *   lead), URL without fragment, every topic path, the window text as evidence;
  * - measureRow is the UTF-8 size of the row as postBatch serialises it, longest batch id included;
- * - both preflights (window count, payload bytes) fail before any request with the observed value and the cap;
- * - pass 2 has its own Jev statement, so its scores never share pass-1 cache entries;
- * - the window selection cap is JEV_CONFIG.MAX_RESULTS, independent of any caller unit cap;
- * - ids come from resolvePageSections only, so an empty stripped page throws PARSE_ERROR as in direct read.
+ * - ids come from resolvePageSections only, so an empty stripped page throws PARSE_ERROR as in direct read;
+ * - scoreJevPool: both preflights (candidate count, payload bytes) and the empty-pool check fail before any
+ *   request with the observed value and the cap, scores align one-to-one with the entries, Jev failures and an
+ *   aborted signal propagate, the section statement is its own (never a page-pass cache entry), and the selection
+ *   cap is JEV_CONFIG.MAX_RESULTS.
  *
  * Automated tests make no public-network calls: the Jev provider is a fake behind the fetchImpl seam.
  */
 
 import {
+  buildPageUnitWindows,
   measureRow,
   scoreJevPool,
-  scorePass2Windows,
   windowToJevRow,
-  type FetchedSelectedPage,
-  type Pass2Result,
 } from '../../../src/tools/cc-docs/cc-docs-pass2.js';
 import { resolvePageSections } from '../../../src/tools/cc-docs/page-sections.js';
+import { DEFAULT_ROW_CAP_BYTES } from '../../../src/tools/cc-docs/scoring-windows.js';
 import { formatJevUsage, matchStatement, selectWithJev, type JevRow } from '../../../src/utils/jev-select.js';
 import * as jevSelect from '../../../src/utils/jev-select.js';
 import { jevScoreCache } from '../../../src/utils/cache.js';
@@ -40,7 +40,6 @@ const noSleep = (): Promise<void> => Promise.resolve();
 function fakeProvider(score: (row: Record<string, unknown>) => number = () => 0.9): {
   fetchImpl: typeof fetch;
   requests: Sent[];
-  rows: () => Array<Record<string, unknown>>;
 } {
   const requests: Sent[] = [];
   const fetchImpl = jest.fn(async (_url: string, init: RequestInit) => {
@@ -52,60 +51,28 @@ function fakeProvider(score: (row: Record<string, unknown>) => number = () => 0.
     });
     return new Response(JSON.stringify({ answers, usage: { input_tokens: 10 }, cost: 0.0001 }), { status: 200 });
   }) as unknown as typeof fetch;
-  return { fetchImpl, requests, rows: () => requests.flatMap(r => r.state.rows) };
+  return { fetchImpl, requests };
 }
 
-function fetchedPage(
+/** The page fields the builder reads (the narrow page type of windowToJevRow). */
+function pageOf(
   slug: string,
   title: string,
-  text: string,
-  extra: { summary?: string; topicPaths?: string[]; index?: number } = {},
-): FetchedSelectedPage {
-  const topicPaths = extra.topicPaths ?? ['Topics/Section'];
+  extra: { summary?: string; topicPaths?: string[] } = {},
+): { url: string; title: string; summary: string | undefined; topicPaths: string[] } {
   return {
-    index: extra.index ?? 0,
-    score: 0.9,
-    text,
-    page: {
-      url: `https://code.claude.com/docs/en/${slug}.md`,
-      title,
-      topic: topicPaths[0],
-      topicPaths,
-      summary: extra.summary,
-    },
+    url: `https://code.claude.com/docs/en/${slug}.md`,
+    title,
+    summary: extra.summary,
+    topicPaths: extra.topicPaths ?? ['Topics/Section'],
   };
 }
 
-/** The row as the provider received it, minus the Jev id. */
-const withoutId = (row: Record<string, unknown>): JevRow => {
-  const copy = { ...row };
-  delete copy.id;
-  return copy as unknown as JevRow;
-};
-
-function run(
-  pages: FetchedSelectedPage[],
-  provider: ReturnType<typeof fakeProvider>,
-  extra: { payloadCapBytes?: number; signal?: AbortSignal } = {},
-): Promise<Pass2Result> {
-  return scorePass2Windows('hooks', pages, { env: ENV, fetchImpl: provider.fetchImpl, sleep: noSleep, ...extra });
-}
-
-beforeEach(() => {
-  jevScoreCache.clear();
-});
-
 describe('row-fields (D1)', () => {
-  it('builds title, synopsis summary, fragment-free url and joined topics for every window', async () => {
-    const provider = fakeProvider();
-    const page = fetchedPage(
-      'hooks',
-      'Hooks',
-      '# Hooks\n\nIntro text.\n\n## Setup\n\nParent lead text.\n\n### Child\n\nChild body.\n',
-      { summary: 'Hooks synopsis', topicPaths: ['Automation/Hooks', 'Reference/Hooks'] },
-    );
-    await run([page], provider);
-    const rows = provider.rows();
+  it('builds title, synopsis summary, fragment-free url and joined topics for every window', () => {
+    const page = pageOf('hooks', 'Hooks', { summary: 'Hooks synopsis', topicPaths: ['Automation/Hooks', 'Reference/Hooks'] });
+    const text = '# Hooks\n\nIntro text.\n\n## Setup\n\nParent lead text.\n\n### Child\n\nChild body.\n';
+    const rows = buildPageUnitWindows(page, text).flatMap(u => u.windows.map(w => w.row));
     expect(rows.map(r => r.title)).toEqual([
       'Hooks (window 1/1)',
       'Hooks > Setup (window 1/1)',
@@ -117,14 +84,14 @@ describe('row-fields (D1)', () => {
       expect(row.topics).toBe('Automation/Hooks | Reference/Hooks');
       // The synopsis, also for the level-3 unit whose parent lead is nonempty.
       expect(row.summary).toBe('Hooks synopsis');
-      expect(Object.keys(row).sort()).toEqual(['evidence', 'id', 'summary', 'title', 'topics', 'url']);
+      expect(Object.keys(row).sort()).toEqual(['evidence', 'summary', 'title', 'topics', 'url']);
     }
     expect(String(rows[2].evidence)).toContain('Child body.');
     expect(String(rows[2].evidence)).not.toContain('Parent lead text.');
   });
 
   it('omits an empty synopsis and an empty topic path instead of sending empty fields', () => {
-    const page = fetchedPage('x', 'X', 't', { summary: '', topicPaths: [''] }).page;
+    const page = pageOf('x', 'X', { summary: '', topicPaths: [''] });
     expect(Object.keys(windowToJevRow(page, [], 'e', 'window 1/1')).sort()).toEqual(['evidence', 'title', 'url']);
   });
 });
@@ -147,102 +114,23 @@ describe('measure-row-bytes (D1)', () => {
 });
 
 describe('no-throw-on-big-lead (D1)', () => {
-  it('windows a unit under a 30 KB parent lead without error, because the lead is not in the row', async () => {
-    const provider = fakeProvider();
+  it('windows a unit under a 30 KB parent lead without error and keeps every row under the row cap, because the lead is not in the row', () => {
     const lead = Array.from({ length: 300 }, (_, i) => `Lead paragraph ${i} ${'x'.repeat(80)}`).join('\n\n');
     expect(Buffer.byteLength(lead)).toBeGreaterThan(30000);
-    const page = fetchedPage('big', 'Big', `# Big\n\nIntro.\n\n## Parent\n\n${lead}\n\n### Child\n\nChild body.\n`, { summary: 'Short synopsis' });
-    const result = await run([page], provider);
-    expect(result.windows.some(w => w.unit.headingPath.join('/') === 'Parent/Child')).toBe(true);
-    for (const row of provider.rows()) {
-      expect(measureRow(withoutId(row))).toBeLessThanOrEqual(12288);
+    const page = pageOf('big', 'Big', { summary: 'Short synopsis' });
+    const built = buildPageUnitWindows(page, `# Big\n\nIntro.\n\n## Parent\n\n${lead}\n\n### Child\n\nChild body.\n`);
+    expect(built.some(u => u.unit.headingPath.join('/') === 'Parent/Child')).toBe(true);
+    const windows = built.flatMap(u => u.windows);
+    expect(windows.length).toBeGreaterThan(0);
+    for (const w of windows) {
+      expect(w.rowBytes).toBe(measureRow(w.row));
+      expect(w.rowBytes).toBeLessThanOrEqual(DEFAULT_ROW_CAP_BYTES);
     }
   });
 });
 
-describe('window-cap-preflight (D3 a)', () => {
-  it('fails before any request when the pool exceeds the candidate cap, naming count and cap', async () => {
-    const provider = fakeProvider();
-    const sections = Array.from({ length: WIDE_RECALL_CONFIG.MAX_CANDIDATES + 1 }, (_, i) => `## S${i}\n\nbody ${i}\n`).join('\n');
-    const page = fetchedPage('many', 'Many', `# Many\n\nIntro.\n\n${sections}`);
-    const expected = WIDE_RECALL_CONFIG.MAX_CANDIDATES + 2; // intro + sections, one window each
-    await expect(run([page], provider)).rejects.toThrow(new RegExp(`${expected} windows.*${WIDE_RECALL_CONFIG.MAX_CANDIDATES} windows`));
-    expect(provider.requests).toHaveLength(0);
-  });
-});
-
-describe('window-cap-boundary (D3 a)', () => {
-  it('passes with a pool of exactly the candidate cap', async () => {
-    const provider = fakeProvider();
-    const sections = Array.from({ length: WIDE_RECALL_CONFIG.MAX_CANDIDATES - 1 }, (_, i) => `## S${i}\n\nbody ${i}\n`).join('\n');
-    const page = fetchedPage('exact', 'Exact', `# Exact\n\nIntro.\n\n${sections}`);
-    const result = await run([page], provider);
-    expect(result.windows).toHaveLength(WIDE_RECALL_CONFIG.MAX_CANDIDATES);
-  });
-});
-
-describe('payload-cap-preflight (D3 b)', () => {
-  const page = fetchedPage('small', 'Small', '# Small\n\nIntro.\n\n## A\n\nalpha\n\n## B\n\nbeta\n', { summary: 'syn' });
-
-  it('fails one byte below the summed row bytes and passes at exactly the summed row bytes', async () => {
-    const probe = fakeProvider();
-    await run([page], probe);
-    const sum = probe.rows().reduce((acc, r) => acc + measureRow(withoutId(r)), 0);
-    jevScoreCache.clear();
-
-    const below = fakeProvider();
-    await expect(run([page], below, { payloadCapBytes: sum - 1 })).rejects.toThrow(new RegExp(`${sum} B.*${sum - 1} B`));
-    expect(below.requests).toHaveLength(0);
-
-    const exact = fakeProvider();
-    const result = await run([page], exact, { payloadCapBytes: sum });
-    expect(result.windows).toHaveLength(3);
-  });
-});
-
-describe('statement-isolation (D2)', () => {
-  it('gives pass 2 its own statement and leaves the three existing statements byte-identical', () => {
-    const q = JSON.stringify('hooks');
-    expect(matchStatement('hooks', 'docs')).toBe(`This is the result a developer searching Apple developer documentation for ${q} wants.`);
-    expect(matchStatement('hooks', 'wwdc')).toBe(`This WWDC session is what a developer looking for ${q} should watch.`);
-    expect(matchStatement('hooks', 'cc-docs')).toBe(
-      `This Claude Code documentation page is what a developer looking for ${q} should read. Its "topics" value is a list of the topic paths the page is filed under, separated by " | " (the first one is the primary path).`,
-    );
-    expect(matchStatement('hooks', 'cc-docs-section')).not.toBe(matchStatement('hooks', 'cc-docs'));
-    expect(matchStatement('hooks', 'cc-docs-section')).toContain('section of a Claude Code documentation page');
-  });
-
-  it('does not reuse a pass-1 cached score for the same row (the cache key hashes the statement)', async () => {
-    const rows: JevRow[] = [{ title: 'Same row' }];
-    const provider = fakeProvider();
-    const first = await selectWithJev('q', rows, { env: ENV, fetchImpl: provider.fetchImpl, sleep: noSleep, source: 'cc-docs' });
-    const second = await selectWithJev('q', rows, { env: ENV, fetchImpl: provider.fetchImpl, sleep: noSleep, source: 'cc-docs-section' });
-    expect(first.requests).toBe(1);
-    expect(second.requests).toBe(1);
-  });
-
-  it('asks the section statement in every pass-2 request', async () => {
-    const provider = fakeProvider();
-    await run([fetchedPage('p', 'P', '# P\n\nIntro.\n')], provider);
-    expect(provider.requests[0].questions['r0.match'].instructions).toContain(matchStatement('hooks', 'cc-docs-section'));
-  });
-});
-
-describe('selection-cap-20 (D5)', () => {
-  it('selects JEV_CONFIG.MAX_RESULTS windows when 25 windows score equally', async () => {
-    const provider = fakeProvider(() => 0.9);
-    const sections = Array.from({ length: 24 }, (_, i) => `## S${i}\n\nbody ${i}\n`).join('\n');
-    const page = fetchedPage('cap', 'Cap', `# Cap\n\nIntro.\n\n${sections}`);
-    const result = await run([page], provider);
-    expect(result.windows).toHaveLength(25);
-    expect(result.jev.selected).toHaveLength(20);
-    expect(JEV_CONFIG.MAX_RESULTS).toBe(20);
-  });
-});
-
 describe('id-alignment (D11 a/b)', () => {
-  it('takes every sectionId from resolvePageSections, intro and raw/ATX twins included', async () => {
-    const provider = fakeProvider();
+  it('takes every sectionId from resolvePageSections, intro and raw/ATX twins included', () => {
     const text = [
       '# P', 'intro', '',
       '## Setup Guide', 'a', '',
@@ -251,10 +139,9 @@ describe('id-alignment (D11 a/b)', () => {
       '### Child', 'd', '',
       '<h3>Child</h3>', 'e', '',
     ].join('\n');
-    const page = fetchedPage('p', 'P', text);
-    const result = await run([page], provider);
-    const expected = resolvePageSections(page.page.url, text).ids;
-    expect(result.windows.map(w => w.unit.id)).toEqual(expected);
+    const page = pageOf('p', 'P');
+    const expected = resolvePageSections(page.url, text).ids;
+    expect(buildPageUnitWindows(page, text).map(u => u.unit.id)).toEqual(expected);
     expect(expected[0]).toBe('p'); // the bare page slug: the intro, which buildSectionTree alone never yields
     expect(expected).toContain('p--setup-guide~2');
     expect(expected).toContain('p--other--child~2');
@@ -262,8 +149,7 @@ describe('id-alignment (D11 a/b)', () => {
 });
 
 describe('empty-page-throws (D11 c)', () => {
-  it('throws PARSE_ERROR for an empty stripped page, as direct read does, before any request', async () => {
-    const provider = fakeProvider();
+  it('throws PARSE_ERROR for an empty stripped page, as direct read does', () => {
     const injected = [
       '> ## Documentation Index',
       '> Fetch the complete documentation index at: https://code.claude.com/docs/llms.txt',
@@ -271,46 +157,18 @@ describe('empty-page-throws (D11 c)', () => {
       '',
       '',
     ].join('\n');
-    const error = await run([fetchedPage('ok', 'Ok', '# Ok\n\nIntro.\n'), fetchedPage('empty', 'Empty', injected, { index: 1 })], provider).catch((e: unknown) => e);
+    let error: unknown;
+    try {
+      buildPageUnitWindows(pageOf('empty', 'Empty'), injected);
+    } catch (e) {
+      error = e;
+    }
     expect(error).toBeInstanceOf(AppError);
     expect((error as AppError).type).toBe(ErrorType.PARSE_ERROR);
-    expect(provider.requests).toHaveLength(0);
   });
 });
 
-describe('alignment-invariant (scores count)', () => {
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
-
-  it('throws UNKNOWN with the full docs message when Jev returns the wrong number of scores', async () => {
-    const provider = fakeProvider();
-    // selectWithJev itself throws on a missing answer, so a count mismatch is only reachable through a stub.
-    const real = jevSelect.selectWithJev;
-    jest.spyOn(jevSelect, 'selectWithJev').mockImplementation(async (...args) => {
-      const result = await real(...args);
-      return { ...result, scores: result.scores.slice(0, -1) };
-    });
-    const error = await run([fetchedPage('p', 'P', '# P\n\nIntro.\n\n## A\n\nalpha\n')], provider).catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(AppError);
-    expect((error as AppError).type).toBe(ErrorType.UNKNOWN);
-    expect((error as AppError).message).toBe(
-      'Claude Code docs pass 2: internal invariant: Jev returned 1 scores for 2 windows, or a non-finite score; scores must align one-to-one with the pool.',
-    );
-  });
-});
-
-describe('abort', () => {
-  it('fails with the abort reason and returns no partial result', async () => {
-    const provider = fakeProvider();
-    const controller = new AbortController();
-    controller.abort(new Error('deadline'));
-    await expect(run([fetchedPage('p', 'P', '# P\n\nIntro.\n')], provider, { signal: controller.signal })).rejects.toThrow('deadline');
-    expect(provider.requests).toHaveLength(0);
-  });
-});
-
-describe('scoreJevPool (generic pool, non-section payload)', () => {
+describe('scoreJevPool', () => {
   const texts = {
     source: 'cc-docs-section' as const,
     messages: {
@@ -327,6 +185,15 @@ describe('scoreJevPool (generic pool, non-section payload)', () => {
     const row: JevRow = { title, evidence: `notes of ${version}` };
     return { payload: { version }, row, rowBytes: measureRow(row) };
   };
+  const manyEntries = (n: number): ReturnType<typeof entry>[] => Array.from({ length: n }, (_, i) => entry(`1.0.${i}`, `t${i}`));
+
+  beforeEach(() => {
+    jevScoreCache.clear();
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
 
   it('returns each payload aligned with the score of its own row', async () => {
     const provider = fakeProvider(r => (String(r.title) === 'second' ? 0.3 : 0.8));
@@ -341,10 +208,14 @@ describe('scoreJevPool (generic pool, non-section payload)', () => {
     expect(result.usage).toBe(formatJevUsage(result.jev));
   });
 
-  it('words the window-cap error with the passed message parts, before any request', async () => {
+  it('words the candidate-cap error with the passed message parts, before any request (D3 a)', async () => {
     const provider = fakeProvider();
-    const entries = Array.from({ length: WIDE_RECALL_CONFIG.MAX_CANDIDATES + 1 }, (_, i) => entry(`1.0.${i}`, `t${i}`));
-    const error = await scoreJevPool('hooks', entries, { ...texts, env: ENV, fetchImpl: provider.fetchImpl, sleep: noSleep }).catch((e: unknown) => e);
+    const error = await scoreJevPool('hooks', manyEntries(WIDE_RECALL_CONFIG.MAX_CANDIDATES + 1), {
+      ...texts,
+      env: ENV,
+      fetchImpl: provider.fetchImpl,
+      sleep: noSleep,
+    }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(AppError);
     const { message, suggestions } = error as AppError;
     const cap = WIDE_RECALL_CONFIG.MAX_CANDIDATES;
@@ -353,5 +224,127 @@ describe('scoreJevPool (generic pool, non-section payload)', () => {
     );
     expect(suggestions).toEqual(['Narrow the version range.']);
     expect(provider.requests).toHaveLength(0);
+  });
+
+  it('passes with a pool of exactly the candidate cap (D3 a boundary)', async () => {
+    const provider = fakeProvider();
+    const result = await scoreJevPool('hooks', manyEntries(WIDE_RECALL_CONFIG.MAX_CANDIDATES), {
+      ...texts,
+      env: ENV,
+      fetchImpl: provider.fetchImpl,
+      sleep: noSleep,
+    });
+    expect(result.scored).toHaveLength(WIDE_RECALL_CONFIG.MAX_CANDIDATES);
+  });
+
+  it('fails one byte below the summed row bytes and passes at exactly the summed row bytes (D3 b)', async () => {
+    const entries = [entry('1.0.0', 'alpha'), entry('1.0.1', 'beta'), entry('1.0.2', 'gamma')];
+    const sum = entries.reduce((acc, e) => acc + e.rowBytes, 0);
+
+    const below = fakeProvider();
+    const error = await scoreJevPool('hooks', entries, {
+      ...texts,
+      payloadCapBytes: sum - 1,
+      env: ENV,
+      fetchImpl: below.fetchImpl,
+      sleep: noSleep,
+    }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(AppError);
+    expect((error as AppError).message).toBe(
+      `Changelog pass: the block payload is ${sum} B, above the cap (${sum - 1} B). Scoring fewer than every block would hide versions.`,
+    );
+    expect(below.requests).toHaveLength(0);
+
+    const exact = fakeProvider();
+    const result = await scoreJevPool('hooks', entries, { ...texts, payloadCapBytes: sum, env: ENV, fetchImpl: exact.fetchImpl, sleep: noSleep });
+    expect(result.scored).toHaveLength(3);
+  });
+
+  it('fails an empty pool with the caller wording, before any request', async () => {
+    const provider = fakeProvider();
+    const error = await scoreJevPool('hooks', [], { ...texts, env: ENV, fetchImpl: provider.fetchImpl, sleep: noSleep }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(AppError);
+    expect((error as AppError).type).toBe(ErrorType.INVALID_INPUT);
+    expect((error as AppError).message).toBe('Changelog pass found no version blocks.');
+    expect(provider.requests).toHaveLength(0);
+  });
+
+  it('propagates a Jev failure instead of returning a partial result', async () => {
+    const fetchImpl = jest.fn(async () => new Response('denied', { status: 401 })) as unknown as typeof fetch;
+    const error = await scoreJevPool('hooks', [entry('1.0.0', 'alpha')], { ...texts, env: ENV, fetchImpl, sleep: noSleep }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(AppError);
+    expect((error as AppError).type).toBe(ErrorType.API_ERROR);
+    expect((error as AppError).message).toContain('HTTP 401');
+  });
+
+  it('throws UNKNOWN with the caller wording when Jev returns the wrong number of scores', async () => {
+    const provider = fakeProvider();
+    // selectWithJev itself throws on a missing answer, so a count mismatch is only reachable through a stub.
+    const real = jevSelect.selectWithJev;
+    jest.spyOn(jevSelect, 'selectWithJev').mockImplementation(async (...args) => {
+      const result = await real(...args);
+      return { ...result, scores: result.scores.slice(0, -1) };
+    });
+    const error = await scoreJevPool('hooks', [entry('1.0.0', 'alpha'), entry('1.0.1', 'beta')], {
+      ...texts,
+      env: ENV,
+      fetchImpl: provider.fetchImpl,
+      sleep: noSleep,
+    }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(AppError);
+    expect((error as AppError).type).toBe(ErrorType.UNKNOWN);
+    expect((error as AppError).message).toBe(
+      'Changelog pass: internal invariant: Jev returned 1 scores for 2 blocks, or a non-finite score; scores must align one-to-one with the pool.',
+    );
+  });
+
+  it('fails with the abort reason and returns no partial result', async () => {
+    const provider = fakeProvider();
+    const controller = new AbortController();
+    controller.abort(new Error('deadline'));
+    await expect(
+      scoreJevPool('hooks', [entry('1.0.0', 'alpha')], { ...texts, env: ENV, fetchImpl: provider.fetchImpl, sleep: noSleep, signal: controller.signal }),
+    ).rejects.toThrow('deadline');
+    expect(provider.requests).toHaveLength(0);
+  });
+
+  it('selects JEV_CONFIG.MAX_RESULTS entries when 25 entries score equally (D5)', async () => {
+    const provider = fakeProvider(() => 0.9);
+    const result = await scoreJevPool('hooks', manyEntries(25), { ...texts, env: ENV, fetchImpl: provider.fetchImpl, sleep: noSleep });
+    expect(result.scored).toHaveLength(25);
+    expect(result.jev.selected).toHaveLength(20);
+    expect(JEV_CONFIG.MAX_RESULTS).toBe(20);
+  });
+
+  it('asks the section statement in every request (D2)', async () => {
+    const provider = fakeProvider();
+    await scoreJevPool('hooks', [entry('1.0.0', 'alpha')], { ...texts, env: ENV, fetchImpl: provider.fetchImpl, sleep: noSleep });
+    expect(provider.requests[0].questions['r0.match'].instructions).toContain(matchStatement('hooks', 'cc-docs-section'));
+  });
+});
+
+describe('statement-isolation (D2)', () => {
+  beforeEach(() => {
+    jevScoreCache.clear();
+  });
+
+  it('gives the section pass its own statement and leaves the three existing statements byte-identical', () => {
+    const q = JSON.stringify('hooks');
+    expect(matchStatement('hooks', 'docs')).toBe(`This is the result a developer searching Apple developer documentation for ${q} wants.`);
+    expect(matchStatement('hooks', 'wwdc')).toBe(`This WWDC session is what a developer looking for ${q} should watch.`);
+    expect(matchStatement('hooks', 'cc-docs')).toBe(
+      `This Claude Code documentation page is what a developer looking for ${q} should read. Its "topics" value is a list of the topic paths the page is filed under, separated by " | " (the first one is the primary path).`,
+    );
+    expect(matchStatement('hooks', 'cc-docs-section')).not.toBe(matchStatement('hooks', 'cc-docs'));
+    expect(matchStatement('hooks', 'cc-docs-section')).toContain('section of a Claude Code documentation page');
+  });
+
+  it('does not reuse a page-pass cached score for the same row (the cache key hashes the statement)', async () => {
+    const rows: JevRow[] = [{ title: 'Same row' }];
+    const provider = fakeProvider();
+    const first = await selectWithJev('q', rows, { env: ENV, fetchImpl: provider.fetchImpl, sleep: noSleep, source: 'cc-docs' });
+    const second = await selectWithJev('q', rows, { env: ENV, fetchImpl: provider.fetchImpl, sleep: noSleep, source: 'cc-docs-section' });
+    expect(first.requests).toBe(1);
+    expect(second.requests).toBe(1);
   });
 });

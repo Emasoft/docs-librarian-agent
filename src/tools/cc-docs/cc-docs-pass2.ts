@@ -1,10 +1,8 @@
 /**
- * TRDD-WXJTXCAY increment 8a — Jev pass 2: scoring of section windows.
- *
- * Pass 2 scores EVERY scoring window of EVERY unit of the fetched pages (work order
- * design/tasks/WXJTXCAY-inc8-work-order.md D1-D3, D5, D11). This module is pure apart from the Jev call:
- * it builds the pool, runs both preflights, calls selectWithJev and hands the scored windows to the
- * assembly step (8b). It never selects units, never trims, never renders.
+ * Jev scoring of section windows: the window/row builder and the Jev pool scorer shared by the docs recall
+ * (cc-docs-recall.ts) and the changelog searches (cc-docs-changelog-search.ts, cc-changelog-extended-search.ts).
+ * Pure apart from the Jev call: it builds rows, runs both preflights, calls selectWithJev and returns the scores
+ * aligned with the pool. It never selects units, never trims, never renders.
  *
  * ROW (D1): title = "<page title> > <heading path> (window N/M)" (the intro unit has no path), summary =
  * the page synopsis for every window (NOT the parent lead: an uncapped lead reached 30 KB and made 19
@@ -12,8 +10,8 @@
  * anchors, so none is synthesized), topics = every topic path joined " | ", evidence = the window text.
  *
  * IDS come from resolvePageSections ONLY (the pipeline direct read uses), so search and direct read can
- * never disagree on a sectionId. It also means an empty stripped page throws PARSE_ERROR here exactly as
- * in direct read: no page is silently skipped.
+ * never disagree on a sectionId. It also means an empty stripped page throws PARSE_ERROR from buildPageUnitWindows
+ * exactly as in direct read: no page is silently skipped.
  *
  * PREFLIGHTS (D3), both before any request and both fail with the observed value and the cap: selectWithJev
  * silently slices candidates above WIDE_RECALL_CONFIG.MAX_CANDIDATES, and a partially scored pool is not
@@ -26,57 +24,6 @@ import { formatJevUsage, selectWithJev, type JevResult, type JevRow, type JevSou
 import type { LiveIndexPage } from './live-index.js';
 import { resolvePageSections } from './page-sections.js';
 import { buildScoringWindows, DEFAULT_ROW_CAP_BYTES } from './scoring-windows.js';
-
-/** One page of the pass-2 pool: its index entry and the page text (RAW: resolvePageSections strips it, once). */
-export interface FetchedSelectedPage {
-  /** Index of the page in the candidate list the caller scored. */
-  index: number;
-  /** The caller's page score. */
-  score: number;
-  page: LiveIndexPage;
-  /** The page text, RAW (injected blockquote and widgets still present). */
-  text: string;
-}
-
-/** The section unit a scored window belongs to, with everything assembly needs to return it whole. */
-export interface Pass2Unit {
-  /** The sectionId, exactly as direct read accepts it. */
-  id: string;
-  /** The sectionId of this unit's level-2 lead unit, or null (intro, level 2, or a level-3 promoted under an empty-lead level-2). */
-  parentId: string | null;
-  headingPath: string[];
-  level: number;
-  /** UTF-16 range into the STRIPPED page text (not into page.text). */
-  byteRange: { start: number; end: number };
-  /** SectionUnit.body: the content after the heading line. */
-  body: string;
-  /** The whole unit as a slice of the stripped text (heading line included), the text a caller receives. */
-  text: string;
-  /** The fetched page (carries the pass-1 index and score, the canonical URL and the page title). */
-  page: FetchedSelectedPage;
-}
-
-export interface Pass2Window {
-  unit: Pass2Unit;
-  windowIndex: number;
-  windowCount: number;
-  /** `window N/M`. */
-  label: string;
-  /** UTF-16 range of the window content in the STRIPPED page text (inside unit.byteRange); WHY carried: assembly shows a window of an over-budget unit without re-windowing. */
-  range: { start: number; end: number };
-  /** Repeated table header outside the range, '' otherwise; the shown window text is prefix + the slice at range. */
-  prefix: string;
-  /** The Jev score of this window. */
-  score: number;
-}
-
-export interface Pass2Result {
-  /** Every scored window, in pool order (pages in input order, units in document order); `jev.selected[k].index` indexes this list. */
-  windows: Pass2Window[];
-  jev: JevResult;
-  /** One-line Jev cost for the tool output (shared formatter). */
-  usage: string;
-}
 
 export interface Pass2Options {
   /** Summed measured row bytes the pool may reach (default PASS2_PAYLOAD_CAP_BYTES); injectable so tests need no 4 MiB fixture. */
@@ -120,15 +67,12 @@ export function measureRow(row: JevRow): number {
   return Buffer.byteLength(JSON.stringify({ ...row, id: `r${JEV_CONFIG.BATCH_SIZE - 1}` }), 'utf8');
 }
 
-/** The pass-2 window the pool carries through scoring; the row and its measured bytes travel beside it, not inside it. */
-type WindowPayload = Omit<Pass2Window, 'score'>;
-
 /**
  * The caller-worded texts of the Jev pool errors. They are parameters (not constants of the scorer) so every
  * caller keeps its own error wording: the pool logic is shared, the texts name the caller's own units.
  */
 export interface JevPoolMessages {
-  /** Leading words of every error message, e.g. "Claude Code docs pass 2". */
+  /** Leading words of every error message, e.g. "Claude Code docs recall". */
   messagePrefix: string;
   /** The whole message of the empty-pool error (it does not use the prefix: callers word it differently). */
   emptyMessage: string;
@@ -150,18 +94,6 @@ export interface JevPoolOptions extends Pass2Options {
   messages: JevPoolMessages;
 }
 
-/** The docs search wording of the pool errors (byte-identical to the pre-extraction messages). */
-const PASS2_POOL_MESSAGES: JevPoolMessages = {
-  messagePrefix: 'Claude Code docs pass 2',
-  emptyMessage: 'Claude Code docs pass 2 found no scoring windows in the fetched pages; nothing to score.',
-  poolWhat: 'the pool of scoring windows',
-  entryNoun: 'windows',
-  payloadWhat: 'the pool payload',
-  dropSentence: 'Scoring fewer than every window would silently drop sections Jev must see.',
-  // WHY (D-F1, TRDD-224NHLVB): the caps stay and the search fails fast, so the error itself must tell the agent to lower maxPages (5 always fits).
-  suggestion: 'Select fewer pages (lower maxPages; 5 or fewer always fits) or narrow the query.',
-};
-
 function overCap(opts: JevPoolOptions, what: string, observed: string, cap: string): AppError {
   const { messages } = opts;
   return new AppError({
@@ -173,8 +105,8 @@ function overCap(opts: JevPoolOptions, what: string, observed: string, cap: stri
 
 /**
  * Generic Jev pool scoring over pre-built entries: empty-pool check, candidate-count cap, payload cap
- * (all before any request), the selectWithJev call, and the one-to-one score alignment invariant. Extracted
- * from scorePass2Windows so other pools (e.g. changelog version blocks) reuse the preflights and the
+ * (all before any request), the selectWithJev call, and the one-to-one score alignment invariant. Shared by every
+ * pool (the docs recall sections, the changelog version blocks): each reuses the preflights and the
  * alignment guard with their own payload type instead of copying them. `scored[i]` is `entries[i]`'s payload
  * with the score of `entries[i].row`.
  */
@@ -215,8 +147,8 @@ export async function scoreJevPool<T>(
     signal: opts.signal,
     sleep: opts.sleep,
   });
-  // Fail fast: windows[i].score must be the score of pool[i]; a changed slicing or caching in selectWithJev
-  // would otherwise reach assembly as undefined/NaN scores. A NaN that selectWithJev leaves for any unscored
+  // Fail fast: scored[i].score must be the score of entries[i]; a changed slicing or caching in selectWithJev
+  // would otherwise reach the caller as undefined/NaN scores. A NaN that selectWithJev leaves for any unscored
   // row is deliberately turned into a thrown error here. selectWithJev throws on a missing answer
   // (jev-select.ts:167-169), so no legitimate path leaves a NaN.
   if (jev.scores.length !== entries.length || !jev.scores.every(Number.isFinite)) {
@@ -229,8 +161,21 @@ export async function scoreJevPool<T>(
   return { scored, jev, usage: formatJevUsage(jev) };
 }
 
-/** The section unit of one page as the window builder returns it: a Pass2Unit before the fetched page is attached. */
-export type PageUnit = Omit<Pass2Unit, 'page'>;
+/** The section unit of one page as the window builder returns it, with everything a caller needs to return the unit whole. */
+export interface PageUnit {
+  /** The sectionId, exactly as direct read accepts it. */
+  id: string;
+  /** The sectionId of this unit's level-2 lead unit, or null (intro, level 2, or a level-3 promoted under an empty-lead level-2). */
+  parentId: string | null;
+  headingPath: string[];
+  level: number;
+  /** UTF-16 range into the STRIPPED page text (not into the raw page text). */
+  byteRange: { start: number; end: number };
+  /** SectionUnit.body: the content after the heading line. */
+  body: string;
+  /** The whole unit as a slice of the stripped text (heading line included), the text a caller receives. */
+  text: string;
+}
 
 /** One scoring window of a unit with its Jev row; rowBytes is the measured size of the row, already checked against the row cap. */
 export interface PageUnitWindow {
@@ -251,12 +196,11 @@ export interface PageUnitWindows {
 
 /**
  * The scoring windows of the units of ONE page: resolvePageSections over the page text, then buildScoringWindows per unit,
- * measuring each row exactly as it will be sent. Extracted from scorePass2Windows so that pass 2 and the recall module
- * (cc-docs-recall.ts) window a unit the same way: one builder means a window is the same row in both.
+ * measuring each row exactly as it will be sent. One builder means a window is the same row wherever it is scored.
  *
- * `pageText` is the raw text resolvePageSections strips (the fetched live page in pass 2, the llms-full.txt body in the
- * recall module). `keepIds`, when given, limits the result to the units whose sectionId is in it (resolving still walks
- * the whole page: ids are derived from every unit); absent keeps every unit. Units come back in document order.
+ * `pageText` is the raw text resolvePageSections strips (the llms-full.txt body in the recall module). `keepIds`, when
+ * given, limits the result to the units whose sectionId is in it (resolving still walks the whole page: ids are derived
+ * from every unit); absent keeps every unit. Units come back in document order.
  */
 export function buildPageUnitWindows(
   page: Pick<LiveIndexPage, 'title' | 'url' | 'summary' | 'topicPaths'>,
@@ -287,11 +231,11 @@ export function buildPageUnitWindows(
         const row = windowToJevRow(page, u.headingPath, w.text, w.label);
         const rowBytes = measureRow(row);
         // Fail fast: buildScoringWindows measures rows while building them, so a final label that differs from its
-        // measured one could push a row over the cap; assembly must never receive an oversize row.
+        // measured one could push a row over the cap; callers must never receive an oversize row.
         if (rowBytes > DEFAULT_ROW_CAP_BYTES) {
           throw new AppError({
             type: ErrorType.UNKNOWN,
-            message: `Claude Code docs pass 2: internal invariant: the scoring row of ${page.url} > ${u.headingPath.join(' > ')} (${w.label}) is ${rowBytes} B, above the row cap (${DEFAULT_ROW_CAP_BYTES} B).`,
+            message: `Claude Code docs: internal invariant: the scoring row of ${page.url} > ${u.headingPath.join(' > ')} (${w.label}) is ${rowBytes} B, above the row cap (${DEFAULT_ROW_CAP_BYTES} B).`,
           });
         }
         return { windowIndex: w.windowIndex, windowCount: w.windowCount, label: w.label, range: w.range, prefix: w.prefix, row, rowBytes };
@@ -299,38 +243,4 @@ export function buildPageUnitWindows(
     });
   });
   return out;
-}
-
-/**
- * Jev pass 2 over the fetched pages. Any preflight, page-parsing, window-building or Jev failure
- * propagates (all-or-nothing); an aborted signal fails the call with no partial result.
- */
-export async function scorePass2Windows(
-  query: string,
-  fetched: FetchedSelectedPage[],
-  opts: Pass2Options = {},
-): Promise<Pass2Result> {
-  opts.signal?.throwIfAborted();
-  const pool: { payload: WindowPayload; row: JevRow; rowBytes: number }[] = [];
-  for (const fetchedPage of fetched) {
-    for (const { unit: pageUnit, windows } of buildPageUnitWindows(fetchedPage.page, fetchedPage.text)) {
-      // One Pass2Unit object per unit, shared by all its windows (assembly groups windows by it).
-      const unit: Pass2Unit = { ...pageUnit, page: fetchedPage };
-      for (const w of windows) {
-        pool.push({
-          payload: { unit, windowIndex: w.windowIndex, windowCount: w.windowCount, label: w.label, range: w.range, prefix: w.prefix },
-          row: w.row,
-          rowBytes: w.rowBytes,
-        });
-      }
-    }
-  }
-  // Defensive fail-fast: resolvePageSections already rejects an empty stripped page, and a nonempty one always yields at least one unit, so an empty pool should be unreachable here.
-  const { scored, jev, usage } = await scoreJevPool(query, pool, {
-    ...opts,
-    source: 'cc-docs-section',
-    messages: PASS2_POOL_MESSAGES,
-  });
-  const windows = scored.map(({ payload, score }) => ({ ...payload, score }));
-  return { windows, jev, usage };
 }
