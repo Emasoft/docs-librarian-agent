@@ -1,7 +1,7 @@
 /**
  * A SKILL.md whose frontmatter is not valid YAML cannot be loaded by Claude Code.
  * An unquoted scalar containing ": " is invalid YAML (it opens a nested mapping),
- * which shipped once in adm-apple-swift-sdk-changelog. The repo has no YAML parser
+ * which shipped once in the Swift SDK changelog skill. The repo has no YAML parser
  * dependency, so this checks the plain-scalar rules the skills rely on: every
  * frontmatter line is `key: value`, and an unquoted value has no ": " or " #".
  */
@@ -46,5 +46,16 @@ describe('SKILL.md frontmatter', () => {
     if ('argument-hint' in fields) {
       expect(fields['argument-hint'].length).toBeGreaterThan(0);
     }
+  });
+});
+
+// WHY: Claude Code substitutes $0, $1, ... in a skill body with the positional
+// arguments of the invocation. adm-cc-docs-search once said 'about $0.03 per
+// search', and loading it with the args 'a way to ...' rendered 'about a.03'.
+// Money amounts in a SKILL.md must be written without a dollar sign before a digit.
+describe('SKILL.md body', () => {
+  it.each(skillDirs)('%s has no $<digit>, which Claude Code would replace with an argument', (dir) => {
+    const text = readFileSync(path.join(skillsRoot, dir, 'SKILL.md'), 'utf8');
+    expect(text.match(/\$[0-9]/g) ?? []).toEqual([]);
   });
 });
