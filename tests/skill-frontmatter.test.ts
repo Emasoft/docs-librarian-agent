@@ -51,7 +51,7 @@ describe('SKILL.md frontmatter', () => {
 
 // WHY: Claude Code substitutes $N (shorthand for $ARGUMENTS[N]) in a skill's content with
 // the N-th argument of the invocation (docs: skills.md, Available string substitutions).
-// adm-cc-docs-search once said 'about $0.03 per search', and loading it with the args
+// eadp-cc-docs-search once said 'about $0.03 per search', and loading it with the args
 // 'a way to ...' rendered 'about a.03'. A literal amount must be written without a bare
 // dollar sign before a digit, or escaped as \$1.00, which the docs define as literal.
 // Only SKILL.md is checked: the substitution applies to the skill content, while files
