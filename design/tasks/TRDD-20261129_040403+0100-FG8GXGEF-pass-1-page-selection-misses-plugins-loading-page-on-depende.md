@@ -4,7 +4,7 @@ title: Pass-1 page selection misses plugins loading page on dependency questions
 column: dev
 status: tasked
 created: 2026-11-29T04:04:03+0100
-updated: 2026-11-29T04:46:50+0100
+updated: 2026-11-29T05:27:22+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: bugfix
@@ -15,6 +15,7 @@ mandated-by: none
 approved: true
 approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-11-29T04:04:03+0100
+implementation-commits: [541b745, 8b24751]
 ---
 
 # Pass-1 page selection misses plugins loading page on dependency questions
@@ -34,3 +35,4 @@ USER 2026-11-29 (verbatim): "you should use a fuzzy parser for the llms-full.txt
 USER 2026-11-29 (verbatim): "you can improve my idea with more optimizations. just ask the advisor for suggestions. the goal is to minimize the token expenditure of the claude agents (using jev as much as possible) and maximize the relevance of the results." Advisor-revised design (plan file updated): rank SECTIONS from llms-full.txt (its page text matches the live .md almost exactly: 280/282, 459/461, 3346/3348 lines on loading, components, hooks), recall as a union of section-level BM25 and a Jev pass over all 221 pages with heading evidence (Jev costs ~0.2 cents for all pages, so a hard fuzzy gate saves almost nothing and can lose the answer), one batched Jev pass over candidate sections, a block-level pinpoint pass, a verdict line, inline pointers sorted globally with report line ranges; live .md fetch only where parity fails. Harness first gets section labels, paraphrase queries and a direct agent-token metric. Verified: every row field including evidence reaches Jev (jev-select.ts:245). Last-Modified change frequency is being polled for 6 h before deciding the revalidation failure policy.
 Parity check 2026-11-29 (scripts_dev/check-llms-full-section-parity.ts, 43 pages spread over the index incl. loading, components, hooks, mcp, permissions): resolvePageSections on the llms-full.txt page body gives the same sectionIds in the same order as on the live .md on 43/43 pages. Bodies are equal on 41/43 once cosmetic forms are folded; the 2 residues are markdown escapes only (live 'REVIEW\.md' and 'raw\.githubusercontent.com', a backslash before the dot). Cosmetic forms: llms-full writes site links root-relative (/docs/en/x, no .md) where the live page writes absolute links with .md before ')' and inconsistently with or without .md before '#'; the intro description is a '> ' blockquote live and a plain line in llms-full; the live page escapes some '_' with a backslash. Decision: section text comes from llms-full.txt, with root-relative docs links rewritten to absolute https://code.claude.com/docs/ links; no live .md fetch in the search path. Ids returned by search are accepted by get_claude_code_doc_content.
 Parity rerun 2026-11-29 over ALL 220 non-changelog pages (supersedes the 43-page sample above; the '> ' fold was dropped, every differing line printed): sectionIds equal and in the same order on 220/220. Bodies equal on 207/220. The 13 others differ only in form: markdown escapes on the live side (REVIEW.md and raw.githubusercontent.com with a backslash before the dot); <video> tags whose attributes come in another order (llms-full has aria-label first; mods/overview, mods/create, mods/interface, permission-modes); the entity &#xA; in llms-full where the live page has a real newline (feature-availability footnotes, agent-sdk sessions, todo-tracking, typescript, python notes); a double space live where llms-full has one (cli-reference); and claude-tag.md, whose live URL answers 307 to https://claude.com/docs/claude-tag (off host, listed as moved by today's search) while llms-full keeps a 7-line stub. Decision stands: section text from llms-full.txt, no live .md fetch; the Part 1b spec now also decodes &#xA; outside fences. Raw diff: reports_dev/cc-docs/20261129-llms-full-section-parity.txt.
+- 05:30 Part 1b committed 8b24751: 221 pages, 5201 sections; BM25 alone ranks the two expected sections of the user query 1 and 2 (reports_dev/cc-docs/20261129_051834+0100-section-bm25-real-check.txt). Part 2 spec d2b8810 (6 Jev passes per query, windows with heading line, cost guard 1.50 USD); worker builds the harness, stops after the dry run for the orchestrator's check.
