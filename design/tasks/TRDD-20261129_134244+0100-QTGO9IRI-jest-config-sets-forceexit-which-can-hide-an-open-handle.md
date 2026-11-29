@@ -1,10 +1,10 @@
 ---
 trdd-id: QTGO9IRI
 title: Jest config sets forceExit, which can hide an open handle
-column: todo
+column: dev
 status: tasked
 created: 2026-11-29T13:42:44+0100
-updated: 2026-11-29T13:48:15+0100
+updated: 2026-11-29T22:37:50+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: bugfix
@@ -28,6 +28,7 @@ Every test run of 2026-11-29 inside publish.py and the pre-push hook prints "For
 1. First check: with forceExit off, run single test files with --detectOpenHandles (one file per run, never the full suite outside a push) and record whether any handle stays open.
 2. If a handle stays open, close it in that test (afterAll or try/finally).
 3. Remove forceExit once no handle stays open, and record the result on this card.
+- PROGRESS 2026-11-29: six files most likely to hold a handle (tests/tools/jev-wiring, tests/utils/wwdc-data-install, tests/stdio-shutdown, tests/utils/jev-select, tests/offline-shutdown, tests/standalone-bundle) each ran alone with --forceExit=false --detectOpenHandles; the worker reports exit 0 for each and no open-handle output (raw logs in reports_dev/cheap-worker/qtgo9iri/). A control run on standalone-bundle showed the CLI flag overrides the config value. Limits: one run per file, the other 80 test files not run, one jev-select test skipped, and child-process leaks are invisible to --detectOpenHandles. The timers in src/utils/cache.ts and src/utils/cache-warmer.ts already call unref(). forceExit removed in 5bc3dce. NEXT: the full suite at the next pre-push run must exit 0 with no Force exiting line and no hang; then tick both boxes. If it hangs, find the test that leaks and close its handle, or revert 5bc3dce.
 
 ## Acceptance criteria
 
@@ -37,3 +38,4 @@ Every test run of 2026-11-29 inside publish.py and the pre-push hook prints "For
 ## Approval log
 
 - 2026-11-29T13:42:44+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-11-29T22:37:50+0100 — column → dev by main-agent@apple-docs-mcp. forceExit removed in 5bc3dce; the full-suite check waits for the next pre-push run
