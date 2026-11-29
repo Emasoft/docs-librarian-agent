@@ -1,19 +1,19 @@
 /**
- * Fuzzy prefilter for the Claude Code docs (TRDD-FG8GXGEF, pipeline step 2). Pure: no I/O.
+ * Fuzzy pre-filter for the Claude Code docs (TRDD-FG8GXGEF, pipeline step 2). Pure: no I/O.
  *
  * A field-weighted BM25 (BM25F) ranker, in two forms over ONE core (`bm25f`):
  * - `rankDocsPages`: pages scored on title 6, file name 5, headings 3, index summary 2, topic path 1;
  * - `rankDocsSections`: sections scored on the section's own heading path, page title, file name, body, index summary and
  *   topic path (weights: CC_DOCS_SECTION_RANK_CONFIG).
- * Matching is OR over the tokenised query with prefix and typo tolerance, like the WWDC ranker it generalises
+ * Matching is OR over the tokenised query with prefix and typo tolerance, like the WWDC ranker it generalizes
  * (src/tools/wwdc/wwdc-rank.ts): an item is a candidate when ANY term matches any field, so a long natural-language
  * query still reaches the page whose heading holds one rare word ("dependencies").
  *
  * WHY a core shared by the two docs rankers and not one shared with wwdc-rank.ts: the WWDC scorer is built around videos (a
  * transcript body, code examples, a scope switch, a phrase bonus, evidence snippets, a year tie-break) and its
- * constants are tuned for it; a shared core would need those seams parameterised without changing WWDC results, which
+ * constants are tuned for it; a shared core would need those seams parameterized without changing WWDC results, which
  * cannot be proven without touching its tests. The reusable pieces (`tokens`, `fold`, the vocabulary typo
- * expansion `expandTerm`) are already exported there and are imported as they are, so tokenisation, folding and typo
+ * expansion `expandTerm`) are already exported there and are imported as they are, so tokenization, folding and typo
  * tolerance stay identical in all rankers.
  */
 

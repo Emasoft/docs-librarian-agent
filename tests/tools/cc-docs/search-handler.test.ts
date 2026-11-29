@@ -427,7 +427,7 @@ describe('handler failures', () => {
     const err = await failure(run(world, 3, 5));
     expect(err).toBeInstanceOf(AppError);
     expect((err as AppError).type).toBe(ErrorType.NETWORK_ERROR);
-    expect((err as AppError).suggestions?.join(' ')).toMatch(/[Rr]etry|network/);
+    expect((err as AppError).suggestions?.join(' ')).toMatch(/retry|network/i);
     expect(world.stageCalls('pageJev')).toHaveLength(0);
     expect(readdirSync(reportsDir)).toHaveLength(0);
   });

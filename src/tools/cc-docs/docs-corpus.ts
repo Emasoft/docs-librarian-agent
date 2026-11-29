@@ -1,5 +1,5 @@
 /**
- * Claude Code docs corpus for the fuzzy prefilter (TRDD-FG8GXGEF, pipeline step 1 and Part 1b).
+ * Claude Code docs corpus for the fuzzy pre-filter (TRDD-FG8GXGEF, pipeline step 1 and Part 1b).
  *
  * Joins the live llms.txt index (title, url, summary, topic paths: live-index.ts) with what llms-full.txt (the whole
  * documentation in one 11 MB file) holds for each page: its H2-H4 heading map and its body split into sections

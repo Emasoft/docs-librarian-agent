@@ -206,7 +206,7 @@ export const CC_EXTENDED_CHANGELOG_CACHE_DIR_ENV = 'APPLE_DOCS_MCP_CC_EXTENDED_C
 // 0.0128. User directive 4 asks not to check every block every time. The user may change this number.
 export const CC_CHANGELOG_SEARCH_DEFAULT_LATEST = 50;
 
-// Claude Code docs corpus for the fuzzy page prefilter (src/tools/cc-docs/docs-corpus.ts, TRDD-FG8GXGEF). llms-full.txt is the
+// Claude Code docs corpus for the fuzzy page pre-filter (src/tools/cc-docs/docs-corpus.ts, TRDD-FG8GXGEF). llms-full.txt is the
 // whole documentation in one file (11.1 MB on 2026-11-29); only its extracted heading map is cached on disk.
 export const CC_DOCS_FULL_URL = 'https://code.claude.com/docs/llms-full.txt';
 // WHY 32 MiB: about 3x the size on 2026-11-29, so growth never trips the cap, while a runaway response still stops.
