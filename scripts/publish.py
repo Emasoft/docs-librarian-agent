@@ -2598,48 +2598,60 @@ def stage_bump(root: Path, new_ver: str, dry_run: bool) -> None:
         sys.exit(1)
     cprint(f"  {GREEN}Version bumped to {new_ver}.{NC}")
 
-def stage_update_badges(root: Path, old_ver: str, new_ver: str, dry_run: bool) -> None:
-    """Step 12: Replace version badge in README.md.
-
-    Strategy:
-      1. Try exact-string substitution `version-<old>-blue` → `version-<new>-blue`
-      2. If the exact old version is not present, fall back to a regex that
-         matches ANY `version-X.Y.Z-blue` pattern (handles drift from a hand-edit
-         or a missed release). Prevents the "stale forever" trap that bit CPV
-         itself when its README badge fell 20 releases behind.
-      3. Emit a WARNING (not silent skip) when no badge is found at all so the
-         author notices the README has no shields.io version badge to update.
-    """
-    cprint(f"\n{BOLD}[12/15] Updating README badge...{NC}")
-    readme = root / "README.md"
-    if not readme.exists():
-        cprint(f"  {YELLOW}WARNING: no README.md — skipping badge update.{NC}")
-        return
-    content = readme.read_text(encoding="utf-8")
+def _update_badge_in(path: Path, old_ver: str, new_ver: str, dry_run: bool) -> None:
+    """Replace the version badge in one README file (exact match first, then any version-X.Y.Z-blue)."""
+    content = path.read_text(encoding="utf-8")
     old_badge = f"version-{old_ver}-blue"
     new_badge = f"version-{new_ver}-blue"
 
     if old_badge in content:
         if dry_run:
-            cprint(f"  Would update badge (exact match): {old_badge} -> {new_badge}")
+            cprint(f"  Would update badge in {path.name} (exact match): {old_badge} -> {new_badge}")
             return
-        readme.write_text(content.replace(old_badge, new_badge, 1), encoding="utf-8")
-        cprint(f"  {GREEN}Updated README badge: {old_ver} -> {new_ver}{NC}")
+        path.write_text(content.replace(old_badge, new_badge, 1), encoding="utf-8")
+        cprint(f"  {GREEN}Updated {path.name} badge: {old_ver} -> {new_ver}{NC}")
         return
 
     # Fallback: regex match on any version-X.Y.Z-blue pattern
     badge_re = re.compile(r"version-\d+\.\d+\.\d+-blue")
     match = badge_re.search(content)
     if match is None:
-        cprint(f"  {YELLOW}WARNING: no version-X.Y.Z-blue badge found in README.md.{NC}")
+        cprint(f"  {YELLOW}WARNING: no version-X.Y.Z-blue badge found in {path.name}.{NC}")
         cprint(f"  {YELLOW}Add a shields.io badge so future releases can update it automatically.{NC}")
         return
     found = match.group(0)
     if dry_run:
-        cprint(f"  Would update badge (regex match): {found} -> {new_badge}")
+        cprint(f"  Would update badge in {path.name} (regex match): {found} -> {new_badge}")
         return
-    readme.write_text(badge_re.sub(new_badge, content, count=1), encoding="utf-8")
-    cprint(f"  {GREEN}Updated README badge (was {found}, now {new_badge}){NC}")
+    path.write_text(badge_re.sub(new_badge, content, count=1), encoding="utf-8")
+    cprint(f"  {GREEN}Updated {path.name} badge (was {found}, now {new_badge}){NC}")
+
+
+def stage_update_badges(root: Path, old_ver: str, new_ver: str, dry_run: bool) -> None:
+    """Step 12: Replace the version badge in README.md and in every translated README.<lang>.md.
+
+    Strategy, per file:
+      1. Try exact-string substitution `version-<old>-blue` → `version-<new>-blue`
+      2. If the exact old version is not present, fall back to a regex that
+         matches ANY `version-X.Y.Z-blue` pattern (handles drift from a hand-edit
+         or a missed release). Prevents the "stale forever" trap that bit CPV
+         itself when its README badge fell 20 releases behind.
+      3. Emit a WARNING (not silent skip) when a README has no badge at all so the
+         author notices it has no shields.io version badge to update.
+
+    Translated READMEs (README.ja.md, README.ko.md, README.zh-CN.md) carry the same
+    badge. Updating README.md alone left them one release behind after every publish
+    (found 2026-11-29 before 5.0.0), so each README.<lang>.md is updated too, and a
+    translation that loses its badge is reported, not skipped in silence.
+    """
+    cprint(f"\n{BOLD}[12/15] Updating README badge...{NC}")
+    readme = root / "README.md"
+    if not readme.exists():
+        cprint(f"  {YELLOW}WARNING: no README.md — skipping badge update.{NC}")
+        return
+    # The glob "README.*.md" never matches README.md itself (it needs a second dot).
+    for target in [readme, *sorted(root.glob("README.*.md"))]:
+        _update_badge_in(target, old_ver, new_ver, dry_run)
 
 def detect_bump_type(root: Path) -> str:
     """Auto-detect the next bump type from conventional commits via git-cliff.
