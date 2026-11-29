@@ -4,7 +4,7 @@ title: Tighten the search dispatch test and refresh the tool-registration header
 column: backburner
 status: tasked
 created: 2026-11-29T07:37:24+0100
-updated: 2026-11-29T07:37:24+0100
+updated: 2026-11-29T07:53:31+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: bugfix
@@ -24,3 +24,7 @@ Found by the 2026-11-29 review of TRDD-FG8GXGEF Part 3f. (1) The restored dispat
 ## Approval log
 
 - 2026-11-29T07:37:24+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+
+## Notes and lessons learned
+
+- 2026-11-29 review additions: also assert the maxResults default (5) in the skill against JEV_CONFIG.DEFAULT_MAX_RESULTS; compare the full-suite skip count (14 on 2026-11-29) against v3.0.0 and list any new skips.

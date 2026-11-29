@@ -1,10 +1,10 @@
 ---
 trdd-id: FG8GXGEF
 title: Pass-1 page selection misses plugins loading page on dependency questions
-column: dev
-status: tasked
+column: published
+status: archived
 created: 2026-11-29T04:04:03+0100
-updated: 2026-11-29T07:37:25+0100
+updated: 2026-11-29T07:53:25+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: bugfix
@@ -15,7 +15,7 @@ mandated-by: none
 approved: true
 approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-11-29T04:04:03+0100
-implementation-commits: [541b745, 8b24751, afcfc66, b24431c, 9c6f62a, bf2df64, 1dd713e, 098aa23, b8fef93, 11d68f3]
+implementation-commits: [541b745, 8b24751, afcfc66, b24431c, 9c6f62a, bf2df64, 1dd713e, 098aa23, b8fef93, 11d68f3, 2ccd65d, bfb1205, 2c25aaa, 9b90a21, a0e5028, 1751aec]
 ---
 
 # Pass-1 page selection misses plugins loading page on dependency questions
@@ -27,6 +27,7 @@ Live test 2026-11-29 (user query) of search_claude_code_docs. Query 1: 'a way to
 - 2026-11-29T04:04:03+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
 - 2026-11-29T04:12:15+0100 — column → todo by main-agent@apple-docs-mcp. user asked to fix it; plan approved
 - 2026-11-29T04:13:19+0100 — column → dev by main-agent@apple-docs-mcp. Part C harness being built
+- 2026-11-29T07:53:25+0100 — PUBLISHED by main-agent@apple-docs-mcp. 4.0.0 released, CI green, install proof passed.
 
 ## Decisions 2026-11-29
 
@@ -45,3 +46,12 @@ Parity rerun 2026-11-29 over ALL 220 non-changelog pages (supersedes the 43-page
 - 2026-11-29 07:19 Part 3c landed (9c6f62a). Live probes through the real handler: the user's dependency query returns rank 1 plugins/components 'Install dependencies into the data directory' (0.79, hook code intact) and rank 2 plugins/loading 'Node.js package dependencies' (0.59); 'PreToolUse hook' strong 0.77; 'all slash commands' strong 0.75 on commands--all-commands; off-topic Neovim/Raspberry query 'none' 0.18. Cost 0.84 to 1.34 cents per call (Jev-reported), 4.3 to 6.6 s per call (two runs at 22 s were provider latency: per-request timing showed 0.3 s requests when fast). Rule 2 reworded: U above J3 within noise; BM25_SECTIONS kept for one rescue at about 2x the Jev cost. Lesson: probe one query with pin proof before any paid run. Follow-ups: delete the now-unused scorePass2Windows (Part 3c left it), and four scripts_dev scripts import removed symbols.
 - 2026-11-29 07:36 Parts 3d (docs, bf2df64), 3e (dead pass-2 scorer removed, 1dd713e), 3f (review fixes, b8fef93) and the bundle (11d68f3) landed. HEAD verified: jest cc-docs + jev-select 764 pass, tsc and eslint clean; one live MCP stdio call through the built bundle: strong 0.87, report written. bf2df64 alone had one red test (fixed in b8fef93): not every commit in this range is green. Review finding rejected: report dir stays on process.env (same rule as the corpus cache dir; opts.env is the Jev seam only). cliff template now marks breaking commits (098aa23); release notes come from that cliff output. Next: publish.py --gate (first full-suite run), then publish.py --major (4.0.0).
 - 2026-11-29 07:50 Correction: the 'tsc clean' checks recorded for 9c6f62a, 1dd713e and b8fef93 used the root 'tsc --noEmit', which excludes tests; the project typecheck (pnpm run typecheck, tsconfig.test.json) failed on a duplicated import added by a worker (fixed in the next commit). Use pnpm run typecheck. A scan for adjacent duplicate lines also found a duplicated WHY comment in src/tools/cc-docs/live-index.ts:525-526.
+- 2026-11-29 07:53 RELEASED 4.0.0 (bump commit 1751aec, tags v4.0.0 and emasoft-apple-documentation-plugin--v4.0.0, GitHub release with cliff notes: the BREAKING line for 9c6f62a is present). Publish run 1 stopped at stage 8 (cspell, 35 words), fixed in a0e5028 (text fixes + word list + a file-scoped override for the deliberate typo). CI green on 1751aec; install proof passed. Installed plugin updated 3.0.0 -> 4.0.0; one MCP stdio call through the installed bundle with only CLAUDE_PROJECT_DIR set: strong 0.71 (settings--settings-precedence), report written to <project>/reports/cc-docs-search/ as designed. Issues filed: CPV #300 (gate skips ci-preflight), #303 (RC-DATA-INSTALLER-001 false positive); janitor #376, #377. Follow-ups: TRDD-HXFYU1PA, TRDD-3BEL6H8T.
+
+## Acceptance
+
+- [x] The user's dependency query ranks a correct section first with a strong band (live 2026-11-29: plugins/components 'Install dependencies into the data directory', 0.79; plugins/loading 'Node.js package dependencies' second, 0.59).
+- [x] The tool writes a report file with the full section text, code blocks intact, and returns its path plus line ranges (verified on the live report: ranges 12-38 and 42-108 matched).
+- [x] Cost and latency are measured and documented (4 live queries: 0.84 to 1.34 cents, 4.3 to 6.6 s), docs updated (bf2df64, b8fef93).
+- [x] Full suite, CPV strict validation, secret scan and CI-parity preflight pass; released as 4.0.0 (1751aec), CI green on it.
+- [x] The installed 4.0.0 plugin answers over MCP stdio with the default report location (<project>/reports/cc-docs-search/).
