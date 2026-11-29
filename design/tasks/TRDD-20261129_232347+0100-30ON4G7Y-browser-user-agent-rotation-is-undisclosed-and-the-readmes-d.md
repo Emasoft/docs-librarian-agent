@@ -1,0 +1,40 @@
+---
+trdd-id: 30ON4G7Y
+title: Browser User-Agent rotation is undisclosed and the READMEs describe it wrongly
+column: todo
+status: tasked
+created: 2026-11-29T23:23:47+0100
+updated: 2026-11-29T23:23:47+0100
+current-owner: main-agent@apple-docs-mcp
+created-by: main-agent@apple-docs-mcp
+task-type: docs
+min-approval-requirement: none
+assignee: main-agent@apple-docs-mcp
+mandate: true
+mandated-by: none
+approved: true
+approval-judge: main-agent@apple-docs-mcp
+approval-datetime: 2026-11-29T23:23:47+0100
+---
+
+# Browser User-Agent rotation is undisclosed and the READMEs describe it wrongly
+
+Source: whole-plugin review reports/mods-expert-developer-agent/20261129_225329+0100-plugin-review.md (commit a0784cf), finding M3 (MAJOR). README lines re-read by the main agent on 2026-11-29; the rest is the review report.
+
+## Problem
+
+Every httpClient request uses a rotated Safari User-Agent (src/utils/http-client.ts:90; 25 Safari-on-macOS strings in src/utils/constants.ts) and generated browser headers; src/utils/user-agent-pool.ts:2 and src/utils/http-headers-generator.ts:4-5 state the aim is to avoid detection. The search POST (src/tools/apple-search-api.ts:199-205) sets Origin and Referer to developer.apple.com. README.md:288 and :348 claim 12+ Chrome, Firefox, Safari and Edge strings on macOS, Windows and Linux; the same claim is in README.ja.md, README.ko.md and README.zh-CN.md. Users are not told their machine presents itself to Apple as a browser. TRDD-A1DNMJD9 chose a browser-like User-Agent for search only.
+
+## Decision pending (user, asked 2026-11-29, no answer yet)
+
+Policy: keep the behaviour and document it (agent recommendation), honest User-Agent by default with browser headers opt-in, or honest User-Agent except on the search backend call.
+
+## Acceptance criteria
+
+- [ ] the 4 READMEs state exactly what is sent (Safari only, how many strings, Origin and Referer on search) and why
+- [ ] the policy the user chooses is implemented; if it changes headers, search is re-tested live first
+- [ ] the code comments match the chosen policy
+
+## Approval log
+
+- 2026-11-29T23:23:47+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
