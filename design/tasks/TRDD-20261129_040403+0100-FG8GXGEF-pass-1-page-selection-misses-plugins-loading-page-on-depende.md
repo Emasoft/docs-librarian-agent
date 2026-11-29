@@ -1,10 +1,10 @@
 ---
 trdd-id: FG8GXGEF
 title: Pass-1 page selection misses plugins loading page on dependency questions
-column: todo
+column: dev
 status: tasked
 created: 2026-11-29T04:04:03+0100
-updated: 2026-11-29T04:12:15+0100
+updated: 2026-11-29T04:13:19+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: bugfix
@@ -25,6 +25,7 @@ Live test 2026-11-29 (user query) of search_claude_code_docs. Query 1: 'a way to
 
 - 2026-11-29T04:04:03+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
 - 2026-11-29T04:12:15+0100 — column → todo by main-agent@apple-docs-mcp. user asked to fix it; plan approved
+- 2026-11-29T04:13:19+0100 — column → dev by main-agent@apple-docs-mcp. Part C harness being built
 
 ## Decisions 2026-11-29
 
