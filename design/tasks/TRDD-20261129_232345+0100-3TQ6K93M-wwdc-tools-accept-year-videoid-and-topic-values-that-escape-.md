@@ -1,0 +1,41 @@
+---
+trdd-id: 3TQ6K93M
+title: WWDC tools accept year, videoId and topic values that escape the data folder
+column: todo
+status: tasked
+created: 2026-11-29T23:23:45+0100
+updated: 2026-11-29T23:23:45+0100
+current-owner: main-agent@apple-docs-mcp
+created-by: main-agent@apple-docs-mcp
+task-type: security
+min-approval-requirement: none
+assignee: main-agent@apple-docs-mcp
+mandate: true
+mandated-by: none
+approved: true
+approval-judge: main-agent@apple-docs-mcp
+approval-datetime: 2026-11-29T23:23:45+0100
+---
+
+# WWDC tools accept year, videoId and topic values that escape the data folder
+
+Source: whole-plugin review reports/mods-expert-developer-agent/20261129_225329+0100-plugin-review.md (commit a0784cf), finding M1 (MAJOR). Evidence re-read by the main agent on 2026-11-29.
+
+## Problem
+
+src/utils/wwdc-data-source.ts:159-160 builds the path with path.join(dir, filePath); filePath comes from by-topic/${topicId}/index.json (:221), by-year/${year}/index.json (:235) and videos/${year}-${videoId}.json (:249). The inputs are bare z.string() (src/schemas/wwdc.schemas.ts:13-14, 44-45, 75-76). path.join resolves .. lexically, so a crafted videoId or year reads any readable *.json (or index.json) outside the WWDC data folder. The caller is the model, so prompt-injected text can drive it, and the read bypasses the Claude Code Read permission rules. Flows: get_wwdc_video, find_related_wwdc_videos, list_wwdc_videos.
+
+## Fix
+
+In the loaders (one choke point) require year ^\d{4}$, videoId ^\d+$, topic ^[a-z0-9-]+$; after the join refuse when path.relative(dir, fullPath) starts with .. or is absolute; mirror the regexes in the zod schemas. Add tests with traversal inputs.
+
+## Acceptance criteria
+
+- [ ] a year, videoId or topic containing .. or / is refused before any file read
+- [ ] the zod schemas carry the same patterns
+- [ ] a test feeds traversal values to each of the three loaders and to the tool handlers
+- [ ] the server bundle is rebuilt and committed
+
+## Approval log
+
+- 2026-11-29T23:23:45+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
