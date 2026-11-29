@@ -20,6 +20,10 @@ Not wired into the search yet; Part 3 does that.
   `](/docs/` rewritten to `](https://code.claude.com/docs/` (comment: why, and why no `.md`). Page splitting stays
   fence-aware exactly as today. Count any other root-relative `/docs/` form left in the real file (for example
   `href="/docs/`) and put the count in the report; do not rewrite it.
+- The 2026-11-29 file holds 226 page starts for 221 URLs: plugins/install, cloud-environments, model-config,
+  permissions and terminal-config appear twice, and each pair is byte-identical. A repeated URL whose body equals the
+  first copy is kept once; a repeated URL with a different body throws a PARSE_ERROR naming the URL (which copy is
+  current is unknowable). Today's `pages.set` silently keeps the last copy; that must go. Add a test for both cases.
 - `DocsCorpusPage` gains `sections: DocsSection[]` (`[]` for a page missing from llms-full.txt), built eagerly with
   `resolvePageSections(page.url, body)`:
   `DocsSection { id: string; parentId: string | null; headingPath: string[]; level: number; body: string }`.
