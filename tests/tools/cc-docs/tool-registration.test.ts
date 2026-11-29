@@ -18,7 +18,6 @@
  */
 
 import { describe, it, expect, beforeEach } from '@jest/globals';
-import { describe, it, expect, beforeEach } from '@jest/globals';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
