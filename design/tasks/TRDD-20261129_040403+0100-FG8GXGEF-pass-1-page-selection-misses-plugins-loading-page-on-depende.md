@@ -4,7 +4,7 @@ title: Pass-1 page selection misses plugins loading page on dependency questions
 column: dev
 status: tasked
 created: 2026-11-29T04:04:03+0100
-updated: 2026-11-29T07:18:58+0100
+updated: 2026-11-29T07:34:38+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: bugfix
@@ -15,7 +15,7 @@ mandated-by: none
 approved: true
 approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-11-29T04:04:03+0100
-implementation-commits: [541b745, 8b24751, afcfc66, b24431c, 9c6f62a]
+implementation-commits: [541b745, 8b24751, afcfc66, b24431c, 9c6f62a, bf2df64, 1dd713e, 098aa23, b8fef93, 11d68f3]
 ---
 
 # Pass-1 page selection misses plugins loading page on dependency questions
@@ -43,3 +43,4 @@ Parity rerun 2026-11-29 over ALL 220 non-changelog pages (supersedes the 43-page
 - 06:45 Verified (code.claude.com plugins/manifest-reference, Where each variable resolves): plugin MCP stdio servers get CLAUDE_PROJECT_DIR, so reports default to <project>/reports/cc-docs-search/ (the user's ask); os.tmpdir() only for other clients. maxPages range 1-20 to 1-10 and its meaning (pages kept by the Jev page pass) is a BREAKING change: the release is a major version (4.0.0) with a changelog note. Worktree ../apple-docs-mcp-p2b (detached b24431c, symlinked node_modules, copied scratch harness and caches) exists only for the Part 2b run; remove it with git worktree remove --force after its outputs are copied back to the main reports_dev/cc-docs/ and checked. Part 2b numbers accepted only if the run output shows b24431c and module paths under apple-docs-mcp-p2b/src.
 - 06:42 Part 2b (pinned b24431c, proven; 20 positive + 7 negative, Jev 0.65 USD final run, about 0.90 USD with probes and an aborted unpinned run). Pre-registered rule 2 HOLDS: U above J3 on hit@1 in both samples (16 vs 13, 13 vs 12): BM25_SECTIONS stays 20. Rule 1: U holds by 0.05 (max negative 0.67 vs positives p10 0.72), J3 fails; the margin is inside measured run-to-run noise, so NO 'not covered' verdict ships. Verdict = score band of the best section: strong >= WEAK_MATCH 0.5 (U: 19/20 positives; 1/7 negatives, the near-topic text to speech, voice dictation exists), weak >= NO_STRONG_MATCH 0.3, none below. Pointer to the best window cuts big-section reads (PreToolUse 30548 to 11395 chars; all slash commands 53233 to 11618) but is a lower bound; median unchanged (most expected sections are one window): inline pointer gives the section lines AND the best window lines. Chunk path still never ran (max pool 518 windows). Worktree ../apple-docs-mcp-p2b removed at 06:41 after every untracked file was checked identical to the main tree or regenerable (git worktree remove --force, guard-confirmed).
 - 2026-11-29 07:19 Part 3c landed (9c6f62a). Live probes through the real handler: the user's dependency query returns rank 1 plugins/components 'Install dependencies into the data directory' (0.79, hook code intact) and rank 2 plugins/loading 'Node.js package dependencies' (0.59); 'PreToolUse hook' strong 0.77; 'all slash commands' strong 0.75 on commands--all-commands; off-topic Neovim/Raspberry query 'none' 0.18. Cost 0.84 to 1.34 cents per call (Jev-reported), 4.3 to 6.6 s per call (two runs at 22 s were provider latency: per-request timing showed 0.3 s requests when fast). Rule 2 reworded: U above J3 within noise; BM25_SECTIONS kept for one rescue at about 2x the Jev cost. Lesson: probe one query with pin proof before any paid run. Follow-ups: delete the now-unused scorePass2Windows (Part 3c left it), and four scripts_dev scripts import removed symbols.
+- 2026-11-29 07:36 Parts 3d (docs, bf2df64), 3e (dead pass-2 scorer removed, 1dd713e), 3f (review fixes, b8fef93) and the bundle (11d68f3) landed. HEAD verified: jest cc-docs + jev-select 764 pass, tsc and eslint clean; one live MCP stdio call through the built bundle: strong 0.87, report written. bf2df64 alone had one red test (fixed in b8fef93): not every commit in this range is green. Review finding rejected: report dir stays on process.env (same rule as the corpus cache dir; opts.env is the Jev seam only). cliff template now marks breaking commits (098aa23); release notes come from that cliff output. Next: publish.py --gate (first full-suite run), then publish.py --major (4.0.0).
