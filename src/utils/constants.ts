@@ -240,6 +240,25 @@ export const CC_EXTENDED_CHANGELOG_CACHE_DIR_ENV = 'APPLE_DOCS_MCP_CC_EXTENDED_C
 // 0.0128. User directive 4 asks not to check every block every time. The user may change this number.
 export const CC_CHANGELOG_SEARCH_DEFAULT_LATEST = 50;
 
+// Claude Code docs corpus for the fuzzy page prefilter (src/tools/cc-docs/docs-corpus.ts, TRDD-FG8GXGEF). llms-full.txt is the
+// whole documentation in one file (11.1 MB on 2026-11-29); only its extracted heading map is cached on disk.
+export const CC_DOCS_FULL_URL = 'https://code.claude.com/docs/llms-full.txt';
+// WHY 32 MiB: about 3x the size on 2026-11-29, so growth never trips the cap, while a runaway response still stops.
+export const CC_DOCS_FULL_MAX_BYTES = 32 * 1024 * 1024;
+/** Directory name of the docs corpus (heading map) cache under the platform cache root. */
+export const CC_DOCS_CORPUS_CACHE_DIR_NAME = 'cc-docs-corpus';
+/** Env override of the whole docs corpus cache directory (tests/setup.ts points it at a temp dir; the cacheDir option wins). */
+export const CC_DOCS_CORPUS_CACHE_DIR_ENV = 'APPLE_DOCS_MCP_CC_DOCS_CORPUS_CACHE_DIR';
+
+// Field-weighted BM25 ranker over the docs pages (src/tools/cc-docs/docs-fuzzy-rank.ts). WHY these weights (user spec,
+// TRDD-FG8GXGEF): the page title and its file name say what the page is about, headings say what it contains, the index
+// summary and topic path are looser. Typo and prefix tolerance reuse WWDC_RANK_CONFIG (same measured values).
+export const CC_DOCS_FUZZY_RANK_CONFIG = {
+  WEIGHTS: { title: 6, slug: 5, headings: 3, summary: 2, topics: 1 },
+  K1: 1.2, // BM25 term-frequency saturation
+  B: 0.75, // BM25 field-length normalisation
+} as const;
+
 // WWDC relevance ranking (src/tools/wwdc/wwdc-rank.ts); values come from the measured prototype v4 in
 // reports/advisor/20261002_001347+0200-search-quality-advice.md (Appendix A).
 export const WWDC_RANK_CONFIG = {

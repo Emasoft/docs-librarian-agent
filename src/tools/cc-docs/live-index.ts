@@ -388,8 +388,8 @@ export interface FetchOptions {
   ifModifiedSince?: string;
 }
 
-/** Shared response-safety gate: status, MIME, byte limits, final URL. */
-async function fetchTextWithLimits(
+/** Shared response-safety gate: status, MIME, byte limits, final URL. Exported for the docs corpus fetch (docs-corpus.ts), which sends its own conditional request. */
+export async function fetchTextWithLimits(
   url: string,
   init: RequestInit,
   maxBytes: number,

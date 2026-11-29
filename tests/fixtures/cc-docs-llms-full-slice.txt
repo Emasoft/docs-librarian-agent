@@ -1,0 +1,49 @@
+# Claude Code Docs
+
+> This file is very large and may be truncated. For an index of this content, please refer to https://code.claude.com/docs/llms.txt instead.
+
+# Overview
+Source: https://code.claude.com/docs/en/overview
+
+Build with Claude Code.
+
+## What you can do
+
+Some text.
+
+### Fix bugs
+
+More text.
+
+```markdown
+## not a heading
+### also not a heading
+```
+
+## Next steps
+
+# Quickstart
+Source: https://code.claude.com/docs/en/quickstart
+
+Learn how to set up and use Claude Code.
+
+## Step 1: Install
+
+### macOS
+
+#### Homebrew cask
+
+##### Too deep to keep
+
+## Step 2: Log in
+
+~~~bash
+## tilde fence is code too
+~~~
+
+# Setup guide
+Source: https://code.claude.com/docs/en/setup
+
+Install and authenticate Claude Code.
+
+## System requirements

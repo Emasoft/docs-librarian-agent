@@ -17,9 +17,13 @@ process.env.APPLE_DOCS_MCP_CC_CHANGELOG_CACHE_DIR = ccChangelogCacheDir;
 // Same for the extended changelog cache (TRDD-JCCVRHSP): its own directory, never shared with the official one.
 const ccExtendedChangelogCacheDir = mkdtempSync(path.join(os.tmpdir(), 'apple-docs-cc-extended-setup-'));
 process.env.APPLE_DOCS_MCP_CC_EXTENDED_CHANGELOG_CACHE_DIR = ccExtendedChangelogCacheDir;
+// Same for the docs corpus heading-map cache (TRDD-FG8GXGEF): its own directory, never the developer's real cache.
+const ccDocsCorpusCacheDir = mkdtempSync(path.join(os.tmpdir(), 'apple-docs-cc-corpus-setup-'));
+process.env.APPLE_DOCS_MCP_CC_DOCS_CORPUS_CACHE_DIR = ccDocsCorpusCacheDir;
 afterAll(() => {
   rmSync(ccChangelogCacheDir, { recursive: true, force: true });
   rmSync(ccExtendedChangelogCacheDir, { recursive: true, force: true });
+  rmSync(ccDocsCorpusCacheDir, { recursive: true, force: true });
 });
 
 // Hermetic Jev: selection is on by default when a provider key is in the environment (src/utils/jev-select.ts resolveJevBackend),
