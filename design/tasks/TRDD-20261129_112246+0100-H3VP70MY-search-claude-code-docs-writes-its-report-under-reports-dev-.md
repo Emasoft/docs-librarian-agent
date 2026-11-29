@@ -4,7 +4,7 @@ title: search_claude_code_docs writes its report under reports_dev, not reports
 column: dev
 status: tasked
 created: 2026-11-29T11:22:46+0100
-updated: 2026-11-29T11:22:46+0100
+updated: 2026-11-29T11:35:39+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -38,6 +38,7 @@ approval-datetime: 2026-11-29T11:22:46+0100
 - [ ] tool description, skill and the 4 READMEs name reports_dev/cc-docs-search/
 - [ ] server bundle rebuilt and committed
 - [ ] npx tsc --noEmit and npx eslint on the changed files are clean
+- [ ] the installed plugin writes its search reports to reports_dev/cc-docs-search/ (needs a release, a plugin update and a restart; until then the live 5.0.0 server still writes to reports/cc-docs-search/, so move any report it writes there)
 
 ## Approval log
 
