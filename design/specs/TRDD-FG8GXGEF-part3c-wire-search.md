@@ -3,6 +3,13 @@
 Owner card: `design/tasks/TRDD-20261129_040403+0100-FG8GXGEF-*.md`. User order 2026-11-29: "speedup and release as soon
 as possible". Builds on b24431c (`recallSections`). Part 2b numbers may later change constants only, never this shape.
 
+**Amended 2026-11-29 (as landed in 9c6f62a, b8fef93):** where this spec and the code differ, the code and the corrections
+sent to the worker win: bands `Best match: strong | weak | none (best score X)` (no 'not covered' verdict); report dir
+`APPLE_DOCS_MCP_REPORTS_DIR` > `$CLAUDE_PROJECT_DIR/reports/cc-docs-search` > tmpdir (never cwd), exclusive create with
+-2/-3 suffixes, no retention; `sectionsExclude` (changelog) and `pageScores` in recallSections; maxPages 1-10, default 3;
+no moved-page handling; listed sections give section and best-window line ranges; the #1 window is labelled partial.
+The worker's confirmation of each correction: reports_dev/sonnet-worker/20261129_070253+0100-part3c-wire-search.md.
+
 ## New flow (`handleSearchClaudeCodeDocs`, `src/tools/cc-docs/cc-docs-handlers.ts`)
 Keep: `assertCcDocsQueryFits`, `assertJevOn`, `runUnderDeadline`, the error contract (no partial result).
 1. `fetchLiveIndex` (summaries, topic paths), then `loadDocsCorpus({ index, fetchImpl, signal })`.
