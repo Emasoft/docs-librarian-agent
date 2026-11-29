@@ -4,7 +4,7 @@ title: search_claude_code_docs writes its report under reports_dev, not reports
 column: human_review
 status: tasked
 created: 2026-11-29T11:22:46+0100
-updated: 2026-11-29T11:55:28+0100
+updated: 2026-11-29T13:42:34+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -15,7 +15,7 @@ mandated-by: none
 approved: true
 approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-11-29T11:22:46+0100
-implementation-commits: [2282906]
+implementation-commits: [2282906, 3f72530]
 ---
 
 # search_claude_code_docs writes its report under reports_dev, not reports
@@ -33,6 +33,8 @@ implementation-commits: [2282906]
 - No migration of reports already written: the user said from now on.
 - LANDED 2026-11-29 in 2282906 (source, docs, rebuilt bundle; checks in the worker step log committed in 5a43c20 (reports/cheap-worker/20261129_113801+0100-h3vp70my-reports-dev.md, untracked again in 5208d65; read it with git show 5a43c20:<that path>), bundle-freshness re-run by the main agent, exit 0). Waits only on the release decision: the running 5.0.0 server still writes to reports/cc-docs-search/.
 - GitHub issue Emasoft/emasoft-apple-documentation-plugin#18 (filed 2026-11-29 by the 3-pillars-tasks-management main agent) asks for this exact change. After the release that ships 2282906, comment on it with the version and close it. The worker step log moved to reports_dev/cheap-worker/ (raw output).
+- RELEASED 2026-11-29 as v5.1.0: bump commit 3f72530, tags v5.1.0 and emasoft-apple-documentation-plugin--v5.1.0, GitHub release https://github.com/Emasoft/emasoft-apple-documentation-plugin/releases/tag/v5.1.0, release notes tracked in 08817c5. publish.py exited 0; the CI, Release and Notify Marketplace runs passed on 3f72530; the install proof installed cleanly. The installed plugin was updated from 5.0.0 to 5.1.0 at user scope. Issue #18 was commented and closed.
+- Box 6 evidence (2026-11-29): the cached 5.1.0 server bundle, started over stdio with CLAUDE_PROJECT_DIR set to a scratch project, wrote its report to <project>/reports_dev/cc-docs-search/. The 5.0.0 server started by this Claude Code session wrote to <project>/reports/cc-docs-search/, and that server process (pid 41634, a child of this Claude Code session) has CLAUDE_PROJECT_DIR set to the project and no APPLE_DOCS_MCP_REPORTS_DIR (read with ps eww), so Claude Code passes CLAUDE_PROJECT_DIR to this server. Still open: one search from a session restarted on 5.1.0. NEXT: in that session run one search, confirm its Report: path is under reports_dev/cc-docs-search/, tick box 6, move the card to complete.
 
 ## Acceptance criteria
 
