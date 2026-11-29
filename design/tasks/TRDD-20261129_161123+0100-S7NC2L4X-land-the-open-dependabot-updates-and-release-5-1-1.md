@@ -4,7 +4,7 @@ title: Land the open Dependabot updates and release 5.1.1
 column: dev
 status: tasked
 created: 2026-11-29T16:11:23+0100
-updated: 2026-11-29T16:27:00+0100
+updated: 2026-11-29T16:50:17+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: infra
@@ -35,14 +35,15 @@ implementation-commits: [74ba1c7, 3b39793, 56496ab, 6811d20, b05fb67, 0de0521, 5
 - #3 typescript 6.0.3 (major): last, in its own commit, only if tsc, eslint, the build, the bundle-freshness check and single test files pass. Otherwise it gets its own TRDD and stays open.
 - Release through publish.py as 5.1.1, then confirm each pull request is closed.
 - LANDED 2026-11-29 on local main: #15 74ba1c7, #17 3b39793 (cherry-picked); #16 as typescript-eslint 8.74.0 in 56496ab (its cherry-pick conflicted in pnpm-lock.yaml, so pnpm add -D on the clean tree; pnpm chose the newest matching release); #14 6811d20, #5 b05fb67, #6 0de0521, #8 540b02d (cherry-picked); #11 as sbom-action v0.24.4 in 6a141bd; #3 as exact typescript 6.0.3 in 38f8630 (pnpm add -D). eslint, typecheck, build and bundle freshness exit 0 on 5.8.3 and on 6.0.3; the two single test files (http-headers-generator 24/24, cc-docs-report 14/14) ran only on 6.0.3 and pass; the full suite runs in publish.py stage 4 (reports_dev/ts-checks/). No old action SHA remains in the workflows; actionlint and zizmor (offline) are clean.
+- RELEASED 2026-11-29 as v5.1.1: publish.py --patch exited 0; bump commit 7975cd4; tags v5.1.1 and emasoft-apple-documentation-plugin--v5.1.1; https://github.com/Emasoft/emasoft-apple-documentation-plugin/releases/tag/v5.1.1. Full jest suite: 86 suites passed (1 skipped), 1723 tests passed and 14 skipped of 1737, in the publish.py --gate run and again in publish stage 4. CI, Release and Notify Marketplace passed on 7975cd4; every step of every Release job passed, Generate SBOM (SPDX) included; release assets sbom.spdx.json, SHA256SUMS, validation-report.txt. Install proof: installs cleanly. The cached 5.1.1 bundle reports version 5.1.1 on initialize. Pull requests: #14, #15, #17 closed by Dependabot; #16 closed by GitHub when 56496ab reached main, because that commit message contains the closing keyword closes #16; #3, #5, #6, #8, #11 closed by hand with the landing commit named; #12 closed earlier as superseded; 0 open. The release notes gained a Dependencies section (7522e97) because cliff.toml skips chore(deps).
 
 ## Acceptance criteria
 
 - [x] #15, #17, #16 landed, frozen-lockfile install clean after each
 - [x] #5, #6, #8, #11, #14 landed with verified SHAs
 - [x] #3 landed or split to its own TRDD
-- [ ] full test suite passed before publish
-- [ ] 5.1.1 published; every landed pull request closed
+- [x] full test suite passed before publish
+- [x] 5.1.1 published; every landed pull request closed
 
 ## Approval log
 
