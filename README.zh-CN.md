@@ -1,7 +1,7 @@
 # Emasoft Apple Documentation Plugin
 
 <!--BADGES-START-->
-[![Version](https://img.shields.io/badge/version-5.1.0-blue)](https://github.com/Emasoft/emasoft-apple-documentation-plugin/releases)
+[![Version](https://img.shields.io/badge/version-5.1.1-blue)](https://github.com/Emasoft/emasoft-apple-documentation-plugin/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 <!--BADGES-END-->
 

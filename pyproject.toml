@@ -9,7 +9,7 @@
 
 [project]
 name = "emasoft-apple-documentation-plugin"
-version = "5.1.0"
+version = "5.1.1"
 description = "Python tooling of the emasoft-apple-documentation-plugin repo (publish pipeline only)"
 requires-python = ">=3.12"
 dependencies = []

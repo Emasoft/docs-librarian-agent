@@ -1,7 +1,7 @@
 {
   "name": "emasoft-apple-documentation-plugin",
   "displayName": "Emasoft Apple Documentation Plugin",
-  "version": "5.1.0",
+  "version": "5.1.1",
   "description": "Apple Developer Documentation for Claude Code: search iOS/macOS/SwiftUI/UIKit docs, WWDC videos, Swift/Objective-C APIs and code examples through a bundled MCP server",
   "author": {
     "name": "Emasoft",
