@@ -1,5 +1,25 @@
 ## [3.0.0] — 2026-11-28
 
+### Breaking change
+
+Every skill of the plugin now has the `adm-` prefix, so every slash command name changed. Replace the old name with the new one after the plugin prefix `/emasoft-apple-documentation-plugin:`:
+
+| Old skill | New skill |
+|---|---|
+| `apple-docs-search` | `adm-apple-docs-search` |
+| `apple-ios-sdk-changelog` | `adm-apple-ios-sdk-changelog` |
+| `apple-ipados-sdk-changelog` | `adm-apple-ipados-sdk-changelog` |
+| `apple-macos-sdk-changelog` | `adm-apple-macos-sdk-changelog` |
+| `apple-watchos-sdk-changelog` | `adm-apple-watchos-sdk-changelog` |
+| `apple-tvos-sdk-changelog` | `adm-apple-tvos-sdk-changelog` |
+| `apple-visionos-sdk-changelog` | `adm-apple-visionos-sdk-changelog` |
+| `apple-xcode-sdk-changelog` | `adm-apple-xcode-sdk-changelog` |
+| `apple-swift-sdk-changelog` | `adm-apple-swift-sdk-changelog` |
+| `apple-safari-sdk-changelog` | `adm-apple-safari-sdk-changelog` |
+| `cc-docs-search` | `adm-cc-docs-search` |
+| `cc-changelog` | `adm-cc-changelog` |
+
+New: `adm-the-skills-menu` lists every skill and the `Skill()` call that loads it. The MCP tool names did not change.
 ### Bug Fixes
 
 - Remove every validation suppression added for 2.2.0; fix the report content instead (TRDD-IFC20FZB) (1e70c3b)
