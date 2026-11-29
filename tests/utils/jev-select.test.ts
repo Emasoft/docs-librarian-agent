@@ -529,6 +529,14 @@ describe('match statement, query quoting and cost estimate', () => {
     expect(text).toContain('for "say \\"hi\\"" wants.');
   });
 
+  it('asks the cc-docs-page-headings statement to read the evidence as the page section headings', async () => {
+    const fetchImpl = fakeFetch(byNumber);
+    await selectWithJev('say "hi"', rows(1), { env: OPENROUTER_ENV, fetchImpl, source: 'cc-docs-page-headings' });
+    const text = (JSON.parse(fetchImpl.mock.calls[0][1].body as string) as Sent).questions['r0.match'].instructions;
+    expect(text).toContain(`for ${JSON.stringify('say "hi"')} should read.`);
+    expect(text).toContain('its "evidence" lists the page section headings in document order, after "Sections: ", separated by "; ".');
+  });
+
   it('estimates the cost from input tokens when the provider reports none, and says so', async () => {
     const noCost: Handler = body => {
       const answers: Record<string, unknown> = {};

@@ -63,7 +63,7 @@ interface BatchOutcome { scores: number[]; inputTokens: number; costUsd: number;
 
 // One constant, measured on real rows (see TRDD-UM1PQWDB). postBatch adds jgrep's per-row
 // "Look only at the row with id" prefix verbatim.
-export type JevSource = 'docs' | 'wwdc' | 'cc-docs' | 'cc-docs-section' | 'cc-changelog-block';
+export type JevSource = 'docs' | 'wwdc' | 'cc-docs' | 'cc-docs-page-headings' | 'cc-docs-section' | 'cc-changelog-block';
 
 // JSON.stringify quotes the query so a `"` inside it cannot break the instruction.
 export const matchStatement = (query: string, source: JevSource = 'docs'): string =>
@@ -73,9 +73,11 @@ export const matchStatement = (query: string, source: JevSource = 'docs'): strin
       ? `This version of the Claude Code changelog is what a developer looking for ${JSON.stringify(query)} should read. Its "title" names the version and ends in "window N/M" (a long version is split into windows), its "summary" is the release date, and its "evidence" is part of that version's release notes.`
       : source === 'cc-docs-section'
         ? `This section of a Claude Code documentation page is what a developer looking for ${JSON.stringify(query)} should read. Its "title" is a breadcrumb ending in "window N/M", its "evidence" is part of that section's text, and its "topics" value is a list of the page's topic paths, separated by " | " (the first one is the primary path).`
-        : source === 'cc-docs'
-          ? `This Claude Code documentation page is what a developer looking for ${JSON.stringify(query)} should read. Its "topics" value is a list of the topic paths the page is filed under, separated by " | " (the first one is the primary path).`
-          : `This is the result a developer searching Apple developer documentation for ${JSON.stringify(query)} wants.`;
+        : source === 'cc-docs-page-headings'
+          ? `This Claude Code documentation page is what a developer looking for ${JSON.stringify(query)} should read. Its "topics" value is a list of the topic paths the page is filed under, separated by " | " (the first one is the primary path), and its "evidence" lists the page section headings in document order, after "Sections: ", separated by "; ".`
+          : source === 'cc-docs'
+            ? `This Claude Code documentation page is what a developer looking for ${JSON.stringify(query)} should read. Its "topics" value is a list of the topic paths the page is filed under, separated by " | " (the first one is the primary path).`
+            : `This is the result a developer searching Apple developer documentation for ${JSON.stringify(query)} wants.`;
 
 const RETRYABLE = new Set([408, 429, 500, 502, 503, 504, 529]);
 const NO_ESCAPE = 'Retry with select: false to get the unfiltered results.';
