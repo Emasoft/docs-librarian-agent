@@ -1,10 +1,10 @@
 ---
 trdd-id: FG8GXGEF
 title: Pass-1 page selection misses plugins loading page on dependency questions
-column: backburner
+column: todo
 status: tasked
 created: 2026-11-29T04:04:03+0100
-updated: 2026-11-29T04:04:03+0100
+updated: 2026-11-29T04:12:15+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: bugfix
@@ -24,3 +24,8 @@ Live test 2026-11-29 (user query) of search_claude_code_docs. Query 1: 'a way to
 ## Approval log
 
 - 2026-11-29T04:04:03+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-11-29T04:12:15+0100 — column → todo by main-agent@apple-docs-mcp. user asked to fix it; plan approved
+
+## Decisions 2026-11-29
+
+Plan approved by the user 2026-11-29 (plan mode; plan file ~/.claude/plans/merry-drifting-rivest-of-2c41a56e-9b19-45d0-a661-e625e9c3cc88.md). Verified: pass-1 rows hold only title, url, summary, topics (cc-docs-search.ts:50-62); pass 1 reuses pickTop's precision cut (jev-select.ts:395-417), which kept 1 page on query 2; parseLiveIndex ignores H4 (live-index.ts:264-276). llms-full.txt (11.1 MB) parses to 221 pages, an exact match for the index; the target headings are there (loading.md 'Node.js package dependencies', components.md 'Install dependencies into the data directory'). Order: Part C measurement first (arms: summary vs heading rows x pickTop vs a recall floor, caps, H4 topics), then only the parts it justifies: A headings in rows, B pass-1 recall rule, A2 H4 topics. A failure to fetch or revalidate llms-full.txt fails the search.
