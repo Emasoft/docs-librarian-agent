@@ -338,7 +338,7 @@ export APPLE_DOCS_MCP_WWDC_DATA_DIR=/path/to/wwdc-data
 - 보고서 파일은 Markdown입니다. 보고된 모든 섹션의 전체 본문을 코드 블록을 그대로 두고 잘라내지 않은 채 페이지별로 묶어 담습니다. 점수가 0.3 이상인 모든 섹션이 대상입니다(최소 최고 점수 하나, 최대 `maxResults`의 4배). 폴더는 `APPLE_DOCS_MCP_REPORTS_DIR`(절대 경로여야 함), 없으면 `$CLAUDE_PROJECT_DIR/reports/cc-docs-search/`, 그것도 없으면 시스템 임시 디렉터리 아래의 폴더입니다. 파일 이름은 `<YYYYMMDD_HHMMSS+HHMM>-<query-slug>.md`이며, 겹치면 `-2`, `-3`이 붙습니다. 서버는 보고서를 삭제하지 않습니다. `$CLAUDE_PROJECT_DIR`는 서버가 시작될 때 읽습니다. Claude Code가 아닌 MCP 클라이언트는 이 값을 설정하지 않으므로 임시 폴더가 사용됩니다.
 - 먼저 `Best match` 줄과 섹션 #1의 윈도우를 읽고, 그다음 목록에 표시된 보고서 줄 범위를 읽으세요(또는 보고서를 grep하세요). 보고서에 없는 섹션에 대해서만 `get_claude_code_doc_content`를 호출하세요.
 - 이 검색에는 Jev가 필요합니다. `OPENROUTER_API_KEY` 또는 `TYPESAFE_API_KEY`(또는 `APPLE_DOCS_MCP_JEV_PROVIDER`와 해당 키)가 설정되어 있으면 Jev는 기본으로 켜집니다(위의 Jev 섹션 참조). `APPLE_DOCS_MCP_JEV_RERANK=0`이거나 키가 없으면 검색은 요청을 보내기 전에 즉시 실패합니다. Jev 없이 사용하는 대체 경로는 없습니다.
-- 2026-11-29 실측(라이브 쿼리 4개, Jev 보고): 검색 1회당 0.84~1.34센트, 호출 1회당 4.3~6.6초입니다. Jev 제공자가 느릴 때는 더 오래 걸리며, 두 번의 실행은 22초가 걸렸습니다.
+- 2026-11-29 실측(라이브 쿼리 4개, Jev 보고): 검색 1회당 0.84~1.34센트, 호출 1회당 4.3~6.6초입니다. 초기의 두 번의 실행은 22초가 걸렸으며, 그 원인은 측정하지 않았습니다.
 - 가져오기 실패(오래된 캐시는 사용하지 않음), Jev 실패, 보고서 파일 쓰기 실패 또는 120초 기한 초과 중 하나라도 발생하면 호출 전체가 실패합니다. 부분 결과도, 순위 없는 대체 경로도 없습니다.
 - 자세한 사용법은 플러그인의 `adm-cc-docs-search` 스킬을 참조하세요.
 - 보조 스킬 `/emasoft-apple-documentation-plugin:adm-cc-changelog <semver 버전 또는 구간, 비우면 최신 버전>` 은 `get_claude_code_changelog` 로 한 버전(`2.1.300`), 구간(`2.1.300-2.1.310`) 또는 최신 버전의 변경 내역을 읽습니다.

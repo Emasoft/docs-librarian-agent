@@ -18,7 +18,10 @@
  */
 
 import { describe, it, expect, beforeEach } from '@jest/globals';
-
+import { describe, it, expect, beforeEach } from '@jest/globals';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 // Keep the shared handler module import cheap: mock the heavy WWDC handler
 // module (same pattern as tests/tools/handlers.test.ts) and stub the
 // search-framework-symbols tool object that definitions.ts embeds.
@@ -59,11 +62,15 @@ import {
 import { searchClaudeCodeDocsSchema } from '../../../src/schemas/cc-docs.schema.js';
 import {
   CC_CHANGELOG_SEARCH_DEFAULT_LATEST,
+  CC_DOCS_CORPUS_CACHE_DIR_ENV,
+  CC_DOCS_FULL_URL,
   CC_DOCS_MAX_ENCODED_QUERY_CHARS,
   CC_DOCS_RECALL_CONFIG,
+  CC_DOCS_REPORTS_DIR_ENV,
   JEV_CONFIG,
   WIDE_RECALL_CONFIG,
 } from '../../../src/utils/constants.js';
+import { jevScoreCache } from '../../../src/utils/cache.js';
 
 const mockedFetchLiveIndex = jest.mocked(fetchLiveIndex);
 const mockedFetchClaudeCodeDocPage = jest.mocked(fetchClaudeCodeDocPage);
@@ -206,11 +213,11 @@ describe('cc-docs tool definitions (TRDD-WXJTXCAY increment 2)', () => {
     expect(text).toMatch(/not sections/i);
   });
 
-  it('def-cost-unmeasured: the search description states the Jev requirement and does not quote a cost of the old flow', () => {
+  it('def-cost-measured: the search description states the Jev requirement and quotes the 2026-11-29 measurement, not the old flow\'s cost', () => {
     const text = findDefinition(SEARCH_TOOL)!.description!;
     expect(text).toContain('Requires Jev');
     expect(text).not.toContain('median 0.6 to 0.8 cents');
-    expect(text).toContain('has not been measured yet');
+    expect(text).toContain('measured on 2026-11-29 with 4 live queries');
     expect(text).toContain('on by default when OPENROUTER_API_KEY or TYPESAFE_API_KEY');
     expect(text).toContain('APPLE_DOCS_MCP_JEV_RERANK=0 turns it off');
   });
@@ -310,6 +317,99 @@ describe('cc-docs handler registration and dispatch (TRDD-WXJTXCAY increment 2)'
     const result = await handleToolCall(SEARCH_TOOL, { query: 'hooks' }, mockServer);
     expect(result.isError).toBe(true);
     expect(result.content[0].type).toBe('text');
+  });
+
+  // The success dispatch through the registry, with no mocked search stage: handleToolCall -> schema defaults -> handler -> a fake network behind global.fetch.
+  // WHY global.fetch and not fetchImpl: handleToolCall gives the handler no fetchImpl, and fetchLiveIndex, loadDocsCorpus and selectWithJev all resolve globalThis.fetch per call.
+  it('dispatches search_claude_code_docs through handleToolCall with the schema defaults: a Best match line, an existing report, at most maxPages 3 pages kept and maxResults 5 sections listed', async () => {
+    const base = 'https://code.claude.com/docs/en/';
+    const slugs = ['a', 'b', 'c', 'd', 'e'];
+    const pageScores: Record<string, number> = { a: 0.9, b: 0.8, c: 0.7, d: 0.6, e: 0.5 };
+    const indexBody = [
+      '# Claude Code documentation',
+      '',
+      '> Test index.',
+      '',
+      '## Test pages',
+      '',
+      ...slugs.map(slug => `- [Title ${slug}](${base}${slug}.md): Summary of ${slug}`),
+      '',
+    ].join('\n');
+    // Two HIT sections per page: three kept pages give six passing sections, so maxResults 5 is what limits the listing.
+    const fullBody = slugs
+      .map(slug => `# Title ${slug}\nSource: ${base}${slug}\n\nIntro of ${slug}.\n\n## Alpha\n\nHIT alpha ${slug}.\n\n## Beta\n\nHIT beta ${slug}.\n`)
+      .join('\n');
+    const fakeFetch = (input: string, init: RequestInit = {}): Promise<Response> => {
+      const url = String(input);
+      if (url.startsWith('https://openrouter.ai/api/v1/systemone')) {
+        const rows = (JSON.parse(init.body as string) as { state: { rows: Array<{ id: string; title: string; evidence?: string }> } }).state.rows;
+        const sectionPass = !(rows[0]?.evidence ?? 'Sections: ').startsWith('Sections: ');
+        const answers: Record<string, unknown> = {};
+        for (const row of rows) {
+          const score = sectionPass ? ((row.evidence ?? '').includes('HIT') ? 0.9 : 0.1) : (pageScores[row.title.replace(/^Title /, '')] ?? 0.1);
+          answers[`${row.id}.match`] = { type: 'noul', noul: score };
+        }
+        return Promise.resolve(new Response(JSON.stringify({ answers, usage: { input_tokens: 10 }, cost: 0.0001 }), { status: 200 }));
+      }
+      if (url === CC_DOCS_FULL_URL) {
+        return Promise.resolve(new Response(fullBody, { status: 200, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Last-Modified': 'Sat, 28 Nov 2026 10:00:00 GMT' } }));
+      }
+      if (url.startsWith('https://code.claude.com/docs/llms.txt')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          statusText: 'OK',
+          headers: new Headers({ 'Content-Type': 'text/plain; charset=utf-8' }),
+          url,
+          redirected: false,
+          text: () => Promise.resolve(indexBody),
+        } as unknown as Response);
+      }
+      return Promise.reject(new Error(`unexpected request to ${url}`));
+    };
+
+    const cacheDir = mkdtempSync(path.join(os.tmpdir(), 'cc-docs-dispatch-cache-'));
+    const reportsDir = mkdtempSync(path.join(os.tmpdir(), 'cc-docs-dispatch-reports-'));
+    const envKeys = [CC_DOCS_CORPUS_CACHE_DIR_ENV, CC_DOCS_REPORTS_DIR_ENV, 'APPLE_DOCS_MCP_JEV_PROVIDER'];
+    const savedEnv = envKeys.map(key => process.env[key]);
+    const realFetch = global.fetch;
+    try {
+      process.env[CC_DOCS_CORPUS_CACHE_DIR_ENV] = cacheDir;
+      process.env[CC_DOCS_REPORTS_DIR_ENV] = reportsDir;
+      process.env.APPLE_DOCS_MCP_JEV_PROVIDER = 'openrouter';
+      global.fetch = fakeFetch as unknown as typeof fetch;
+      jevScoreCache.clear();
+      mockedFetchLiveIndex.mockImplementation(
+        jest.requireActual<{ fetchLiveIndex: typeof fetchLiveIndex }>('../../../src/tools/cc-docs/live-index.js').fetchLiveIndex,
+      );
+
+      const result = await handleToolCall(SEARCH_TOOL, { query: 'hooks' }, mockServer);
+      expect(result.isError).toBeUndefined();
+      const text = (result.content[0] as { type: 'text'; text: string }).text;
+      expect(text).toMatch(/^Best match: strong /m);
+      const reportLine = /^Report: (\S+) /m.exec(text);
+      expect(reportLine).not.toBeNull();
+      const reportFile = reportLine![1];
+      expect(path.dirname(reportFile)).toBe(reportsDir);
+      expect(existsSync(reportFile)).toBe(true);
+      // maxPages default 3: the page pass keeps 3 of the 5 pages; maxResults default 5: 5 of the 6 passing sections are listed.
+      const kept = /^- Pages kept by the page pass: (.+)$/m.exec(readFileSync(reportFile, 'utf8'));
+      expect(kept).not.toBeNull();
+      expect(kept![1].split(', ')).toHaveLength(3);
+      expect(text.split('\n').filter(l => /^\d+\. /.test(l))).toHaveLength(5);
+    } finally {
+      global.fetch = realFetch;
+      mockedFetchLiveIndex.mockReset();
+      envKeys.forEach((key, i) => {
+        if (savedEnv[i] === undefined) {
+          delete process.env[key];
+        } else {
+          process.env[key] = savedEnv[i];
+        }
+      });
+      rmSync(cacheDir, { recursive: true, force: true });
+      rmSync(reportsDir, { recursive: true, force: true });
+    }
   });
 
   it('fails the content dispatch when the page fetch is rejected (e.g. non-allowlisted URL)', async () => {

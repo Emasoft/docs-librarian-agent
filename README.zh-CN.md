@@ -348,7 +348,7 @@ export APPLE_DOCS_MCP_WWDC_DATA_DIR=/path/to/wwdc-data
 - 报告文件是 Markdown。它包含每个所报告章节的完整正文，代码块保持完整，绝不截断，并按页面分组。凡得分至少为 0.3 的章节都在其中（至少包含得分最高的一个，最多为 `maxResults` 的 4 倍）。文件夹为 `APPLE_DOCS_MCP_REPORTS_DIR`（必须是绝对路径），否则为 `$CLAUDE_PROJECT_DIR/reports/cc-docs-search/`，再否则为系统临时目录下的文件夹。文件名为 `<YYYYMMDD_HHMMSS+HHMM>-<query-slug>.md`，重名时加 `-2`、`-3`。服务器从不删除报告。`$CLAUDE_PROJECT_DIR` 在服务器启动时读取；Claude Code 以外的 MCP 客户端不会设置它，因此使用临时文件夹。
 - 请先阅读 `Best match` 行和章节 #1 的窗口，再阅读所列的报告行范围（或在报告中 grep）。只有对不在报告中的章节，才调用 `get_claude_code_doc_content`。
 - 该搜索需要 Jev：只要设置了 `OPENROUTER_API_KEY` 或 `TYPESAFE_API_KEY`（或 `APPLE_DOCS_MCP_JEV_PROVIDER` 及其密钥），Jev 默认开启（见上方 Jev 部分）。设置 `APPLE_DOCS_MCP_JEV_RERANK=0` 或没有密钥时，搜索会在发出任何请求之前立即失败。没有 Jev 时没有回退方案。
-- 2026-11-29 实测（4 个实时查询，Jev 报告）：每次搜索 0.84 至 1.34 美分，每次调用 4.3 至 6.6 秒。Jev 提供方较慢时耗时更长；有两次运行耗时 22 秒。
+- 2026-11-29 实测（4 个实时查询，Jev 报告）：每次搜索 0.84 至 1.34 美分，每次调用 4.3 至 6.6 秒。早期有两次运行耗时 22 秒，其原因未经测量。
 - 任何获取失败（不使用过期缓存）、任何 Jev 失败、报告文件写入失败或 120 秒期限到期，都会使整个调用失败。没有部分结果，也没有未排序的回退方案。
 - 插件的 `adm-cc-docs-search` 技能详细介绍了用法。
 - 配套技能 `/emasoft-apple-documentation-plugin:adm-cc-changelog <semver 版本或版本区间，留空为最新版本>` 通过 `get_claude_code_changelog` 读取单个版本（`2.1.300`）、版本区间（`2.1.300-2.1.310`）或最新版本的更新日志。

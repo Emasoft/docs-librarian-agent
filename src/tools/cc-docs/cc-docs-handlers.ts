@@ -129,6 +129,7 @@ export async function handleSearchClaudeCodeDocs(
 
     // WHY the report is written BEFORE the inline text is built: the inline text prints the report path and line ranges, and a
     // failed write must fail the call instead of returning an answer that points at nothing.
+    // WHY no { env: opts.env }: opts.env is the Jev configuration seam only; file locations (this report dir, the llms-full.txt cache dir) come from process.env, like loadDocsCorpus above.
     const report = await writeSearchReport({ query, lastModified: corpus.lastModified, bestMatchLine: bestMatchLine(bestScore), usage, recall, sections: reported, changelogPointer });
     const listed = reported.slice(0, maxResults).map(recalled => {
       const ranges = report.ranges.get(recalled.section.id);

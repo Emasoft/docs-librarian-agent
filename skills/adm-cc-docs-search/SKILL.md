@@ -60,7 +60,7 @@ With `source: "extended"` (the unofficial Piebald-AI changelog, CC BY 4.0) the s
 
 ## Cost and latency
 
-Measured on 2026-11-29 with 4 live queries (Jev-reported): a search costs 0.84 to 1.34 cents and takes 4.3 to 6.6 seconds. When the Jev provider is slow it takes longer; two runs took 22 seconds. The whole call has a 120 s deadline and fails as a whole with `TIMEOUT`.
+Measured on 2026-11-29 with 4 live queries (Jev-reported): a search costs 0.84 to 1.34 cents and takes 4.3 to 6.6 seconds. Two early runs took 22 seconds; their cause was not measured. The whole call has a 120 s deadline and fails as a whole with `TIMEOUT`.
 
 ## Failure behaviour
 
