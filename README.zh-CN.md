@@ -371,7 +371,7 @@ export APPLE_DOCS_MCP_WWDC_DATA_DIR=/path/to/wwdc-data
 
 - `maxPages`（1 到 10，默认值 3）是 Jev 页面筛选（按标题评分）保留的页面数。整个文档中 BM25 得分最高的 20 个章节会另外加入。随后 Jev 再用一次评分，为所有这些章节的窗口打分。`maxResults`（1 到 20，默认值 5）是列出的章节数。超出范围的值会报错。查询在 JSON 编码后限制为 2,000 个字符。
 - 简短回答包含：查询行；`Best match: strong | weak | none (best score X)`；`Report: <绝对路径>`；每个列出的章节一行（`page > heading path | sectionId | score | report lines A-B (best window C-D)`）；更新日志匹配时的更新日志指引行；章节 #1 得分最高的窗口（原文照录，并标明为部分视图）；以及 Jev 用量行。`strong` 表示最高得分至少为 0.5。`weak`（至少 0.3）和 `none` 是无法下结论的区间：下结论之前，请先阅读所指向的报告行。该区间绝不表示文档没有覆盖该主题。
-- 报告文件是 Markdown。它包含每个所报告章节的完整正文，代码块保持完整，绝不截断，并按页面分组。凡得分至少为 0.3 的章节都在其中（至少包含得分最高的一个，最多为 `maxResults` 的 4 倍）。文件夹为 `APPLE_DOCS_MCP_REPORTS_DIR`（必须是绝对路径），否则为 `$CLAUDE_PROJECT_DIR/reports/cc-docs-search/`，再否则为系统临时目录下的文件夹。文件名为 `<YYYYMMDD_HHMMSS+HHMM>-<query-slug>.md`，重名时加 `-2`、`-3`。服务器从不删除报告。`$CLAUDE_PROJECT_DIR` 在服务器启动时读取；Claude Code 以外的 MCP 客户端不会设置它，因此使用临时文件夹。
+- 报告文件是 Markdown。它包含每个所报告章节的完整正文，代码块保持完整，绝不截断，并按页面分组。凡得分至少为 0.3 的章节都在其中（至少包含得分最高的一个，最多为 `maxResults` 的 4 倍）。文件夹为 `APPLE_DOCS_MCP_REPORTS_DIR`（必须是绝对路径），否则为 `$CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search/`，再否则为系统临时目录下的文件夹。文件名为 `<YYYYMMDD_HHMMSS+HHMM>-<query-slug>.md`，重名时加 `-2`、`-3`。服务器从不删除报告。`$CLAUDE_PROJECT_DIR` 在服务器启动时读取；Claude Code 以外的 MCP 客户端不会设置它，因此使用临时文件夹。
 - 请先阅读 `Best match` 行和章节 #1 的窗口，再阅读所列的报告行范围（或在报告中 grep）。只有对不在报告中的章节，才调用 `get_claude_code_doc_content`。
 - 该搜索需要 Jev：只要设置了 `OPENROUTER_API_KEY` 或 `TYPESAFE_API_KEY`（或 `APPLE_DOCS_MCP_JEV_PROVIDER` 及其密钥），Jev 默认开启（见上方 Jev 部分）。设置 `APPLE_DOCS_MCP_JEV_RERANK=0` 或没有密钥时，搜索会在发出任何请求之前立即失败。没有 Jev 时没有回退方案。
 - 2026-11-29 实测（4 个实时查询，Jev 报告）：每次搜索 0.84 至 1.34 美分，每次调用 4.3 至 6.6 秒。早期有两次运行耗时 22 秒，其原因未经测量。

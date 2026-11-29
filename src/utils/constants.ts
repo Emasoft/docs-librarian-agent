@@ -247,7 +247,7 @@ export const CC_DOCS_RECALL_CONFIG = {
 } as const;
 
 // Claude Code docs search report files (cc-docs-report.ts, TRDD-FG8GXGEF Part 3c). Directory order: this env var, then
-// $CLAUDE_PROJECT_DIR/reports/<subdir>, then <os tmpdir>/apple-docs-mcp/<subdir> (never process.cwd(): an MCP server's cwd can be
+// $CLAUDE_PROJECT_DIR/reports_dev/<subdir>, then <os tmpdir>/apple-docs-mcp/<subdir> (never process.cwd(): an MCP server's cwd can be
 // a plugin cache that an update wipes). The slug is cut to the max length; nothing is ever deleted by the server.
 export const CC_DOCS_REPORTS_DIR_ENV = 'APPLE_DOCS_MCP_REPORTS_DIR';
 export const CC_DOCS_REPORTS_SUBDIR = 'cc-docs-search';

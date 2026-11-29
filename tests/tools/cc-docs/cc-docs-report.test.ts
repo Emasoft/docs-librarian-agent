@@ -2,7 +2,7 @@
  * TRDD-FG8GXGEF Part 3c — the report file of search_claude_code_docs.
  *
  * Contract under test (design/specs/TRDD-FG8GXGEF-part3c-wire-search.md, with the coordinator corrections):
- * - directory order: APPLE_DOCS_MCP_REPORTS_DIR, then $CLAUDE_PROJECT_DIR/reports/cc-docs-search, then <os tmpdir>/apple-docs-mcp/cc-docs-search;
+ * - directory order: APPLE_DOCS_MCP_REPORTS_DIR, then $CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search, then <os tmpdir>/apple-docs-mcp/cc-docs-search;
  * - file name <local time with offset, no colon>-<slug>.md, an existing name gets -2, -3 (exclusive create, no overwrite, also under parallel writes);
  * - the report holds the FULL unit text of every reported section, code fence intact; pages ordered by their best section;
  * - the line ranges returned point at the section block and at its best window inside the file;
@@ -107,9 +107,9 @@ describe('renderReport', () => {
 });
 
 describe('resolveReportsDir', () => {
-  it('prefers APPLE_DOCS_MCP_REPORTS_DIR, then CLAUDE_PROJECT_DIR/reports/cc-docs-search, then the os tmpdir', () => {
+  it('prefers APPLE_DOCS_MCP_REPORTS_DIR, then CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search, then the os tmpdir', () => {
     expect(resolveReportsDir({ [CC_DOCS_REPORTS_DIR_ENV]: '/abs/override', CLAUDE_PROJECT_DIR: '/abs/project' })).toBe('/abs/override');
-    expect(resolveReportsDir({ CLAUDE_PROJECT_DIR: '/abs/project' })).toBe(path.join('/abs/project', 'reports', 'cc-docs-search'));
+    expect(resolveReportsDir({ CLAUDE_PROJECT_DIR: '/abs/project' })).toBe(path.join('/abs/project', 'reports_dev', 'cc-docs-search'));
     expect(resolveReportsDir({})).toBe(path.join(os.tmpdir(), 'apple-docs-mcp', 'cc-docs-search'));
     // Empty values count as unset.
     expect(resolveReportsDir({ [CC_DOCS_REPORTS_DIR_ENV]: '', CLAUDE_PROJECT_DIR: '' })).toBe(path.join(os.tmpdir(), 'apple-docs-mcp', 'cc-docs-search'));

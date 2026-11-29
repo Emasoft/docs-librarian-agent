@@ -107,7 +107,7 @@ export function renderReport(input: ReportInput): RenderedReport {
   return { text: lines.join('\n') + '\n', ranges };
 }
 
-/** The reports directory: the env var, else $CLAUDE_PROJECT_DIR/reports/cc-docs-search, else <os tmpdir>/apple-docs-mcp/cc-docs-search. */
+/** The reports directory: the env var, else $CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search, else <os tmpdir>/apple-docs-mcp/cc-docs-search. */
 export function resolveReportsDir(env: NodeJS.ProcessEnv = process.env): string {
   const override = env[CC_DOCS_REPORTS_DIR_ENV];
   if (override !== undefined && override !== '') {
@@ -122,7 +122,9 @@ export function resolveReportsDir(env: NodeJS.ProcessEnv = process.env): string 
   }
   const project = env.CLAUDE_PROJECT_DIR;
   if (project !== undefined && project !== '') {
-    return path.join(project, 'reports', CC_DOCS_REPORTS_SUBDIR);
+    // WHY reports_dev, not reports: a search report is raw tool output, and reports/ is git-tracked and holds final reports
+    // only (user decision 2026-11-29, TRDD-H3VP70MY).
+    return path.join(project, 'reports_dev', CC_DOCS_REPORTS_SUBDIR);
   }
   // WHY not process.cwd(): an MCP server's working directory may be a plugin cache that an update wipes.
   return path.join(os.tmpdir(), 'apple-docs-mcp', CC_DOCS_REPORTS_SUBDIR);
