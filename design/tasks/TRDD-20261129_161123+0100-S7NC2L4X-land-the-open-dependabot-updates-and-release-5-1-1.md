@@ -4,7 +4,7 @@ title: Land the open Dependabot updates and release 5.1.1
 column: dev
 status: tasked
 created: 2026-11-29T16:11:23+0100
-updated: 2026-11-29T16:11:23+0100
+updated: 2026-11-29T16:27:00+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: infra
@@ -15,6 +15,7 @@ mandated-by: none
 approved: true
 approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-11-29T16:11:23+0100
+implementation-commits: [74ba1c7, 3b39793, 56496ab, 6811d20, b05fb67, 0de0521, 540b02d, 6a141bd, 38f8630]
 ---
 
 # Land the open Dependabot updates and release 5.1.1
@@ -33,12 +34,13 @@ approval-datetime: 2026-11-29T16:11:23+0100
 - Workflow action bumps, one commit each, every SHA checked against its tag with gh api: #5 actions/setup-node v7.1.0, #6 actions/download-artifact v8.0.2, #8 actions/upload-artifact v7.0.2, #14 astral-sh/setup-uv v10.4.0, and #11 anchore/sbom-action pinned at v0.24.4 (commit dfcb83b97731532d72be422cbc51ee64adb6fd56, newer than the PR's v0.24.3).
 - #3 typescript 6.0.3 (major): last, in its own commit, only if tsc, eslint, the build, the bundle-freshness check and single test files pass. Otherwise it gets its own TRDD and stays open.
 - Release through publish.py as 5.1.1, then confirm each pull request is closed.
+- LANDED 2026-11-29 on local main: #15 74ba1c7, #17 3b39793 (cherry-picked); #16 as typescript-eslint 8.74.0 in 56496ab (its cherry-pick conflicted in pnpm-lock.yaml, so pnpm add -D on the clean tree; pnpm chose the newest matching release); #14 6811d20, #5 b05fb67, #6 0de0521, #8 540b02d (cherry-picked); #11 as sbom-action v0.24.4 in 6a141bd; #3 as exact typescript 6.0.3 in 38f8630 (pnpm add -D). eslint, typecheck, build and bundle freshness exit 0 on 5.8.3 and on 6.0.3; the two single test files (http-headers-generator 24/24, cc-docs-report 14/14) ran only on 6.0.3 and pass; the full suite runs in publish.py stage 4 (reports_dev/ts-checks/). No old action SHA remains in the workflows; actionlint and zizmor (offline) are clean.
 
 ## Acceptance criteria
 
-- [ ] #15, #17, #16 landed, frozen-lockfile install clean after each
-- [ ] #5, #6, #8, #11, #14 landed with verified SHAs
-- [ ] #3 landed or split to its own TRDD
+- [x] #15, #17, #16 landed, frozen-lockfile install clean after each
+- [x] #5, #6, #8, #11, #14 landed with verified SHAs
+- [x] #3 landed or split to its own TRDD
 - [ ] full test suite passed before publish
 - [ ] 5.1.1 published; every landed pull request closed
 
