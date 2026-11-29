@@ -9,7 +9,7 @@ Build with Claude Code.
 
 ## What you can do
 
-Some text.
+Some text, see [Quickstart](/docs/en/quickstart) and [Setup](/docs/en/setup#system-requirements).&#xA;Second line.
 
 ### Fix bugs
 
@@ -18,6 +18,9 @@ More text.
 ```markdown
 ## not a heading
 ### also not a heading
+# Fake page
+Source: https://code.claude.com/docs/en/fake
+fenced&#xA;entity
 ```
 
 ## Next steps

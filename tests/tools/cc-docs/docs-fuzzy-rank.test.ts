@@ -6,7 +6,7 @@
  * Pure function, no I/O.
  */
 
-import { rankDocsPages, type RankablePage } from '../../../src/tools/cc-docs/docs-fuzzy-rank.js';
+import { rankDocsPages, rankDocsSections, type RankablePage, type RankableSection } from '../../../src/tools/cc-docs/docs-fuzzy-rank.js';
 
 const page = (slug: string, title: string, summary: string, topic: string, headings: [2 | 3 | 4, string][]): RankablePage & { url: string } => ({
   url: `https://code.claude.com/docs/en/${slug}.md`,
@@ -93,5 +93,69 @@ describe('TRDD-FG8GXGEF — rankDocsPages', () => {
 
   it('is deterministic', () => {
     expect(rankDocsPages(LONG_QUERY, PAGES, 8)).toEqual(rankDocsPages(LONG_QUERY, PAGES, 8));
+  });
+});
+
+const section = (id: string, headingPath: string[], body: string): RankableSection & { id: string } => ({
+  id,
+  pageTitle: 'Some page',
+  slug: 'some-page',
+  summary: undefined,
+  topicPaths: [],
+  headingPath,
+  body,
+});
+
+describe('TRDD-FG8GXGEF Part 1b — rankDocsSections', () => {
+  it('finds a section by a word that only its body holds', () => {
+    const sections = [
+      section('a', ['Install'], 'Run the installer and wait for the prompt.'),
+      section('b', ['Configure'], 'Set the environment variable persistdir to a folder.'),
+      section('c', ['Update'], 'Update the tool.'),
+    ];
+    const ranked = rankDocsSections('persistdir', sections, 5);
+    expect(ranked.map(r => r.section.id)).toEqual(['b']);
+    expect(ranked[0].covered).toBe(1);
+    expect(ranked[0].total).toBe(1);
+  });
+
+
+  it('splits an identifier like CLAUDE_PLUGIN_DATA into three terms and counts a section covering all of them', () => {
+    const sections = [
+      section('all', ['Data'], 'Set CLAUDE_PLUGIN_DATA to a folder.'),
+      section('one', ['Data'], 'The plugin keeps nothing there.'),
+    ];
+    const [top, second] = rankDocsSections('CLAUDE_PLUGIN_DATA', sections, 5);
+    expect(top.section.id).toBe('all');
+    expect(top.total).toBe(3);
+    expect(top.covered).toBe(3);
+    expect(second.section.id).toBe('one');
+    expect(second.covered).toBeLessThan(3);
+  });
+  it('ranks a heading hit above a body hit when the bodies have the same length', () => {
+    const inHeading = section('heading', ['Widgets'], 'xxxxxxx bbbb cccc dddd');
+    const inBody = section('body', ['General'], 'widgets bbbb cccc dddd');
+    expect(inHeading.body.length).toBe(inBody.body.length);
+    expect(rankDocsSections('widgets', [inBody, inHeading], 2).map(r => r.section.id)).toEqual(['heading', 'body']);
+  });
+
+  it('counts a parent heading in the heading path as a heading hit', () => {
+    const child = section('child', ['Parent topic', 'Child'], 'text one two');
+    const other = section('other', ['Elsewhere'], 'text one two');
+    expect(rankDocsSections('parent', [other, child], 2).map(r => r.section.id)).toEqual(['child']);
+  });
+
+  it('returns [] for an empty query, a query with no usable term, an empty corpus, or k <= 0', () => {
+    const sections = [section('a', ['Install'], 'text')];
+    expect(rankDocsSections('', sections, 5)).toEqual([]);
+    expect(rankDocsSections('the and of', sections, 5)).toEqual([]);
+    expect(rankDocsSections('install', [], 5)).toEqual([]);
+    expect(rankDocsSections('install', sections, 0)).toEqual([]);
+  });
+
+  it('never returns a section that matches no term, and returns at most k', () => {
+    const sections = [section('a', ['Install'], 'one'), section('b', ['Install more'], 'two'), section('c', ['Other'], 'three')];
+    expect(rankDocsSections('zzzzqqqq', sections, 5)).toEqual([]);
+    expect(rankDocsSections('install', sections, 1)).toHaveLength(1);
   });
 });

@@ -1,16 +1,17 @@
 /**
- * TRDD-FG8GXGEF — docs corpus: llms-full.txt heading map joined with the llms.txt index.
+ * TRDD-FG8GXGEF — docs corpus: llms-full.txt pages (bodies, headings, sections) joined with the llms.txt index.
  *
  * Seam: ONE Response-level fetchImpl routed by URL (the index and llms-full.txt); the real fetch gate, parse, cache and
  * conditional-request code runs. The fake server honours If-Modified-Since (304 with no body when the header equals its
  * Last-Modified). The cache directory is a REAL temp directory per test, removed in afterEach. No public network is used.
  */
 
+import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { AppError, ErrorType } from '../../../src/types/error.js';
-import { loadDocsCorpus, parseFullDocs } from '../../../src/tools/cc-docs/docs-corpus.js';
+import { flattenSections, loadDocsCorpus, parseFullDocs } from '../../../src/tools/cc-docs/docs-corpus.js';
 import { INDEX_URL } from '../../../src/tools/cc-docs/live-index.js';
 import { CC_DOCS_FULL_URL } from '../../../src/utils/constants.js';
 
@@ -82,11 +83,13 @@ async function failure(promise: Promise<unknown>): Promise<AppError> {
   throw new Error('expected the call to fail');
 }
 
+const readMeta = (dir: string) => JSON.parse(readFileSync(path.join(dir, 'meta.json'), 'utf8')) as { lastModified: string | null; sha256: string; bytes: number };
+
 describe('TRDD-FG8GXGEF — parseFullDocs', () => {
   it('keys pages by the llms.txt URL (.md appended) and keeps H2, H3 and H4 in document order', () => {
     const map = parseFullDocs(FULL_TEXT);
     expect([...map.keys()]).toEqual([OVERVIEW, QUICKSTART, SETUP]);
-    expect(map.get(QUICKSTART)).toEqual([
+    expect(map.get(QUICKSTART)?.headings).toEqual([
       { level: 2, text: 'Step 1: Install' },
       { level: 3, text: 'macOS' },
       { level: 4, text: 'Homebrew cask' },
@@ -96,17 +99,47 @@ describe('TRDD-FG8GXGEF — parseFullDocs', () => {
 
   it('skips headings inside backtick and tilde fences, and ignores H5 and the file preamble', () => {
     const map = parseFullDocs(FULL_TEXT);
-    expect(map.get(OVERVIEW)).toEqual([
+    expect(map.get(OVERVIEW)?.headings).toEqual([
       { level: 2, text: 'What you can do' },
       { level: 3, text: 'Fix bugs' },
       { level: 2, text: 'Next steps' },
     ]);
-    expect(JSON.stringify([...map.values()])).not.toMatch(/not a heading|tilde fence|Too deep/);
+    expect(JSON.stringify([...map.values()].map(p => p.headings))).not.toMatch(/not a heading|tilde fence|Too deep/);
+  });
+
+  it('does not split a page at a fenced "# x" / "Source:" pair and keeps the fenced lines in the body', () => {
+    const map = parseFullDocs(FULL_TEXT);
+    expect([...map.keys()]).toEqual([OVERVIEW, QUICKSTART, SETUP]);
+    expect(map.get(OVERVIEW)?.body).toContain('# Fake page\nSource: https://code.claude.com/docs/en/fake\n');
+  });
+
+  it('gives the body as the title line plus every line after the Source line up to the next page', () => {
+    const map = parseFullDocs(FULL_TEXT);
+    const body = map.get(QUICKSTART)?.body ?? '';
+    expect(body.startsWith('# Quickstart\n\nLearn how to set up and use Claude Code.\n\n## Step 1: Install\n')).toBe(true);
+    expect(body).not.toContain('Source:');
+    expect(body).toContain('~~~bash\n## tilde fence is code too\n~~~');
+    expect(body).not.toContain('Setup guide');
+  });
+
+  it('rewrites root-relative docs links to absolute ones, without adding .md, and leaves other forms alone', () => {
+    const body = parseFullDocs(FULL_TEXT).get(OVERVIEW)?.body ?? '';
+    expect(body).toContain('[Quickstart](https://code.claude.com/docs/en/quickstart) and [Setup](https://code.claude.com/docs/en/setup#system-requirements)');
+    expect(body).not.toContain('](/docs/');
+    const other = parseFullDocs('# T\nSource: https://code.claude.com/docs/en/a\n\n<a href="/docs/en/x">x</a>\n').get('https://code.claude.com/docs/en/a.md');
+    expect(other?.body).toContain('href="/docs/en/x"');
+  });
+
+  it('decodes the newline entity outside fences and leaves it inside a fence', () => {
+    const body = parseFullDocs(FULL_TEXT).get(OVERVIEW)?.body ?? '';
+    expect(body).toContain('#system-requirements).\nSecond line.');
+    expect(body).not.toContain('Some text, see [Quickstart](https://code.claude.com/docs/en/quickstart) and [Setup](https://code.claude.com/docs/en/setup#system-requirements).&#xA;');
+    expect(body).toContain('fenced&#xA;entity');
   });
 
   it('reads CRLF text and a Source URL that already ends in .md', () => {
     const map = parseFullDocs('# T\r\nSource: https://code.claude.com/docs/en/a.md\r\n\r\n## H\r\n');
-    expect(map.get('https://code.claude.com/docs/en/a.md')).toEqual([{ level: 2, text: 'H' }]);
+    expect(map.get('https://code.claude.com/docs/en/a.md')?.headings).toEqual([{ level: 2, text: 'H' }]);
   });
 
   it('fails loudly (PARSE_ERROR) when no page header is found', () => {
@@ -116,6 +149,29 @@ describe('TRDD-FG8GXGEF — parseFullDocs', () => {
     } catch (error) {
       expect((error as AppError).type).toBe(ErrorType.PARSE_ERROR);
     }
+  });
+
+  describe('a URL that appears twice', () => {
+    const A_URL = 'https://code.claude.com/docs/en/a.md';
+    const page = (slug: string, text: string): string => `# ${slug}\nSource: https://code.claude.com/docs/en/${slug}\n\n## H\n\n${text}\n\n`;
+
+    it('is kept once when the two bodies are identical', () => {
+      const map = parseFullDocs(page('a', 'same') + page('b', 'between') + page('a', 'same') + page('c', 'last'));
+      expect([...map.keys()]).toEqual([A_URL, 'https://code.claude.com/docs/en/b.md', 'https://code.claude.com/docs/en/c.md']);
+      expect(map.get(A_URL)?.body).toContain('same');
+    });
+
+    it('throws PARSE_ERROR naming the URL when the bodies differ', () => {
+      let error: unknown;
+      try {
+        parseFullDocs(page('a', 'first') + page('b', 'between') + page('a', 'second') + page('c', 'last'));
+      } catch (e) {
+        error = e;
+      }
+      expect(error).toBeInstanceOf(AppError);
+      expect((error as AppError).type).toBe(ErrorType.PARSE_ERROR);
+      expect((error as AppError).message).toContain(A_URL);
+    });
   });
 });
 
@@ -150,6 +206,40 @@ describe('TRDD-FG8GXGEF — loadDocsCorpus', () => {
     expect(corpus.lastModified).toBe(LM1);
   });
 
+  it('builds the sections of each page with the ids direct read accepts, and gives a page missing from llms-full.txt sections []', async () => {
+    const world = makeWorld();
+    const corpus = await loadDocsCorpus({ fetchImpl: world.fetchImpl, cacheDir });
+    // WHY "Step 1: Install" has no section of its own: a level-2 heading with an empty lead
+    // contributes no unit when it has level-3 children; "macOS" is then promoted with parentId null.
+    expect(corpus.pages[0].sections.map(s => s.id)).toEqual(['overview', 'overview--what-you-can-do', 'overview--what-you-can-do--fix-bugs', 'overview--next-steps']);
+    expect(corpus.pages[0].sections.map(s => s.parentId)).toEqual([null, null, 'overview--what-you-can-do', null]);
+    expect(corpus.pages[1].sections.map(s => s.id)).toEqual(['quickstart', 'quickstart--step-1-install--macos', 'quickstart--step-2-log-in']);
+    expect(corpus.pages[1].sections.map(s => s.parentId)).toEqual([null, null, null]);
+    expect(corpus.pages[2].sections.map(s => s.id)).toEqual(['setup', 'setup--system-requirements']);
+    const fixBugs = corpus.pages[0].sections[2];
+    expect(fixBugs.headingPath).toEqual(['What you can do', 'Fix bugs']);
+    expect(fixBugs.level).toBe(3);
+    expect(fixBugs.body).toContain('More text.');
+    expect(corpus.pages[0].sections[1].body).toContain('https://code.claude.com/docs/en/quickstart');
+    expect(corpus.pages[3].sections).toEqual([]);
+  });
+
+  it('flattens the sections of every page, one entry each, with the page fields', async () => {
+    const world = makeWorld();
+    const corpus = await loadDocsCorpus({ fetchImpl: world.fetchImpl, cacheDir });
+    const flat = flattenSections(corpus.pages);
+    expect(flat).toHaveLength(corpus.pages.reduce((n, p) => n + p.sections.length, 0));
+    expect(flat[0]).toEqual({
+      pageUrl: OVERVIEW,
+      pageTitle: 'Overview',
+      slug: 'overview',
+      summary: 'Build with Claude Code',
+      topicPaths: corpus.pages[0].topicPaths,
+      ...corpus.pages[0].sections[0],
+    });
+    expect(flat.map(s => s.id)).toContain('quickstart--step-2-log-in');
+  });
+
   it('accepts an already fetched index and then requests only llms-full.txt', async () => {
     const world = makeWorld();
     const requested: string[] = [];
@@ -163,24 +253,28 @@ describe('TRDD-FG8GXGEF — loadDocsCorpus', () => {
     expect(corpus.pages).toHaveLength(6);
   });
 
-  it('caches only the heading map and Last-Modified, never the page text', async () => {
-    const world = makeWorld();
-    await loadDocsCorpus({ fetchImpl: world.fetchImpl, cacheDir });
-    const raw = readFileSync(path.join(cacheDir, 'headings.json'), 'utf8');
-    const cache = JSON.parse(raw) as { lastModified: string; pages: Record<string, unknown[]> };
-    expect(cache.lastModified).toBe(LM1);
-    expect(Object.keys(cache.pages)).toEqual([OVERVIEW, QUICKSTART, SETUP]);
-    expect(raw).not.toContain('Build with Claude Code');
-    expect(world.calls).toEqual([{ ifModifiedSince: undefined }]);
-  });
-
-  it('revalidates with If-Modified-Since on every call and reuses the cached map on 304', async () => {
+  it('caches the raw llms-full.txt and a meta file with Last-Modified, sha256 and byte length (cache round trip)', async () => {
     const world = makeWorld();
     const first = await loadDocsCorpus({ fetchImpl: world.fetchImpl, cacheDir });
+    expect(readFileSync(path.join(cacheDir, 'llms-full.txt'), 'utf8')).toBe(FULL_TEXT);
+    expect(readMeta(cacheDir)).toEqual({
+      lastModified: LM1,
+      sha256: createHash('sha256').update(FULL_TEXT, 'utf8').digest('hex'),
+      bytes: Buffer.byteLength(FULL_TEXT, 'utf8'),
+    });
+    expect(world.calls).toEqual([{ ifModifiedSince: undefined }]);
     const second = await loadDocsCorpus({ fetchImpl: world.fetchImpl, cacheDir });
     expect(world.calls).toEqual([{ ifModifiedSince: undefined }, { ifModifiedSince: LM1 }]);
     expect(world.served200).toBe(1);
     expect(second).toEqual(first);
+    expect(second.pages[0].sections.length).toBeGreaterThan(0);
+  });
+
+  it('ignores an old headings.json', async () => {
+    const world = makeWorld();
+    writeFileSync(path.join(cacheDir, 'headings.json'), JSON.stringify({ lastModified: LM1, pages: { [OVERVIEW]: [] } }));
+    await loadDocsCorpus({ fetchImpl: world.fetchImpl, cacheDir });
+    expect(world.calls).toEqual([{ ifModifiedSince: undefined }]);
   });
 
   it('re-parses and rewrites the cache when the server answers 200 to a stale If-Modified-Since', async () => {
@@ -193,7 +287,8 @@ describe('TRDD-FG8GXGEF — loadDocsCorpus', () => {
     expect(world.served200).toBe(2);
     expect(corpus.lastModified).toBe(LM2);
     expect(corpus.pages[2].headings.map(h => h.text)).toEqual(['System requirements', 'Appendix heading']);
-    expect((JSON.parse(readFileSync(path.join(cacheDir, 'headings.json'), 'utf8')) as { lastModified: string }).lastModified).toBe(LM2);
+    expect(readMeta(cacheDir).lastModified).toBe(LM2);
+    expect(readFileSync(path.join(cacheDir, 'llms-full.txt'), 'utf8')).toBe(world.full);
   });
 
   it('sends no If-Modified-Since when the server gave no Last-Modified', async () => {
@@ -205,13 +300,54 @@ describe('TRDD-FG8GXGEF — loadDocsCorpus', () => {
     expect(world.served200).toBe(2);
   });
 
-  it('treats a corrupt cache as a cold start: one unconditional request, cache rewritten', async () => {
+  it('treats a corrupt meta file as a cold start: one unconditional request, cache rewritten', async () => {
     const world = makeWorld();
-    writeFileSync(path.join(cacheDir, 'headings.json'), '{not json');
+    writeFileSync(path.join(cacheDir, 'meta.json'), '{not json');
     const corpus = await loadDocsCorpus({ fetchImpl: world.fetchImpl, cacheDir });
     expect(world.calls).toEqual([{ ifModifiedSince: undefined }]);
     expect(corpus.missingHeadings).toBe(3);
-    expect((JSON.parse(readFileSync(path.join(cacheDir, 'headings.json'), 'utf8')) as { lastModified: string }).lastModified).toBe(LM1);
+    expect(readMeta(cacheDir).lastModified).toBe(LM1);
+  });
+
+  it('treats a cached text that does not match the recorded sha256 as a cold start', async () => {
+    const world = makeWorld();
+    await loadDocsCorpus({ fetchImpl: world.fetchImpl, cacheDir });
+    writeFileSync(path.join(cacheDir, 'llms-full.txt'), `${FULL_TEXT}tampered`);
+    const corpus = await loadDocsCorpus({ fetchImpl: world.fetchImpl, cacheDir });
+    expect(world.calls).toEqual([{ ifModifiedSince: undefined }, { ifModifiedSince: undefined }]);
+    expect(world.served200).toBe(2);
+    expect(readFileSync(path.join(cacheDir, 'llms-full.txt'), 'utf8')).toBe(FULL_TEXT);
+    expect(corpus.pages[0].sections.length).toBeGreaterThan(0);
+  });
+
+  it('treats a meta file without its text as a cold start', async () => {
+    const world = makeWorld();
+    await loadDocsCorpus({ fetchImpl: world.fetchImpl, cacheDir });
+    rmSync(path.join(cacheDir, 'llms-full.txt'));
+    await loadDocsCorpus({ fetchImpl: world.fetchImpl, cacheDir });
+    expect(world.calls).toEqual([{ ifModifiedSince: undefined }, { ifModifiedSince: undefined }]);
+  });
+
+  it('reuses the last parse while the text is unchanged (304) and parses again when it changes', async () => {
+    const world = makeWorld();
+    const first = await loadDocsCorpus({ fetchImpl: world.fetchImpl, cacheDir });
+    const second = await loadDocsCorpus({ fetchImpl: world.fetchImpl, cacheDir });
+    expect(world.served200).toBe(1);
+    // WHY reference identity: the headings arrays come from the parse result; a 304 that re-parsed would give new arrays.
+    expect(second.pages[0].headings).toBe(first.pages[0].headings);
+    world.full = `${FULL_TEXT}\n## Appendix heading\n`;
+    world.lastModified = LM2;
+    const third = await loadDocsCorpus({ fetchImpl: world.fetchImpl, cacheDir });
+    expect(third.pages[0].headings).not.toBe(first.pages[0].headings);
+  });
+
+  it('never writes the cache for a text whose pages cannot be sectioned', async () => {
+    // WHY a page URL that is not a URL: resolvePageSections reads its pathname, so joinCorpus throws after the text parsed.
+    const world = makeWorld('# X\nSource: notaurl\n\n## H\n\nbody\n');
+    const index = { pages: [{ url: 'notaurl.md', title: 'X', topic: '', topicPaths: [] }], counts: { totalEntries: 1, retainedPages: 1, placements: 1, excluded: 0 } };
+    await expect(loadDocsCorpus({ fetchImpl: world.fetchImpl, cacheDir, index })).rejects.toThrow();
+    expect(existsSync(path.join(cacheDir, 'llms-full.txt'))).toBe(false);
+    expect(existsSync(path.join(cacheDir, 'meta.json'))).toBe(false);
   });
 
   it('fails with NETWORK_ERROR on HTTP 500 and never serves the cache after a failed request', async () => {
@@ -229,7 +365,8 @@ describe('TRDD-FG8GXGEF — loadDocsCorpus', () => {
     const error = await failure(loadDocsCorpus({ fetchImpl: world.fetchImpl, cacheDir }));
     expect(error.type).toBe(ErrorType.NETWORK_ERROR);
     expect(error.message).toContain('connection reset');
-    expect(existsSync(path.join(cacheDir, 'headings.json'))).toBe(false);
+    expect(existsSync(path.join(cacheDir, 'meta.json'))).toBe(false);
+    expect(existsSync(path.join(cacheDir, 'llms-full.txt'))).toBe(false);
   });
 
   it('fails with NETWORK_ERROR on a 304 to an unconditional request', async () => {

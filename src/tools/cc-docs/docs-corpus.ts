@@ -1,22 +1,24 @@
 /**
- * Claude Code docs corpus for the fuzzy page prefilter (TRDD-FG8GXGEF, pipeline step 1).
+ * Claude Code docs corpus for the fuzzy prefilter (TRDD-FG8GXGEF, pipeline step 1 and Part 1b).
  *
- * Joins the live llms.txt index (title, url, summary, topic paths: live-index.ts) with the H2-H4 heading map extracted
- * from llms-full.txt (the whole documentation in one 11 MB file), so the ranker (docs-fuzzy-rank.ts) can score a page on
- * what it CONTAINS, not only on its one-line index description. The loading page's summary has no dependency words, but
- * its H3 "Node.js package dependencies" does.
+ * Joins the live llms.txt index (title, url, summary, topic paths: live-index.ts) with what llms-full.txt (the whole
+ * documentation in one 11 MB file) holds for each page: its H2-H4 heading map and its body split into sections
+ * (page-sections.ts, the same pipeline that gives direct read its sectionIds). The page ranker (docs-fuzzy-rank.ts) scores
+ * a page on what it CONTAINS, not only on its one-line index description (the loading page's summary has no dependency
+ * words, but its H3 "Node.js package dependencies" does); the section ranker scores each section on its own text.
  *
  * Rules that look arbitrary but are not:
- * - Only the extracted heading map and the Last-Modified header are cached on disk (never the 11 MB text), and every
- *   call revalidates with If-Modified-Since: docs are always read live (a 304 proves the cached map is current).
+ * - The raw llms-full.txt (the 200 body) and its Last-Modified header are cached on disk, and every call revalidates with
+ *   If-Modified-Since: docs are always read live (a 304 proves the cached text is current). WHY the text itself is cached
+ *   and not only a heading map: the section ranker needs the bodies, and a 304 carries none.
  * - Any network or HTTP failure fails the call. A stale cache is never served after a failed request (docs contract).
- * - A cache that is absent, unreadable or has the wrong shape is a cold start (one unconditional request, cache
- *   rewritten); it is regenerable state, not an error.
- * - An index page with no entry in llms-full.txt is kept with headings [] and counted in missingHeadings, never dropped:
- *   the ranker still finds it by title, file name and summary.
+ * - A cache that is absent, unreadable, has the wrong shape or whose text does not match its recorded sha256 is a cold
+ *   start (one unconditional request, cache rewritten); it is regenerable state, not an error.
+ * - An index page with no entry in llms-full.txt is kept with headings [] and sections [] and counted in
+ *   missingHeadings, never dropped: the ranker still finds it by title, file name and summary.
  */
 
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -30,6 +32,7 @@ import {
 import { logger } from '../../utils/logger.js';
 import { closesFence, opensFence, type FenceState } from './markdown-blocks.js';
 import { CC_DOCS_HOST, fetchLiveIndex, fetchTextWithLimits, type LiveIndex } from './live-index.js';
+import { resolvePageSections } from './page-sections.js';
 
 /** One H2, H3 or H4 heading of a page, in document order. */
 export interface DocsHeading {
@@ -39,7 +42,24 @@ export interface DocsHeading {
 
 export type PageHeadings = DocsHeading[];
 
-/** One docs page: the index entry joined with its headings. */
+/** What llms-full.txt holds for one page: the page body (as the live .md page would give it) and its heading map. */
+export interface FullDocsPage {
+  body: string;
+  headings: PageHeadings;
+}
+
+/** One section of a page, as page-sections.ts resolves it. */
+export interface DocsSection {
+  /** The sectionId direct read accepts. */
+  id: string;
+  /** The sectionId of the level-2 lead unit this section belongs to; null for the intro, level-2 units and promoted level-3 units. */
+  parentId: string | null;
+  headingPath: string[];
+  level: number;
+  body: string;
+}
+
+/** One docs page: the index entry joined with its headings and sections. */
 export interface DocsCorpusPage {
   /** Canonical llms.txt URL (ends in .md). */
   url: string;
@@ -49,13 +69,24 @@ export interface DocsCorpusPage {
   summary: string | undefined;
   topicPaths: string[];
   headings: PageHeadings;
+  /** The page's sections in document order; [] for a page missing from llms-full.txt. */
+  sections: DocsSection[];
+}
+
+/** One section with the page fields the section ranker reads. */
+export interface DocsCorpusSection extends DocsSection {
+  pageUrl: string;
+  pageTitle: string;
+  slug: string;
+  summary: string | undefined;
+  topicPaths: string[];
 }
 
 export interface DocsCorpus {
   pages: DocsCorpusPage[];
-  /** Index pages with no entry in llms-full.txt (kept, with headings []). */
+  /** Index pages with no entry in llms-full.txt (kept, with headings [] and sections []). */
   missingHeadings: number;
-  /** The Last-Modified header of llms-full.txt the heading map comes from; null when the server sent none. */
+  /** The Last-Modified header of llms-full.txt the corpus comes from; null when the server sent none. */
   lastModified: string | null;
 }
 
@@ -68,33 +99,63 @@ export interface DocsCorpusOptions {
   index?: LiveIndex;
 }
 
-interface CacheFile {
+interface CacheMeta {
   /** Last-Modified of the last 200, verbatim; null forces unconditional requests. */
   lastModified: string | null;
-  /** Page URL (llms.txt form) to its headings. */
-  pages: Record<string, PageHeadings>;
+  /** SHA-256 (hex) of the cached text; a text that does not match is a cold start (torn or edited cache). */
+  sha256: string;
+  /** UTF-8 byte length of the cached text. */
+  bytes: number;
 }
 
-const CACHE_FILE = 'headings.json';
+interface CacheEntry {
+  meta: CacheMeta;
+  text: string;
+}
+
+const TEXT_FILE = 'llms-full.txt';
+const META_FILE = 'meta.json';
 
 /** An ATX H2-H4 heading (up to 3 leading spaces); five or more hashes are not matched. */
 const HEADING_PATTERN = /^ {0,3}(#{2,4})[ \t]+(.*\S)[ \t]*$/;
 const PAGE_SOURCE_PATTERN = /^Source:[ \t]+(\S+)[ \t]*$/;
 
 /**
- * The heading map of llms-full.txt, keyed by page URL in the llms.txt form (ending in .md).
- * A page starts at a line `# <Title>` immediately followed by `Source: <url without .md>`; its H2-H4 headings follow in
- * order. Lines inside fenced code blocks are skipped (a fenced `## x` is code, not a heading), with the same fence rules
- * as the section splitter (markdown-blocks.ts). Fails loudly when no page is found: an empty map is format drift.
+ * llms-full.txt writes site links root-relative: `](/docs/en/x)` and `](/docs/en/x#anchor)`; the live .md page (which the
+ * sectionIds and the read tools are built on) writes them absolute. The prefix is rewritten so a section body is the same
+ * text a read of the live page gives. WHY no `.md` is added: the live page is itself inconsistent about `.md` before `#`
+ * and `)`, so there is no single form to produce. Other root-relative forms (for example an `href="/docs/`) are left as
+ * they are.
  */
-export function parseFullDocs(text: string): Map<string, PageHeadings> {
-  const pages = new Map<string, PageHeadings>();
+const ROOT_RELATIVE_DOCS_LINK = /\]\(\/docs\//g;
+const ABSOLUTE_DOCS_LINK = `](https://${CC_DOCS_HOST}/docs/`;
+
+/** The entity llms-full.txt writes where the live page has a line break (10 lines on 2026-11-29). */
+const NEWLINE_ENTITY = '&#xA;';
+
+/**
+ * The pages of llms-full.txt, keyed by page URL in the llms.txt form (ending in .md).
+ * A page starts at a line `# <Title>` immediately followed by `Source: <url without .md>`. Its body is the `# Title` line
+ * then every line after the `Source:` line up to the next page start (the live page has no Source line); its H2-H4
+ * headings are listed in order. Lines inside fenced code blocks are skipped for page starts and headings (a fenced `## x`
+ * is code, not a heading, and a fenced `# x` / `Source:` pair does not split a page), with the same fence rules as the
+ * section splitter (markdown-blocks.ts); fenced lines still belong to the body. Fails loudly when no page is found: an
+ * empty map is format drift.
+ * A URL that appears twice is kept once when both bodies are identical (the real file repeats a few pages) and fails with
+ * PARSE_ERROR when they differ: which copy is current cannot be known, and picking the last one silently would hide it.
+ * The HTML entity for a newline (NEWLINE_ENTITY) is decoded to a real newline outside fenced blocks, as the live page has a real
+ * newline there (feature-availability footnotes otherwise merge into one line); inside a fence it is code text and stays.
+ */
+export function parseFullDocs(text: string): Map<string, FullDocsPage> {
   const lines = text.split(/\r?\n/);
+  const starts: { line: number; url: string; headings: PageHeadings }[] = [];
+  // fenced[i]: line i is a fence opener, closer or fenced content; the newline entity is decoded only where this is false.
+  const fenced = new Array<boolean>(lines.length).fill(false);
   let fence: FenceState | null = null;
-  let current: PageHeadings | null = null;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     if (fence !== null) {
+      fenced[i] = true;
       if (closesFence(line, fence)) {
         fence = null;
       }
@@ -102,30 +163,49 @@ export function parseFullDocs(text: string): Map<string, PageHeadings> {
     }
     const opened = opensFence(line);
     if (opened !== null) {
+      fenced[i] = true;
       fence = opened;
       continue;
     }
     if (line.startsWith('# ')) {
       const source = PAGE_SOURCE_PATTERN.exec(lines[i + 1] ?? '');
       if (source !== null) {
-        const url = source[1].endsWith('.md') ? source[1] : `${source[1]}.md`;
-        current = [];
-        pages.set(url, current);
+        starts.push({ line: i, url: source[1].endsWith('.md') ? source[1] : `${source[1]}.md`, headings: [] });
         continue;
       }
     }
     const heading = HEADING_PATTERN.exec(line);
-    if (heading !== null && current !== null) {
-      current.push({ level: heading[1].length as 2 | 3 | 4, text: heading[2] });
+    if (heading !== null && starts.length > 0) {
+      starts[starts.length - 1].headings.push({ level: heading[1].length as 2 | 3 | 4, text: heading[2] });
     }
   }
-  if (pages.size === 0) {
+  if (starts.length === 0) {
     throw new AppError({
       type: ErrorType.PARSE_ERROR,
       message: 'llms-full.txt holds no page (no "# Title" line followed by a "Source: <url>" line).',
       suggestions: ['Retry later; if the failure persists the llms-full.txt format has changed and needs a source update.'],
     });
   }
+  const decodedLine = (i: number): string => (fenced[i] ? lines[i] : lines[i].replaceAll(NEWLINE_ENTITY, '\n'));
+  const pages = new Map<string, FullDocsPage>();
+  starts.forEach((start, k) => {
+    const end = k + 1 < starts.length ? starts[k + 1].line : lines.length;
+    const bodyLines = [decodedLine(start.line)];
+    for (let i = start.line + 2; i < end; i++) {
+      bodyLines.push(decodedLine(i));
+    }
+    const body = bodyLines.join('\n').replace(ROOT_RELATIVE_DOCS_LINK, ABSOLUTE_DOCS_LINK);
+    const earlier = pages.get(start.url);
+    if (earlier === undefined) {
+      pages.set(start.url, { body, headings: start.headings });
+    } else if (earlier.body !== body) {
+      throw new AppError({
+        type: ErrorType.PARSE_ERROR,
+        message: `llms-full.txt holds the page ${start.url} twice with different bodies; which copy is current cannot be known.`,
+        suggestions: ['Retry later; if the failure persists the llms-full.txt format has changed and needs a source update.'],
+      });
+    }
+  });
   return pages;
 }
 
@@ -150,42 +230,40 @@ export function resolveDocsCorpusCacheDir(override?: string): string {
 
 const isEnoent = (error: unknown): boolean => (error as NodeJS.ErrnoException | undefined)?.code === 'ENOENT';
 
-const isHeading = (value: unknown): value is DocsHeading => {
-  const h = value as Partial<DocsHeading> | null;
-  return typeof h === 'object' && h !== null && (h.level === 2 || h.level === 3 || h.level === 4) && typeof h.text === 'string';
-};
+/** WHY the same encoding on write and read: the hash and the byte count are of the UTF-8 form that is written to disk. */
+const sha256Of = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex');
 
-/** The cache, or the reason it cannot be used. */
-function parseCache(raw: string): CacheFile | string {
+const SHA256_HEX = /^[0-9a-f]{64}$/;
+
+/** The meta file, or the reason it cannot be used. */
+function parseMeta(raw: string): CacheMeta | string {
   let value: unknown;
   try {
     value = JSON.parse(raw);
   } catch (error) {
-    return `cache does not parse (${error instanceof Error ? error.message : String(error)})`;
+    return `cache meta does not parse (${error instanceof Error ? error.message : String(error)})`;
   }
-  const c = value as Partial<CacheFile> | null;
+  const m = value as Partial<CacheMeta> | null;
   if (
-    typeof c !== 'object' ||
-    c === null ||
-    (c.lastModified !== null && typeof c.lastModified !== 'string') ||
-    typeof c.pages !== 'object' ||
-    c.pages === null ||
-    Object.keys(c.pages).length === 0
+    typeof m !== 'object' ||
+    m === null ||
+    (m.lastModified !== null && typeof m.lastModified !== 'string') ||
+    typeof m.sha256 !== 'string' ||
+    !SHA256_HEX.test(m.sha256) ||
+    typeof m.bytes !== 'number' ||
+    !Number.isInteger(m.bytes) ||
+    m.bytes < 0
   ) {
-    return 'cache has the wrong shape';
+    return 'cache meta has the wrong shape';
   }
-  for (const headings of Object.values(c.pages)) {
-    if (!Array.isArray(headings) || !headings.every(isHeading)) {
-      return 'cache has a malformed heading list';
-    }
-  }
-  return c as CacheFile;
+  return m as CacheMeta;
 }
 
-async function readCache(dir: string): Promise<CacheFile | null> {
-  let raw: string;
+/** The cached text with its meta, or null (a cold start) when either is absent, unreadable, malformed or inconsistent. */
+async function readCache(dir: string): Promise<CacheEntry | null> {
+  let rawMeta: string;
   try {
-    raw = await readFile(path.join(dir, CACHE_FILE), 'utf8');
+    rawMeta = await readFile(path.join(dir, META_FILE), 'utf8');
   } catch (error) {
     if (isEnoent(error)) {
       return null;
@@ -193,13 +271,25 @@ async function readCache(dir: string): Promise<CacheFile | null> {
     logger.warn(`docs corpus cache: unreadable (${error instanceof Error ? error.message : String(error)}); cold start`);
     return null;
   }
-  const parsed = parseCache(raw);
-  if (typeof parsed === 'string') {
+  const meta = parseMeta(rawMeta);
+  if (typeof meta === 'string') {
     // WHY a log line and no throw: a corrupt cache is regenerable state; the next request is unconditional and rewrites it.
-    logger.warn(`docs corpus cache: ${parsed}; cold start (one unconditional request, cache rewritten)`);
+    logger.warn(`docs corpus cache: ${meta}; cold start (one unconditional request, cache rewritten)`);
     return null;
   }
-  return parsed;
+  let text: string;
+  try {
+    text = await readFile(path.join(dir, TEXT_FILE), 'utf8');
+  } catch (error) {
+    // A meta without its text is a torn cache (the text is written first), so unlike an absent cache it is worth a log line.
+    logger.warn(`docs corpus cache: text unreadable (${error instanceof Error ? error.message : String(error)}); cold start`);
+    return null;
+  }
+  if (sha256Of(text) !== meta.sha256) {
+    logger.warn('docs corpus cache: text does not match its recorded sha256; cold start (one unconditional request, cache rewritten)');
+    return null;
+  }
+  return { meta, text };
 }
 
 function cacheError(message: string, error: unknown): AppError {
@@ -212,12 +302,11 @@ function cacheError(message: string, error: unknown): AppError {
 }
 
 /** WHY tmp + rename in the same directory: a crash leaves the old file or the new one, never a torn file. */
-async function writeCache(dir: string, cache: CacheFile): Promise<void> {
-  const file = path.join(dir, CACHE_FILE);
+async function writeFileAtomic(file: string, content: string): Promise<void> {
   const tmp = `${file}.tmp-${process.pid}-${randomBytes(4).toString('hex')}`;
   try {
-    await mkdir(dir, { recursive: true });
-    await writeFile(tmp, JSON.stringify(cache), 'utf8');
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(tmp, content, 'utf8');
     await rename(tmp, file);
   } catch (error) {
     try {
@@ -228,6 +317,12 @@ async function writeCache(dir: string, cache: CacheFile): Promise<void> {
     // WHY thrown, not absorbed: a cache that cannot be written means every later call downloads 11 MB again; fail fast, no hidden degradation.
     throw cacheError(`Cannot write the docs corpus cache ${file}`, error);
   }
+}
+
+/** WHY the text first and the meta second: a crash between them leaves a new text under an old meta, whose sha256 no longer matches, so the next read is a cold start and never a mismatched pair. */
+async function writeCache(dir: string, text: string, meta: CacheMeta): Promise<void> {
+  await writeFileAtomic(path.join(dir, TEXT_FILE), text);
+  await writeFileAtomic(path.join(dir, META_FILE), JSON.stringify(meta));
 }
 
 type FullFetch = { notModified: true } | { notModified: false; text: string; lastModified: string | null };
@@ -277,40 +372,86 @@ async function fetchFullDocs(options: DocsCorpusOptions, ifModifiedSince: string
 /** Last path segment without .md: https://code.claude.com/docs/en/plugins/loading.md -> loading. */
 const slugOf = (url: string): string => (url.split('/').pop() ?? '').replace(/\.md$/, '');
 
-/** Join the index pages with the heading map. A page missing from the map keeps headings [] and is counted. */
-export function joinCorpus(index: LiveIndex, headingsByUrl: ReadonlyMap<string, PageHeadings>): { pages: DocsCorpusPage[]; missingHeadings: number } {
+/** One page's sections. resolvePageSections throws on an empty page body: llms-full.txt format drift fails loudly. */
+function sectionsOf(url: string, body: string): DocsSection[] {
+  const resolved = resolvePageSections(url, body);
+  return resolved.units.map((unit, i) => ({
+    id: resolved.ids[i],
+    parentId: resolved.parentIds[i],
+    headingPath: [...unit.headingPath],
+    level: unit.level,
+    body: unit.body,
+  }));
+}
+
+/** Join the index pages with the llms-full.txt pages. A page missing from it keeps headings [] and sections [] and is counted. */
+export function joinCorpus(index: LiveIndex, fullPages: ReadonlyMap<string, FullDocsPage>): { pages: DocsCorpusPage[]; missingHeadings: number } {
   let missingHeadings = 0;
   const pages = index.pages.map(p => {
-    const headings = headingsByUrl.get(p.url);
-    if (headings === undefined) {
+    const full = fullPages.get(p.url);
+    if (full === undefined) {
       missingHeadings++;
     }
-    return { url: p.url, slug: slugOf(p.url), title: p.title, summary: p.summary, topicPaths: p.topicPaths, headings: headings ?? [] };
+    return {
+      url: p.url,
+      slug: slugOf(p.url),
+      title: p.title,
+      summary: p.summary,
+      topicPaths: p.topicPaths,
+      headings: full?.headings ?? [],
+      sections: full === undefined ? [] : sectionsOf(p.url, full.body),
+    };
   });
   return { pages, missingHeadings };
 }
 
+/** Every section of every page, one entry each, carrying the page fields the section ranker reads. */
+export function flattenSections(pages: readonly DocsCorpusPage[]): DocsCorpusSection[] {
+  return pages.flatMap(page =>
+    page.sections.map(section => ({
+      pageUrl: page.url,
+      pageTitle: page.title,
+      slug: page.slug,
+      summary: page.summary,
+      topicPaths: page.topicPaths,
+      ...section,
+    })));
+}
+
+// The last parse of llms-full.txt, keyed by the sha256 of its text. WHY: parsing 11 MB takes a noticeable time and the text
+// is unchanged on every 304 (and on a 200 that repeats the same text), so repeat calls in one process skip it.
+let lastParse: { sha256: string; pages: Map<string, FullDocsPage> } | null = null;
+
+function parseMemoized(text: string, sha256: string): Map<string, FullDocsPage> {
+  if (lastParse?.sha256 !== sha256) {
+    lastParse = { sha256, pages: parseFullDocs(text) };
+  }
+  return lastParse.pages;
+}
+
 /**
- * The docs corpus: live index joined with the llms-full.txt heading map. Revalidates llms-full.txt on every call
- * (If-Modified-Since); a 304 reuses the cached map, a 200 re-parses and rewrites it. Any failure throws.
+ * The docs corpus: live index joined with the llms-full.txt pages. Revalidates llms-full.txt on every call
+ * (If-Modified-Since); a 304 re-parses the cached text (memoised by its sha256), a 200 parses the new text and rewrites the
+ * cache. Any failure throws.
  */
 export async function loadDocsCorpus(options: DocsCorpusOptions = {}): Promise<DocsCorpus> {
   const dir = resolveDocsCorpusCacheDir(options.cacheDir);
   const cache = await readCache(dir);
   const [index, full] = await Promise.all([
     options.index ?? fetchLiveIndex({ fetchImpl: options.fetchImpl, signal: options.signal }),
-    fetchFullDocs(options, cache?.lastModified ?? undefined),
+    fetchFullDocs(options, cache?.meta.lastModified ?? undefined),
   ]);
-  let headingsByUrl: Map<string, PageHeadings>;
-  let lastModified: string | null;
   if (full.notModified) {
     // The 304 proves llms-full.txt is unchanged since the cached 200. cache is non-null: the request was conditional.
-    headingsByUrl = new Map(Object.entries((cache as CacheFile).pages));
-    lastModified = (cache as CacheFile).lastModified;
-  } else {
-    headingsByUrl = parseFullDocs(full.text);
-    lastModified = full.lastModified;
-    await writeCache(dir, { lastModified, pages: Object.fromEntries(headingsByUrl) });
+    const { meta, text } = cache as CacheEntry;
+    const fullPages = parseMemoized(text, meta.sha256);
+    return { ...joinCorpus(index, fullPages), lastModified: meta.lastModified };
   }
-  return { ...joinCorpus(index, headingsByUrl), lastModified };
+  const sha256 = sha256Of(full.text);
+  const fullPages = parseMemoized(full.text, sha256);
+  // WHY the join (which builds every page's sections) runs before the write: a text that parses but whose pages cannot be
+  // sectioned (resolvePageSections throws) must never become the cache.
+  const joined = joinCorpus(index, fullPages);
+  await writeCache(dir, full.text, { lastModified: full.lastModified, sha256, bytes: Buffer.byteLength(full.text, 'utf8') });
+  return { ...joined, lastModified: full.lastModified };
 }

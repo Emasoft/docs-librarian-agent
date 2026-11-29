@@ -259,6 +259,16 @@ export const CC_DOCS_FUZZY_RANK_CONFIG = {
   B: 0.75, // BM25 field-length normalisation
 } as const;
 
+// Field-weighted BM25 ranker over the docs SECTIONS (rankDocsSections in docs-fuzzy-rank.ts, TRDD-FG8GXGEF Part 1b). These are
+// INITIAL values, taken from the page weights and the card's decisions; the Part 2 measurement on the labelled queries sets
+// the final ones. A section's own heading outweighs everything else because the section is what the reader lands on; the
+// page title and file name are shared by every section of a page, so they only break ties between pages.
+export const CC_DOCS_SECTION_RANK_CONFIG = {
+  WEIGHTS: { heading: 6, pageTitle: 2, slug: 2, body: 1, summary: 1, topics: 0.5 },
+  K1: 1.2, // BM25 term-frequency saturation
+  B: 0.75, // BM25 field-length normalisation
+} as const;
+
 // WWDC relevance ranking (src/tools/wwdc/wwdc-rank.ts); values come from the measured prototype v4 in
 // reports/advisor/20261002_001347+0200-search-quality-advice.md (Appendix A).
 export const WWDC_RANK_CONFIG = {
