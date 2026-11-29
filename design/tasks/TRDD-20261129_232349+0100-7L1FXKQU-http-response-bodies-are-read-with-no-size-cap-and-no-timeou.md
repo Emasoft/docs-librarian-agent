@@ -1,0 +1,41 @@
+---
+trdd-id: 7L1FXKQU
+title: HTTP response bodies are read with no size cap and no timeout
+column: todo
+status: tasked
+created: 2026-11-29T23:23:49+0100
+updated: 2026-11-29T23:23:49+0100
+current-owner: main-agent@apple-docs-mcp
+created-by: main-agent@apple-docs-mcp
+task-type: bugfix
+min-approval-requirement: none
+assignee: main-agent@apple-docs-mcp
+mandate: true
+mandated-by: none
+approved: true
+approval-judge: main-agent@apple-docs-mcp
+approval-datetime: 2026-11-29T23:23:49+0100
+---
+
+# HTTP response bodies are read with no size cap and no timeout
+
+Source: whole-plugin review reports/mods-expert-developer-agent/20261129_225329+0100-plugin-review.md (commit a0784cf), finding M4 (MAJOR). Evidence re-read by the main agent on 2026-11-29.
+
+## Problem
+
+src/utils/http-client.ts:251-258: the fetch signal holder is cleaned up in .finally() when fetchWithRetry resolves, that is when headers arrive. getText then reads response.text() (:302) and getJson reads response.json() (:559-560) with no timer and no byte cap. The review reports the same in src/tools/get-sample-code.ts:122-123. A stalled or trickling body can hang the call; an oversized body is buffered whole. src/utils/bounded-body.ts (readBoundedText) exists but only the cc-docs and apple-sdk paths use it.
+
+## Fix
+
+Read every body through readBoundedText with a byte cap, and keep the timeout armed until the body is consumed.
+
+## Acceptance criteria
+
+- [ ] getText, getJson and get-sample-code read bodies through a bounded reader with a byte cap
+- [ ] the request timeout covers the body read
+- [ ] tests cover a body over the cap and a body that stalls past the timeout
+- [ ] the server bundle is rebuilt and committed
+
+## Approval log
+
+- 2026-11-29T23:23:49+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
