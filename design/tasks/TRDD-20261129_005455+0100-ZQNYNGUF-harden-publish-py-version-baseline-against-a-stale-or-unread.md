@@ -1,10 +1,10 @@
 ---
 trdd-id: ZQNYNGUF
 title: Harden publish.py version baseline against a stale or unreadable origin
-column: todo
+column: blocked
 status: tasked
 created: 2026-11-29T00:54:55+0100
-updated: 2026-11-29T04:15:16+0100
+updated: 2026-11-29T04:15:24+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: bugfix
@@ -16,6 +16,7 @@ approved: true
 approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-11-29T00:54:55+0100
 blocked-by: [cpv-release:gen-publish-fetch-fail-closed]
+pre-block-column: todo
 ---
 
 # Harden publish.py version baseline against a stale or unreadable origin
@@ -29,6 +30,7 @@ Next: compare with the current CPV downstream canon (cpv-upgrade-agent / standar
 ## Approval log
 
 - 2026-11-29T00:54:55+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-11-29T04:15:24+0100 — column → blocked by main-agent@apple-docs-mcp. waits on a CPV release carrying the canon publish.py fix
 
 ## Decisions 2026-11-29
 
