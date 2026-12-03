@@ -3,6 +3,6 @@ revision = 5
 requires-python = ">=3.12"
 
 [[package]]
-name = "emasoft-apple-documentation-plugin"
+name = "docs-librarian-agent"
 version = "5.1.1"
 source = { virtual = "." }
