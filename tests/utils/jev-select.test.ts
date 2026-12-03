@@ -493,7 +493,7 @@ const httpsFetch = ((url: string, init: RequestInit) =>
     req.end(init.body as string);
   })) as unknown as typeof fetch;
 
-(process.env.DOCS_LIBRARIAN_JEV_LIVE === '1' ? it : it.skip)('live smoke: the real provider ranks NavigationStack first', async () => { // ubs:ignore -- fake test fixture, not a real secret
+(process.env.DOCS_LIBRARIAN_JEV_LIVE === '1' ? it : it.skip)('live smoke: the real provider ranks NavigationStack first', async () => { // ubs:ignore -- compares an on/off test flag, not a secret
   // tests/setup.ts scrubs the Jev variables from process.env for every test; the by-hand run reads the frozen snapshot of the original values.
   const live = globalThis.__JEV_LIVE_ENV__;
   const env: NodeJS.ProcessEnv = { ...live, DOCS_LIBRARIAN_JEV_PROVIDER: live.DOCS_LIBRARIAN_JEV_PROVIDER ?? 'openrouter' };

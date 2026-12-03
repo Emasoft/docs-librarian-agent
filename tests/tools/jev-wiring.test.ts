@@ -44,7 +44,7 @@ const jevResponse = (score: (row: Record<string, unknown>) => number, init: { st
       return new Response('upstream said no', { status: init.status });
     }
     const answers: Record<string, unknown> = {};
-    body.state.rows.forEach(r => { // ubs:ignore -- fake test fixture, not a real secret
+    body.state.rows.forEach(r => { // ubs:ignore -- not prototype pollution: rows come from this test's own request body, and every key ends in '.match', so none can be __proto__
       answers[String(r.id) + '.match'] = { type: 'noul', noul: score(r) };
     });
     return new Response(JSON.stringify({ answers, usage: { input_tokens: 10 }, cost: 0.0001 }), { status: 200 });
