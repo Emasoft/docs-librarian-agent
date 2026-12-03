@@ -45,3 +45,26 @@ id_rsa*
 *.pem
 *.key
 # <<< ai-maestro-janitor: credential ignore rules (TRDD-V4DQJ1NV) <<<
+# Downloaded media and data never go in git (user order 2026-12-03): the plugin downloads WWDC data at runtime into
+# $CLAUDE_PLUGIN_DATA or ~/.cache, outside the repo; these rules stop a stray download from being committed.
+# tests/fixtures/wwdc-data/ holds small synthetic fixtures and stays tracked (the pattern below is root-anchored).
+/wwdc-data/
+wwdc-data*.tar
+wwdc-data*.tar.gz
+wwdc-data*.tgz
+wwdc-data*.zip
+*.mp4
+*.m4v
+*.mov
+*.mkv
+*.webm
+*.avi
+*.mp3
+*.m4a
+*.aac
+*.wav
+*.flac
+*.ogg
+*.opus
+*.vtt
+*.srt
