@@ -1,4 +1,6 @@
-import { APPLE_URLS } from '../utils/constants.js';
+import { APPLE_URLS, ERROR_MESSAGES, HTTP_BODY_MAX_BYTES, REQUEST_CONFIG } from '../utils/constants.js';
+import { AppError, ErrorType } from '../types/error.js';
+import { readBoundedText } from '../utils/bounded-body.js';
 import { httpClient } from '../utils/http-client.js';
 import { sampleCodeCache, generateUrlCacheKey } from '../utils/cache.js';
 import { normalizeFrameworkName } from '../utils/framework-mapper.js';
@@ -84,6 +86,56 @@ interface SampleCodeFilters {
 
 
 /**
+ * Reads a JSON response body with a byte cap and a deadline.
+ * WHY (TRDD-7L1FXKQU): httpClient.get() clears its request timeout once headers arrive, and response.json() buffers the
+ * whole body with no size cap, so a stalled or oversized body hung the tool call or grew memory unbounded. The body is
+ * read through readBoundedText (HTTP_BODY_MAX_BYTES), and a timer that is only cleared after the read rejects a stalled
+ * read with the same TIMEOUT error type as the other request paths and cancels the underlying stream.
+ * A Response with no body stream falls back to response.json() (empty body, or a test double).
+ */
+export async function readJsonBodyBounded<T>(response: Response, timeoutMs: number = REQUEST_CONFIG.TIMEOUT): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const timedOut = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new AppError({ type: ErrorType.TIMEOUT, message: ERROR_MESSAGES.TIMEOUT })), timeoutMs);
+  });
+  // WHY: nobody awaits timedOut once the read finishes first; without this a late timer would be an unhandled rejection.
+  timedOut.catch(() => undefined);
+  if (!response.body) {
+    // WHY the deadline also here: the no-body fallback must not be an unbounded read either (empty body, or a test double).
+    try {
+      return await Promise.race([response.json() as Promise<T>, timedOut]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  const source = response.body.getReader();
+  const guarded = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        const { done, value } = await Promise.race([source.read(), timedOut]);
+        if (done) {
+          controller.close();
+        } else {
+          controller.enqueue(value);
+        }
+      } catch (error) {
+        // WHY: readBoundedText only cancels the guarded stream, so the real body must be cancelled here to stop the download.
+        await source.cancel(error).catch(() => undefined);
+        throw error;
+      }
+    },
+    cancel: reason => source.cancel(reason),
+  });
+  try {
+    const text = await readBoundedText(guarded, HTTP_BODY_MAX_BYTES, `Sample code response exceeds the ${HTTP_BODY_MAX_BYTES} byte limit.`);
+    return JSON.parse(text) as T;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+
+/**
  * Handles the get_sample_code tool request
  */
 export async function handleGetSampleCode(
@@ -119,8 +171,9 @@ export async function handleGetSampleCode(
     throw new Error(`Failed to fetch sample code index: ${indexResponse.statusText}`);
   }
 
-  const contentData = await contentResponse.json() as SampleCodeContent;
-  const indexData = await indexResponse.json() as SampleCodeIndex;
+  // WHY bounded read (TRDD-7L1FXKQU): see readJsonBodyBounded; bare response.json() had no timer and no byte cap.
+  const contentData = await readJsonBodyBounded<SampleCodeContent>(contentResponse);
+  const indexData = await readJsonBodyBounded<SampleCodeIndex>(indexResponse);
 
 
   // Parse the sample codes

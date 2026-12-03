@@ -63,25 +63,23 @@ describe('HTTP Client User-Agent Integration', () => {
     });
 
     it('should handle custom headers override', async () => {
-      // Test that custom User-Agent header overrides the pool
+      // WHY mocked fetch (TRDD-LLK9H3EW): the old test called httpbin.org and passed whether or not the header was
+      // applied; this one asserts the header that actually reaches fetch.
       const customUserAgent = 'Custom-Test-Agent/1.0';
+      const mockFetch = global.fetch as jest.Mock;
+      mockFetch.mockReset();
+      mockFetch.mockResolvedValue(new Response('{}', { status: 200 }));
 
-      try {
-        // This will likely fail due to invalid URL, but that's okay
-        // We're testing the header handling
-        await httpClient.get('https://httpbin.org/user-agent', {
-          headers: {
-            'User-Agent': customUserAgent,
-          },
-        });
-      } catch (error) {
-        // Expected to fail, we're just testing that the method accepts custom headers
-        expect(error).toBeDefined();
-      }
+      await httpClient.get('https://example.com/user-agent', {
+        headers: {
+          'User-Agent': customUserAgent,
+        },
+      });
 
-      // The test passes if no errors are thrown during header processing
-      expect(true).toBe(true);
-    }, 60000); // WHY 60s (was 10s): real network + CPU peaks
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      const init = mockFetch.mock.calls[0][1] as { headers: Record<string, string> };
+      expect(init.headers['User-Agent']).toBe(customUserAgent);
+    });
 
     it('should maintain statistics tracking', () => {
       const initialStats = httpClient.getPerformanceStats();
@@ -116,33 +114,24 @@ describe('HTTP Client User-Agent Integration', () => {
   });
 
   describe('Error Handling', () => {
-    it('should handle network errors gracefully', async () => {
-      try {
-        await httpClient.get('https://non-existent-domain-12345.invalid/', {
-          timeout: 1000,
-          retries: 0,
-        });
-        fail('Should have thrown network error');
-      } catch (error) {
-        expect(error).toBeInstanceOf(Error);
-        // Should contain some error indication
-        expect((error as Error).message).toBeDefined();
-        expect((error as Error).message.length).toBeGreaterThan(0);
-      }
-    }, 60000); // WHY 60s (was 15s): real network + CPU peaks
+    // WHY mocked fetch (TRDD-LLK9H3EW): the default suite must not touch the network, and the old try/fail() form
+    // passed for any outcome (jest-circus has no fail global, and the catch accepted any Error).
+    const mockFetch = global.fetch as jest.Mock;
 
-    it('should handle HTTP errors correctly', async () => {
-      try {
-        await httpClient.get('https://httpbin.org/status/500', {
-          retries: 0,
-        });
-        fail('Should have thrown HTTP error');
-      } catch (error) {
-        expect(error).toBeInstanceOf(Error);
-        // Should contain HTTP error indication
-        expect((error as Error).message).toBeDefined();
-        expect((error as Error).message.length).toBeGreaterThan(0);
-      }
-    }, 60000); // WHY 60s (was 10s): real network + CPU peaks
+    beforeEach(() => {
+      mockFetch.mockReset();
+    });
+
+    it('should reject with the underlying message on a network error', async () => {
+      mockFetch.mockRejectedValue(new TypeError('fetch failed'));
+
+      await expect(httpClient.get('https://example.com/', { timeout: 1000, retries: 0 })).rejects.toThrow('fetch failed');
+    });
+
+    it('should reject with the HTTP status on a server error', async () => {
+      mockFetch.mockResolvedValue(new Response('boom', { status: 500 }));
+
+      await expect(httpClient.get('https://example.com/status/500', { retries: 0 })).rejects.toThrow('HTTP 500');
+    });
   });
 });

@@ -16,7 +16,9 @@
  * @version 1.0.0
  */
 
-import { REQUEST_CONFIG, ERROR_MESSAGES, PROCESSING_LIMITS, SAFARI_USER_AGENTS } from './constants.js';
+import { REQUEST_CONFIG, ERROR_MESSAGES, PROCESSING_LIMITS, SAFARI_USER_AGENTS, HTTP_BODY_MAX_BYTES } from './constants.js';
+import { AppError } from '../types/error.js';
+import { readBoundedText } from './bounded-body.js';
 import { handleFetchError } from './error-handler.js';
 import { globalRateLimiter } from './rate-limiter.js';
 import { UserAgentPool } from './user-agent-pool.js';
@@ -263,6 +265,38 @@ class HttpClient {
    * Get text response with error handling
    */
   async getText(url: string, options: RequestOptions = {}): Promise<string> {
+    try {
+      // NOTE: returned without await, so this catch never sees an async rejection (pre-existing behaviour, kept unchanged).
+      return this.getBoundedBody(
+        url,
+        options,
+        'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        text => text,
+        response => response.text(),
+      );
+    } catch (error) {
+      const appError = handleFetchError(error, url);
+      throw appError;
+    }
+  }
+
+  /**
+   * Shared GET + body read for getText() and getJson(): queue, rate limit, headers, retry, then the body
+   * read through readBoundedText with HTTP_BODY_MAX_BYTES.
+   * WHY (TRDD-7L1FXKQU): the request timeout used to be cleared as soon as headers arrived (get()'s .finally), and
+   * response.text()/json() then buffered the body with no timer and no size cap, so a stalled or oversized body hung
+   * the call or grew memory unbounded. Here the fetch signal/timer is cleaned up only AFTER the body is consumed, so
+   * a timeout (or the caller's signal) aborts the in-flight body read, and the cap refuses an oversized body.
+   * `decodeUnstreamed` handles a Response with no body stream (empty body, or a test double); it keeps the old
+   * response.text()/json() behaviour for that case only.
+   */
+  private async getBoundedBody<T>(
+    url: string,
+    options: RequestOptions,
+    accept: string,
+    decode: (text: string) => T,
+    decodeUnstreamed: (response: Response) => Promise<T>,
+  ): Promise<T> {
     const {
       timeout = REQUEST_CONFIG.TIMEOUT,
       retries = REQUEST_CONFIG.MAX_RETRIES,
@@ -273,38 +307,38 @@ class HttpClient {
       signal,
     } = options;
 
-    try {
-      return this.executeWithQueue(async () => {
-        // Check rate limit
-        if (!globalRateLimiter.canMakeRequest()) {
-          throw new Error('Rate limit exceeded. Please try again later.');
-        }
+    return this.executeWithQueue(async () => {
+      // Check rate limit
+      if (!globalRateLimiter.canMakeRequest()) {
+        throw new Error('Rate limit exceeded. Please try again later.');
+      }
 
-        // Generate headers with HTML Accept type
-        const requestHeaders = await this.generateRequestHeaders(
-          headers,
-          'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-        );
+      const requestHeaders = await this.generateRequestHeaders(headers, accept);
 
-        // See get() above: the caller's signal is combined with the per-attempt
-        // timeout for the fetch itself (via createFetchSignal — no AbortSignal.any(),
-        // needs Node >=20.3), and passed alone to fetchWithRetry so it can also cut
-        // short the retry backoff sleep.
-        const fetchSignalHolder = createFetchSignal(timeout, () => this.createAbortError(), signal);
-
+      // See get(): the caller's signal is combined with the timeout for the fetch itself (createFetchSignal, no
+      // AbortSignal.any(), needs Node >=20.3) and passed alone to fetchWithRetry to cut short the backoff sleep.
+      const fetchSignalHolder = createFetchSignal(timeout, () => this.createAbortError(), signal);
+      try {
         const response = await this.fetchWithRetry(url, {
           method: 'GET',
           headers: requestHeaders,
           redirect,
           signal: fetchSignalHolder.signal,
-        }, retries, retryDelay, allowManualRedirect, signal).finally(() => fetchSignalHolder.cleanup());
+        }, retries, retryDelay, allowManualRedirect, signal);
 
-        return await response.text();
-      }, signal);
-    } catch (error) {
-      const appError = handleFetchError(error, url);
-      throw appError;
-    }
+        if (!response.body) {
+          return await decodeUnstreamed(response);
+        }
+        const text = await readBoundedText(
+          response.body,
+          HTTP_BODY_MAX_BYTES,
+          `Response body from ${url} exceeds the ${HTTP_BODY_MAX_BYTES} byte limit.`,
+        );
+        return decode(text);
+      } finally {
+        fetchSignalHolder.cleanup();
+      }
+    }, signal);
   }
 
   /**
@@ -556,9 +590,20 @@ class HttpClient {
    */
   async getJson<T = unknown>(url: string, options: RequestOptions = {}): Promise<T> {
     try {
-      const response = await this.get(url, options);
-      return await response.json() as T;
+      // WHY not this.get() + response.json() (TRDD-7L1FXKQU): get() clears the timeout at headers and json() has no byte
+      // cap; getBoundedBody keeps the timer armed through the body and caps it at HTTP_BODY_MAX_BYTES.
+      return await this.getBoundedBody<T>(
+        url,
+        options,
+        'application/json',
+        text => JSON.parse(text) as T,
+        async response => await response.json() as T,
+      );
     } catch (error) {
+      // WHY pass an AppError through: the oversized-body error is already a typed NETWORK_ERROR; handleFetchError would retype it UNKNOWN.
+      if (error instanceof AppError) {
+        throw error;
+      }
       const appError = handleFetchError(error, url);
       throw appError;
     }

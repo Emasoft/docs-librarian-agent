@@ -354,11 +354,7 @@ describe('Response Format Validation', () => {
       expect(typeof textContent).toBe('string');
       expect(textContent).not.toHaveProperty('content');
 
-      // Ensure we don't have the problematic nested structure:
-      // { content: [{ type: 'text', text: { content: [...] } }] }
-      if (typeof textContent === 'object') {
-        fail(`searchAppleDocs returned object instead of string: ${JSON.stringify(textContent)}`);
-      }
+      // The typeof assertion above already rejects the nested structure { content: [{ type: 'text', text: { content: [...] } }] }.
     });
 
     it('should prevent double-wrapping of response content', async () => {
@@ -372,15 +368,15 @@ describe('Response Format Validation', () => {
       expect(firstItem.type).toBe('text');
       expect(typeof firstItem.text).toBe('string');
 
-      // Parse the text to ensure it's not stringified JSON
+      // Parse the text to ensure it's not stringified JSON with a nested content structure (WHY a variable and not
+      // try/fail: TRDD-LLK9H3EW, fail() does not exist in jest-circus and an empty catch swallowed the assertion).
+      let parsed: unknown;
       try {
-        const parsed = JSON.parse(firstItem.text);
-        if (parsed && typeof parsed === 'object' && parsed.content) {
-          fail('Response text appears to be stringified JSON with nested content structure');
-        }
+        parsed = JSON.parse(firstItem.text);
       } catch {
-        // This is expected - text should not be valid JSON
+        parsed = undefined;
       }
+      expect(parsed).not.toEqual(expect.objectContaining({ content: expect.anything() }));
     });
 
     it('should not return nested content objects in getAppleDocContent', async () => {
@@ -391,11 +387,7 @@ describe('Response Format Validation', () => {
       expect(typeof textContent).toBe('string');
       expect(textContent).not.toHaveProperty('content');
 
-      // Ensure we don't have the problematic nested structure:
-      // { content: [{ type: 'text', text: { content: [...] } }] }
-      if (typeof textContent === 'object') {
-        fail(`getAppleDocContent returned object instead of string: ${JSON.stringify(textContent)}`);
-      }
+      // The typeof assertion above already rejects the nested structure { content: [{ type: 'text', text: { content: [...] } }] }.
     });
 
     it('should prevent double-wrapping in getAppleDocContent when fetchAppleDocJson returns MCP format', async () => {
@@ -412,15 +404,16 @@ describe('Response Format Validation', () => {
       expect(firstItem.type).toBe('text');
       expect(typeof firstItem.text).toBe('string');
 
-      // Ensure the text content is not a stringified MCP response
+      // Ensure the text content is not a stringified MCP response. WHY a variable and not try/fail (TRDD-LLK9H3EW):
+      // fail() does not exist in jest-circus, and an empty catch swallowed the assertion; plain text is not JSON,
+      // which is the expected case and leaves parsed undefined.
+      let parsed: unknown;
       try {
-        const parsed = JSON.parse(firstItem.text);
-        if (parsed && typeof parsed === 'object' && parsed.content && Array.isArray(parsed.content)) {
-          fail('getAppleDocContent text appears to be stringified MCP response - this indicates double-wrapping');
-        }
+        parsed = JSON.parse(firstItem.text);
       } catch {
-        // This is expected - text should not be valid JSON representing an MCP response
+        parsed = undefined;
       }
+      expect(parsed).not.toEqual(expect.objectContaining({ content: expect.any(Array) }));
     });
 
     it('should handle getAppleDocContent with enhanced options without nesting', async () => {

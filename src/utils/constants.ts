@@ -413,6 +413,12 @@ export const REQUEST_CONFIG = {
 // cut a call that is still within budget. It only arms after the client disconnects.
 export const STDIN_EOF_BACKSTOP_MS = WIDE_RECALL_CONFIG.DEADLINE_MS + REQUEST_CONFIG.TIMEOUT;
 
+
+// WHY a byte cap on every HTTP body read (TRDD-7L1FXKQU): response.text()/json() buffer the whole body, and the request
+// timeout used to be cleared once headers arrived, so a stalled or oversized body could hang a tool call or grow memory
+// without bound. 32 MiB is far above any Apple JSON/HTML page the client reads and still bounded.
+export const HTTP_BODY_MAX_BYTES = 32 * 1024 * 1024;
+
 // Rate Limiting Configuration
 export const RATE_LIMIT = {
   MAX_REQUESTS_PER_MINUTE: 100,
