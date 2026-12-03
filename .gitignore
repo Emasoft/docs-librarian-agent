@@ -45,10 +45,12 @@ id_rsa*
 *.pem
 *.key
 # <<< ai-maestro-janitor: credential ignore rules (TRDD-V4DQJ1NV) <<<
-# Downloaded media and data never go in git (user order 2026-12-03): the plugin downloads WWDC data at runtime into
-# $CLAUDE_PLUGIN_DATA or ~/.cache, outside the repo; these rules stop a stray download from being committed.
-# tests/fixtures/wwdc-data/ holds small synthetic fixtures and stays tracked (the pattern below is root-anchored).
-/wwdc-data/
+# Downloaded media and data never go in git (user order 2026-12-03, "media of any kind"). The plugin downloads WWDC
+# data at runtime into CLAUDE_PLUGIN_DATA, else APPLE_DOCS_MCP_CACHE_DIR, else ~/.cache: outside the repo by default,
+# but APPLE_DOCS_MCP_CACHE_DIR can point inside one, so wwdc-data/ is ignored at any depth. The small synthetic
+# fixtures under tests/fixtures/wwdc-data/ stay tracked through the negation below.
+wwdc-data/
+!tests/fixtures/wwdc-data/
 wwdc-data*.tar
 wwdc-data*.tar.gz
 wwdc-data*.tgz
@@ -68,3 +70,12 @@ wwdc-data*.zip
 *.opus
 *.vtt
 *.srt
+# Images and documents count as media too (same order). A doc image the plugin itself needs must be added with
+# git add -f or a negation line here.
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.heic
+*.pdf
