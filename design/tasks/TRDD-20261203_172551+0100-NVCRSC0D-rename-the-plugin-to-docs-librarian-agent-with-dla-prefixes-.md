@@ -4,7 +4,7 @@ title: Rename the plugin to docs-librarian-agent with dla prefixes, a docs-libra
 column: dev
 status: tasked
 created: 2026-12-03T17:25:51+0100
-updated: 2026-12-03T17:25:51+0100
+updated: 2026-12-03T17:26:31+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: refactor
@@ -54,3 +54,7 @@ Answer to the agent question (2026-12-03): "Rename repo + marketplace (Recommend
 ## Approval log
 
 - 2026-12-03T17:25:51+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+
+## Repo rename safety
+
+User order (verbatim, 2026-12-03): "be careful when renaming the github repo, since that will surely break the git references". Before the rename, inventory every reference to Emasoft/emasoft-apple-documentation-plugin: local git remote URL, .claude-plugin/plugin.json and package.json repository/homepage, README links and badges, .github/workflows (release, notify-marketplace, ci), the CPV publish config, the emasoft-plugins marketplace entry (source URL and name), and other local clones or caches (the installed plugin cache, the marketplace clone). Rename only after every in-repo reference points at the new name, then: gh repo rename, git remote set-url origin to the new URL, git fetch to prove it, then the marketplace change through its own repo flow. GitHub redirects the old URL, but a redirect is not relied on: every reference is updated. References in the user's own global rules (~/.claude/rules) are reported to the user, not edited.
