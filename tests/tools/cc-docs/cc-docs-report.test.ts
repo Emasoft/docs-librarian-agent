@@ -11,7 +11,8 @@
  * Every test writes under a real temp directory (removed in afterEach); the repo reports/ folder is never touched.
  */
 
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { AppError, ErrorType } from '../../../src/types/error.js';
@@ -107,20 +108,24 @@ describe('renderReport', () => {
 });
 
 describe('resolveReportsDir', () => {
-  it('prefers APPLE_DOCS_MCP_REPORTS_DIR, then CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search, then the os tmpdir', () => {
-    expect(resolveReportsDir({ [CC_DOCS_REPORTS_DIR_ENV]: '/abs/override', CLAUDE_PROJECT_DIR: '/abs/project' })).toBe('/abs/override');
-    expect(resolveReportsDir({ CLAUDE_PROJECT_DIR: '/abs/project' })).toBe(path.join('/abs/project', 'reports_dev', 'cc-docs-search'));
-    expect(resolveReportsDir({})).toBe(path.join(os.tmpdir(), 'apple-docs-mcp', 'cc-docs-search'));
+  const tmpDefault = path.join(os.tmpdir(), 'apple-docs-mcp', 'cc-docs-search');
+
+  it('prefers the per-call dir, then APPLE_DOCS_MCP_REPORTS_DIR, then CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search, then the os tmpdir, and says which one chose', () => {
+    expect(resolveReportsDir({ [CC_DOCS_REPORTS_DIR_ENV]: '/abs/override', CLAUDE_PROJECT_DIR: '/abs/project' }, '/abs/call')).toEqual({ dir: '/abs/call', source: 'call' });
+    expect(resolveReportsDir({ [CC_DOCS_REPORTS_DIR_ENV]: '/abs/override', CLAUDE_PROJECT_DIR: '/abs/project' })).toEqual({ dir: '/abs/override', source: 'env' });
+    expect(resolveReportsDir({ CLAUDE_PROJECT_DIR: '/abs/project' })).toEqual({ dir: path.join('/abs/project', 'reports_dev', 'cc-docs-search'), source: 'project-default' });
+    expect(resolveReportsDir({})).toEqual({ dir: tmpDefault, source: 'tmp-default' });
     // Empty values count as unset.
-    expect(resolveReportsDir({ [CC_DOCS_REPORTS_DIR_ENV]: '', CLAUDE_PROJECT_DIR: '' })).toBe(path.join(os.tmpdir(), 'apple-docs-mcp', 'cc-docs-search'));
+    expect(resolveReportsDir({ [CC_DOCS_REPORTS_DIR_ENV]: '', CLAUDE_PROJECT_DIR: '' }, '')).toEqual({ dir: tmpDefault, source: 'tmp-default' });
   });
 
   it('never falls back to the working directory', () => {
-    expect(resolveReportsDir({}).startsWith(process.cwd())).toBe(false);
+    expect(resolveReportsDir({}).dir.startsWith(process.cwd())).toBe(false);
   });
 
-  it('rejects a relative APPLE_DOCS_MCP_REPORTS_DIR', () => {
+  it('rejects a relative APPLE_DOCS_MCP_REPORTS_DIR and a relative per-call dir', () => {
     expect(() => resolveReportsDir({ [CC_DOCS_REPORTS_DIR_ENV]: 'relative/dir' })).toThrow(/absolute path/);
+    expect(() => resolveReportsDir({}, 'relative/dir')).toThrow(/reportsDir must be an absolute path/);
   });
 });
 
@@ -186,5 +191,70 @@ describe('writeSearchReport', () => {
     expect((error as AppError).message).toContain(target);
     expect((error as AppError).suggestions?.join(' ')).toContain(CC_DOCS_REPORTS_DIR_ENV);
     expect(readdirSync(dir)).toEqual(['a-file']);
+  });
+
+  describe('the untracked default (user order 2026-12-03)', () => {
+    const projectOf = (): string => mkdtempSync(path.join(os.tmpdir(), 'cc-docs-report-project-'));
+
+    it('the project default creates a .gitignore holding exactly one asterisk line', async () => {
+      const project = projectOf();
+      try {
+        const written = await writeSearchReport(input(), { env: { CLAUDE_PROJECT_DIR: project }, now });
+        const folder = path.join(project, 'reports_dev', 'cc-docs-search');
+        expect(path.dirname(written.path)).toBe(folder);
+        expect(readFileSync(path.join(folder, '.gitignore'), 'utf8')).toBe('*\n');
+      } finally {
+        rmSync(project, { recursive: true, force: true });
+      }
+    });
+
+    it('the env override and the per-call dir create no .gitignore', async () => {
+      await writeSearchReport(input(), { env: env(), now });
+      expect(existsSync(path.join(dir, '.gitignore'))).toBe(false);
+      const callDir = path.join(dir, 'call');
+      await writeSearchReport(input(), { env: {}, dir: callDir, now });
+      expect(existsSync(path.join(callDir, '.gitignore'))).toBe(false);
+    });
+
+    it('an existing .gitignore in the project-default folder stays byte-identical', async () => {
+      const project = projectOf();
+      try {
+        const folder = path.join(project, 'reports_dev', 'cc-docs-search');
+        mkdirSync(folder, { recursive: true });
+        const mine = 'keep-this\n!and-this';
+        writeFileSync(path.join(folder, '.gitignore'), mine);
+        await writeSearchReport(input(), { env: { CLAUDE_PROJECT_DIR: project }, now });
+        expect(readFileSync(path.join(folder, '.gitignore'), 'utf8')).toBe(mine);
+      } finally {
+        rmSync(project, { recursive: true, force: true });
+      }
+    });
+
+    it('goal: in a git repository the default report leaves git status empty', async () => {
+      const project = projectOf();
+      try {
+        expect(spawnSync('git', ['init', '--quiet'], { cwd: project }).status).toBe(0);
+        const written = await writeSearchReport(input(), { env: { CLAUDE_PROJECT_DIR: project }, now });
+        expect(existsSync(written.path)).toBe(true);
+        const status = spawnSync('git', ['status', '--porcelain', '--untracked-files=all'], { cwd: project, encoding: 'utf8' });
+        expect(status.status).toBe(0);
+        expect(status.stdout).toBe('');
+      } finally {
+        rmSync(project, { recursive: true, force: true });
+      }
+    });
+
+    it('the per-call dir beats the env var; a relative per-call dir is an INVALID_INPUT error and writes nothing', async () => {
+      const callDir = path.join(dir, 'call');
+      const envDir = path.join(dir, 'env');
+      const written = await writeSearchReport(input(), { env: { [CC_DOCS_REPORTS_DIR_ENV]: envDir }, dir: callDir, now });
+      expect(path.dirname(written.path)).toBe(callDir);
+      expect(existsSync(envDir)).toBe(false);
+      const error = await writeSearchReport(input(), { env: env(), dir: 'relative/dir', now }).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(AppError);
+      expect((error as AppError).type).toBe(ErrorType.INVALID_INPUT);
+      expect((error as AppError).message).toMatch(/absolute path/);
+      expect(readdirSync(dir)).toEqual(['call']);
+    });
   });
 });

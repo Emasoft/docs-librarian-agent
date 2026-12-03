@@ -386,6 +386,7 @@ export const toolHandlers: Record<string, ToolHandler> = {
       validatedArgs.query,
       validatedArgs.maxPages,
       validatedArgs.maxResults,
+      { reportsDir: validatedArgs.reportsDir },
     );
     return { content: [{ type: 'text', text: result }] };
   },

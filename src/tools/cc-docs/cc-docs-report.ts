@@ -108,8 +108,25 @@ export function renderReport(input: ReportInput): RenderedReport {
   return { text: lines.join('\n') + '\n', ranges };
 }
 
-/** The reports directory: the env var, else $CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search, else <os tmpdir>/apple-docs-mcp/cc-docs-search. */
-export function resolveReportsDir(env: NodeJS.ProcessEnv = process.env): string {
+/** Which rule chose the reports directory (the precedence order of resolveReportsDir). */
+export type ReportsDirSource = 'call' | 'env' | 'project-default' | 'tmp-default';
+
+/**
+ * The reports directory and which rule chose it: the per-call `dir` (the reportsDir argument), else the env var, else
+ * $CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search, else <os tmpdir>/apple-docs-mcp/cc-docs-search. An empty value counts as unset.
+ * WHY the source is returned: only the project default sits inside the user's repository, so only it gets the self-ignoring .gitignore.
+ */
+export function resolveReportsDir(env: NodeJS.ProcessEnv = process.env, dir?: string): { dir: string; source: ReportsDirSource } {
+  if (dir !== undefined && dir !== '') {
+    if (!path.isAbsolute(dir)) {
+      throw new AppError({
+        type: ErrorType.INVALID_INPUT,
+        message: `reportsDir must be an absolute path, got ${JSON.stringify(dir)}.`,
+        suggestions: ['Pass reportsDir as an absolute directory, or leave it out to use the default untracked folder.'],
+      });
+    }
+    return { dir, source: 'call' };
+  }
   const override = env[CC_DOCS_REPORTS_DIR_ENV];
   if (override !== undefined && override !== '') {
     if (!path.isAbsolute(override)) {
@@ -119,16 +136,16 @@ export function resolveReportsDir(env: NodeJS.ProcessEnv = process.env): string 
         suggestions: [`Set ${CC_DOCS_REPORTS_DIR_ENV} to an absolute directory.`],
       });
     }
-    return override;
+    return { dir: override, source: 'env' };
   }
   const project = env.CLAUDE_PROJECT_DIR;
   if (project !== undefined && project !== '') {
     // WHY reports_dev, not reports: a search report is raw tool output, and reports/ is git-tracked and holds final reports
     // only (user decision 2026-11-29, TRDD-H3VP70MY).
-    return path.join(project, 'reports_dev', CC_DOCS_REPORTS_SUBDIR);
+    return { dir: path.join(project, 'reports_dev', CC_DOCS_REPORTS_SUBDIR), source: 'project-default' };
   }
   // WHY not process.cwd(): an MCP server's working directory may be a plugin cache that an update wipes.
-  return path.join(os.tmpdir(), 'apple-docs-mcp', CC_DOCS_REPORTS_SUBDIR);
+  return { dir: path.join(os.tmpdir(), 'apple-docs-mcp', CC_DOCS_REPORTS_SUBDIR), source: 'tmp-default' };
 }
 
 /** The query lowercased, every run of characters outside [a-z0-9] one `-`, trimmed, at most CC_DOCS_REPORT_SLUG_MAX_CHARS; empty becomes `query`. */
@@ -186,6 +203,8 @@ async function writeNewFile(dir: string, stem: string, text: string): Promise<st
 
 export interface WriteReportOptions {
   env?: NodeJS.ProcessEnv;
+  /** The per-call reportsDir argument: an absolute folder, wins over the env var and both defaults. */
+  dir?: string;
   now?: Date;
   /** Test seam: removes one pruned report file; defaults to fs unlink. */
   removeFile?: (file: string) => Promise<void>;
@@ -241,15 +260,46 @@ export async function pruneReports(dir: string, keepFile: string, removeFile: (f
   }
 }
 
+/**
+ * Make the project-default folder ignore itself: create <dir>/.gitignore holding `*` unless one already exists (never modified).
+ * WHY: that folder sits inside the user's project, whose .gitignore may not cover reports_dev/, so the folder ignores itself
+ * (user order 2026-12-03: by default a search report must land in an untracked folder). An explicit dir (reportsDir argument or
+ * the env var) is left trackable on purpose, and the tmp default is outside any project. Exclusive create (wx), so a concurrent
+ * search or an existing file is never overwritten. pruneReports cannot delete it: REPORT_NAME needs a timestamp and the .md suffix.
+ */
+async function ensureSelfIgnoring(dir: string): Promise<void> {
+  let handle;
+  try {
+    handle = await open(path.join(dir, '.gitignore'), 'wx');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
+      return;
+    }
+    throw error;
+  }
+  try {
+    await handle.writeFile('*\n', 'utf8');
+  } finally {
+    await handle.close();
+  }
+}
+
 /** Render and write the report; returns its absolute path and the section line ranges. Any failure throws (no inline answer without a readable report). */
 export async function writeSearchReport(input: ReportInput, opts: WriteReportOptions = {}): Promise<{ path: string; ranges: Map<string, SectionRanges> }> {
   const rendered = renderReport(input);
-  const dir = resolveReportsDir(opts.env);
+  const { dir, source } = resolveReportsDir(opts.env, opts.dir);
   const stem = `${reportTimestamp(opts.now ?? new Date())}-${reportSlug(input.query)}`;
   try {
     await mkdir(dir, { recursive: true });
+    if (source === 'project-default') {
+      await ensureSelfIgnoring(dir);
+    }
     const file = await writeNewFile(dir, stem, rendered.text);
-    await pruneReports(dir, file, opts.removeFile);
+    // WHY only the two default folders are pruned: an explicit folder (the reportsDir argument or the env var, for example a tracked
+    // reports/ folder) can hold development reports whose names match REPORT_NAME, and pruning would delete them. Never prune it.
+    if (source === 'project-default' || source === 'tmp-default') {
+      await pruneReports(dir, file, opts.removeFile);
+    }
     return { path: file, ranges: rendered.ranges };
   } catch (error) {
     throw new AppError({

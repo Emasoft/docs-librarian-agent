@@ -27,6 +27,9 @@ export const CC_DOCS_SECTION_ID_TEXT = 'Exact sectionId returned by search_claud
 export const CC_DOCS_MAX_PAGES_TEXT = `Number of documentation PAGES the Jev page pass keeps for the section search (1 to ${CC_DOCS_RECALL_CONFIG.MAX_PAGES}, default ${CC_DOCS_RECALL_CONFIG.PAGES}); a larger value is rejected with an error. Counts pages, not sections. The changelog is scored by the page pass but never searched by section and never takes one of these slots. A higher value reads more pages' sections (more Jev section windows, a longer search); the best sections of the whole docs by BM25 are added regardless.`;
 export const CC_DOCS_MAX_RESULTS_TEXT = `Maximum number of SECTIONS listed in the answer (1 to ${JEV_CONFIG.MAX_RESULTS}, default ${JEV_CONFIG.DEFAULT_MAX_RESULTS}); a larger value is rejected with an error. Counts sections, not pages; only sections scoring at least ${JEV_CONFIG.NO_STRONG_MATCH} are listed (the best one always is). The report file holds up to 4 times as many sections as are listed.`;
 
+// WHY the default is untracked (user order 2026-12-03): a search report is raw tool output; only a deliberate reportsDir may point at a tracked folder.
+export const CC_DOCS_REPORTS_DIR_TEXT = "Optional absolute folder for this search's report file. Leave it out to use the default, an untracked folder (see the tool description). Set it only to save the report on purpose in another folder, such as a tracked one. The folder is created if missing; reports in it are never pruned.";
+
 /** Schema for search_claude_code_docs */
 export const searchClaudeCodeDocsSchema = z.object({
   query: z.string().min(1).describe(CC_DOCS_QUERY_TEXT),
@@ -34,6 +37,8 @@ export const searchClaudeCodeDocsSchema = z.object({
   // maxPages is capped at CC_DOCS_RECALL_CONFIG.MAX_PAGES (10) until a larger page count is measured (TRDD-FG8GXGEF Part 3c).
   maxPages: z.number().int().min(1).max(CC_DOCS_RECALL_CONFIG.MAX_PAGES).default(CC_DOCS_RECALL_CONFIG.PAGES).describe(CC_DOCS_MAX_PAGES_TEXT),
   maxResults: z.number().int().min(1).max(JEV_CONFIG.MAX_RESULTS).default(JEV_CONFIG.DEFAULT_MAX_RESULTS).describe(CC_DOCS_MAX_RESULTS_TEXT),
+  // WHY no absolute-path check here: the handler rejects a relative value with INVALID_INPUT before any request (resolveReportsDir).
+  reportsDir: z.string().optional().describe(CC_DOCS_REPORTS_DIR_TEXT),
 });
 
 /** Schema for get_claude_code_doc_content */

@@ -107,7 +107,7 @@ describe('cc-docs tool definitions (TRDD-WXJTXCAY increment 2)', () => {
     expect(def!.annotations?.title).toBe('Search Claude Code Docs');
   });
 
-  it('defines the search_claude_code_docs JSON schema (query required; maxPages/maxResults optional numbers)', () => {
+  it('defines the search_claude_code_docs JSON schema (query required; maxPages/maxResults optional numbers; reportsDir optional string)', () => {
     const def = findDefinition(SEARCH_TOOL)!;
     expect(def.inputSchema.type).toBe('object');
     expect(def.inputSchema.required).toEqual(['query']);
@@ -116,7 +116,8 @@ describe('cc-docs tool definitions (TRDD-WXJTXCAY increment 2)', () => {
     expect(props.query.description).toBeTruthy();
     expect(props.maxPages).toMatchObject({ type: 'number' });
     expect(props.maxResults).toMatchObject({ type: 'number' });
-    expect(Object.keys(props).sort()).toEqual(['maxPages', 'maxResults', 'query']);
+    expect(props.reportsDir).toMatchObject({ type: 'string' });
+    expect(Object.keys(props).sort()).toEqual(['maxPages', 'maxResults', 'query', 'reportsDir']);
   });
 
   it('def-query-states-limit: the query text states the JSON-encoded limit and is the one string the zod schema also uses', () => {

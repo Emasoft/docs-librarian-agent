@@ -20,7 +20,7 @@ import { readExtendedChangelog } from './cc-changelog-extended.js';
 import { searchClaudeCodeChangelog, validateSearchRequest, type ChangelogSearchRequest } from './cc-docs-changelog-search.js';
 import { loadDocsCorpus } from './docs-corpus.js';
 import { recallSections } from './cc-docs-recall.js';
-import { writeSearchReport } from './cc-docs-report.js';
+import { resolveReportsDir, writeSearchReport } from './cc-docs-report.js';
 import { assembleInlineOutput, assertCcDocsQueryFits, bestMatchLine, ccDocsChangelogPointer } from './cc-docs-assemble.js';
 
 export interface SearchClaudeCodeDocsOptions {
@@ -32,6 +32,8 @@ export interface SearchClaudeCodeDocsOptions {
   signal?: AbortSignal;
   /** Whole-tool deadline in ms (defaults to the shared wide-recall deadline). */
   deadlineMs?: number;
+  /** The reportsDir argument of search_claude_code_docs: an absolute folder for this search report (search only). */
+  reportsDir?: string;
 }
 
 
@@ -103,6 +105,8 @@ export async function handleSearchClaudeCodeDocs(
   // WHY first, before the Jev-off check, the deadline timer and the controller: a bad input is reported before a
   // configuration problem, and a rejected query must arm nothing and make no request (no index fetch, no Jev call).
   assertCcDocsQueryFits(query);
+  // WHY here: a relative reportsDir is rejected before any request is made, not after the Jev passes were paid for.
+  resolveReportsDir({}, opts.reportsDir);
   assertJevOn(opts.env, 'Claude Code docs search');
   const run = async (signal: AbortSignal): Promise<string> => {
     const index = await fetchLiveIndex({ fetchImpl: opts.fetchImpl, signal });
@@ -133,7 +137,10 @@ export async function handleSearchClaudeCodeDocs(
     // WHY the report is written BEFORE the inline text is built: the inline text prints the report path and line ranges, and a
     // failed write must fail the call instead of returning an answer that points at nothing.
     // WHY no { env: opts.env }: opts.env is the Jev configuration seam only; file locations (this report dir, the llms-full.txt cache dir) come from process.env, like loadDocsCorpus above.
-    const report = await writeSearchReport({ query, lastModified: corpus.lastModified, bestMatchLine: bestMatchLine(bestScore), usage, recall, sections: reported, changelogPointer });
+    const report = await writeSearchReport(
+      { query, lastModified: corpus.lastModified, bestMatchLine: bestMatchLine(bestScore), usage, recall, sections: reported, changelogPointer },
+      { dir: opts.reportsDir },
+    );
     const listed = reported.slice(0, maxResults).map(recalled => {
       const ranges = report.ranges.get(recalled.section.id);
       if (ranges === undefined) {
