@@ -4,7 +4,7 @@ title: Rename the plugin to docs-librarian-agent with dla prefixes, a docs-libra
 column: dev
 status: tasked
 created: 2026-12-03T17:25:51+0100
-updated: 2026-12-03T18:34:07+0100
+updated: 2026-12-03T19:16:11+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: refactor
@@ -36,6 +36,12 @@ Answer to the agent question (2026-12-03): "Rename repo + marketplace (Recommend
 - New skill dla-ask-the-librarian: context: fork, agent: docs-librarian-agent:docs-librarian-main-agent, background: false (a background fork gets a narrower tool set and the user waits for the answer anyway), body = the question in $ARGUMENTS plus the answer contract. Source: Claude Code docs, skills > Run skills in a subagent.
 - Live files only: historical text (CHANGELOG entries, design/archived, reports/, reports_dev/, docs_dev/) keeps the old names.
 - Major version bump: every skill name and the plugin id change, users reinstall under the new name, and CLAUDE_PLUGIN_DATA moves, so the WWDC data downloads once more.
+2026-12-03T19:16:04+0100 — User order (verbatim): "make sure all wwdc/video/podcasts/media of any kind are all untracked and gitignored. they should be redownloaded in output folders untracked too." Done in 59370ab and 65629b4 (.gitignore: wwdc-data/ at any depth, video, audio, subtitle, image and PDF files; tests/fixtures/wwdc-data/ re-included).
+2026-12-03T19:16:10+0100 — User order (verbatim): "check the default output path of the search results, both intermediate and final, and make sure it is by default a non-tracked folder and that only if the agent intentionally change it to point to a folder that is tracked like reports it can save there.. otherwise by default it must save in some non tracked output folder." Done in e91a2b0 (per-call reportsDir; self-ignoring default folder; no pruning in explicit folders).
+2026-12-03T19:16:10+0100 — User orders (verbatim): "make also sure that not even the plugin data folder is used, since that would bloat the ~/.claude folder needlessly, instead use an external folder that can be easily clean up, like `~/.docs-librarian-cache` or similar. do not include the apple word, since it must work for all documents (apple, claude code, and more in the future)" and "also i said it wrong: the folder with the docs-librarian-cache must be under the .cache/ folder of the home, not directly in the home of the user." Decision: one cache root ~/.cache/docs-librarian-cache, moved by DOCS_LIBRARIAN_CACHE_DIR; CLAUDE_PLUGIN_DATA no longer used.
+2026-12-03T19:16:10+0100 — User orders (verbatim): "delete all those already downloaded so the plugin will start clean with the new paths" and "no, existing setups must be migrated or cleaned up automatically by some script. do not keep useless legacy env vars around, it is comfusing." Decision: the old caches on this machine were deleted by hand on 2026-12-03; the plugin gets a one-time automatic cleanup of the legacy cache folders on the first tool call; no alias for APPLE_DOCS_MCP_CACHE_DIR.
+2026-12-03T19:16:11+0100 — User answer to a question (verbatim option chosen): "Rename all, no aliases (Recommended)". Decision: every APPLE_DOCS_MCP_* environment variable becomes DOCS_LIBRARIAN_* in 6.0.0 and the old names are not read; a startup warning names the new name when an old one is set. No APPLE_DOCS_MCP_* variable is set on this machine (checked 2026-12-03).
+2026-12-03T19:16:11+0100 — Open: the bundle commit is refused by the janitor pre-commit UBS limit of 300 s (Emasoft/ai-maestro-janitor#405); the user has not yet chosen between a one-off --no-verify after a manual secret scan and waiting for the janitor fix.
 
 ## Steps
 
