@@ -1,6 +1,6 @@
 # Notify marketplace repo when this plugin is updated
 # Requires MARKETPLACE_PAT secret (Personal Access Token with repo scope).
-# Create via: gh secret set MARKETPLACE_PAT --repo Emasoft/emasoft-apple-documentation-plugin \
+# Create via: gh secret set MARKETPLACE_PAT --repo Emasoft/docs-librarian-agent \
 #               --body "$MARKETPLACE_PAT"
 # (assumes $MARKETPLACE_PAT is exported in your shell or .env file)
 

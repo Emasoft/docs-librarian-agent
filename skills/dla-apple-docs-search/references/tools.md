@@ -1,6 +1,6 @@
 # Tool parameter reference
 
-Parameters verified against `src/tools/definitions.ts`. Required parameters are marked (req). In Claude Code every tool is named `mcp__plugin_emasoft-apple-documentation-plugin_apple-docs__<tool>`.
+Parameters verified against `src/tools/definitions.ts`. Required parameters are marked (req). In Claude Code every tool is named `mcp__plugin_docs-librarian-agent_apple-docs__<tool>`.
 
 ## Documentation
 

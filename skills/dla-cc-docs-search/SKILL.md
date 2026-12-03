@@ -1,11 +1,11 @@
 ---
-name: eadp-cc-docs-search
-description: Looks up the official Claude Code documentation (https://code.claude.com/docs/llms.txt) through the apple-docs MCP server instead of answering from memory. Use when the user asks how a Claude Code feature, setting, hook, plugin, skill, subagent, MCP server configuration, CLI flag, slash command or environment variable works, or what the docs say about it. Do not use for Apple, Swift or Xcode documentation (use eadp-apple-docs-search), for general programming questions, or for anything outside code.claude.com.
+name: dla-cc-docs-search
+description: Looks up the official Claude Code documentation (https://code.claude.com/docs/llms.txt) through the apple-docs MCP server instead of answering from memory. Use when the user asks how a Claude Code feature, setting, hook, plugin, skill, subagent, MCP server configuration, CLI flag, slash command or environment variable works, or what the docs say about it. Do not use for Apple, Swift or Xcode documentation (use dla-apple-docs-search), for general programming questions, or for anything outside code.claude.com.
 ---
 
 # Claude Code documentation search
 
-Verify Claude Code behaviour with the four `apple-docs` MCP tools in the Tool routing table rather than from memory, and cite the page URL plus breadcrumb (page title and heading path) of every section you rely on. In Claude Code the tools are named `mcp__plugin_emasoft-apple-documentation-plugin_apple-docs__<tool>`.
+Verify Claude Code behaviour with the four `apple-docs` MCP tools in the Tool routing table rather than from memory, and cite the page URL plus breadcrumb (page title and heading path) of every section you rely on. In Claude Code the tools are named `mcp__plugin_docs-librarian-agent_apple-docs__<tool>`.
 
 The docs are read live where it matters. Every search fetches the index https://code.claude.com/docs/llms.txt live. The page text comes from llms-full.txt (about 11 MB), which is cached on disk and revalidated with If-Modified-Since on every call; a cold start downloads it. Pages are not fetched one by one. Never answer from a remembered copy of the docs; search again instead. Only the Jev relevance scores are reused: an identical search in the same server session is answered from cached scores, so read the results you have rather than repeating a search.
 
@@ -80,4 +80,4 @@ Measured on 2026-11-29 with 4 live queries (Jev-reported): a search costs 0.84 t
 - A failed fetch of the index or of llms-full.txt fails the whole search, and no stale cache is served: retry at most once later; if it fails again, report it.
 - `exceeded the whole-tool deadline` (`TIMEOUT`): retry at most once with a smaller `maxPages`; if it times out again, report it.
 - `Best match: weak` or `none`: not an error. Read the pointed report lines before concluding, then retry with a more specific term or the page name.
-- To read the changelog for one version, an interval or the newest version, the user can invoke the companion skill `/emasoft-apple-documentation-plugin:eadp-cc-changelog`.
+- To read the changelog for one version, an interval or the newest version, the user can invoke the companion skill `/docs-librarian-agent:dla-cc-changelog`.

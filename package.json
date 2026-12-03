@@ -1,5 +1,5 @@
 {
-  "name": "emasoft-apple-documentation-plugin",
+  "name": "docs-librarian-agent",
   "version": "5.1.1",
   "private": true,
   "description": "Apple Developer Documentation for Claude Code: search iOS/macOS/SwiftUI/UIKit docs, WWDC videos, Swift/Objective-C APIs and code examples through a bundled MCP server",
@@ -10,12 +10,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/Emasoft/emasoft-apple-documentation-plugin.git"
+    "url": "https://github.com/Emasoft/docs-librarian-agent.git"
   },
   "bugs": {
-    "url": "https://github.com/Emasoft/emasoft-apple-documentation-plugin/issues"
+    "url": "https://github.com/Emasoft/docs-librarian-agent/issues"
   },
-  "homepage": "https://github.com/Emasoft/emasoft-apple-documentation-plugin#readme",
+  "homepage": "https://github.com/Emasoft/docs-librarian-agent#readme",
   "scripts": {
     "build": "node scripts/build-bundle.mjs",
     "start": "node servers/apple-docs/index.js",

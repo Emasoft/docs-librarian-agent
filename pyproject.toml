@@ -8,9 +8,9 @@
 # Ruff mirrors the canonical CPV plugin settings: 120 columns, rules E/F/W/I, E501 ignored.
 
 [project]
-name = "emasoft-apple-documentation-plugin"
+name = "docs-librarian-agent"
 version = "5.1.1"
-description = "Python tooling of the emasoft-apple-documentation-plugin repo (publish pipeline only)"
+description = "Python tooling of the docs-librarian-agent repo (publish pipeline only)"
 requires-python = ">=3.12"
 dependencies = []
 

@@ -1,12 +1,12 @@
 ---
-name: eadp-cc-changelog
-description: Reads the official Claude Code changelog for one version, a version interval, or the newest version, via the apple-docs MCP server. Invoke as /emasoft-apple-documentation-plugin:eadp-cc-changelog with a semver version (2.1.300), an interval (2.1.300-2.1.310) or nothing for the newest. Use when the user asks what changed in a Claude Code release. Not for Apple docs (eadp-apple-docs-search), Claude Code feature docs (eadp-cc-docs-search), or topic search across versions (search_claude_code_changelog via eadp-cc-docs-search).
+name: dla-cc-changelog
+description: Reads the official Claude Code changelog for one version, a version interval, or the newest version, via the apple-docs MCP server. Invoke as /docs-librarian-agent:dla-cc-changelog with a semver version (2.1.300), an interval (2.1.300-2.1.310) or nothing for the newest. Use when the user asks what changed in a Claude Code release. Not for Apple docs (dla-apple-docs-search), Claude Code feature docs (dla-cc-docs-search), or topic search across versions (search_claude_code_changelog via dla-cc-docs-search).
 argument-hint: <semver version | from-to interval, empty = latest>
 ---
 
-# /emasoft-apple-documentation-plugin:eadp-cc-changelog
+# /docs-librarian-agent:dla-cc-changelog
 
-Companion of `eadp-cc-docs-search`. Show the Claude Code changelog entries the user asked for, read live with `get_claude_code_changelog` (a deterministic read: no Jev, no cost). In Claude Code the tool is named `mcp__plugin_emasoft-apple-documentation-plugin_apple-docs__get_claude_code_changelog`. Never answer from memory: cite each version number and its date line exactly as returned.
+Companion of `dla-cc-docs-search`. Show the Claude Code changelog entries the user asked for, read live with `get_claude_code_changelog` (a deterministic read: no Jev, no cost). In Claude Code the tool is named `mcp__plugin_docs-librarian-agent_apple-docs__get_claude_code_changelog`. Never answer from memory: cite each version number and its date line exactly as returned.
 
 The argument is `$ARGUMENTS`. Normalize it, then map it to exactly one call. Normalizing: trim it and collapse inner whitespace to single spaces; treat `latest` or `newest` (any case) as empty; strip one leading `v` or `V` from each bound; read `A - B` (spaced hyphen) and an en dash `A–B` as `A-B`.
 
@@ -28,7 +28,7 @@ Anything else (a pre-release suffix, a word, a date, more than two bounds) is no
 ## Large results and follow-ups
 
 - A response is limited to 50,000 characters and a version block is never truncated. Versions that do not fit are named in a closing line with a ready `get_claude_code_changelog` call: run it to continue.
-- To find changes by topic across versions, use `search_claude_code_changelog` (requires Jev, see `eadp-cc-docs-search`); `tags`, `categories`, `fromDate` and `toDate` also narrow `get_claude_code_changelog`.
+- To find changes by topic across versions, use `search_claude_code_changelog` (requires Jev, see `dla-cc-docs-search`); `tags`, `categories`, `fromDate` and `toDate` also narrow `get_claude_code_changelog`.
 - A fetch or index failure fails the call as a whole (no cached fallback): retry once later, then report it.
 
 ## Extended source

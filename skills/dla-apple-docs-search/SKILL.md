@@ -1,11 +1,11 @@
 ---
-name: eadp-apple-docs-search
+name: dla-apple-docs-search
 description: Looks up official Apple documentation through the apple-docs MCP server instead of answering from memory. Use when the user asks about a Swift, SwiftUI, UIKit, AppKit or Objective-C API, symbol or framework; asks "is X available on iOS N" or which OS version introduced something; asks "what replaced X" for a deprecated API; wants Human Interface Guidelines, design resources, sample code or technology overviews; or asks about WWDC sessions, transcripts or code. Do not use for general programming questions, third-party libraries, or App Store Connect and account tasks.
 ---
 
 # Apple documentation search
 
-Verify Apple API details with the `apple-docs` MCP tools rather than from memory, and cite the `developer.apple.com` URL of every page you rely on. In Claude Code the tools are named `mcp__plugin_emasoft-apple-documentation-plugin_apple-docs__<tool>`. Full parameters: [references/tools.md](references/tools.md). Measured outputs and examples: [references/examples.md](references/examples.md), which covers:
+Verify Apple API details with the `apple-docs` MCP tools rather than from memory, and cite the `developer.apple.com` URL of every page you rely on. In Claude Code the tools are named `mcp__plugin_docs-librarian-agent_apple-docs__<tool>`. Full parameters: [references/tools.md](references/tools.md). Measured outputs and examples: [references/examples.md](references/examples.md), which covers:
 
 - Search quality
 - Deprecated API to replacement
@@ -43,8 +43,8 @@ Verify Apple API details with the `apple-docs` MCP tools rather than from memory
 | Design resources | `list_apple_design_resources`, `download_apple_design_resource` | `searchQuery`, `resourceId` |
 | WWDC | `search_wwdc_content`, `list_wwdc_videos`, `get_wwdc_video`, `get_wwdc_code_examples`, `find_related_wwdc_videos`, `browse_wwdc_topics`, `list_wwdc_years` | `query`, `year`, `videoId`, `limit` |
 
-Also available: `resolve_references_batch` (resolve types a page references) and `get_apple_design_examples`. Claude Code documentation is served separately by `search_claude_code_docs`, `get_claude_code_doc_content`, `get_claude_code_changelog` and `search_claude_code_changelog`; for those questions use the `eadp-cc-docs-search` skill, which covers the live index, limits, the Jev requirement, cost and error recovery.
-Apple's own SDK release notes are served by `get_apple_sdk_changelog`. To read the notes of one version, a series, an interval or the newest, the user can invoke the companion skills `/emasoft-apple-documentation-plugin:eadp-apple-ios-sdk-changelog`, `/emasoft-apple-documentation-plugin:eadp-apple-ipados-sdk-changelog`, `/emasoft-apple-documentation-plugin:eadp-apple-macos-sdk-changelog`, `/emasoft-apple-documentation-plugin:eadp-apple-watchos-sdk-changelog`, `/emasoft-apple-documentation-plugin:eadp-apple-tvos-sdk-changelog`, `/emasoft-apple-documentation-plugin:eadp-apple-visionos-sdk-changelog`, `/emasoft-apple-documentation-plugin:eadp-apple-xcode-sdk-changelog`, `/emasoft-apple-documentation-plugin:eadp-apple-swift-sdk-changelog` (the Swift toolchain notes, read from the Xcode notes) and `/emasoft-apple-documentation-plugin:eadp-apple-safari-sdk-changelog`; the tool also filters by framework and kind.
+Also available: `resolve_references_batch` (resolve types a page references) and `get_apple_design_examples`. Claude Code documentation is served separately by `search_claude_code_docs`, `get_claude_code_doc_content`, `get_claude_code_changelog` and `search_claude_code_changelog`; for those questions use the `dla-cc-docs-search` skill, which covers the live index, limits, the Jev requirement, cost and error recovery.
+Apple's own SDK release notes are served by `get_apple_sdk_changelog`. To read the notes of one version, a series, an interval or the newest, the user can invoke the companion skills `/docs-librarian-agent:dla-apple-ios-sdk-changelog`, `/docs-librarian-agent:dla-apple-ipados-sdk-changelog`, `/docs-librarian-agent:dla-apple-macos-sdk-changelog`, `/docs-librarian-agent:dla-apple-watchos-sdk-changelog`, `/docs-librarian-agent:dla-apple-tvos-sdk-changelog`, `/docs-librarian-agent:dla-apple-visionos-sdk-changelog`, `/docs-librarian-agent:dla-apple-xcode-sdk-changelog`, `/docs-librarian-agent:dla-apple-swift-sdk-changelog` (the Swift toolchain notes, read from the Xcode notes) and `/docs-librarian-agent:dla-apple-safari-sdk-changelog`; the tool also filters by framework and kind.
 
 ## Writing queries
 

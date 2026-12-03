@@ -43,7 +43,7 @@ commit_preprocessors = [
   { pattern = 'sync Korean README with English version \(#35\)', replace = "sync Korean README with English version ([upstream #35](https://github.com/kimsungwhee/apple-docs-mcp/issues/35))" },
   { pattern = 'add alarmkit support \(#31\)', replace = "add alarmkit support ([upstream #31](https://github.com/kimsungwhee/apple-docs-mcp/issues/31))" },
   { pattern = 'avoid GitHub rate limits \(#3\)', replace = "avoid GitHub rate limits ([upstream #3](https://github.com/kimsungwhee/apple-docs-mcp/issues/3))" },
-  { pattern = '\((\w+\s)?#([0-9]+)\)', replace = "([#${2}](https://github.com/Emasoft/emasoft-apple-documentation-plugin/issues/${2}))" },
+  { pattern = '\((\w+\s)?#([0-9]+)\)', replace = "([#${2}](https://github.com/Emasoft/docs-librarian-agent/issues/${2}))" },
   { pattern = '\s+$', replace = "" },
 ]
 commit_parsers = [

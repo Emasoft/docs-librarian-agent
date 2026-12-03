@@ -36,7 +36,7 @@ function frontmatter(dir: string): Record<string, string> {
 
 describe('SKILL.md frontmatter', () => {
   it('finds the skills', () => {
-    expect(skillDirs.length).toBeGreaterThanOrEqual(12);
+    expect(skillDirs.length).toBeGreaterThanOrEqual(13);
   });
 
   it.each(skillDirs)('%s has valid YAML frontmatter with name equal to its directory', (dir) => {
@@ -51,7 +51,7 @@ describe('SKILL.md frontmatter', () => {
 
 // WHY: Claude Code substitutes $N (shorthand for $ARGUMENTS[N]) in a skill's content with
 // the N-th argument of the invocation (docs: skills.md, Available string substitutions).
-// eadp-cc-docs-search once said 'about $0.03 per search', and loading it with the args
+// dla-cc-docs-search once said 'about $0.03 per search', and loading it with the args
 // 'a way to ...' rendered 'about a.03'. A literal amount must be written without a bare
 // dollar sign before a digit, or escaped as \$1.00, which the docs define as literal.
 // Only SKILL.md is checked: the substitution applies to the skill content, while files
@@ -60,5 +60,38 @@ describe('SKILL.md body', () => {
   it.each(skillDirs)('%s has no unescaped $<digit>, which Claude Code would replace with an argument', (dir) => {
     const text = readFileSync(path.join(skillsRoot, dir, 'SKILL.md'), 'utf8');
     expect(text.match(/(?<!\\)\$[0-9]/g) ?? []).toEqual([]);
+  });
+});
+
+// WHY: dla-ask-the-librarian forks into the docs-librarian-main-agent; a wrong agent id or a
+// renamed agent file would make the skill fail only at run time. The agent preloads every skill
+// except the entry point that launches it (preloading it would only add a self-invocation path).
+describe('dla-ask-the-librarian entry point', () => {
+  const agentFile = path.resolve(__dirname, '..', 'agents', 'docs-librarian-main-agent.md');
+  const agentFields = ((): Record<string, string> => {
+    const match = /^---\n([\s\S]*?)\n---\n/.exec(readFileSync(agentFile, 'utf8'));
+    const fields: Record<string, string> = {};
+    for (const line of (match?.[1] ?? '').split('\n')) {
+      const kv = /^([a-z][a-z-]*): (.*)$/.exec(line);
+      if (kv) {
+        fields[kv[1]] = kv[2];
+      }
+    }
+    return fields;
+  })();
+
+  it('forks to the docs-librarian-main-agent of this plugin, in the foreground', () => {
+    const fields = frontmatter('dla-ask-the-librarian');
+    expect(fields.context).toBe('fork');
+    expect(fields.agent).toBe('docs-librarian-agent:' + agentFields.name);
+    expect(agentFields.name).toBe('docs-librarian-main-agent');
+    expect(fields.background).toBe('false');
+    expect(fields['argument-hint']).toBe('<question>');
+  });
+
+  it('is preloaded by no one, and the agent preloads every other skill', () => {
+    const preloaded = agentFields.skills.split(', ');
+    expect(preloaded).not.toContain('dla-ask-the-librarian');
+    expect([...preloaded].sort()).toEqual(skillDirs.filter((d) => d !== 'dla-ask-the-librarian').sort());
   });
 });
