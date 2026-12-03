@@ -1,10 +1,10 @@
 ---
 trdd-id: 7L1FXKQU
 title: HTTP response bodies are read with no size cap and no timeout
-column: todo
+column: testing
 status: tasked
 created: 2026-11-29T23:23:49+0100
-updated: 2026-11-29T23:23:49+0100
+updated: 2026-12-03T18:23:20+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: bugfix
@@ -15,6 +15,7 @@ mandated-by: none
 approved: true
 approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-11-29T23:23:49+0100
+implementation-commits: [856ea3f]
 ---
 
 # HTTP response bodies are read with no size cap and no timeout
@@ -39,3 +40,10 @@ Read every body through readBoundedText with a byte cap, and keep the timeout ar
 ## Approval log
 
 - 2026-11-29T23:23:49+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-12-03T18:23:20+0100 — column → testing by main-agent@apple-docs-mcp. code committed and its unit tests pass; full suite pending before the 6.0.0 publish
+
+## Known gaps
+
+get_sample_code readJsonBodyBounded starts a fresh body timer, so a request can take up to about 2x the timeout.
+getText returns getBoundedBody without await (pre-existing, commented).
+The 32 MiB body cap was not measured against real responses.

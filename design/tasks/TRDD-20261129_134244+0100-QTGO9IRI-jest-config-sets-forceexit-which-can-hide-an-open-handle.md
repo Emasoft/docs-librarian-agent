@@ -1,10 +1,10 @@
 ---
 trdd-id: QTGO9IRI
 title: Jest config sets forceExit, which can hide an open handle
-column: dev
+column: testing
 status: tasked
 created: 2026-11-29T13:42:44+0100
-updated: 2026-11-29T22:37:50+0100
+updated: 2026-12-03T18:19:42+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: bugfix
@@ -39,3 +39,7 @@ Every test run of 2026-11-29 inside publish.py and the pre-push hook prints "For
 
 - 2026-11-29T13:42:44+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
 - 2026-11-29T22:37:50+0100 — column → dev by main-agent@apple-docs-mcp. forceExit removed in 5bc3dce; the full-suite check waits for the next pre-push run
+
+## Progress
+
+2026-12-03: cc-docs search-handler (23/23) and changelog-search (65/65) ran with --forceExit=false --detectOpenHandles: no open handle. The full suite is still pending.

@@ -4,7 +4,7 @@ title: Rename the plugin to docs-librarian-agent with dla prefixes, a docs-libra
 column: dev
 status: tasked
 created: 2026-12-03T17:25:51+0100
-updated: 2026-12-03T17:26:31+0100
+updated: 2026-12-03T18:34:07+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: refactor
@@ -15,6 +15,7 @@ mandated-by: none
 approved: true
 approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-12-03T17:25:51+0100
+implementation-commits: [67e5ac9, 81740b9, 05c06dc, 762be0b]
 ---
 
 # Rename the plugin to docs-librarian-agent with dla prefixes, a docs-librarian-main-agent and a dla-ask-the-librarian skill
@@ -58,3 +59,8 @@ Answer to the agent question (2026-12-03): "Rename repo + marketplace (Recommend
 ## Repo rename safety
 
 User order (verbatim, 2026-12-03): "be careful when renaming the github repo, since that will surely break the git references". Before the rename, inventory every reference to Emasoft/emasoft-apple-documentation-plugin: local git remote URL, .claude-plugin/plugin.json and package.json repository/homepage, README links and badges, .github/workflows (release, notify-marketplace, ci), the CPV publish config, the emasoft-plugins marketplace entry (source URL and name), and other local clones or caches (the installed plugin cache, the marketplace clone). Rename only after every in-repo reference points at the new name, then: gh repo rename, git remote set-url origin to the new URL, git fetch to prove it, then the marketplace change through its own repo flow. GitHub redirects the old URL, but a redirect is not relied on: every reference is updated. References in the user's own global rules (~/.claude/rules) are reported to the user, not edited.
+
+## Progress
+
+2026-12-03: rename done (05c06dc). Probe confirmed /docs-librarian-agent:dla-ask-the-librarian answers with a source URL. examples.md matches the old file byte for byte; tools.md changes only the tool-id prefix on line 3. Remaining: version 6.0.0, build, full suite, CPV strict, GitHub repo rename, publish.
+2026-12-03T18:34:06+0100 — also remaining: rename the Emasoft/emasoft-plugins marketplace entry (name, source.repo, repository, description) to docs-librarian-agent before the publish push; its update-submodules.yml matches the dispatch on entry name only and never adds entries.

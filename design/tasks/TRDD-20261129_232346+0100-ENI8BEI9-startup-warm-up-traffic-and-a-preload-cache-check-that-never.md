@@ -1,10 +1,10 @@
 ---
 trdd-id: ENI8BEI9
 title: Startup warm-up traffic and a preload cache check that never hits
-column: todo
+column: testing
 status: tasked
 created: 2026-11-29T23:23:46+0100
-updated: 2026-11-29T23:23:46+0100
+updated: 2026-12-03T18:23:20+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: bugfix
@@ -15,6 +15,7 @@ mandated-by: none
 approved: true
 approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-11-29T23:23:46+0100
+implementation-commits: [aa3bc2e, 621da26]
 ---
 
 # Startup warm-up traffic and a preload cache check that never hits
@@ -39,3 +40,8 @@ Warm-up policy: lazy on the first Apple tool call (agent recommendation), an opt
 ## Approval log
 
 - 2026-11-29T23:23:46+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-12-03T18:23:20+0100 — column → testing by main-agent@apple-docs-mcp. code committed and its unit tests pass; full suite pending before the 6.0.0 publish
+
+## Decision
+
+2026-12-03: lazy warm-up on the first Apple tool call; no network at startup; preloader removed. User order (verbatim): "inestigate and fix all issues. fan out subagents." The choice of lazy over keep-and-document came from the agent applying the go-on-yourself skill text (not a user message).

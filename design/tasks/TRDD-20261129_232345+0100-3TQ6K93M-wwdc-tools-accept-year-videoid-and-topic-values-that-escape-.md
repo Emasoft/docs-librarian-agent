@@ -1,10 +1,10 @@
 ---
 trdd-id: 3TQ6K93M
 title: WWDC tools accept year, videoId and topic values that escape the data folder
-column: todo
+column: testing
 status: tasked
 created: 2026-11-29T23:23:45+0100
-updated: 2026-11-29T23:23:45+0100
+updated: 2026-12-03T18:23:20+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: security
@@ -15,6 +15,7 @@ mandated-by: none
 approved: true
 approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-11-29T23:23:45+0100
+implementation-commits: [7a80d29]
 ---
 
 # WWDC tools accept year, videoId and topic values that escape the data folder
@@ -39,3 +40,8 @@ In the loaders (one choke point) require year ^\d{4}$, videoId ^\d+$, topic ^[a-
 ## Approval log
 
 - 2026-11-29T23:23:45+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-12-03T18:23:20+0100 — column → testing by main-agent@apple-docs-mcp. code committed and its unit tests pass; full suite pending before the 6.0.0 publish
+
+## Resolution
+
+WWDC id validation and path containment landed in 7a80d29 (regex check before any read; resolveWithinDir). 37 traversal tests added.

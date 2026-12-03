@@ -1,10 +1,10 @@
 ---
 trdd-id: 09HIQGGT
 title: Make the cc-docs Jev-off error actionable instead of adding a fallback
-column: todo
+column: testing
 status: tasked
 created: 2026-12-03T13:43:25+0100
-updated: 2026-12-03T13:43:25+0100
+updated: 2026-12-03T18:23:21+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -15,6 +15,7 @@ mandated-by: none
 approved: true
 approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-12-03T13:43:25+0100
+implementation-commits: [461a98a]
 ---
 
 # Make the cc-docs Jev-off error actionable instead of adding a fallback
@@ -42,3 +43,4 @@ Any BM25 or classifier fallback (see the evidence above); changing resolveJevBac
 ## Approval log
 
 - 2026-12-03T13:43:25+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-12-03T18:23:21+0100 — column → testing by main-agent@apple-docs-mcp. code committed and its unit tests pass; full suite pending before the 6.0.0 publish

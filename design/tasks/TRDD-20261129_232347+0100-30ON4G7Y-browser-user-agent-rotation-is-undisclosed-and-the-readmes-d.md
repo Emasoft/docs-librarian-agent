@@ -1,10 +1,10 @@
 ---
 trdd-id: 30ON4G7Y
 title: Browser User-Agent rotation is undisclosed and the READMEs describe it wrongly
-column: todo
+column: testing
 status: tasked
 created: 2026-11-29T23:23:47+0100
-updated: 2026-11-29T23:23:47+0100
+updated: 2026-12-03T18:34:09+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: docs
@@ -15,6 +15,7 @@ mandated-by: none
 approved: true
 approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-11-29T23:23:47+0100
+implementation-commits: [762be0b, 4333687]
 ---
 
 # Browser User-Agent rotation is undisclosed and the READMEs describe it wrongly
@@ -38,3 +39,10 @@ Policy: keep the behaviour and document it (agent recommendation), honest User-A
 ## Approval log
 
 - 2026-11-29T23:23:47+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-12-03T18:23:20+0100 — column → testing by main-agent@apple-docs-mcp. code committed and its unit tests pass; full suite pending before the 6.0.0 publish
+- 2026-12-03 — correction by main-agent@apple-docs-mcp: the testing move reason above says unit tests pass; this card's commits (762be0b, 4333687) change docs and comments only, so no unit test applies. Checked: tsc exit 0 on 4333687 and a wording review.
+- 2026-12-03T18:34:07+0100 — note by main-agent@apple-docs-mcp: the previous correction line lacked a time; the tsc exit 0 it cites is recorded in reports_dev/origin-comment/20261203_182158+0100-origin-comment.md. The README Origin/Referer reason is marked inferred in this same change.
+
+## Decision
+
+2026-12-03: keep the 25-string Safari pool and document it honestly in the 4 READMEs and in code comments (762be0b). The README's reason for the Origin/Referer headers is inferred, not taken from a source document.

@@ -1,10 +1,10 @@
 ---
 trdd-id: A7SPO2N1
 title: search_claude_code_docs reports are never pruned and the tool claims to be read-only
-column: todo
+column: testing
 status: tasked
 created: 2026-11-29T23:23:50+0100
-updated: 2026-11-29T23:23:50+0100
+updated: 2026-12-03T18:23:21+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: bugfix
@@ -15,6 +15,7 @@ mandated-by: none
 approved: true
 approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-11-29T23:23:50+0100
+implementation-commits: [5ca2a70, 7a80d29]
 ---
 
 # search_claude_code_docs reports are never pruned and the tool claims to be read-only
@@ -38,3 +39,8 @@ Prune after each write (keep the newest N, or delete files older than D days); s
 ## Approval log
 
 - 2026-11-29T23:23:50+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-12-03T18:23:21+0100 — column → testing by main-agent@apple-docs-mcp. code committed and its unit tests pass; full suite pending before the 6.0.0 publish
+
+## Known gaps
+
+Untested: CLAUDE_PROJECT_DIR passed through the .mcp.json env.
