@@ -97,13 +97,13 @@ describe('cc-docs tool definitions (TRDD-WXJTXCAY increment 2)', () => {
     ]);
   });
 
-  it('defines search_claude_code_docs with a search-oriented description and readOnly annotation', () => {
+  it('defines search_claude_code_docs with a search-oriented description and a non-read-only annotation', () => {
     const def = findDefinition(SEARCH_TOOL);
     expect(def).toBeDefined();
     expect(def!.description).toContain('Claude Code');
     expect(def!.description).toContain('code.claude.com/docs');
     expect(def!.description).toContain('Returns a SHORT answer and writes the full text to a Markdown report file');
-    expect(def!.annotations?.readOnlyHint).toBe(true);
+    expect(def!.annotations?.readOnlyHint).toBe(false); // it writes a report file (TRDD-A7SPO2N1)
     expect(def!.annotations?.title).toBe('Search Claude Code Docs');
   });
 

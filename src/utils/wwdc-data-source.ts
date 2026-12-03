@@ -23,6 +23,39 @@ const execFileAsync = promisify(execFile);
 // One shared install per data directory: concurrent first calls trigger a single download
 const installs = new Map<string, Promise<string>>();
 
+
+// TRDD-3TQ6K93M: the model is the caller of every WWDC tool, so prompt-injected text can drive the
+// year / videoId / topic ids. They are interpolated into file paths, so each one is checked against
+// the shape the data really has before any path is built.
+export const YEAR_RE = /^\d{4}$/;
+export const VIDEO_ID_RE = /^\d+$/;
+export const TOPIC_ID_RE = /^[a-z0-9-]+$/;
+
+function assertSafeId(field: string, pattern: RegExp, value: string): void {
+  if (typeof value !== 'string' || !pattern.test(value)) {
+    throw new AppError({
+      type: ErrorType.INVALID_INPUT,
+      message: `Invalid ${field}: must match ${pattern.source}, got ${JSON.stringify(value)}`,
+    });
+  }
+}
+
+/**
+ * Resolve filePath inside dir, refusing any result that escapes dir.
+ * TRDD-3TQ6K93M: lexical check only (path.relative); symlinks inside the data folder are not resolved.
+ */
+export function resolveWithinDir(dir: string, filePath: string): string {
+  const fullPath = path.join(dir, filePath);
+  const rel = path.relative(dir, fullPath);
+  if (rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel)) {
+    throw new AppError({
+      type: ErrorType.INVALID_INPUT,
+      message: `Invalid WWDC data path: ${JSON.stringify(filePath)} resolves outside the WWDC data folder`,
+    });
+  }
+  return fullPath;
+}
+
 async function pathExists(target: string): Promise<boolean> {
   try {
     await fs.access(target);
@@ -157,7 +190,8 @@ export async function ensureWWDCData(source?: Parameters<typeof installWWDCData>
  */
 async function readBundledFile(filePath: string): Promise<string> {
   const dir = await ensureWWDCData();
-  const fullPath = path.join(dir, filePath);
+  // TRDD-3TQ6K93M: containment check on the joined path (second line of defence behind the id checks).
+  const fullPath = resolveWithinDir(dir, filePath);
 
   try {
     const content = await fs.readFile(fullPath, 'utf-8');
@@ -217,6 +251,8 @@ export async function loadGlobalMetadata(): Promise<GlobalMetadata> {
  * Load topic index
  */
 export async function loadTopicIndex(topicId: string): Promise<TopicIndex> {
+  // TRDD-3TQ6K93M: validate BEFORE the try block so the INVALID_INPUT error is not turned into "Topic not found".
+  assertSafeId('topicId', TOPIC_ID_RE, topicId);
   try {
     const data = await fetchData(`by-topic/${topicId}/index.json`);
     return JSON.parse(data);
@@ -231,6 +267,8 @@ export async function loadTopicIndex(topicId: string): Promise<TopicIndex> {
  * Load year index
  */
 export async function loadYearIndex(year: string): Promise<YearIndex> {
+  // TRDD-3TQ6K93M: validate BEFORE the try block (see loadTopicIndex).
+  assertSafeId('year', YEAR_RE, year);
   try {
     const data = await fetchData(`by-year/${year}/index.json`);
     return JSON.parse(data);
@@ -245,6 +283,9 @@ export async function loadYearIndex(year: string): Promise<YearIndex> {
  * Load individual video data
  */
 export async function loadVideoData(year: string, videoId: string): Promise<WWDCVideo> {
+  // TRDD-3TQ6K93M: validate BEFORE the try block (see loadTopicIndex).
+  assertSafeId('year', YEAR_RE, year);
+  assertSafeId('videoId', VIDEO_ID_RE, videoId);
   try {
     const data = await fetchData(`videos/${year}-${videoId}.json`);
     return JSON.parse(data);

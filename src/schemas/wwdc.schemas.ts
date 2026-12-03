@@ -10,7 +10,10 @@ import { RANKINGS } from '../utils/ranking.js';
  * Schema for list_wwdc_videos
  */
 export const listWWDCVideosSchema = z.object({
-  year: z.string().optional().describe('Filter by WWDC year'),
+  // TRDD-3TQ6K93M: year reaches a file path (by-year/<year>/index.json); 'all' means no filter.
+  year: z.string().regex(/^(\d{4}|all)$/, 'year must be four digits (for example 2025) or "all"').optional().describe('Filter by WWDC year'),
+  // No pattern on topic: it is a FREE KEYWORD. The handler tries it as a topic id only when it holds a '-',
+  // inside catch {}, then falls back to a keyword match; the loader itself refuses a bad id.
   topic: z.string().optional().describe('Filter by topic keyword'),
   hasCode: z.boolean().optional().describe('Filter by code availability'),
   limit: z.number().min(1).max(200).default(50).describe('Maximum number of videos'),
@@ -22,7 +25,8 @@ export const listWWDCVideosSchema = z.object({
 export const searchWWDCContentSchema = z.object({
   query: z.string().min(1).describe('Search query'),
   searchIn: z.enum(['transcript', 'code', 'both']).default('both').describe('Where to search'),
-  year: z.string().optional().describe('Filter by WWDC year'),
+  // TRDD-3TQ6K93M: no 'all' here, the handler does not treat it as no filter.
+  year: z.string().regex(/^\d{4}$/, 'year must be four digits (for example 2025)').optional().describe('Filter by WWDC year'),
   language: z.string().optional().describe('Filter code by language'),
   // No zod default: the handler must tell 'limit omitted' (Jev scores every candidate) from an explicit limit.
   // Max is the Jev cap; the handler rejects limit > WWDC_SEARCH_MAX_LIMIT when select is off (that cap is not knowable here).
@@ -41,8 +45,9 @@ export const searchWWDCContentSchema = z.object({
  * Schema for get_wwdc_video
  */
 export const getWWDCVideoSchema = z.object({
-  year: z.string().describe('WWDC year'),
-  videoId: z.string().describe('Video ID'),
+  // TRDD-3TQ6K93M: year and videoId are interpolated into videos/<year>-<videoId>.json.
+  year: z.string().regex(/^\d{4}$/, 'year must be four digits (for example 2025)').describe('WWDC year'),
+  videoId: z.string().regex(/^\d+$/, 'videoId must be digits only').describe('Video ID'),
   includeTranscript: z.boolean().default(true).describe('Include transcript'),
   includeCode: z.boolean().default(true).describe('Include code examples'),
 });
@@ -52,8 +57,10 @@ export const getWWDCVideoSchema = z.object({
  */
 export const getWWDCCodeExamplesSchema = z.object({
   framework: z.string().optional().describe('Filter by framework'),
+  // No pattern on topic: free keyword (see listWWDCVideosSchema).
   topic: z.string().optional().describe('Filter by topic'),
-  year: z.string().optional().describe('Filter by WWDC year'),
+  // TRDD-3TQ6K93M: no 'all' here, the handler does not treat it as no filter.
+  year: z.string().regex(/^\d{4}$/, 'year must be four digits (for example 2025)').optional().describe('Filter by WWDC year'),
   language: z.string().optional().describe('Filter by programming language'),
   limit: z.number().min(1).max(100).default(30).describe('Maximum number of examples'),
 });
@@ -62,9 +69,10 @@ export const getWWDCCodeExamplesSchema = z.object({
  * Schema for browse_wwdc_topics
  */
 export const browseWWDCTopicsSchema = z.object({
-  topicId: z.string().optional().describe('Specific topic ID to browse'),
+  // TRDD-3TQ6K93M: topicId is interpolated into by-topic/<topicId>/index.json.
+  topicId: z.string().regex(/^[a-z0-9-]+$/, 'topicId must be lowercase letters, digits and hyphens').optional().describe('Specific topic ID to browse'),
   includeVideos: z.boolean().default(true).describe('Include video list'),
-  year: z.string().optional().describe('Filter videos by year'),
+  year: z.string().regex(/^(\d{4}|all)$/, 'year must be four digits (for example 2025) or "all"').optional().describe('Filter videos by year'),
   limit: z.number().min(1).max(100).default(20).describe('Maximum number of videos per topic'),
 });
 
@@ -72,8 +80,9 @@ export const browseWWDCTopicsSchema = z.object({
  * Schema for find_related_wwdc_videos
  */
 export const findRelatedWWDCVideosSchema = z.object({
-  videoId: z.string().describe('Video ID to find related videos for'),
-  year: z.string().describe('Year of the source video'),
+  // TRDD-3TQ6K93M: videoId and year are interpolated into file paths.
+  videoId: z.string().regex(/^\d+$/, 'videoId must be digits only').describe('Video ID to find related videos for'),
+  year: z.string().regex(/^\d{4}$/, 'year must be four digits (for example 2025)').describe('Year of the source video'),
   includeExplicitRelated: z.boolean().default(true).describe('Include explicitly related videos'),
   includeTopicRelated: z.boolean().default(true).describe('Include videos from same topics'),
   includeYearRelated: z.boolean().default(false).describe('Include videos from same year'),

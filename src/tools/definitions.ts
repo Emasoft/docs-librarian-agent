@@ -538,6 +538,7 @@ export const toolDefinitions: Tool[] = [
       properties: {
         year: {
           type: 'string',
+          pattern: '^(\\d{4}|all)$',
           description: 'WWDC year ("2026", "2025", etc.) or "all". Available: 2014-2026. Example: "2026" for latest.',
         },
         topic: {
@@ -577,6 +578,7 @@ export const toolDefinitions: Tool[] = [
         },
         year: {
           type: 'string',
+          pattern: '^\\d{4}$',
           description: 'Limit to specific year ("2026", "2025", etc.). Leave empty for all years.',
         },
         language: {
@@ -616,10 +618,12 @@ export const toolDefinitions: Tool[] = [
       properties: {
         year: {
           type: 'string',
+          pattern: '^\\d{4}$',
           description: 'WWDC year. Example: "2026"',
         },
         videoId: {
           type: 'string',
+          pattern: '^\\d+$',
           description: 'Session ID. Example: "10101" for keynote, "238" for session 238.',
         },
         includeTranscript: {
@@ -654,6 +658,7 @@ export const toolDefinitions: Tool[] = [
         },
         year: {
           type: 'string',
+          pattern: '^\\d{4}$',
           description: 'WWDC year filter ("2026", "2025", etc.).',
         },
         language: {
@@ -680,6 +685,7 @@ export const toolDefinitions: Tool[] = [
       properties: {
         topicId: {
           type: 'string',
+          pattern: '^[a-z0-9-]+$',
           description: 'Topic ID to explore. Available IDs: "accessibility-inclusion", "app-services", "app-store-distribution-marketing", "audio-video", "business-education", "design", "developer-tools", "essentials", "graphics-games", "health-fitness", "machine-learning-ai", "maps-location", "photos-camera", "privacy-security", "safari-web", "spatial-computing", "swift", "swiftui-ui-frameworks", "system-services". Leave empty to see all topics with video counts.',
         },
         includeVideos: {
@@ -688,7 +694,8 @@ export const toolDefinitions: Tool[] = [
         },
         year: {
           type: 'string',
-          description: 'Filter topic videos by year. Only when browsing specific topic.',
+          pattern: '^(\\d{4}|all)$',
+          description: 'Filter topic videos by year ("2026", "2025", etc.) or "all" for no filter. Only when browsing specific topic.',
         },
         limit: {
           type: 'number',
@@ -710,10 +717,12 @@ export const toolDefinitions: Tool[] = [
       properties: {
         videoId: {
           type: 'string',
+          pattern: '^\\d+$',
           description: 'Source video ID. Example: "10101" for keynote.',
         },
         year: {
           type: 'string',
+          pattern: '^\\d{4}$',
           description: 'Source video year. Example: "2026"',
         },
         includeExplicitRelated: {
@@ -780,7 +789,8 @@ export const toolDefinitions: Tool[] = [
     },
     annotations: {
       title: 'Search Claude Code Docs',
-      readOnlyHint: true,
+      // TRDD-A7SPO2N1: the search writes a report file, so it is not read-only.
+      readOnlyHint: false,
     },
   },
   {
