@@ -1,4 +1,11 @@
 import { describe, it, expect, beforeEach } from '@jest/globals';
+// The first Apple tool call starts the real cache warm-up (network calls). Under load it can log after Jest finishes, and Jest
+// then exits 1 although every test passed. That blocked the 6.0.0 publish. Stub only the warm-up; keep the real status helpers.
+jest.mock('../../src/utils/cache-warmer.js', () => ({
+  ...jest.requireActual<object>('../../src/utils/cache-warmer.js'),
+  warmUpCaches: jest.fn(() => Promise.resolve()),
+  schedulePeriodicCacheRefresh: jest.fn(),
+}));
 import { handleToolCall, toolHandlers } from '../../src/tools/handlers.js';
 import * as schemas from '../../src/schemas/index.js';
 import { contentText } from '../helpers/test-helpers.js';
