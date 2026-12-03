@@ -50,6 +50,8 @@ import {
   handleSearchClaudeCodeChangelog,
 } from './cc-docs/cc-docs-handlers.js';
 import { readAppleSdkChangelog } from './apple-sdk/apple-sdk-changelog.js';
+import { warmUpCaches, schedulePeriodicCacheRefresh } from '../utils/cache-warmer.js';
+import { logger } from '../utils/logger.js';
 
 /**
  * Tool handler function type
@@ -66,7 +68,6 @@ export const toolHandlers: Record<string, ToolHandler> = {
   get_performance_report: async () => {
     const { httpClient } = await import('../utils/http-client.js');
     const { getCacheWarmUpStatus } = await import('../utils/cache-warmer.js');
-    const { getPreloadStats } = await import('../utils/preloader.js');
     const { globalRateLimiter } = await import('../utils/rate-limiter.js');
 
     let report = '# Performance Report\n\n';
@@ -83,12 +84,6 @@ export const toolHandlers: Record<string, ToolHandler> = {
     report += `- **Technologies Cache:** ${warmUpStatus.technologiesCacheSize} entries\n`;
     report += `- **Updates Cache:** ${warmUpStatus.updatesCacheSize} entries\n`;
     report += `- **Overviews Cache:** ${warmUpStatus.overviewsCacheSize} entries\n\n`;
-
-    // Framework Preload Status
-    const preloadStats = getPreloadStats();
-    report += '## Framework Preload Status\n\n';
-    report += `- **Preloaded Frameworks:** ${preloadStats.preloadedFrameworks.join(', ')}\n`;
-    report += `- **Index Cache Hit Rate:** ${preloadStats.cacheHitRate}\n\n`;
 
     // Rate Limiter Status
     const rateLimiterStats = globalRateLimiter.getStats();
@@ -420,6 +415,49 @@ export const toolHandlers: Record<string, ToolHandler> = {
   },
 };
 
+// TRDD-ENI8BEI9: tools that must not start the Apple cache warm-up. WHY: the four Claude Code
+// docs tools talk to GitHub/Anthropic hosts, not developer.apple.com, and the two stats tools
+// (get_performance_report, get_cache_stats) only report in-process state; a session using only
+// these must never cause developer.apple.com warm-up traffic.
+const NO_WARMUP_TOOLS: ReadonlySet<string> = new Set([
+  'search_claude_code_docs',
+  'get_claude_code_doc_content',
+  'get_claude_code_changelog',
+  'search_claude_code_changelog',
+  'get_performance_report',
+  'get_cache_stats',
+]);
+
+// TRDD-ENI8BEI9: once-guard so the warm-up and its 30-minute refresh timer start at most once per
+// process; a second start would stack timers and repeat the downloads.
+let warmUpStarted = false;
+
+/** Test-only: re-arm the once-guard so a test can observe a fresh first start. */
+export function resetLazyWarmUpForTests(): void {
+  warmUpStarted = false;
+}
+
+/**
+ * Start the Apple cache warm-up and its periodic refresh, once, on the first Apple tool call.
+ * Fire-and-forget: it never delays or fails the tool call (errors are logged only). WHY lazy
+ * (TRDD-ENI8BEI9): the old startup warm-up hit developer.apple.com at every session start, also
+ * for users who only use the Claude Code docs tools.
+ */
+function startLazyWarmUp(toolName: string): void {
+  if (warmUpStarted || NO_WARMUP_TOOLS.has(toolName)) {
+    return;
+  }
+  warmUpStarted = true;
+  try {
+    warmUpCaches().catch((error: unknown) => {
+      logger.error('Background cache warm-up failed:', error);
+    });
+    schedulePeriodicCacheRefresh();
+  } catch (error) {
+    logger.error('Failed to start cache warm-up:', error);
+  }
+}
+
 /**
  * Handle tool call with the appropriate handler
  */
@@ -433,6 +471,9 @@ export async function handleToolCall(
     if (!handler) {
       throw new Error(`Unknown tool: ${toolName}`);
     }
+
+    // TRDD-ENI8BEI9: lazy warm-up trigger (no-op after the first Apple tool call).
+    startLazyWarmUp(toolName);
 
     return await handler(args, server);
   } catch (error) {

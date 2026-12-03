@@ -39,8 +39,7 @@ import { APPLE_URLS } from './utils/constants.js';
 import { AppError } from './types/error.js';
 import { isAppleDesignUrl, isValidAppleDeveloperUrl } from './utils/url-converter.js';
 import { validateInput, ErrorType, createStandardErrorResponse, createToolErrorResponse } from './utils/error-handler.js';
-import { preloadPopularFrameworks, abortPreload } from './utils/preloader.js';
-import { warmUpCaches, schedulePeriodicCacheRefresh, abortWarmUp } from './utils/cache-warmer.js';
+import { abortWarmUp } from './utils/cache-warmer.js';
 import { logger } from './utils/logger.js';
 import { API_LIMITS, STDIN_EOF_BACKSTOP_MS } from './utils/constants.js';
 import { getPluginVersion } from './utils/plugin-version.js';
@@ -113,14 +112,13 @@ function setupProcessErrorHandling(): void {
   // ponytail: fixed ceiling rather than tracking in-flight requests; track them if a tool
   // ever needs to exceed REQUEST_CONFIG.TIMEOUT.
   process.stdin.on('end', () => {
-    // The client disconnected: background cache warm-up/framework preload (and their
-    // httpClient retry backoff sleeps) no longer serve anyone and must not hold the
-    // event loop open waiting on a network that may be unreachable offline — abort them
-    // immediately. This never touches in-flight CLIENT tool requests (no signal reaches
-    // them), so a response already being computed when the client disconnects still gets
-    // flushed — see tests/stdio-shutdown.test.ts (the #44 dropped-response regression).
+    // The client disconnected: background cache warm-up (TRDD-ENI8BEI9) and its httpClient retry
+    // backoff sleeps no longer serve anyone and must not hold the event loop open waiting on a
+    // network that may be unreachable offline — abort them immediately. This never touches
+    // in-flight CLIENT tool requests (no signal reaches them), so a response already being
+    // computed when the client disconnects still gets flushed — see tests/stdio-shutdown.test.ts
+    // (the #44 dropped-response regression).
     abortWarmUp();
-    abortPreload();
     setTimeout(() => {
       shutdown(0, 'stdin end: forced exit after grace period');
     }, STDIN_EOF_BACKSTOP_MS).unref();
@@ -533,16 +531,10 @@ export default class AppleDeveloperDocsMCPServer {
       // intentionally empty: see the comment above
     }
 
-    // Start framework preloading and cache warming in background
-    Promise.all([
-      preloadPopularFrameworks(),
-      warmUpCaches(),
-    ]).catch(error => {
-      logger.error('Background initialization failed:', error);
-    });
-
-    // Schedule periodic cache refresh (every 30 minutes)
-    schedulePeriodicCacheRefresh();
+    // TRDD-ENI8BEI9: nothing network-bound starts here. The old startup framework preload (its cache
+    // check never hit, so ~a dozen downloads per session) and the eager cache warm-up sent traffic to
+    // developer.apple.com at every session start, also for users of the Claude Code docs tools only.
+    // Cache warm-up is now lazy: it starts once, on the first Apple tool call (src/tools/handlers.ts).
   }
 }
 

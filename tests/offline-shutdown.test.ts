@@ -1,12 +1,12 @@
 /**
- * Regression test for TRDD-IHLAOB2W: offline, the server used to hold the process open for
- * tens of seconds after the client disconnected (stdin EOF), because background cache
- * warm-up/framework preload (src/utils/cache-warmer.ts, src/utils/preloader.ts) kept retrying
- * failed requests through httpClient's exponential backoff (src/utils/http-client.ts) with no
- * way to cancel the sleep. This test simulates "offline" by replacing `fetch` (via a preload
- * script, so the stub is in place before the server module even loads) with one that always
- * rejects like a real network failure, then proves the server still exits fast once the client
- * disconnects.
+ * Regression test for TRDD-IHLAOB2W: offline, the server used to hold the process open for tens
+ * of seconds after the client disconnected (stdin EOF), because background cache warm-up
+ * (src/utils/cache-warmer.ts) kept retrying failed requests through httpClient's exponential
+ * backoff (src/utils/http-client.ts) with no way to cancel the sleep. Warm-up used to start at
+ * launch; it now starts on the first Apple tool call (TRDD-ENI8BEI9), so this test sends one.
+ * The test simulates "offline" by replacing `fetch` (via a preload script, so the stub is in
+ * place before the server module even loads) with one that always rejects like a real network
+ * failure, then proves the server still exits fast once the client disconnects.
  */
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import path from 'node:path';
@@ -34,7 +34,7 @@ describe('stdio server shutdown when offline', () => {
       process.execPath,
       ['--import', 'tsx', '--import', offlinePreload, entry],
       {
-        env: { ...process.env, NODE_ENV: 'development' },
+        env: { ...process.env, NODE_ENV: 'development', MCP_DEBUG: 'true' },
         stdio: ['pipe', 'pipe', 'pipe'],
       },
     );
@@ -56,6 +56,13 @@ describe('stdio server shutdown when offline', () => {
         },
       }) + '\n';
 
+      const toolCallRequest = JSON.stringify({
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'tools/call',
+        params: { name: 'search_apple_docs', arguments: { query: 'SwiftUI' } },
+      }) + '\n';
+
       const exitPromise = new Promise<number | null>((resolve, reject) => {
         const timer = setTimeout(() => {
           child.kill('SIGKILL');
@@ -68,6 +75,9 @@ describe('stdio server shutdown when offline', () => {
       });
 
       child.stdin.write(initRequest);
+      // TRDD-ENI8BEI9: warm-up is lazy, so it only starts on the first Apple tool call; send one before
+      // EOF so the abort-on-EOF guard (abortWarmUp in src/index.ts) is exercised again.
+      child.stdin.write(toolCallRequest);
       child.stdin.end();
       const drainStart = Date.now();
 
@@ -75,11 +85,21 @@ describe('stdio server shutdown when offline', () => {
       const drainMs = Date.now() - drainStart;
 
       expect(exitCode).toBe(0);
-      // The fix aborts background warm-up/preload on stdin end instead of letting their retry
-      // backoff sleeps run to completion — must exit promptly even fully offline, not after the ~57s seen pre-fix (TRDD-IHLAOB2W).
+      // The warm-up really started (it is lazy now). MCP_DEBUG=true in the child env puts its
+      // start log on stderr. Without this check the test could pass with no warm-up running,
+      // proving nothing about the abort-on-EOF guard.
+      expect(stderr).toContain('[INFO] Starting cache warm-up...');
+      // abortWarmUp() really cancelled the in-flight warm-up requests: the abort error stack names
+      // abortWarmUp (MEASURED: with abortWarmUp() removed from the stdin 'end' handler in
+      // src/index.ts this assertion fails, because the requests then end as NETWORK_ERROR after
+      // their retry backoff instead). COUPLING: that stack reaches stderr only through the
+      // handlers' ERROR log of the aborted fetch; if that logging is made quiet on abort, replace
+      // this with another signal that discriminates the same way, never drop it.
+      expect(stderr).toContain('at abortWarmUp');
+      // Gross-hang guard only. MEASURED: this offline run drains in ~7s with the abort and ~14s
+      // without it, so this limit does NOT detect a missing abort (the assertion above does).
       // WHY 40s (was 8s): 8s flaked under CPU peaks (tsx startup alone can take many seconds on a
-      // loaded machine). 40s is still below the ~57s pre-fix linger and the 120s backstop, so
-      // a regression toward the old behavior still fails loudly.
+      // loaded machine); 40s is still below the ~57s pre-fix linger and the 120s backstop.
       expect(drainMs).toBeLessThan(40_000);
       expect(stderr).not.toContain('forced exit after grace period');
     } finally {

@@ -69,8 +69,17 @@ jest.mock('../src/tools/design-docs.js', () => ({
   }),
 }));
 
+// TRDD-ENI8BEI9: cache warm-up is lazy (first Apple tool call, src/tools/handlers.ts), so run() must start
+// none of it; mocking the module keeps this suite off the network and lets the run() test assert that.
+jest.mock('../src/utils/cache-warmer.js', () => ({
+  warmUpCaches: jest.fn().mockResolvedValue(undefined),
+  schedulePeriodicCacheRefresh: jest.fn(),
+  abortWarmUp: jest.fn(),
+}));
+
 // Import after mocks
 import { handleToolCall } from '../src/tools/handlers.js';
+import { warmUpCaches, schedulePeriodicCacheRefresh } from '../src/utils/cache-warmer.js';
 import {
   listCachedDesignResources,
   readCachedDesignResource,
@@ -299,6 +308,14 @@ describe('AppleDeveloperDocsMCPServer', () => {
 
       expect(StdioServerTransport).toHaveBeenCalled();
       expect(mockServer.connect).toHaveBeenCalledWith(mockTransport);
+    });
+
+    it('should not start any cache warm-up (TRDD-ENI8BEI9: warm-up is lazy)', async () => {
+      const server = new AppleDeveloperDocsMCPServer();
+      await server.run();
+
+      expect(warmUpCaches).not.toHaveBeenCalled();
+      expect(schedulePeriodicCacheRefresh).not.toHaveBeenCalled();
     });
   });
 

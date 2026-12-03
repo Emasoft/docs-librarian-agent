@@ -56,20 +56,10 @@ async function warmUpTechnologiesCache(signal: AbortSignal): Promise<void> {
   try {
     logger.info('Warming up technologies cache...');
 
-    // Load all technologies
+    // TRDD-ENI8BEI9: ONE call. The technologies list is a single URL (APPLE_URLS.TECHNOLOGIES_JSON)
+    // and the handler re-downloads it on every cache-key miss; the old extra calls for four
+    // categories each fetched the same URL again (5 downloads of one file per warm-up).
     await handleListTechnologies(undefined, undefined, true, undefined, signal);
-
-    // Load popular categories
-    const popularCategories = [
-      'app-frameworks',
-      'graphics-and-games',
-      'app-services',
-      'system',
-    ];
-
-    for (const category of popularCategories) {
-      await handleListTechnologies(category, undefined, true, undefined, signal);
-    }
 
     const stats = technologiesCache.getStats();
     logger.info(`Technologies cache warmed up: ${stats.size} entries`);
@@ -93,12 +83,10 @@ async function warmUpUpdatesCache(signal: AbortSignal): Promise<void> {
   try {
     logger.info('Warming up updates cache...');
 
-    // Load recent updates
+    // TRDD-ENI8BEI9: ONE call. The updates data is two URLs (UPDATES_JSON + UPDATES_INDEX_JSON)
+    // that the handler downloads on every cache-key miss; the old extra WWDC 2026 and 2025 calls
+    // re-downloaded both files each (6 downloads of 2 files per warm-up).
     await handleGetDocumentationUpdates('all', undefined, undefined, undefined, true, 50, signal);
-
-    // Load WWDC updates — warm the two newest years, not a fixed pair that goes stale each WWDC
-    await handleGetDocumentationUpdates('wwdc', undefined, '2026', undefined, true, 20, signal);
-    await handleGetDocumentationUpdates('wwdc', undefined, '2025', undefined, true, 20, signal);
 
     const stats = updatesCache.getStats();
     logger.info(`Updates cache warmed up: ${stats.size} entries`);
@@ -119,18 +107,10 @@ async function warmUpOverviewsCache(signal: AbortSignal): Promise<void> {
   try {
     logger.info('Warming up technology overviews cache...');
 
-    // Load popular categories
-    const categories = [
-      'swiftui',
-      'uikit',
-      'app-design-and-ui',
-      'ai-machine-learning',
-      'augmented-reality',
-    ];
-
-    for (const category of categories) {
-      await handleGetTechnologyOverviews(category, 'all', undefined, true, 20, signal);
-    }
+    // TRDD-ENI8BEI9: ONE call. The overviews data is two URLs (TECHNOLOGY_OVERVIEWS_JSON +
+    // TECHNOLOGY_OVERVIEWS_INDEX_JSON) that the handler downloads on every cache-key miss; the
+    // old loop over five categories re-downloaded both files for each (10 downloads of 2 files).
+    await handleGetTechnologyOverviews(undefined, 'all', undefined, true, undefined, signal);
 
     const stats = technologyOverviewsCache.getStats();
     logger.info(`Technology overviews cache warmed up: ${stats.size} entries`);
