@@ -27,7 +27,7 @@ const BIG_BLOCK = readFileSync(path.join(__dirname, '../../fixtures/cc-docs-chan
 const PAGE = `${SAMPLE.trimEnd()}\n\n${BIG_BLOCK.trimEnd()}\n`;
 const INDEX_URL = 'https://code.claude.com/docs/llms.txt';
 const JEV_URL = 'https://openrouter.ai/api/v1/systemone';
-const ENV = { APPLE_DOCS_MCP_JEV_PROVIDER: 'openrouter', OPENROUTER_API_KEY: 'test-key' };
+const ENV = { APPLE_DOCS_MCP_JEV_PROVIDER: 'openrouter', OPENROUTER_API_KEY: 'test-key' }; // ubs:ignore fake test key, not a secret
 const INDEX_TEXT = `${INDEX_FIXTURE}\n## Changelog test\n\n- [Changelog](${CC_DOCS_CHANGELOG_URL}): release notes\n`;
 const noSleep = (): Promise<void> => Promise.resolve();
 
@@ -252,6 +252,7 @@ describe('handler preflights', () => {
     const error = await failure(handle(world, 'effort', {}, { APPLE_DOCS_MCP_JEV_RERANK: '0' }));
     expect(error.type).toBe(ErrorType.INVALID_INPUT);
     expect(error.message).toBe(`Claude Code changelog search requires Jev, which is off: ${JEV_OFF_REASON}.`);
+    expect(error.suggestions?.some((s) => s.includes('select: false'))).toBe(true);
     expect(world.calls).toEqual([]);
   });
 

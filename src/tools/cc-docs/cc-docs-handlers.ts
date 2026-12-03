@@ -42,7 +42,10 @@ function assertJevOn(env: NodeJS.ProcessEnv | undefined, what: string): void {
     throw new AppError({
       type: ErrorType.INVALID_INPUT,
       message: `${what} requires Jev, which is off: ${JEV_OFF_REASON}.`,
-      suggestions: ['Set a Jev provider key and unset APPLE_DOCS_MCP_JEV_RERANK=0, then retry.'],
+      suggestions: [
+        'Set a Jev provider key and unset APPLE_DOCS_MCP_JEV_RERANK=0, then retry.',
+        'Without Jev, search the Apple developer documentation instead: search_apple_docs works with select: false.',
+      ],
     });
   }
 }

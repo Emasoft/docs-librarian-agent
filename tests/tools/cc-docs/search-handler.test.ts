@@ -34,7 +34,7 @@ const BASE = 'https://code.claude.com/docs/en/';
 const INDEX_URL = 'https://code.claude.com/docs/llms.txt';
 const JEV_URL = 'https://openrouter.ai/api/v1/systemone';
 const LAST_MODIFIED = 'Sat, 28 Nov 2026 10:00:00 GMT';
-const ENV = { APPLE_DOCS_MCP_JEV_PROVIDER: 'openrouter', OPENROUTER_API_KEY: 'test-key' };
+const ENV = { APPLE_DOCS_MCP_JEV_PROVIDER: 'openrouter', OPENROUTER_API_KEY: 'test-key' }; // ubs:ignore fake test key, not a secret
 const noSleep = (): Promise<void> => Promise.resolve();
 
 const BLOCKQUOTE = [
@@ -450,6 +450,7 @@ describe('handler failures', () => {
       expect(err).toBeInstanceOf(AppError);
       expect((err as AppError).type).toBe(ErrorType.INVALID_INPUT);
       expect((err as AppError).message).toBe(`Claude Code docs search requires Jev, which is off: ${JEV_OFF_REASON}.`);
+      expect((err as AppError).suggestions?.some((s) => s.includes('select: false'))).toBe(true);
       expect(world.calls).toHaveLength(0);
     }
   });
@@ -475,7 +476,7 @@ describe('handler failures', () => {
 
   it('a key alone (no RERANK, no PROVIDER) lets the search run', async () => {
     const world = makeWorld({ slugs: ['alpha'], pages: { alpha: HIT_PAGE('Alpha') }, pageScore: { alpha: 0.9 } });
-    const text = await handleSearchClaudeCodeDocs('hooks', 3, 5, { env: { OPENROUTER_API_KEY: 'test-key' }, fetchImpl: world.fetchImpl, sleep: noSleep });
+    const text = await handleSearchClaudeCodeDocs('hooks', 3, 5, { env: { OPENROUTER_API_KEY: 'test-key' }, fetchImpl: world.fetchImpl, sleep: noSleep }); // ubs:ignore fake test key, not a secret
     expect(text).toContain('Best match:');
     expect(world.calls.length).toBeGreaterThan(0);
   });
