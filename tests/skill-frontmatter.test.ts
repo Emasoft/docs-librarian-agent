@@ -90,7 +90,8 @@ describe('dla-ask-the-librarian entry point', () => {
   });
 
   it('is preloaded by no one, and the agent preloads every other skill', () => {
-    const preloaded = agentFields.skills.split(', ');
+    // CPV requires a YAML list for an agent's skills field: [a, b, c]. Strip the brackets, then split.
+    const preloaded = agentFields.skills.replace(/^\[|\]$/g, '').split(', ');
     expect(preloaded).not.toContain('dla-ask-the-librarian');
     expect([...preloaded].sort()).toEqual(skillDirs.filter((d) => d !== 'dla-ask-the-librarian').sort());
   });
