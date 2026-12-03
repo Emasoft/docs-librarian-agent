@@ -9,11 +9,12 @@
  * A write failure fails the call: a result whose report cannot be read would be a silent loss.
  */
 
-import { mkdir, open, unlink } from 'node:fs/promises';
+import { mkdir, open, readdir, unlink } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { AppError, ErrorType } from '../../types/error.js';
 import { CC_DOCS_REPORT_SLUG_MAX_CHARS, CC_DOCS_REPORTS_DIR_ENV, CC_DOCS_REPORTS_SUBDIR } from '../../utils/constants.js';
+import { logger } from '../../utils/logger.js';
 import type { RecallResult, RecalledSection } from './cc-docs-recall.js';
 
 /** A 1-based inclusive line range inside the report file. */
@@ -186,6 +187,58 @@ async function writeNewFile(dir: string, stem: string, text: string): Promise<st
 export interface WriteReportOptions {
   env?: NodeJS.ProcessEnv;
   now?: Date;
+  /** Test seam: removes one pruned report file; defaults to fs unlink. */
+  removeFile?: (file: string) => Promise<void>;
+}
+
+/**
+ * How many report files the reports folder keeps. WHY (TRDD-A7SPO2N1): every search writes one new file of up to
+ * 4 x maxResults full sections, so the folder grew without bound.
+ */
+export const CC_DOCS_REPORTS_KEEP = 50;
+
+/** The exact name this tool writes: <YYYYMMDD_HHMMSS±HHMM>-<slug>[-<n>].md (slug from reportSlug: [a-z0-9-], never empty). */
+const REPORT_NAME = /^(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})([+-])(\d{2})(\d{2})-[a-z0-9][a-z0-9-]*\.md$/;
+
+/** The instant (UTC ms) the name's local timestamp + offset denotes, or null when the name is not a report name. */
+function reportNameInstant(name: string): number | null {
+  const m = REPORT_NAME.exec(name);
+  if (m === null) {
+    return null;
+  }
+  const [y, mo, d, h, mi, s] = m.slice(1, 7).map(Number);
+  const offsetMinutes = (m[7] === '-' ? -1 : 1) * (Number(m[8]) * 60 + Number(m[9]));
+  return Date.UTC(y, mo - 1, d, h, mi, s) - offsetMinutes * 60_000;
+}
+
+/** The same-second collision suffix of a report name (<stem>-2.md is 2); a name without one is the first write, 1. */
+const writeSeq = (name: string): number => Number(/-(\d+)\.md$/.exec(name)?.[1] ?? 1);
+
+/**
+ * Delete the oldest report files of the folder beyond the newest CC_DOCS_REPORTS_KEEP. Only regular files whose name matches the
+ * exact report name pattern are candidates; order is the timestamp in the name (every candidate has one, so no mtime fallback is
+ * needed), ties broken by collision suffix then name. keepFile (the report just written) is never deleted and counts toward the kept total.
+ * Best-effort: every failure is logged, never thrown.
+ */
+export async function pruneReports(dir: string, keepFile: string, removeFile: (file: string) => Promise<void> = unlink): Promise<void> {
+  try {
+    const entries = await readdir(dir, { withFileTypes: true });
+    const others = entries
+      .filter(e => e.isFile() && path.join(dir, e.name) !== keepFile)
+      .map(e => ({ name: e.name, instant: reportNameInstant(e.name) }))
+      .filter((e): e is { name: string; instant: number } => e.instant !== null)
+      // WHY the suffix tie-break: within one second <stem>.md is the first write and <stem>-2.md a later one, but a plain name sort puts '.md' above '-2.md'.
+      .sort((a, b) => b.instant - a.instant || writeSeq(b.name) - writeSeq(a.name) || (a.name < b.name ? 1 : a.name > b.name ? -1 : 0));
+    for (const old of others.slice(CC_DOCS_REPORTS_KEEP - 1)) {
+      try {
+        await removeFile(path.join(dir, old.name));
+      } catch (error) {
+        logger.warn(`cc-docs report prune: cannot delete ${old.name} (${error instanceof Error ? error.message : String(error)})`);
+      }
+    }
+  } catch (error) {
+    logger.warn(`cc-docs report prune: cannot list ${dir} (${error instanceof Error ? error.message : String(error)})`);
+  }
 }
 
 /** Render and write the report; returns its absolute path and the section line ranges. Any failure throws (no inline answer without a readable report). */
@@ -196,6 +249,7 @@ export async function writeSearchReport(input: ReportInput, opts: WriteReportOpt
   try {
     await mkdir(dir, { recursive: true });
     const file = await writeNewFile(dir, stem, rendered.text);
+    await pruneReports(dir, file, opts.removeFile);
     return { path: file, ranges: rendered.ranges };
   } catch (error) {
     throw new AppError({
