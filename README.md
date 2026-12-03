@@ -1,15 +1,15 @@
-# Emasoft Apple Documentation Plugin
+# Docs Librarian Agent
 
 <!--BADGES-START-->
-[![Version](https://img.shields.io/badge/version-5.1.1-blue)](https://github.com/Emasoft/emasoft-apple-documentation-plugin/releases)
+[![Version](https://img.shields.io/badge/version-5.1.1-blue)](https://github.com/Emasoft/docs-librarian-agent/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 <!--BADGES-END-->
 
 Apple Developer Documentation for Claude Code: search iOS, macOS, watchOS, tvOS and visionOS documentation, frameworks, APIs, SwiftUI, UIKit and WWDC videos, and get Swift/Objective-C code examples, API references and technical guides directly in your Claude Code session. The plugin bundles an MCP (Model Context Protocol) server, so installing the plugin is all it takes.
 
-The plugin also ships 13 skills (`/emasoft-apple-documentation-plugin:eadp-<name>`): Apple documentation search, Apple SDK release notes per platform, and Claude Code docs search and changelog (see [Skills](#skills)).
+The plugin also ships 14 skills (`/docs-librarian-agent:dla-<name>`): Apple documentation search, Apple SDK release notes per platform, Claude Code docs search and changelog, and `/dla-ask-the-librarian` (see [Skills](#skills) and [Librarian agent](#librarian-agent)).
 
-This plugin (`emasoft-apple-documentation-plugin`) is based on [kimsungwhee/apple-docs-mcp](https://github.com/kimsungwhee/apple-docs-mcp) by kimsungwhee (MIT license). It is an independent fork, repackaged as a Claude Code plugin; it is not published to npm.
+This plugin (`docs-librarian-agent`) is based on [kimsungwhee/apple-docs-mcp](https://github.com/kimsungwhee/apple-docs-mcp) by kimsungwhee (MIT license). It is an independent fork, repackaged as a Claude Code plugin; it is not published to npm.
 
 **English** | [日本語](README.ja.md) | [한국어](README.ko.md) | [简体中文](README.zh-CN.md)
 
@@ -31,6 +31,7 @@ This plugin (`emasoft-apple-documentation-plugin`) is based on [kimsungwhee/appl
   - [Advanced usage](#advanced-usage)
 - [Skills](#skills)
   - [Release-notes skills](#release-notes-skills)
+  - [Librarian agent](#librarian-agent)
 - [Tools](#tools)
 - [Technical architecture](#technical-architecture)
   - [Performance features](#performance-features)
@@ -56,14 +57,14 @@ This plugin (`emasoft-apple-documentation-plugin`) is based on [kimsungwhee/appl
 
 ```text
 /plugin marketplace add Emasoft/emasoft-plugins
-/plugin install emasoft-apple-documentation-plugin@emasoft-plugins
+/plugin install docs-librarian-agent@emasoft-plugins
 ```
 
 ### From a terminal
 
 ```bash
 claude plugin marketplace add Emasoft/emasoft-plugins
-claude plugin install emasoft-apple-documentation-plugin@emasoft-plugins --scope user
+claude plugin install docs-librarian-agent@emasoft-plugins --scope user
 ```
 
 Restart Claude Code (or run `/reload-plugins`) to activate the plugin, then run `/mcp` to check that the `apple-docs` server of this plugin is connected.
@@ -71,9 +72,11 @@ Restart Claude Code (or run `/reload-plugins`) to activate the plugin, then run 
 ### Update and uninstall
 
 ```bash
-claude plugin update emasoft-apple-documentation-plugin@emasoft-plugins
-claude plugin uninstall emasoft-apple-documentation-plugin
+claude plugin update docs-librarian-agent@emasoft-plugins
+claude plugin uninstall docs-librarian-agent
 ```
+
+**Upgrading from the previous plugin name.** The plugin was renamed to `docs-librarian-agent` (repository https://github.com/Emasoft/docs-librarian-agent). Its skills now start with `dla-` and its MCP tools are named `mcp__plugin_docs-librarian-agent_apple-docs__<tool>`. Install the plugin under the new name (see above), then uninstall the old one (`claude plugin list` shows its name). The WWDC data is downloaded once more, because `CLAUDE_PLUGIN_DATA` is named after the plugin (see [WWDC data](#wwdc-data)).
 
 ### Troubleshooting
 
@@ -97,7 +100,7 @@ claude plugin uninstall emasoft-apple-documentation-plugin
 - **Related APIs Discovery**: Find SwiftUI views, UIKit controllers, and framework-specific API relationships
 - **Platform Compatibility**: iOS 13+, macOS 10.15+, watchOS 6+, tvOS 13+, visionOS compatibility analysis
 - **High Performance**: Optimized for Xcode, Swift Playgrounds, and AI-powered development environments
-- **Smart UserAgent Pool**: Intelligent UserAgent rotation system with automatic failure recovery and performance monitoring
+- **Smart UserAgent Pool**: Rotating Safari-on-macOS User-Agent strings (25 in the pool) with automatic failure recovery and performance monitoring
 - **Multi-Platform**: Complete iOS, iPadOS, macOS, watchOS, tvOS, and visionOS documentation support
 - **Beta and Status Tracking**: Beta and newly released APIs, deprecated UIKit methods, new SwiftUI features tracking
 
@@ -205,33 +208,40 @@ Ask Claude in plain language; it chooses the right tool. Examples:
 
 ## Skills
 
-The plugin ships 13 skills. Invoke one as `/emasoft-apple-documentation-plugin:eadp-<name>` (`eadp` stands for Emasoft Apple Documentation Plugin). Every skill except `eadp-the-skills-menu` (a catalog that agents load to pick a skill) reads documentation live through the bundled `apple-docs` MCP server and cites the pages it relies on instead of answering from memory.
+The plugin ships 14 skills: 13 documentation skills and `dla-ask-the-librarian`. Invoke one as `/docs-librarian-agent:dla-<name>` (`dla` stands for Docs Librarian Agent). Every skill except `dla-the-skills-menu` (a catalog that agents load to pick a skill) and `dla-ask-the-librarian` (it hands the question to the librarian agent, see [Librarian agent](#librarian-agent)) reads documentation live through the bundled `apple-docs` MCP server and cites the pages it relies on instead of answering from memory.
 
 | Skill | Invocation | What it does |
 |-------|------------|--------------|
-| `eadp-apple-docs-search` | `/emasoft-apple-documentation-plugin:eadp-apple-docs-search` | Looks up official Apple documentation: Swift, SwiftUI, UIKit, AppKit and Objective-C APIs, availability and deprecations, Human Interface Guidelines, design resources, sample code, technology overviews and WWDC sessions |
-| `eadp-apple-ios-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-ios-sdk-changelog` | iOS SDK release notes (from 13.1 on, one shared "iOS & iPadOS" page per version) |
-| `eadp-apple-ipados-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-ipados-sdk-changelog` | iPadOS SDK release notes (an alias of the shared "iOS & iPadOS" page; iPadOS 16 has its own page) |
-| `eadp-apple-macos-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-macos-sdk-changelog` | macOS SDK release notes (AppKit and Foundation topic pages are excluded and counted in the header) |
-| `eadp-apple-safari-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-safari-sdk-changelog` | Safari release notes (Safari Technology Preview is not covered) |
-| `eadp-apple-swift-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-swift-sdk-changelog` | Swift toolchain notes read from the Xcode release notes; the argument is an Xcode version, never a Swift version |
-| `eadp-apple-tvos-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-tvos-sdk-changelog` | tvOS SDK release notes |
-| `eadp-apple-visionos-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-visionos-sdk-changelog` | visionOS SDK release notes (the first page is visionOS 1.0; Apple has published no visionOS patch page) |
-| `eadp-apple-watchos-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-watchos-sdk-changelog` | watchOS SDK release notes |
-| `eadp-apple-xcode-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-xcode-sdk-changelog` | Xcode release notes, including their Swift toolchain sections |
-| `eadp-cc-changelog` | `/emasoft-apple-documentation-plugin:eadp-cc-changelog` | Claude Code changelog for one version, an interval or the newest |
-| `eadp-cc-docs-search` | `/emasoft-apple-documentation-plugin:eadp-cc-docs-search` | Looks up the official Claude Code documentation (code.claude.com/docs) instead of answering from memory |
-| `eadp-the-skills-menu` | not user-invocable | Catalog of the skills of this plugin; agents load it with `Skill()` to pick a downstream skill at runtime |
+| `dla-apple-docs-search` | `/docs-librarian-agent:dla-apple-docs-search` | Looks up official Apple documentation: Swift, SwiftUI, UIKit, AppKit and Objective-C APIs, availability and deprecations, Human Interface Guidelines, design resources, sample code, technology overviews and WWDC sessions |
+| `dla-apple-ios-sdk-changelog` | `/docs-librarian-agent:dla-apple-ios-sdk-changelog` | iOS SDK release notes (from 13.1 on, one shared "iOS & iPadOS" page per version) |
+| `dla-apple-ipados-sdk-changelog` | `/docs-librarian-agent:dla-apple-ipados-sdk-changelog` | iPadOS SDK release notes (an alias of the shared "iOS & iPadOS" page; iPadOS 16 has its own page) |
+| `dla-apple-macos-sdk-changelog` | `/docs-librarian-agent:dla-apple-macos-sdk-changelog` | macOS SDK release notes (AppKit and Foundation topic pages are excluded and counted in the header) |
+| `dla-apple-safari-sdk-changelog` | `/docs-librarian-agent:dla-apple-safari-sdk-changelog` | Safari release notes (Safari Technology Preview is not covered) |
+| `dla-apple-swift-sdk-changelog` | `/docs-librarian-agent:dla-apple-swift-sdk-changelog` | Swift toolchain notes read from the Xcode release notes; the argument is an Xcode version, never a Swift version |
+| `dla-apple-tvos-sdk-changelog` | `/docs-librarian-agent:dla-apple-tvos-sdk-changelog` | tvOS SDK release notes |
+| `dla-apple-visionos-sdk-changelog` | `/docs-librarian-agent:dla-apple-visionos-sdk-changelog` | visionOS SDK release notes (the first page is visionOS 1.0; Apple has published no visionOS patch page) |
+| `dla-apple-watchos-sdk-changelog` | `/docs-librarian-agent:dla-apple-watchos-sdk-changelog` | watchOS SDK release notes |
+| `dla-apple-xcode-sdk-changelog` | `/docs-librarian-agent:dla-apple-xcode-sdk-changelog` | Xcode release notes, including their Swift toolchain sections |
+| `dla-ask-the-librarian` | `/docs-librarian-agent:dla-ask-the-librarian` | Asks the librarian agent one question (`/dla-ask-the-librarian <question>`) and returns only the answer with its source URLs (see [Librarian agent](#librarian-agent)) |
+| `dla-cc-changelog` | `/docs-librarian-agent:dla-cc-changelog` | Claude Code changelog for one version, an interval or the newest |
+| `dla-cc-docs-search` | `/docs-librarian-agent:dla-cc-docs-search` | Looks up the official Claude Code documentation (code.claude.com/docs) instead of answering from memory |
+| `dla-the-skills-menu` | not user-invocable | Catalog of the skills of this plugin; agents load it with `Skill()` to pick a downstream skill at runtime |
 
 ### Release-notes skills
 
-The nine Apple SDK changelog skills (`eadp-apple-*-sdk-changelog`) each take a version (`18`, `18.4`), an interval (`17-18`), `latest N` or nothing for the newest, and read the release notes through the one tool `get_apple_sdk_changelog`. This is a deterministic read: no Jev, no cost. The version must exist for that platform (for example watchOS has no 18). The Swift skill takes an Xcode version, such as `26`, and reads the Swift toolchain notes from the Xcode release notes.
+The nine Apple SDK changelog skills (`dla-apple-*-sdk-changelog`) each take a version (`18`, `18.4`), an interval (`17-18`), `latest N` or nothing for the newest, and read the release notes through the one tool `get_apple_sdk_changelog`. This is a deterministic read: no Jev, no cost. The version must exist for that platform (for example watchOS has no 18). The Swift skill takes an Xcode version, such as `26`, and reads the Swift toolchain notes from the Xcode release notes.
 
-`/emasoft-apple-documentation-plugin:eadp-cc-changelog <semver version or interval, empty = most recent>` reads the Claude Code changelog for one version (`2.1.300`), an interval (`2.1.300-2.1.310`) or the newest version through `get_claude_code_changelog`.
+`/docs-librarian-agent:dla-cc-changelog <semver version or interval, empty = most recent>` reads the Claude Code changelog for one version (`2.1.300`), an interval (`2.1.300-2.1.310`) or the newest version through `get_claude_code_changelog`.
+
+### Librarian agent
+
+The plugin also ships a research agent, `docs-librarian-main-agent` (the librarian, which runs on Haiku). It answers ONE question about Apple developer documentation (APIs, Human Interface Guidelines, WWDC sessions, SDK and Xcode release notes) or about Claude Code (features, settings, hooks, plugins, changelog). It runs the searches and reads the pages in its own context, then returns only the answer with the source URL of each fact (for Claude Code, also the section breadcrumb), or "Not found in the documentation" with the queries it tried. The raw search output never reaches the caller, so other agents can spawn it to save their own context. It is addressed as `docs-librarian-agent:docs-librarian-main-agent`, and its definition is `agents/docs-librarian-main-agent.md`.
+
+To ask it yourself, run `/dla-ask-the-librarian <question>` (full form `/docs-librarian-agent:dla-ask-the-librarian`). With no question it only prints the usage line.
 
 ## Tools
 
-The bundled MCP server is named `apple-docs` inside the plugin, so Claude Code shows each tool as `mcp__plugin_emasoft-apple-documentation-plugin_apple-docs__<tool>`: the tool `search_apple_docs` appears as `mcp__plugin_emasoft-apple-documentation-plugin_apple-docs__search_apple_docs`. You never have to type these names: describe what you need and Claude picks the tool.
+The bundled MCP server is named `apple-docs` inside the plugin, so Claude Code shows each tool as `mcp__plugin_docs-librarian-agent_apple-docs__<tool>`: the tool `search_apple_docs` appears as `mcp__plugin_docs-librarian-agent_apple-docs__search_apple_docs`. You never have to type these names: describe what you need and Claude picks the tool.
 
 | Tool | Description | Key Features |
 |------|-------------|--------------|
@@ -258,7 +268,7 @@ The bundled MCP server is named `apple-docs` inside the plugin, so Claude Code s
 | `browse_wwdc_topics` | List WWDC topic categories with their IDs | Topic IDs usable as filters in `list_wwdc_videos` |
 | `find_related_wwdc_videos` | Discover sessions related to a video | Prerequisites, follow-up sessions, similar talks |
 | `list_wwdc_years` | List all available WWDC years | Conference years with video counts and statistics |
-| `search_claude_code_docs` | Search the Claude Code documentation | Live index of code.claude.com/docs plus llms-full.txt, returns a short answer and a report file with the full section text, requires Jev |
+| `search_claude_code_docs` | Search the Claude Code documentation | Live index of code.claude.com/docs plus llms-full.txt, returns a short answer and a report file with the full section text (one report is written per search and the newest 50 are kept, so the tool is not read-only), requires Jev |
 | `get_claude_code_doc_content` | Read a Claude Code docs page or section | Page URL or one section by its sectionId |
 | `get_claude_code_changelog` | Read specific Claude Code versions from the changelog | Exactly one of `latest`, `version` (X.Y.Z) or `fromVersion`/`toVersion` (X.Y.Z or X.Y; a partial X.Y covers every X.Y.z), plus optional `fromDate`/`toDate` (YYYY-MM-DD, inclusive; enough on their own, or narrowing any one mode) and optional `tags` (bracketed bullet tags such as VSCode, matched as whole words ignoring case) and `categories` (Added, Changed, Improved, Fixed; Fixed also matches "N bug fixes", Improved "N improvements") that keep only the matching bullets of those versions; optional `source` (`official`, the default, or `extended`: the unofficial Piebald-AI changelog, CC BY 4.0, with `badges` `documented`/`wrong-version`/`undocumented` and a 1-based `page` when the answer is paged); returns only those version blocks, no Jev |
 | `search_claude_code_changelog` | Search the Claude Code changelog by meaning and return the best matching versions | `query`; optional `latest`, `version`, `fromVersion`/`toVersion` or `allVersions` (default: newest 50 versions), plus optional `fromDate`/`toDate` (YYYY-MM-DD, inclusive; a date bound replaces the default newest 50 and narrows any one mode) and optional `tags` / `categories` (as above; applied after the scope, and Jev scores only the kept bullets); optional `source` (`official`, the default, or `extended`: the unofficial Piebald-AI changelog, CC BY 4.0, searched by whole item windows; the default extended scope is the newest 50 versions or fewer when the pool would pass its caps, and `tags`, `categories`, `fromDate`/`toDate` and `page` are rejected with it; about 3 cents per default extended search, an estimated 4 cents at most at the caps (not measured), Jev-reported 2026-11-28) with `badges` `documented`/`wrong-version`/`undocumented` to keep only those items; each listed version has a ready `get_claude_code_changelog` call; `maxResults` counts versions (1 to 20, default 5); needs Jev |
@@ -266,7 +276,7 @@ The bundled MCP server is named `apple-docs` inside the plugin, so Claude Code s
 ## Technical architecture
 
 ```text
-emasoft-apple-documentation-plugin/
+docs-librarian-agent/
 ├── .claude-plugin/plugin.json        # Claude Code plugin manifest
 ├── .mcp.json                         # Registers the bundled MCP server (apple-docs)
 ├── servers/apple-docs/
@@ -284,8 +294,9 @@ emasoft-apple-documentation-plugin/
 ### Performance features
 
 - **Memory-Based Caching**: Custom cache implementation with automatic cleanup and TTL support
-- **Smart UserAgent Pool**: Intelligent rotation system with automatic failure recovery and performance monitoring
-- **Dynamic Headers**: Realistic browser headers generation (Accept, Accept-Language, User-Agent)
+- **Smart UserAgent Pool**: Rotation of 25 Safari-on-macOS User-Agent strings with automatic failure recovery and performance monitoring (see [Configuration](#configuration))
+- **Dynamic Headers**: Generated browser-style headers (Accept, Accept-Encoding, Accept-Language, DNT, Cache-Control) that go with the chosen User-Agent
+- **Lazy Warm-up**: No network traffic at startup; the Apple cache warm-up and its 30-minute refresh start on the first Apple tool call (see [Caching strategy](#caching-strategy))
 - **Smart Search**: Official Apple search API with enhanced result formatting
 - **Enhanced Analysis**: Optional related APIs, platform compatibility, and similarity analysis
 - **Error Resilience**: Graceful degradation with comprehensive error handling
@@ -306,9 +317,21 @@ emasoft-apple-documentation-plugin/
 
 Downloaded Apple Design files are cached outside the plugin directory: in a temporary directory created per server process, or in the directory named by `APPLE_DOCS_MCP_CACHE_DIR` (see Configuration). They are exposed through MCP `resources/list` and `resources/read`.
 
+**Startup and warm-up.** The server sends no network request when it starts, and nothing is preloaded at startup. The Apple cache warm-up starts once per server process, in the background, on the first call of any tool except the four Claude Code docs tools (`search_claude_code_docs`, `get_claude_code_doc_content`, `get_claude_code_changelog`, `search_claude_code_changelog`) and the two statistics tools (`get_performance_report`, `get_cache_stats`); it never delays that call. It downloads these five files of developer.apple.com:
+
+- `https://developer.apple.com/tutorials/data/documentation/technologies.json` (the technologies list)
+- `https://developer.apple.com/tutorials/data/documentation/Updates.json` and `https://developer.apple.com/tutorials/data/index/updates` (the documentation updates)
+- `https://developer.apple.com/tutorials/data/documentation/TechnologyOverviews.json` and `https://developer.apple.com/tutorials/data/index/technologyoverviews` (the technology overviews)
+
+It repeats every 30 minutes while the server runs. A session that only uses the Claude Code docs tools never sends this traffic.
+
 ## WWDC data
 
 The WWDC video data (2014-2026) is **not shipped with the plugin**. The first call of a WWDC tool downloads one archive (about 11 MB: 1,400+ sessions with full transcripts, 19 topic categories) from the plugin's data release, checks its SHA-256 and extracts it into `${CLAUDE_PLUGIN_DATA}/wwdc-data/v2` (or into `wwdc-data/v2` under `APPLE_DOCS_MCP_CACHE_DIR`, or under `~/.cache/apple-docs-mcp`, when `CLAUDE_PLUGIN_DATA` is not set). Later calls, in any session, read it from disk. Starting the server and every other tool never download it. Videos, slides and sample projects are never downloaded: the WWDC tools only return their links.
+
+**Input checks.** The WWDC tools validate their identifiers before they build any file path: a `year` must be exactly 4 digits (`list_wwdc_videos` and `browse_wwdc_topics` also accept `all`), a `videoId` must be digits only, and a `topicId` must be lowercase letters, digits and hyphens. Anything else is an error.
+
+The data directory `${CLAUDE_PLUGIN_DATA}` is named after the plugin, so after an upgrade from the previous plugin name (see [Update and uninstall](#update-and-uninstall)) the archive is downloaded once more.
 
 To install the data offline or on a machine without access to GitHub, extract the archive yourself and point the plugin at it:
 
@@ -345,7 +368,11 @@ The server reads these optional environment variables when it starts. Set them i
 | `OPENROUTER_API_KEY` | API key for the `openrouter` provider | None |
 | `JEV_GATEWAY_URL`, `JEV_GATEWAY_API_KEY` | URL and API key for the `gateway` provider | None |
 
-The server includes a pool of 12+ pre-configured UserAgent strings (Chrome, Firefox, Safari and Edge on macOS, Windows and Linux) that it rotates with automatic failure recovery.
+**User-Agent and request headers.** Every request the server sends through its own HTTP client (for example the Apple documentation and search requests) carries a User-Agent chosen at random from a pool of 25 Safari-on-macOS strings (macOS 12 to a macOS 26 beta, Safari 15 to a Safari 19 beta; `SAFARI_USER_AGENTS` in `src/utils/constants.ts`), with automatic failure recovery, plus generated browser-style headers (Accept, Accept-Encoding, Accept-Language, DNT, Cache-Control; no Sec-Fetch-* headers go with a Safari User-Agent). The pool holds no Chrome, Firefox, Edge, Windows or Linux strings. If the pool cannot be created, the client sends one fixed Safari string instead.
+
+The `search_apple_docs` backend call, a POST to the undocumented search endpoint, also sends an `Origin` header of `https://developer.apple.com` and a `Referer` header naming the developer.apple.com search page for your query. Why: that endpoint is the one the search page of developer.apple.com calls from its own JavaScript, Apple publishes no contract for it, and the server calls it the way that page does. The endpoint needs no authentication or cookies.
+
+The Claude Code docs and changelog reads, the Apple SDK release-notes reads, the WWDC data download and the Jev requests do not go through that HTTP client and do not use the pool.
 
 ### Jev semantic selection (on by default when a key is set, paid)
 
@@ -371,12 +398,13 @@ The selection design is ported from [jgrep](https://github.com/kyu1204/jgrep) (M
 
 - `maxPages` (1 to 10, default 3) is the number of pages the Jev page pass keeps, scored by their headings. The 20 best sections of the whole docs by BM25 are added regardless. One Jev pass then scores the windows of all those sections. `maxResults` (1 to 20, default 5) is the number of sections listed. A value outside the range is an error. The query is limited to 2,000 characters after JSON encoding.
 - The short answer has the query line; `Best match: strong | weak | none (best score X)`; `Report: <absolute path>`; one line per listed section (`page > heading path | sectionId | score | report lines A-B (best window C-D)`); the changelog pointer line when the changelog matches; the best-scoring window of section #1, verbatim and labelled as a partial view; and the Jev usage line. `strong` means a best score of at least 0.5. `weak` (at least 0.3) and `none` are indeterminate: read the pointed report lines before concluding. A band is never a verdict that the docs do not cover the topic.
-- The report file is Markdown. It holds the full text of every reported section, code blocks intact and never truncated, grouped by page: every section scoring at least 0.3 (at least the best one, at most 4 times `maxResults`). The folder is `APPLE_DOCS_MCP_REPORTS_DIR` (must be absolute), else `$CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search/`, else a folder under the system temporary directory. The name is `<YYYYMMDD_HHMMSS+HHMM>-<query-slug>.md`, with `-2`, `-3` on a clash. The server never deletes reports. It reads `$CLAUDE_PROJECT_DIR` when it starts; MCP clients other than Claude Code do not set it and get the temporary folder.
+- The report file is Markdown. It holds the full text of every reported section, code blocks intact and never truncated, grouped by page: every section scoring at least 0.3 (at least the best one, at most 4 times `maxResults`). The folder is `APPLE_DOCS_MCP_REPORTS_DIR` (must be absolute), else `$CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search/`, else a folder under the system temporary directory. The name is `<YYYYMMDD_HHMMSS+HHMM>-<query-slug>.md`, with `-2`, `-3` on a clash. It reads `$CLAUDE_PROJECT_DIR` when it starts; MCP clients other than Claude Code do not set it and get the temporary folder.
+- One report is written per search, and the server keeps only the newest 50 report files of the folder (`CC_DOCS_REPORTS_KEEP`): after each write it deletes the older files whose names match the report name above; any other file in the folder is never touched. Because every search writes a file, `search_claude_code_docs` is not a read-only tool (its MCP `readOnlyHint` is `false`). Add the report folder (for example `reports_dev/cc-docs-search/`) to your `.gitignore` so the reports are not committed by accident.
 - Read the `Best match` line and the #1 window first, then the listed report line ranges (or grep the report). Call `get_claude_code_doc_content` only for a section that is not in the report.
-- The search requires Jev, which is on by default when `OPENROUTER_API_KEY` or `TYPESAFE_API_KEY` (or `APPLE_DOCS_MCP_JEV_PROVIDER` and its key) is set (see the Jev section above). With `APPLE_DOCS_MCP_JEV_RERANK=0` or no key, the search fails at once, before any request. There is no fallback without Jev.
+- The search requires Jev, which is on by default when `OPENROUTER_API_KEY` or `TYPESAFE_API_KEY` (or `APPLE_DOCS_MCP_JEV_PROVIDER` and its key) is set (see the Jev section above). With `APPLE_DOCS_MCP_JEV_RERANK=0` or no key, the search fails at once, before any request. There is no fallback without Jev: the error says so, and its suggestions name setting a provider key or, for Apple documentation, `search_apple_docs` with `select: false`, which works without Jev.
 - Measured on 2026-11-29 (4 live queries, Jev-reported): 0.84 to 1.34 cents per search and 4.3 to 6.6 s per call. Two early runs took 22 s; their cause was not measured.
 - Any fetch failure (no stale cache is served), any Jev failure, a report write failure or the 120 s deadline fails the whole call. There is no partial result and no unranked fallback.
-- The plugin's `eadp-cc-docs-search` skill covers usage in detail. Its companion skill `eadp-cc-changelog` reads the changelog (see [Skills](#skills)).
+- The skill `dla-cc-docs-search` covers usage in detail. Its companion skill `dla-cc-changelog` reads the changelog (see [Skills](#skills)).
 
 ## Development
 
@@ -416,4 +444,4 @@ This project is not affiliated with or endorsed by Apple Inc. It uses publicly a
 
 ---
 
-[Report Issues](https://github.com/Emasoft/emasoft-apple-documentation-plugin/issues) • [Request Features](https://github.com/Emasoft/emasoft-apple-documentation-plugin/issues/new) • [Source](https://github.com/Emasoft/emasoft-apple-documentation-plugin)
+[Report Issues](https://github.com/Emasoft/docs-librarian-agent/issues) • [Request Features](https://github.com/Emasoft/docs-librarian-agent/issues/new) • [Source](https://github.com/Emasoft/docs-librarian-agent)

@@ -1,5 +1,5 @@
 /**
- * User-Agent Pool Manager for rotating user agents to avoid detection
+ * User-Agent Pool Manager: rotates the User-Agent of the HTTP client of this server (Safari on macOS strings, see the README)
  *
  * Provides robust management of multiple User-Agent strings with:
  * - Multiple rotation strategies (random, sequential, smart)

@@ -1,15 +1,15 @@
-# Emasoft Apple Documentation Plugin
+# Docs Librarian Agent
 
 <!--BADGES-START-->
-[![Version](https://img.shields.io/badge/version-5.1.1-blue)](https://github.com/Emasoft/emasoft-apple-documentation-plugin/releases)
+[![Version](https://img.shields.io/badge/version-5.1.1-blue)](https://github.com/Emasoft/docs-librarian-agent/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 <!--BADGES-END-->
 
 面向 Claude Code 的 Apple 开发者文档：搜索 iOS、macOS、watchOS、tvOS 和 visionOS 文档、框架、API、SwiftUI、UIKit 和 WWDC 视频，并直接在 Claude Code 会话中获取 Swift/Objective-C 代码示例、API 参考和技术指南。插件内置了 MCP（模型上下文协议）服务器，因此只需安装插件即可使用。
 
-插件还附带 13 个技能（`/emasoft-apple-documentation-plugin:eadp-<name>`）：Apple 文档搜索、按平台划分的 Apple SDK 发行说明，以及 Claude Code 文档搜索和更新日志（见[技能](#技能)）。
+插件还附带 14 个技能（`/docs-librarian-agent:dla-<name>`）：Apple 文档搜索、按平台划分的 Apple SDK 发行说明、Claude Code 文档搜索和更新日志，以及 `/dla-ask-the-librarian`（见[技能](#技能)和[图书管理员智能体](#图书管理员智能体)）。
 
-本插件（`emasoft-apple-documentation-plugin`）基于 kimsungwhee 的 [kimsungwhee/apple-docs-mcp](https://github.com/kimsungwhee/apple-docs-mcp)（MIT 许可证）。它是一个独立的 fork，已重新打包为 Claude Code 插件，不会发布到 npm。
+本插件（`docs-librarian-agent`）基于 kimsungwhee 的 [kimsungwhee/apple-docs-mcp](https://github.com/kimsungwhee/apple-docs-mcp)（MIT 许可证）。它是一个独立的 fork，已重新打包为 Claude Code 插件，不会发布到 npm。
 
 [English](README.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | **简体中文**
 
@@ -31,6 +31,7 @@
   - [高级用法](#高级用法)
 - [技能](#技能)
   - [发布说明技能](#发布说明技能)
+  - [图书管理员智能体](#图书管理员智能体)
 - [工具](#工具)
 - [技术架构](#技术架构)
   - [性能特性](#性能特性)
@@ -56,14 +57,14 @@
 
 ```text
 /plugin marketplace add Emasoft/emasoft-plugins
-/plugin install emasoft-apple-documentation-plugin@emasoft-plugins
+/plugin install docs-librarian-agent@emasoft-plugins
 ```
 
 ### 在终端中
 
 ```bash
 claude plugin marketplace add Emasoft/emasoft-plugins
-claude plugin install emasoft-apple-documentation-plugin@emasoft-plugins --scope user
+claude plugin install docs-librarian-agent@emasoft-plugins --scope user
 ```
 
 重启 Claude Code（或运行 `/reload-plugins`）以激活插件，然后运行 `/mcp`，检查本插件的 `apple-docs` 服务器是否已连接。
@@ -71,9 +72,11 @@ claude plugin install emasoft-apple-documentation-plugin@emasoft-plugins --scope
 ### 更新和卸载
 
 ```bash
-claude plugin update emasoft-apple-documentation-plugin@emasoft-plugins
-claude plugin uninstall emasoft-apple-documentation-plugin
+claude plugin update docs-librarian-agent@emasoft-plugins
+claude plugin uninstall docs-librarian-agent
 ```
+
+**从旧插件名升级。** 插件已更名为 `docs-librarian-agent`（仓库 https://github.com/Emasoft/docs-librarian-agent）。其技能现在以 `dla-` 开头，MCP 工具名称为 `mcp__plugin_docs-librarian-agent_apple-docs__<tool>`。请以新名称安装插件（见上文），然后卸载旧插件（`claude plugin list` 会显示它的名称）。由于 `CLAUDE_PLUGIN_DATA` 以插件名命名，WWDC 数据会再下载一次（见 [WWDC 数据](#wwdc-数据)）。
 
 ### 故障排除
 
@@ -97,7 +100,7 @@ claude plugin uninstall emasoft-apple-documentation-plugin
 - **相关 API 发现**: 查找 SwiftUI 视图、UIKit 控制器和框架特定的 API 关系
 - **平台兼容性**: iOS 13+、macOS 10.15+、watchOS 6+、tvOS 13+、visionOS 兼容性分析
 - **高性能**: 针对 Xcode、Swift Playgrounds 和 AI 驱动的开发环境进行优化
-- **智能 UserAgent 池**: 具备自动故障恢复和性能监控的智能 UserAgent 轮换系统
+- **智能 UserAgent 池**: 轮换 Safari-on-macOS User-Agent 字符串（池中共 25 个），具备自动故障恢复和性能监控
 - **多平台**: 完整的 iOS、iPadOS、macOS、watchOS、tvOS 和 visionOS 文档支持
 - **Beta 和状态跟踪**: Beta 和新发布的 API、已弃用的 UIKit 方法、新 SwiftUI 功能跟踪
 
@@ -205,33 +208,40 @@ claude plugin uninstall emasoft-apple-documentation-plugin
 
 ## 技能
 
-插件内置 13 个技能。以 `/emasoft-apple-documentation-plugin:eadp-<name>` 的形式调用（`eadp` 是 Emasoft Apple Documentation Plugin 的缩写）。除 `eadp-the-skills-menu`（供智能体加载以挑选技能的目录）外，每个技能都通过内置的 `apple-docs` MCP 服务器实时读取文档，并引用所依据的页面，而不是凭记忆回答。
+插件内置 14 个技能：13 个文档技能和 `dla-ask-the-librarian`。以 `/docs-librarian-agent:dla-<name>` 的形式调用（`dla` 是 Docs Librarian Agent 的缩写）。除 `dla-the-skills-menu`（供智能体加载以挑选技能的目录）和 `dla-ask-the-librarian`（把问题交给图书管理员智能体，见[图书管理员智能体](#图书管理员智能体)）外，每个技能都通过内置的 `apple-docs` MCP 服务器实时读取文档，并引用所依据的页面，而不是凭记忆回答。
 
 | 技能 | 调用方式 | 功能 |
 |------|----------|------|
-| `eadp-apple-docs-search` | `/emasoft-apple-documentation-plugin:eadp-apple-docs-search` | 查询 Apple 官方文档：Swift、SwiftUI、UIKit、AppKit 和 Objective-C API，可用性与弃用信息，Human Interface Guidelines，设计资源，示例代码，技术概览和 WWDC 会议 |
-| `eadp-apple-ios-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-ios-sdk-changelog` | iOS SDK 发行说明（自 13.1 起，每个版本共用一个“iOS & iPadOS”页面） |
-| `eadp-apple-ipados-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-ipados-sdk-changelog` | iPadOS SDK 发行说明（共用“iOS & iPadOS”页面的别名；iPadOS 16 有自己的页面） |
-| `eadp-apple-macos-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-macos-sdk-changelog` | macOS SDK 发行说明（AppKit 和 Foundation 主题页面被排除，并计入标题行） |
-| `eadp-apple-safari-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-safari-sdk-changelog` | Safari 发行说明（不涵盖 Safari Technology Preview） |
-| `eadp-apple-swift-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-swift-sdk-changelog` | 从 Xcode 发行说明中读取的 Swift 工具链说明；参数是 Xcode 版本，而不是 Swift 版本 |
-| `eadp-apple-tvos-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-tvos-sdk-changelog` | tvOS SDK 发行说明 |
-| `eadp-apple-visionos-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-visionos-sdk-changelog` | visionOS SDK 发行说明（第一个页面是 visionOS 1.0；Apple 没有发布过 visionOS 补丁版本页面） |
-| `eadp-apple-watchos-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-watchos-sdk-changelog` | watchOS SDK 发行说明 |
-| `eadp-apple-xcode-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-xcode-sdk-changelog` | Xcode 发行说明，包括其中的 Swift 工具链部分 |
-| `eadp-cc-changelog` | `/emasoft-apple-documentation-plugin:eadp-cc-changelog` | 某个版本、某个版本区间或最新版本的 Claude Code 更新日志 |
-| `eadp-cc-docs-search` | `/emasoft-apple-documentation-plugin:eadp-cc-docs-search` | 查询 Claude Code 官方文档（code.claude.com/docs），而不是凭记忆回答 |
-| `eadp-the-skills-menu` | 不可由用户调用 | 本插件的技能目录；智能体通过 `Skill()` 加载它，以便在运行时挑选下游技能 |
+| `dla-apple-docs-search` | `/docs-librarian-agent:dla-apple-docs-search` | 查询 Apple 官方文档：Swift、SwiftUI、UIKit、AppKit 和 Objective-C API，可用性与弃用信息，Human Interface Guidelines，设计资源，示例代码，技术概览和 WWDC 会议 |
+| `dla-apple-ios-sdk-changelog` | `/docs-librarian-agent:dla-apple-ios-sdk-changelog` | iOS SDK 发行说明（自 13.1 起，每个版本共用一个“iOS & iPadOS”页面） |
+| `dla-apple-ipados-sdk-changelog` | `/docs-librarian-agent:dla-apple-ipados-sdk-changelog` | iPadOS SDK 发行说明（共用“iOS & iPadOS”页面的别名；iPadOS 16 有自己的页面） |
+| `dla-apple-macos-sdk-changelog` | `/docs-librarian-agent:dla-apple-macos-sdk-changelog` | macOS SDK 发行说明（AppKit 和 Foundation 主题页面被排除，并计入标题行） |
+| `dla-apple-safari-sdk-changelog` | `/docs-librarian-agent:dla-apple-safari-sdk-changelog` | Safari 发行说明（不涵盖 Safari Technology Preview） |
+| `dla-apple-swift-sdk-changelog` | `/docs-librarian-agent:dla-apple-swift-sdk-changelog` | 从 Xcode 发行说明中读取的 Swift 工具链说明；参数是 Xcode 版本，而不是 Swift 版本 |
+| `dla-apple-tvos-sdk-changelog` | `/docs-librarian-agent:dla-apple-tvos-sdk-changelog` | tvOS SDK 发行说明 |
+| `dla-apple-visionos-sdk-changelog` | `/docs-librarian-agent:dla-apple-visionos-sdk-changelog` | visionOS SDK 发行说明（第一个页面是 visionOS 1.0；Apple 没有发布过 visionOS 补丁版本页面） |
+| `dla-apple-watchos-sdk-changelog` | `/docs-librarian-agent:dla-apple-watchos-sdk-changelog` | watchOS SDK 发行说明 |
+| `dla-apple-xcode-sdk-changelog` | `/docs-librarian-agent:dla-apple-xcode-sdk-changelog` | Xcode 发行说明，包括其中的 Swift 工具链部分 |
+| `dla-ask-the-librarian` | `/docs-librarian-agent:dla-ask-the-librarian` | 向图书管理员智能体提一个问题（`/dla-ask-the-librarian <question>`），只返回附有来源 URL 的答案（见[图书管理员智能体](#图书管理员智能体)） |
+| `dla-cc-changelog` | `/docs-librarian-agent:dla-cc-changelog` | 某个版本、某个版本区间或最新版本的 Claude Code 更新日志 |
+| `dla-cc-docs-search` | `/docs-librarian-agent:dla-cc-docs-search` | 查询 Claude Code 官方文档（code.claude.com/docs），而不是凭记忆回答 |
+| `dla-the-skills-menu` | 不可由用户调用 | 本插件的技能目录；智能体通过 `Skill()` 加载它，以便在运行时挑选下游技能 |
 
 ### 发布说明技能
 
-九个 Apple SDK 更新日志技能（`eadp-apple-*-sdk-changelog`）都接受一个版本（`18`、`18.4`）、一个版本区间（`17-18`）、`latest N`，或留空表示最新版本，并通过唯一的工具 `get_apple_sdk_changelog` 读取发行说明。这是确定性的读取：不使用 Jev，不产生费用。该版本必须存在于该平台（例如 watchOS 没有 18）。Swift 技能接受 Xcode 版本（例如 `26`），并从 Xcode 发行说明中读取 Swift 工具链部分。
+九个 Apple SDK 更新日志技能（`dla-apple-*-sdk-changelog`）都接受一个版本（`18`、`18.4`）、一个版本区间（`17-18`）、`latest N`，或留空表示最新版本，并通过唯一的工具 `get_apple_sdk_changelog` 读取发行说明。这是确定性的读取：不使用 Jev，不产生费用。该版本必须存在于该平台（例如 watchOS 没有 18）。Swift 技能接受 Xcode 版本（例如 `26`），并从 Xcode 发行说明中读取 Swift 工具链部分。
 
-`/emasoft-apple-documentation-plugin:eadp-cc-changelog <semver 版本或版本区间，留空为最新版本>` 通过 `get_claude_code_changelog` 读取单个版本（`2.1.300`）、版本区间（`2.1.300-2.1.310`）或最新版本的 Claude Code 更新日志。
+`/docs-librarian-agent:dla-cc-changelog <semver 版本或版本区间，留空为最新版本>` 通过 `get_claude_code_changelog` 读取单个版本（`2.1.300`）、版本区间（`2.1.300-2.1.310`）或最新版本的 Claude Code 更新日志。
+
+### 图书管理员智能体
+
+插件还附带一个调研智能体 `docs-librarian-main-agent`（图书管理员，运行在 Haiku 上）。它只回答一个关于 Apple 开发者文档（API、Human Interface Guidelines、WWDC 会议、SDK 与 Xcode 发行说明）或 Claude Code（功能、设置、钩子、插件、更新日志）的问题：它在自己的上下文中运行搜索并阅读页面，然后只返回答案，并附上每条事实的来源 URL（对 Claude Code 还有章节路径），或者返回 "Not found in the documentation" 以及它尝试过的查询。原始搜索输出不会到达调用方，因此其他智能体可以启动它来节省自己的上下文。它的调用名称是 `docs-librarian-agent:docs-librarian-main-agent`，定义文件是 `agents/docs-librarian-main-agent.md`。
+
+要自己提问，请运行 `/dla-ask-the-librarian <question>`（完整形式 `/docs-librarian-agent:dla-ask-the-librarian`）。不带问题时，它只打印用法行。
 
 ## 工具
 
-内置 MCP 服务器在插件中名为 `apple-docs`，因此 Claude Code 将每个工具显示为 `mcp__plugin_emasoft-apple-documentation-plugin_apple-docs__<tool>`：工具 `search_apple_docs` 显示为 `mcp__plugin_emasoft-apple-documentation-plugin_apple-docs__search_apple_docs`。您无需输入这些名称：描述您的需求，Claude 会选择合适的工具。
+内置 MCP 服务器在插件中名为 `apple-docs`，因此 Claude Code 将每个工具显示为 `mcp__plugin_docs-librarian-agent_apple-docs__<tool>`：工具 `search_apple_docs` 显示为 `mcp__plugin_docs-librarian-agent_apple-docs__search_apple_docs`。您无需输入这些名称：描述您的需求，Claude 会选择合适的工具。
 
 | 工具 | 描述 | 主要功能 |
 |------|------|----------|
@@ -258,7 +268,7 @@ claude plugin uninstall emasoft-apple-documentation-plugin
 | `browse_wwdc_topics` | 列出 WWDC 主题类别及其 ID | 可用于 `list_wwdc_videos` 过滤的主题 ID |
 | `find_related_wwdc_videos` | 发现与某个视频相关的会议 | 先修会议，后续会议，类似演讲 |
 | `list_wwdc_years` | 列出所有可用的 WWDC 年份 | 会议年份及视频数量和统计信息 |
-| `search_claude_code_docs` | 搜索 Claude Code 文档 | code.claude.com/docs 实时索引和 llms-full.txt，返回简短回答和包含完整章节正文的报告文件，需要 Jev |
+| `search_claude_code_docs` | 搜索 Claude Code 文档 | code.claude.com/docs 实时索引和 llms-full.txt，返回简短回答和包含完整章节正文的报告文件（每次搜索写入一份报告并保留最新 50 份，因此该工具不是只读的），需要 Jev |
 | `get_claude_code_doc_content` | 读取 Claude Code 文档页面或章节 | 页面 URL，或按 sectionId 读取单个章节 |
 | `get_claude_code_changelog` | 读取 Claude Code 更新日志中指定的版本 | `latest`、`version`（X.Y.Z）、`fromVersion`/`toVersion`（X.Y.Z 或 X.Y；X.Y 涵盖该小版本的所有 X.Y.z）三种方式中选一种（可另加 `fromDate`/`toDate`：YYYY-MM-DD，含两端；可单独使用，与其他方式同用时取交集），另可加 `tags`（如 VSCode 的方括号标签，忽略大小写、整词匹配）和 `categories`（Added、Changed、Improved、Fixed；Fixed 同时匹配 "N bug fixes"，Improved 同时匹配 "N improvements"），只保留这些版本中匹配的条目；可选 `source`（默认 `official`，或 `extended`：非官方的 Piebald-AI 更新日志，CC BY 4.0，可配合 `badges` `documented`/`wrong-version`/`undocumented` 与分页参数 `page`，从 1 开始），只返回对应版本块，无需 Jev |
 | `search_claude_code_changelog` | 按语义搜索 Claude Code 更新日志，返回最匹配的版本 | `query`，可选 `latest`、`version`、`fromVersion`/`toVersion`、`allVersions` 之一（默认搜索最新 50 个版本），另可加 `fromDate`/`toDate`（YYYY-MM-DD，含两端；指定日期后不再套用默认最新 50 个，并与版本方式取交集），另可加 `tags`/`categories`（同上；在范围确定之后应用，Jev 只评分保留的条目），可选 `source`（默认 `official`，或 `extended`：非官方的 Piebald-AI 更新日志，CC BY 4.0，按完整条目窗口搜索；默认 extended 范围为最新 50 个版本，候选池将超出上限时更少；与之同用时 `tags`、`categories`、`fromDate`/`toDate` 和 `page` 会被拒绝；默认 extended 搜索约 3 美分，达到上限时估计最多约 4 美分（未实测），Jev 报告，2026-11-28），可配合 `badges` `documented`/`wrong-version`/`undocumented` 只保留这些条目；列出的每个版本都附带现成的 `get_claude_code_changelog` 调用；`maxResults` 按版本数计数（1 到 20，默认 5），需要 Jev |
@@ -266,7 +276,7 @@ claude plugin uninstall emasoft-apple-documentation-plugin
 ## 技术架构
 
 ```text
-emasoft-apple-documentation-plugin/
+docs-librarian-agent/
 ├── .claude-plugin/plugin.json        # Claude Code 插件清单
 ├── .mcp.json                         # 注册内置 MCP 服务器 (apple-docs)
 ├── servers/apple-docs/
@@ -284,8 +294,9 @@ emasoft-apple-documentation-plugin/
 ### 性能特性
 
 - **基于内存的缓存**: 自定义缓存实现，具有自动清理和 TTL 支持
-- **智能 UserAgent 池**: 具备自动故障恢复和性能监控的智能轮换系统
-- **动态请求头**: 生成逼真的浏览器请求头 (Accept、Accept-Language、User-Agent)
+- **智能 UserAgent 池**: 轮换 25 个 Safari-on-macOS User-Agent 字符串，具备自动故障恢复和性能监控（见[配置](#配置)）
+- **动态请求头**: 生成与所选 User-Agent 相匹配的浏览器风格请求头 (Accept、Accept-Encoding、Accept-Language、DNT、Cache-Control)
+- **延迟预热**: 启动时没有网络流量；Apple 缓存预热及其 30 分钟刷新在第一次 Apple 工具调用时启动（见[缓存策略](#缓存策略)）
 - **智能搜索**: 官方 Apple 搜索 API，具有增强的结果格式化
 - **增强分析**: 可选的相关 API、平台兼容性和相似性分析
 - **错误恢复**: 优雅降级，全面的错误处理
@@ -306,9 +317,21 @@ emasoft-apple-documentation-plugin/
 
 下载的 Apple Design 文件缓存在插件目录之外：每个服务器进程创建的临时目录，或由 `APPLE_DOCS_MCP_CACHE_DIR` 指定的目录（见“配置”）。这些文件通过 MCP 的 `resources/list` 和 `resources/read` 提供。
 
+**启动与预热。** 服务器启动时不发送任何网络请求，也不预加载任何内容。Apple 缓存预热在每个服务器进程中只启动一次，在后台运行，由除 4 个 Claude Code 文档工具（`search_claude_code_docs`、`get_claude_code_doc_content`、`get_claude_code_changelog`、`search_claude_code_changelog`）和 2 个统计工具（`get_performance_report`、`get_cache_stats`）之外的第一次工具调用触发，不会拖慢该次调用。它会下载 developer.apple.com 的以下 5 个文件：
+
+- `https://developer.apple.com/tutorials/data/documentation/technologies.json`（技术列表）
+- `https://developer.apple.com/tutorials/data/documentation/Updates.json` 和 `https://developer.apple.com/tutorials/data/index/updates`（文档更新）
+- `https://developer.apple.com/tutorials/data/documentation/TechnologyOverviews.json` 和 `https://developer.apple.com/tutorials/data/index/technologyoverviews`（技术概览）
+
+服务器运行期间每 30 分钟重复一次。只使用 Claude Code 文档工具的会话从不发送这些流量。
+
 ## WWDC 数据
 
 WWDC 视频数据 (2014-2026) **不随插件发布**。首次调用 WWDC 工具时，会从插件的数据发布页下载一个压缩包 (约 11 MB：1,400 多个会议及完整文字记录，19 个主题类别)，校验其 SHA-256，并解压到 `${CLAUDE_PLUGIN_DATA}/wwdc-data/v2` (未设置 `CLAUDE_PLUGIN_DATA` 时，位于 `APPLE_DOCS_MCP_CACHE_DIR` 或 `~/.cache/apple-docs-mcp` 下的 `wwdc-data/v2`)。之后的调用在任何会话中都直接从磁盘读取。启动服务器和所有其他工具都不会下载它。视频、幻灯片和示例项目从不下载：WWDC 工具只返回它们的链接。
+
+**输入检查。** WWDC 工具在构造任何文件路径之前先校验标识符：`year` 必须恰好是 4 位数字（`list_wwdc_videos` 和 `browse_wwdc_topics` 还接受 `all`），`videoId` 只能是数字，`topicId` 只能是小写字母、数字和连字符。其他任何值都会报错。
+
+`${CLAUDE_PLUGIN_DATA}` 数据目录以插件名命名，因此从旧插件名升级之后（见[更新和卸载](#更新和卸载)），压缩包会再下载一次。
 
 要离线安装，或在无法访问 GitHub 的机器上安装，请自行解压压缩包并让插件指向它：
 
@@ -345,7 +368,11 @@ export APPLE_DOCS_MCP_WWDC_DATA_DIR=/path/to/wwdc-data
 | `OPENROUTER_API_KEY` | `openrouter` 提供方的 API 密钥 | 无 |
 | `JEV_GATEWAY_URL`、`JEV_GATEWAY_API_KEY` | `gateway` 提供方的 URL 和 API 密钥 | 无 |
 
-服务器包含一个由 12 个以上预配置 UserAgent 字符串（macOS、Windows 和 Linux 上的 Chrome、Firefox、Safari 和 Edge）组成的池，并带有自动故障恢复的轮换。
+**User-Agent 与请求头。** 服务器通过自身的 HTTP 客户端发出的请求（例如 Apple 文档和搜索请求）都携带一个 User-Agent，它是从 25 个 Safari-on-macOS 字符串（macOS 12 到 macOS 26 测试版，Safari 15 到 Safari 19 测试版；见 `src/utils/constants.ts` 中的 `SAFARI_USER_AGENTS`）组成的池中随机选出的，并带有自动故障恢复，另外还有生成的浏览器风格请求头（Accept、Accept-Encoding、Accept-Language、DNT、Cache-Control；Safari 的 User-Agent 不会附带 Sec-Fetch-* 请求头）。该池中没有 Chrome、Firefox、Edge、Windows 或 Linux 的字符串。如果无法创建该池，客户端会改为发送一个固定的 Safari 字符串。
+
+`search_apple_docs` 的后端调用（向未公开文档的搜索端点发送的 POST）还会发送值为 `https://developer.apple.com` 的 `Origin` 请求头，以及指向您的查询在 developer.apple.com 搜索页面的 `Referer` 请求头。原因：该端点正是 developer.apple.com 搜索页面自己的 JavaScript 所调用的端点，Apple 没有公布其约定，服务器以与该页面相同的方式调用它。该端点不需要认证或 Cookie。
+
+Claude Code 文档和更新日志的读取、Apple SDK 发行说明的读取、WWDC 数据的下载以及 Jev 请求都不经过该 HTTP 客户端，也不使用该池。
 
 ### Jev 语义筛选（设置密钥后默认开启，付费）
 
@@ -371,12 +398,13 @@ export APPLE_DOCS_MCP_WWDC_DATA_DIR=/path/to/wwdc-data
 
 - `maxPages`（1 到 10，默认值 3）是 Jev 页面筛选（按标题评分）保留的页面数。整个文档中 BM25 得分最高的 20 个章节会另外加入。随后 Jev 再用一次评分，为所有这些章节的窗口打分。`maxResults`（1 到 20，默认值 5）是列出的章节数。超出范围的值会报错。查询在 JSON 编码后限制为 2,000 个字符。
 - 简短回答包含：查询行；`Best match: strong | weak | none (best score X)`；`Report: <绝对路径>`；每个列出的章节一行（`page > heading path | sectionId | score | report lines A-B (best window C-D)`）；更新日志匹配时的更新日志指引行；章节 #1 得分最高的窗口（原文照录，并标明为部分视图）；以及 Jev 用量行。`strong` 表示最高得分至少为 0.5。`weak`（至少 0.3）和 `none` 是无法下结论的区间：下结论之前，请先阅读所指向的报告行。该区间绝不表示文档没有覆盖该主题。
-- 报告文件是 Markdown。它包含每个所报告章节的完整正文，代码块保持完整，绝不截断，并按页面分组。凡得分至少为 0.3 的章节都在其中（至少包含得分最高的一个，最多为 `maxResults` 的 4 倍）。文件夹为 `APPLE_DOCS_MCP_REPORTS_DIR`（必须是绝对路径），否则为 `$CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search/`，再否则为系统临时目录下的文件夹。文件名为 `<YYYYMMDD_HHMMSS+HHMM>-<query-slug>.md`，重名时加 `-2`、`-3`。服务器从不删除报告。`$CLAUDE_PROJECT_DIR` 在服务器启动时读取；Claude Code 以外的 MCP 客户端不会设置它，因此使用临时文件夹。
+- 报告文件是 Markdown。它包含每个所报告章节的完整正文，代码块保持完整，绝不截断，并按页面分组。凡得分至少为 0.3 的章节都在其中（至少包含得分最高的一个，最多为 `maxResults` 的 4 倍）。文件夹为 `APPLE_DOCS_MCP_REPORTS_DIR`（必须是绝对路径），否则为 `$CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search/`，再否则为系统临时目录下的文件夹。文件名为 `<YYYYMMDD_HHMMSS+HHMM>-<query-slug>.md`，重名时加 `-2`、`-3`。`$CLAUDE_PROJECT_DIR` 在服务器启动时读取；Claude Code 以外的 MCP 客户端不会设置它，因此使用临时文件夹。
+- 每次搜索写入一份报告，服务器只保留该文件夹中最新的 50 个报告文件（`CC_DOCS_REPORTS_KEEP`）：每次写入之后，它会删除文件名符合上述报告名称格式的较旧文件，文件夹中的其他文件绝不会被触碰。由于每次搜索都会写入文件，`search_claude_code_docs` 不是只读工具（其 MCP `readOnlyHint` 为 `false`）。请把报告文件夹（例如 `reports_dev/cc-docs-search/`）加入 `.gitignore`，以免报告被意外提交。
 - 请先阅读 `Best match` 行和章节 #1 的窗口，再阅读所列的报告行范围（或在报告中 grep）。只有对不在报告中的章节，才调用 `get_claude_code_doc_content`。
-- 该搜索需要 Jev：只要设置了 `OPENROUTER_API_KEY` 或 `TYPESAFE_API_KEY`（或 `APPLE_DOCS_MCP_JEV_PROVIDER` 及其密钥），Jev 默认开启（见上方 Jev 部分）。设置 `APPLE_DOCS_MCP_JEV_RERANK=0` 或没有密钥时，搜索会在发出任何请求之前立即失败。没有 Jev 时没有回退方案。
+- 该搜索需要 Jev：只要设置了 `OPENROUTER_API_KEY` 或 `TYPESAFE_API_KEY`（或 `APPLE_DOCS_MCP_JEV_PROVIDER` 及其密钥），Jev 默认开启（见上方 Jev 部分）。设置 `APPLE_DOCS_MCP_JEV_RERANK=0` 或没有密钥时，搜索会在发出任何请求之前立即失败。没有 Jev 时没有回退方案：错误信息会这样说明，并建议设置提供商密钥，或者（针对 Apple 文档）使用无需 Jev 即可工作的 `search_apple_docs` 加 `select: false`。
 - 2026-11-29 实测（4 个实时查询，Jev 报告）：每次搜索 0.84 至 1.34 美分，每次调用 4.3 至 6.6 秒。早期有两次运行耗时 22 秒，其原因未经测量。
 - 任何获取失败（不使用过期缓存）、任何 Jev 失败、报告文件写入失败或 120 秒期限到期，都会使整个调用失败。没有部分结果，也没有未排序的回退方案。
-- 插件的 `eadp-cc-docs-search` 技能详细介绍了用法。其配套技能 `eadp-cc-changelog` 读取更新日志（见[技能](#技能)）。
+- 技能 `dla-cc-docs-search` 详细介绍了用法。其配套技能 `dla-cc-changelog` 读取更新日志（见[技能](#技能)）。
 
 ## 开发
 
@@ -416,4 +444,4 @@ MIT 许可证 - 详见 [LICENSE](LICENSE)。原始版权归 kimsungwhee 所有�
 
 ---
 
-[报告问题](https://github.com/Emasoft/emasoft-apple-documentation-plugin/issues) • [请求功能](https://github.com/Emasoft/emasoft-apple-documentation-plugin/issues/new) • [源码](https://github.com/Emasoft/emasoft-apple-documentation-plugin)
+[报告问题](https://github.com/Emasoft/docs-librarian-agent/issues) • [请求功能](https://github.com/Emasoft/docs-librarian-agent/issues/new) • [源码](https://github.com/Emasoft/docs-librarian-agent)

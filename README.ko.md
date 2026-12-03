@@ -1,15 +1,15 @@
-# Emasoft Apple Documentation Plugin
+# Docs Librarian Agent
 
 <!--BADGES-START-->
-[![Version](https://img.shields.io/badge/version-5.1.1-blue)](https://github.com/Emasoft/emasoft-apple-documentation-plugin/releases)
+[![Version](https://img.shields.io/badge/version-5.1.1-blue)](https://github.com/Emasoft/docs-librarian-agent/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 <!--BADGES-END-->
 
 Claude Code용 Apple 개발자 문서: iOS, macOS, watchOS, tvOS, visionOS 문서, 프레임워크, API, SwiftUI, UIKit 및 WWDC 비디오를 검색하고, Swift/Objective-C 코드 예제, API 레퍼런스 및 기술 가이드를 Claude Code 세션에서 바로 확인할 수 있습니다. 플러그인에 MCP(모델 컨텍스트 프로토콜) 서버가 포함되어 있으므로 플러그인만 설치하면 됩니다.
 
-이 플러그인은 13개의 스킬(`/emasoft-apple-documentation-plugin:eadp-<name>`)도 제공합니다. Apple 문서 검색, 플랫폼별 Apple SDK 릴리스 노트, Claude Code 문서 검색 및 변경 내역입니다([스킬](#스킬) 참조).
+이 플러그인은 14개의 스킬(`/docs-librarian-agent:dla-<name>`)도 제공합니다. Apple 문서 검색, 플랫폼별 Apple SDK 릴리스 노트, Claude Code 문서 검색 및 변경 내역, 그리고 `/dla-ask-the-librarian`입니다([스킬](#스킬) 및 [사서 에이전트](#사서-에이전트) 참조).
 
-이 플러그인(`emasoft-apple-documentation-plugin`)은 kimsungwhee의 [kimsungwhee/apple-docs-mcp](https://github.com/kimsungwhee/apple-docs-mcp)(MIT 라이선스)를 기반으로 합니다. 독립된 포크이며 Claude Code 플러그인으로 다시 패키징되었습니다. npm에는 게시되지 않습니다.
+이 플러그인(`docs-librarian-agent`)은 kimsungwhee의 [kimsungwhee/apple-docs-mcp](https://github.com/kimsungwhee/apple-docs-mcp)(MIT 라이선스)를 기반으로 합니다. 독립된 포크이며 Claude Code 플러그인으로 다시 패키징되었습니다. npm에는 게시되지 않습니다.
 
 [English](README.md) | [日本語](README.ja.md) | **한국어** | [简体中文](README.zh-CN.md)
 
@@ -31,6 +31,7 @@ Claude Code용 Apple 개발자 문서: iOS, macOS, watchOS, tvOS, visionOS 문�
   - [고급 사용법](#고급-사용법)
 - [스킬](#스킬)
   - [릴리스 노트 스킬](#릴리스-노트-스킬)
+  - [사서 에이전트](#사서-에이전트)
 - [도구](#도구)
 - [기술 아키텍처](#기술-아키텍처)
   - [성능 기능](#성능-기능)
@@ -56,14 +57,14 @@ Claude Code용 Apple 개발자 문서: iOS, macOS, watchOS, tvOS, visionOS 문�
 
 ```text
 /plugin marketplace add Emasoft/emasoft-plugins
-/plugin install emasoft-apple-documentation-plugin@emasoft-plugins
+/plugin install docs-librarian-agent@emasoft-plugins
 ```
 
 ### 터미널에서
 
 ```bash
 claude plugin marketplace add Emasoft/emasoft-plugins
-claude plugin install emasoft-apple-documentation-plugin@emasoft-plugins --scope user
+claude plugin install docs-librarian-agent@emasoft-plugins --scope user
 ```
 
 Claude Code를 재시작하거나 `/reload-plugins`를 실행하여 플러그인을 활성화한 다음, `/mcp`로 이 플러그인의 `apple-docs` 서버가 연결되었는지 확인하세요.
@@ -71,9 +72,11 @@ Claude Code를 재시작하거나 `/reload-plugins`를 실행하여 플러그인
 ### 업데이트 및 제거
 
 ```bash
-claude plugin update emasoft-apple-documentation-plugin@emasoft-plugins
-claude plugin uninstall emasoft-apple-documentation-plugin
+claude plugin update docs-librarian-agent@emasoft-plugins
+claude plugin uninstall docs-librarian-agent
 ```
+
+**이전 플러그인 이름에서 업그레이드.** 플러그인 이름이 `docs-librarian-agent`로 바뀌었습니다(저장소 https://github.com/Emasoft/docs-librarian-agent). 스킬은 이제 `dla-`로 시작하고 MCP 도구 이름은 `mcp__plugin_docs-librarian-agent_apple-docs__<tool>`입니다. 새 이름으로 플러그인을 설치한 다음(위 참조) 이전 플러그인을 제거하세요(`claude plugin list`에 그 이름이 표시됩니다). `CLAUDE_PLUGIN_DATA`가 플러그인 이름을 따르므로 WWDC 데이터는 한 번 더 다운로드됩니다([WWDC 데이터](#wwdc-데이터) 참조).
 
 ### 문제 해결
 
@@ -97,7 +100,7 @@ claude plugin uninstall emasoft-apple-documentation-plugin
 - **관련 API 발견**: SwiftUI 뷰, UIKit 컨트롤러 및 프레임워크별 API 관계 찾기
 - **플랫폼 호환성**: iOS 13+, macOS 10.15+, watchOS 6+, tvOS 13+, visionOS 호환성 분석
 - **고성능**: Xcode, Swift Playgrounds 및 AI 기반 개발 환경에 최적화
-- **스마트 UserAgent 풀**: 자동 장애 복구 및 성능 모니터링을 갖춘 지능형 UserAgent 로테이션 시스템
+- **스마트 UserAgent 풀**: 자동 장애 복구 및 성능 모니터링을 갖춘 Safari-on-macOS User-Agent 문자열(풀에 25개) 로테이션
 - **멀티플랫폼**: 완전한 iOS, iPadOS, macOS, watchOS, tvOS, visionOS 문서 지원
 - **베타 및 상태 추적**: 베타 및 신규 출시 API, 사용 중단된 UIKit 메서드, 새로운 SwiftUI 기능 추적
 
@@ -205,33 +208,40 @@ claude plugin uninstall emasoft-apple-documentation-plugin
 
 ## 스킬
 
-이 플러그인은 13개의 스킬을 제공합니다. `/emasoft-apple-documentation-plugin:eadp-<name>` 형식으로 호출합니다(`eadp`는 Emasoft Apple Documentation Plugin의 약자). `eadp-the-skills-menu`(에이전트가 스킬을 고르기 위해 불러오는 카탈로그)를 제외한 모든 스킬은 포함된 `apple-docs` MCP 서버를 통해 문서를 실시간으로 읽고, 기억에 의존해 답하는 대신 근거로 삼은 페이지를 인용합니다.
+이 플러그인은 14개의 스킬을 제공합니다: 문서 스킬 13개와 `dla-ask-the-librarian`. `/docs-librarian-agent:dla-<name>` 형식으로 호출합니다(`dla`는 Docs Librarian Agent의 약자). `dla-the-skills-menu`(에이전트가 스킬을 고르기 위해 불러오는 카탈로그)와 `dla-ask-the-librarian`(질문을 사서 에이전트에게 넘김, [사서 에이전트](#사서-에이전트) 참조)을 제외한 모든 스킬은 포함된 `apple-docs` MCP 서버를 통해 문서를 실시간으로 읽고, 기억에 의존해 답하는 대신 근거로 삼은 페이지를 인용합니다.
 
 | 스킬 | 호출 | 기능 |
 |------|------|------|
-| `eadp-apple-docs-search` | `/emasoft-apple-documentation-plugin:eadp-apple-docs-search` | 공식 Apple 문서를 조회합니다: Swift, SwiftUI, UIKit, AppKit 및 Objective-C API, 사용 가능 여부와 사용 중단, Human Interface Guidelines, 디자인 리소스, 샘플 코드, 기술 개요, WWDC 세션 |
-| `eadp-apple-ios-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-ios-sdk-changelog` | iOS SDK 릴리스 노트(13.1부터는 버전마다 공유 "iOS & iPadOS" 페이지 하나) |
-| `eadp-apple-ipados-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-ipados-sdk-changelog` | iPadOS SDK 릴리스 노트(공유 "iOS & iPadOS" 페이지의 별칭이며, iPadOS 16은 자체 페이지가 있음) |
-| `eadp-apple-macos-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-macos-sdk-changelog` | macOS SDK 릴리스 노트(AppKit 및 Foundation 주제 페이지는 제외하고 헤더에 개수를 표시) |
-| `eadp-apple-safari-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-safari-sdk-changelog` | Safari 릴리스 노트(Safari Technology Preview는 다루지 않음) |
-| `eadp-apple-swift-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-swift-sdk-changelog` | Xcode 릴리스 노트에서 읽은 Swift 툴체인 노트. 인수는 Xcode 버전이며 Swift 버전이 아님 |
-| `eadp-apple-tvos-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-tvos-sdk-changelog` | tvOS SDK 릴리스 노트 |
-| `eadp-apple-visionos-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-visionos-sdk-changelog` | visionOS SDK 릴리스 노트(첫 페이지는 visionOS 1.0이며, Apple은 visionOS 패치 페이지를 게시하지 않음) |
-| `eadp-apple-watchos-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-watchos-sdk-changelog` | watchOS SDK 릴리스 노트 |
-| `eadp-apple-xcode-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-xcode-sdk-changelog` | Swift 툴체인 섹션을 포함한 Xcode 릴리스 노트 |
-| `eadp-cc-changelog` | `/emasoft-apple-documentation-plugin:eadp-cc-changelog` | 한 버전, 구간 또는 최신 버전의 Claude Code 변경 내역 |
-| `eadp-cc-docs-search` | `/emasoft-apple-documentation-plugin:eadp-cc-docs-search` | 기억에 의존해 답하는 대신 공식 Claude Code 문서(code.claude.com/docs)를 조회합니다 |
-| `eadp-the-skills-menu` | 사용자가 호출할 수 없음 | 이 플러그인의 스킬 카탈로그. 에이전트가 `Skill()`로 불러와 실행 시점에 하위 스킬을 고릅니다 |
+| `dla-apple-docs-search` | `/docs-librarian-agent:dla-apple-docs-search` | 공식 Apple 문서를 조회합니다: Swift, SwiftUI, UIKit, AppKit 및 Objective-C API, 사용 가능 여부와 사용 중단, Human Interface Guidelines, 디자인 리소스, 샘플 코드, 기술 개요, WWDC 세션 |
+| `dla-apple-ios-sdk-changelog` | `/docs-librarian-agent:dla-apple-ios-sdk-changelog` | iOS SDK 릴리스 노트(13.1부터는 버전마다 공유 "iOS & iPadOS" 페이지 하나) |
+| `dla-apple-ipados-sdk-changelog` | `/docs-librarian-agent:dla-apple-ipados-sdk-changelog` | iPadOS SDK 릴리스 노트(공유 "iOS & iPadOS" 페이지의 별칭이며, iPadOS 16은 자체 페이지가 있음) |
+| `dla-apple-macos-sdk-changelog` | `/docs-librarian-agent:dla-apple-macos-sdk-changelog` | macOS SDK 릴리스 노트(AppKit 및 Foundation 주제 페이지는 제외하고 헤더에 개수를 표시) |
+| `dla-apple-safari-sdk-changelog` | `/docs-librarian-agent:dla-apple-safari-sdk-changelog` | Safari 릴리스 노트(Safari Technology Preview는 다루지 않음) |
+| `dla-apple-swift-sdk-changelog` | `/docs-librarian-agent:dla-apple-swift-sdk-changelog` | Xcode 릴리스 노트에서 읽은 Swift 툴체인 노트. 인수는 Xcode 버전이며 Swift 버전이 아님 |
+| `dla-apple-tvos-sdk-changelog` | `/docs-librarian-agent:dla-apple-tvos-sdk-changelog` | tvOS SDK 릴리스 노트 |
+| `dla-apple-visionos-sdk-changelog` | `/docs-librarian-agent:dla-apple-visionos-sdk-changelog` | visionOS SDK 릴리스 노트(첫 페이지는 visionOS 1.0이며, Apple은 visionOS 패치 페이지를 게시하지 않음) |
+| `dla-apple-watchos-sdk-changelog` | `/docs-librarian-agent:dla-apple-watchos-sdk-changelog` | watchOS SDK 릴리스 노트 |
+| `dla-apple-xcode-sdk-changelog` | `/docs-librarian-agent:dla-apple-xcode-sdk-changelog` | Swift 툴체인 섹션을 포함한 Xcode 릴리스 노트 |
+| `dla-ask-the-librarian` | `/docs-librarian-agent:dla-ask-the-librarian` | 사서 에이전트에게 질문 하나를 보내고(`/dla-ask-the-librarian <question>`) 출처 URL이 붙은 답변만 받습니다([사서 에이전트](#사서-에이전트) 참조) |
+| `dla-cc-changelog` | `/docs-librarian-agent:dla-cc-changelog` | 한 버전, 구간 또는 최신 버전의 Claude Code 변경 내역 |
+| `dla-cc-docs-search` | `/docs-librarian-agent:dla-cc-docs-search` | 기억에 의존해 답하는 대신 공식 Claude Code 문서(code.claude.com/docs)를 조회합니다 |
+| `dla-the-skills-menu` | 사용자가 호출할 수 없음 | 이 플러그인의 스킬 카탈로그. 에이전트가 `Skill()`로 불러와 실행 시점에 하위 스킬을 고릅니다 |
 
 ### 릴리스 노트 스킬
 
-아홉 개의 Apple SDK 변경 내역 스킬(`eadp-apple-*-sdk-changelog`)은 각각 버전(`18`, `18.4`), 구간(`17-18`), `latest N` 또는 최신 버전을 뜻하는 빈 값을 받아 단일 도구 `get_apple_sdk_changelog`로 릴리스 노트를 읽습니다. 결정적인 읽기이며 Jev도, 비용도 없습니다. 버전은 해당 플랫폼에 존재해야 합니다(예: watchOS에는 18이 없습니다). Swift 스킬은 `26` 같은 Xcode 버전을 받아 Xcode 릴리스 노트에서 Swift 툴체인 항목을 읽습니다.
+아홉 개의 Apple SDK 변경 내역 스킬(`dla-apple-*-sdk-changelog`)은 각각 버전(`18`, `18.4`), 구간(`17-18`), `latest N` 또는 최신 버전을 뜻하는 빈 값을 받아 단일 도구 `get_apple_sdk_changelog`로 릴리스 노트를 읽습니다. 결정적인 읽기이며 Jev도, 비용도 없습니다. 버전은 해당 플랫폼에 존재해야 합니다(예: watchOS에는 18이 없습니다). Swift 스킬은 `26` 같은 Xcode 버전을 받아 Xcode 릴리스 노트에서 Swift 툴체인 항목을 읽습니다.
 
-`/emasoft-apple-documentation-plugin:eadp-cc-changelog <semver version or interval, empty = most recent>`은 `get_claude_code_changelog`로 한 버전(`2.1.300`), 구간(`2.1.300-2.1.310`) 또는 최신 버전의 Claude Code 변경 내역을 읽습니다.
+`/docs-librarian-agent:dla-cc-changelog <semver version or interval, empty = most recent>`은 `get_claude_code_changelog`로 한 버전(`2.1.300`), 구간(`2.1.300-2.1.310`) 또는 최신 버전의 Claude Code 변경 내역을 읽습니다.
+
+### 사서 에이전트
+
+이 플러그인은 조사용 에이전트 `docs-librarian-main-agent`(사서, Haiku에서 실행)도 제공합니다. Apple 개발자 문서(API, Human Interface Guidelines, WWDC 세션, SDK 및 Xcode 릴리스 노트) 또는 Claude Code(기능, 설정, 훅, 플러그인, 변경 내역)에 관한 질문 하나에만 답합니다. 자체 컨텍스트에서 검색을 실행하고 페이지를 읽은 뒤, 각 사실의 출처 URL(Claude Code는 섹션 경로 포함)을 붙인 답변만 반환하거나, 시도한 질의와 함께 "Not found in the documentation"을 반환합니다. 원본 검색 결과는 호출자에게 전달되지 않으므로, 다른 에이전트가 이 에이전트를 실행해 자신의 컨텍스트를 아낄 수 있습니다. `docs-librarian-agent:docs-librarian-main-agent`라는 이름으로 호출하며, 정의는 `agents/docs-librarian-main-agent.md`에 있습니다.
+
+직접 질문하려면 `/dla-ask-the-librarian <question>`을 실행하세요(전체 형식은 `/docs-librarian-agent:dla-ask-the-librarian`). 질문이 비어 있으면 사용법 줄만 출력합니다.
 
 ## 도구
 
-포함된 MCP 서버는 플러그인 안에서 `apple-docs`라는 이름이므로 Claude Code는 각 도구를 `mcp__plugin_emasoft-apple-documentation-plugin_apple-docs__<tool>` 형식으로 표시합니다. 도구 `search_apple_docs`는 `mcp__plugin_emasoft-apple-documentation-plugin_apple-docs__search_apple_docs`로 표시됩니다. 이 이름을 직접 입력할 필요는 없습니다. 필요한 내용을 설명하면 Claude가 알맞은 도구를 선택합니다.
+포함된 MCP 서버는 플러그인 안에서 `apple-docs`라는 이름이므로 Claude Code는 각 도구를 `mcp__plugin_docs-librarian-agent_apple-docs__<tool>` 형식으로 표시합니다. 도구 `search_apple_docs`는 `mcp__plugin_docs-librarian-agent_apple-docs__search_apple_docs`로 표시됩니다. 이 이름을 직접 입력할 필요는 없습니다. 필요한 내용을 설명하면 Claude가 알맞은 도구를 선택합니다.
 
 | 도구 | 설명 | 주요 기능 |
 |------|------|----------|
@@ -258,7 +268,7 @@ claude plugin uninstall emasoft-apple-documentation-plugin
 | `browse_wwdc_topics` | WWDC 주제 카테고리를 ID와 함께 나열 | `list_wwdc_videos` 필터에 쓰는 주제 ID |
 | `find_related_wwdc_videos` | 비디오와 관련된 세션 찾기 | 선수 세션, 후속 세션, 유사한 강연 |
 | `list_wwdc_years` | 사용 가능한 모든 WWDC 연도 나열 | 비디오 개수 및 통계와 함께 연도 정보 |
-| `search_claude_code_docs` | Claude Code 문서 검색 | code.claude.com/docs 라이브 인덱스와 llms-full.txt, 짧은 답변과 섹션 전체 본문이 담긴 보고서 파일 반환, Jev 필요 |
+| `search_claude_code_docs` | Claude Code 문서 검색 | code.claude.com/docs 라이브 인덱스와 llms-full.txt, 짧은 답변과 섹션 전체 본문이 담긴 보고서 파일 반환(검색마다 보고서가 하나씩 기록되고 최근 50개가 유지되므로 읽기 전용이 아님), Jev 필요 |
 | `get_claude_code_doc_content` | Claude Code 문서 페이지 또는 섹션 읽기 | 페이지 URL 또는 sectionId로 지정한 섹션 하나 |
 | `get_claude_code_changelog` | Claude Code 변경 이력에서 지정한 버전만 읽기 | `latest`, `version`(X.Y.Z), `fromVersion`/`toVersion`(X.Y.Z 또는 X.Y, X.Y는 모든 X.Y.z 포함) 중 정확히 하나, 선택적으로 `fromDate`/`toDate`(YYYY-MM-DD, 양 끝 포함, 단독으로도 충분하며 어느 한 모드를 좁히는 데에도 사용 가능), 선택적으로 `tags`(VSCode 같은 괄호 태그, 단어 전체 일치, 대소문자 무시)와 `categories`(Added, Changed, Improved, Fixed; Fixed는 "N bug fixes", Improved는 "N improvements"도 포함)로 해당 버전의 일치하는 항목만 남김, 선택 `source`(기본 `official`, 또는 `extended`: 비공식 Piebald-AI 변경 이력, CC BY 4.0, `badges` `documented`/`wrong-version`/`undocumented` 및 답이 여러 페이지일 때 1부터 시작하는 `page` 사용 가능), 해당 버전 블록만 반환, Jev 불필요 |
 | `search_claude_code_changelog` | Claude Code 변경 이력을 의미 기반으로 검색하여 가장 잘 맞는 버전 반환 | `query`, 선택적으로 `latest`, `version`, `fromVersion`/`toVersion` 또는 `allVersions`(기본값은 최신 50개 버전), 선택적으로 `fromDate`/`toDate`(YYYY-MM-DD, 양 끝 포함, 날짜 경계를 주면 기본 최신 50개 대신 적용되며 어느 한 모드를 좁힘), 선택적으로 `tags`/`categories`(위와 동일, 범위 지정 후 적용되며 Jev는 남은 항목만 평가), 선택 `source`(기본 `official`, 또는 `extended`: 비공식 Piebald-AI 변경 이력, CC BY 4.0, 항목 단위 윈도우로 검색, extended의 기본 범위는 최신 50개 버전이며 후보 풀이 상한을 넘으면 그보다 적고, extended에서는 `tags`, `categories`, `fromDate`/`toDate`, `page`가 거부됨, 기본 extended 검색은 약 3센트, 상한에서는 추정 최대 약 4센트(미측정), Jev 보고, 2026-11-28)와 해당 항목만 남기는 `badges` `documented`/`wrong-version`/`undocumented`, 목록에 나오는 각 버전에는 `get_claude_code_changelog` 바로 쓸 수 있는 호출이 붙음, `maxResults`는 버전 수(1~20, 기본 5), Jev 필요 |
@@ -266,7 +276,7 @@ claude plugin uninstall emasoft-apple-documentation-plugin
 ## 기술 아키텍처
 
 ```text
-emasoft-apple-documentation-plugin/
+docs-librarian-agent/
 ├── .claude-plugin/plugin.json        # Claude Code 플러그인 매니페스트
 ├── .mcp.json                         # 포함된 MCP 서버(apple-docs) 등록
 ├── servers/apple-docs/
@@ -284,8 +294,9 @@ emasoft-apple-documentation-plugin/
 ### 성능 기능
 
 - **메모리 기반 캐싱**: 자동 정리 및 TTL 지원을 갖춘 커스텀 캐시 구현
-- **스마트 UserAgent 풀**: 자동 장애 복구 및 성능 모니터링을 갖춘 지능형 로테이션 시스템
-- **동적 헤더**: 사실적인 브라우저 헤더 생성 (Accept, Accept-Language, User-Agent)
+- **스마트 UserAgent 풀**: Safari-on-macOS User-Agent 문자열 25개의 로테이션, 자동 장애 복구 및 성능 모니터링 포함([설정](#설정) 참조)
+- **동적 헤더**: 선택된 User-Agent에 맞춰 생성되는 브라우저 형식 헤더 (Accept, Accept-Encoding, Accept-Language, DNT, Cache-Control)
+- **지연 예열**: 시작 시 네트워크 트래픽 없음. Apple 캐시 예열과 30분 간격 갱신은 첫 Apple 도구 호출에서 시작됩니다([캐싱 전략](#캐싱-전략) 참조)
 - **스마트 검색**: 향상된 결과 포맷팅을 갖춘 공식 Apple 검색 API
 - **향상된 분석**: 선택적 관련 API, 플랫폼 호환성 및 유사성 분석
 - **오류 복원력**: 포괄적인 오류 처리를 통한 우아한 성능 저하
@@ -306,9 +317,21 @@ emasoft-apple-documentation-plugin/
 
 다운로드한 Apple Design 파일은 플러그인 디렉터리 밖에 캐시됩니다. 서버 프로세스마다 생성되는 임시 디렉터리 또는 `APPLE_DOCS_MCP_CACHE_DIR`로 지정한 디렉터리입니다("설정" 참조). 이 파일들은 MCP `resources/list`와 `resources/read`를 통해 노출됩니다.
 
+**시작과 예열.** 서버는 시작할 때 네트워크 요청을 보내지 않으며, 시작 시 아무것도 미리 불러오지 않습니다. Apple 캐시 예열은 서버 프로세스마다 한 번, 백그라운드에서, Claude Code 문서 도구 4개(`search_claude_code_docs`, `get_claude_code_doc_content`, `get_claude_code_changelog`, `search_claude_code_changelog`)와 통계 도구 2개(`get_performance_report`, `get_cache_stats`)를 제외한 첫 도구 호출에서 시작되며, 그 호출을 지연시키지 않습니다. developer.apple.com의 다음 파일 5개를 다운로드합니다.
+
+- `https://developer.apple.com/tutorials/data/documentation/technologies.json` (기술 목록)
+- `https://developer.apple.com/tutorials/data/documentation/Updates.json`과 `https://developer.apple.com/tutorials/data/index/updates` (문서 업데이트)
+- `https://developer.apple.com/tutorials/data/documentation/TechnologyOverviews.json`과 `https://developer.apple.com/tutorials/data/index/technologyoverviews` (기술 개요)
+
+서버가 실행되는 동안 30분마다 반복합니다. Claude Code 문서 도구만 사용하는 세션은 이 트래픽을 전혀 보내지 않습니다.
+
 ## WWDC 데이터
 
 WWDC 비디오 데이터(2014-2026)는 **플러그인에 포함되어 있지 않습니다**. WWDC 도구를 처음 호출하면 플러그인의 데이터 릴리스에서 아카이브 하나(약 11 MB: 1,400개 이상의 세션과 전체 대본, 19개 주제 카테고리)를 다운로드하고 SHA-256을 검증한 뒤 `${CLAUDE_PLUGIN_DATA}/wwdc-data/v2`에 풉니다(`CLAUDE_PLUGIN_DATA`가 설정되지 않은 경우 `APPLE_DOCS_MCP_CACHE_DIR` 또는 `~/.cache/apple-docs-mcp` 아래의 `wwdc-data/v2`). 이후 호출은 어느 세션에서든 디스크에서 읽습니다. 서버 시작과 다른 모든 도구는 다운로드하지 않습니다. 비디오, 슬라이드, 샘플 프로젝트는 다운로드되지 않으며 WWDC 도구는 링크만 반환합니다.
+
+**입력 검사.** WWDC 도구는 파일 경로를 만들기 전에 식별자를 검증합니다. `year`는 정확히 4자리 숫자여야 하고(`list_wwdc_videos`와 `browse_wwdc_topics`는 `all`도 받습니다), `videoId`는 숫자만, `topicId`는 소문자, 숫자, 하이픈만 허용됩니다. 그 밖의 값은 오류입니다.
+
+`${CLAUDE_PLUGIN_DATA}` 데이터 디렉터리는 플러그인 이름을 따르므로, 이전 플러그인 이름에서 업그레이드한 뒤에는([업데이트 및 제거](#업데이트-및-제거) 참조) 아카이브를 한 번 더 다운로드합니다.
 
 오프라인이거나 GitHub에 접속할 수 없는 컴퓨터에서는 아카이브를 직접 풀고 플러그인에 그 경로를 알려 주세요:
 
@@ -345,7 +368,11 @@ export APPLE_DOCS_MCP_WWDC_DATA_DIR=/path/to/wwdc-data
 | `OPENROUTER_API_KEY` | `openrouter` 제공자용 API 키 | 없음 |
 | `JEV_GATEWAY_URL`, `JEV_GATEWAY_API_KEY` | `gateway` 제공자용 URL과 API 키 | 없음 |
 
-서버에는 12개 이상의 사전 구성된 UserAgent 문자열(macOS, Windows, Linux의 Chrome, Firefox, Safari, Edge) 풀이 포함되어 있으며, 자동 장애 복구와 함께 로테이션됩니다.
+**User-Agent와 요청 헤더.** 서버가 자체 HTTP 클라이언트를 통해 보내는 요청(예: Apple 문서와 검색 요청)에는 Safari-on-macOS 문자열 25개(macOS 12부터 macOS 26 베타까지, Safari 15부터 Safari 19 베타까지, `src/utils/constants.ts`의 `SAFARI_USER_AGENTS`)로 이루어진 풀에서 무작위로 고른 User-Agent가 담기며, 자동 장애 복구가 적용됩니다. 여기에 생성된 브라우저 형식 헤더(Accept, Accept-Encoding, Accept-Language, DNT, Cache-Control. Safari User-Agent에는 Sec-Fetch-* 헤더가 붙지 않습니다)가 더해집니다. 풀에는 Chrome, Firefox, Edge, Windows, Linux 문자열이 없습니다. 풀을 만들 수 없으면 클라이언트는 고정된 Safari 문자열 하나를 보냅니다.
+
+`search_apple_docs` 백엔드 호출(문서화되지 않은 검색 엔드포인트로 보내는 POST)은 추가로 `https://developer.apple.com`의 `Origin` 헤더와, 질의에 대한 developer.apple.com 검색 페이지를 가리키는 `Referer` 헤더도 보냅니다. 이유: 이 엔드포인트는 developer.apple.com 검색 페이지가 자체 JavaScript에서 호출하는 것이고, Apple은 이에 대한 명세를 공개하지 않으며, 서버는 그 페이지와 같은 방식으로 호출합니다. 이 엔드포인트에는 인증이나 쿠키가 필요하지 않습니다.
+
+Claude Code 문서와 변경 내역 읽기, Apple SDK 릴리스 노트 읽기, WWDC 데이터 다운로드, Jev 요청은 이 HTTP 클라이언트를 거치지 않으며 풀도 사용하지 않습니다.
 
 ### Jev 시맨틱 선택 (키가 설정되어 있으면 기본 켜짐, 유료)
 
@@ -371,12 +398,13 @@ export APPLE_DOCS_MCP_WWDC_DATA_DIR=/path/to/wwdc-data
 
 - `maxPages`(1~10, 기본값 3)는 제목으로 점수를 매기는 Jev 페이지 선별이 남기는 페이지 수입니다. 문서 전체에서 BM25 상위 20개 섹션이 `maxPages`와 관계없이 추가됩니다. 그다음 Jev가 한 번, 이 모든 섹션의 윈도우에 점수를 매깁니다. `maxResults`(1~20, 기본값 5)는 목록에 표시할 섹션 수입니다. 범위를 벗어난 값은 오류입니다. 쿼리는 JSON 인코딩 후 2,000자로 제한됩니다.
 - 짧은 답변에는 쿼리 줄, `Best match: strong | weak | none (best score X)`, `Report: <절대 경로>`, 목록에 표시된 섹션마다 한 줄(`page > heading path | sectionId | score | report lines A-B (best window C-D)`), 변경 이력이 일치할 때의 변경 이력 안내 줄, 섹션 #1의 최고 점수 윈도우(원문 그대로, 부분 보기라고 표시), Jev 사용량 줄이 들어 있습니다. `strong`은 최고 점수가 0.5 이상이라는 뜻입니다. `weak`(0.3 이상)와 `none`은 판단할 수 없는 구간입니다. 결론을 내리기 전에 가리키는 보고서 줄을 읽으세요. 이 구간은 문서가 그 주제를 다루지 않는다는 판정이 아닙니다.
-- 보고서 파일은 Markdown입니다. 보고된 모든 섹션의 전체 본문을 코드 블록을 그대로 두고 잘라내지 않은 채 페이지별로 묶어 담습니다. 점수가 0.3 이상인 모든 섹션이 대상입니다(최소 최고 점수 하나, 최대 `maxResults`의 4배). 폴더는 `APPLE_DOCS_MCP_REPORTS_DIR`(절대 경로여야 함), 없으면 `$CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search/`, 그것도 없으면 시스템 임시 디렉터리 아래의 폴더입니다. 파일 이름은 `<YYYYMMDD_HHMMSS+HHMM>-<query-slug>.md`이며, 겹치면 `-2`, `-3`이 붙습니다. 서버는 보고서를 삭제하지 않습니다. `$CLAUDE_PROJECT_DIR`는 서버가 시작될 때 읽습니다. Claude Code가 아닌 MCP 클라이언트는 이 값을 설정하지 않으므로 임시 폴더가 사용됩니다.
+- 보고서 파일은 Markdown입니다. 보고된 모든 섹션의 전체 본문을 코드 블록을 그대로 두고 잘라내지 않은 채 페이지별로 묶어 담습니다. 점수가 0.3 이상인 모든 섹션이 대상입니다(최소 최고 점수 하나, 최대 `maxResults`의 4배). 폴더는 `APPLE_DOCS_MCP_REPORTS_DIR`(절대 경로여야 함), 없으면 `$CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search/`, 그것도 없으면 시스템 임시 디렉터리 아래의 폴더입니다. 파일 이름은 `<YYYYMMDD_HHMMSS+HHMM>-<query-slug>.md`이며, 겹치면 `-2`, `-3`이 붙습니다. `$CLAUDE_PROJECT_DIR`는 서버가 시작될 때 읽습니다. Claude Code가 아닌 MCP 클라이언트는 이 값을 설정하지 않으므로 임시 폴더가 사용됩니다.
+- 검색할 때마다 보고서가 하나씩 기록되며, 서버는 폴더에서 가장 최근 보고서 파일 50개만 유지합니다(`CC_DOCS_REPORTS_KEEP`). 기록할 때마다 위의 보고서 이름 형식과 일치하는 오래된 파일을 삭제하고, 그 밖의 파일은 절대 건드리지 않습니다. 검색할 때마다 파일을 쓰므로 `search_claude_code_docs`는 읽기 전용 도구가 아닙니다(MCP `readOnlyHint`는 `false`). 보고서가 실수로 커밋되지 않도록 보고서 폴더(예: `reports_dev/cc-docs-search/`)를 `.gitignore`에 추가하세요.
 - 먼저 `Best match` 줄과 섹션 #1의 윈도우를 읽고, 그다음 목록에 표시된 보고서 줄 범위를 읽으세요(또는 보고서를 grep하세요). 보고서에 없는 섹션에 대해서만 `get_claude_code_doc_content`를 호출하세요.
-- 이 검색에는 Jev가 필요합니다. `OPENROUTER_API_KEY` 또는 `TYPESAFE_API_KEY`(또는 `APPLE_DOCS_MCP_JEV_PROVIDER`와 해당 키)가 설정되어 있으면 Jev는 기본으로 켜집니다(위의 Jev 섹션 참조). `APPLE_DOCS_MCP_JEV_RERANK=0`이거나 키가 없으면 검색은 요청을 보내기 전에 즉시 실패합니다. Jev 없이 사용하는 대체 경로는 없습니다.
+- 이 검색에는 Jev가 필요합니다. `OPENROUTER_API_KEY` 또는 `TYPESAFE_API_KEY`(또는 `APPLE_DOCS_MCP_JEV_PROVIDER`와 해당 키)가 설정되어 있으면 Jev는 기본으로 켜집니다(위의 Jev 섹션 참조). `APPLE_DOCS_MCP_JEV_RERANK=0`이거나 키가 없으면 검색은 요청을 보내기 전에 즉시 실패합니다. Jev 없이 사용하는 대체 경로는 없습니다. 오류 메시지도 그렇게 알려 주며, 해결책으로 공급자 키를 설정하거나, Apple 문서의 경우 Jev 없이 동작하는 `search_apple_docs`와 `select: false`를 제안합니다.
 - 2026-11-29 실측(라이브 쿼리 4개, Jev 보고): 검색 1회당 0.84~1.34센트, 호출 1회당 4.3~6.6초입니다. 초기의 두 번의 실행은 22초가 걸렸으며, 그 원인은 측정하지 않았습니다.
 - 가져오기 실패(오래된 캐시는 사용하지 않음), Jev 실패, 보고서 파일 쓰기 실패 또는 120초 기한 초과 중 하나라도 발생하면 호출 전체가 실패합니다. 부분 결과도, 순위 없는 대체 경로도 없습니다.
-- 플러그인의 `eadp-cc-docs-search` 스킬이 사용법을 자세히 다룹니다. 보조 스킬 `eadp-cc-changelog`는 변경 내역을 읽습니다([스킬](#스킬) 참조).
+- `dla-cc-docs-search` 스킬이 사용법을 자세히 다룹니다. 보조 스킬 `dla-cc-changelog`는 변경 내역을 읽습니다([스킬](#스킬) 참조).
 
 ## 개발
 
@@ -416,4 +444,4 @@ MIT 라이선스 - 자세한 내용은 [LICENSE](LICENSE)를 참조하세요. �
 
 ---
 
-[문제 신고](https://github.com/Emasoft/emasoft-apple-documentation-plugin/issues) • [기능 요청](https://github.com/Emasoft/emasoft-apple-documentation-plugin/issues/new) • [소스](https://github.com/Emasoft/emasoft-apple-documentation-plugin)
+[문제 신고](https://github.com/Emasoft/docs-librarian-agent/issues) • [기능 요청](https://github.com/Emasoft/docs-librarian-agent/issues/new) • [소스](https://github.com/Emasoft/docs-librarian-agent)

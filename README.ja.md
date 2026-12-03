@@ -1,15 +1,15 @@
-# Emasoft Apple Documentation Plugin
+# Docs Librarian Agent
 
 <!--BADGES-START-->
-[![Version](https://img.shields.io/badge/version-5.1.1-blue)](https://github.com/Emasoft/emasoft-apple-documentation-plugin/releases)
+[![Version](https://img.shields.io/badge/version-5.1.1-blue)](https://github.com/Emasoft/docs-librarian-agent/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 <!--BADGES-END-->
 
 Claude Code 向けの Apple 開発者ドキュメント: iOS、macOS、watchOS、tvOS、visionOS のドキュメント、フレームワーク、API、SwiftUI、UIKit、WWDC ビデオを検索し、Swift/Objective-C のコード例、API リファレンス、技術ガイドを Claude Code のセッション内で直接取得できます。プラグインには MCP (モデルコンテキストプロトコル) サーバーが同梱されているため、プラグインをインストールするだけで使えます。
 
-このプラグインには 13 個のスキル (`/emasoft-apple-documentation-plugin:eadp-<name>`) も付属します: Apple ドキュメント検索、プラットフォーム別の Apple SDK リリースノート、Claude Code ドキュメント検索と変更履歴です ([スキル](#スキル)を参照)。
+このプラグインには 14 個のスキル (`/docs-librarian-agent:dla-<name>`) も付属します: Apple ドキュメント検索、プラットフォーム別の Apple SDK リリースノート、Claude Code ドキュメント検索と変更履歴、そして `/dla-ask-the-librarian` です ([スキル](#スキル)と[ライブラリアンエージェント](#ライブラリアンエージェント)を参照)。
 
-このプラグイン (`emasoft-apple-documentation-plugin`) は kimsungwhee 氏の [kimsungwhee/apple-docs-mcp](https://github.com/kimsungwhee/apple-docs-mcp) (MIT ライセンス) をベースにしています。独立したフォークであり、Claude Code プラグインとして再パッケージされています。npm では公開されていません。
+このプラグイン (`docs-librarian-agent`) は kimsungwhee 氏の [kimsungwhee/apple-docs-mcp](https://github.com/kimsungwhee/apple-docs-mcp) (MIT ライセンス) をベースにしています。独立したフォークであり、Claude Code プラグインとして再パッケージされています。npm では公開されていません。
 
 [English](README.md) | **日本語** | [한국어](README.ko.md) | [简体中文](README.zh-CN.md)
 
@@ -31,6 +31,7 @@ Claude Code 向けの Apple 開発者ドキュメント: iOS、macOS、watchOS�
   - [高度な使い方](#高度な使い方)
 - [スキル](#スキル)
   - [リリースノートスキル](#リリースノートスキル)
+  - [ライブラリアンエージェント](#ライブラリアンエージェント)
 - [ツール](#ツール)
 - [技術アーキテクチャ](#技術アーキテクチャ)
   - [パフォーマンス機能](#パフォーマンス機能)
@@ -56,14 +57,14 @@ Claude Code 向けの Apple 開発者ドキュメント: iOS、macOS、watchOS�
 
 ```text
 /plugin marketplace add Emasoft/emasoft-plugins
-/plugin install emasoft-apple-documentation-plugin@emasoft-plugins
+/plugin install docs-librarian-agent@emasoft-plugins
 ```
 
 ### ターミナルから
 
 ```bash
 claude plugin marketplace add Emasoft/emasoft-plugins
-claude plugin install emasoft-apple-documentation-plugin@emasoft-plugins --scope user
+claude plugin install docs-librarian-agent@emasoft-plugins --scope user
 ```
 
 Claude Code を再起動 (または `/reload-plugins` を実行) してプラグインを有効化し、`/mcp` でこのプラグインの `apple-docs` サーバーが接続されていることを確認してください。
@@ -71,9 +72,11 @@ Claude Code を再起動 (または `/reload-plugins` を実行) してプラグ
 ### 更新とアンインストール
 
 ```bash
-claude plugin update emasoft-apple-documentation-plugin@emasoft-plugins
-claude plugin uninstall emasoft-apple-documentation-plugin
+claude plugin update docs-librarian-agent@emasoft-plugins
+claude plugin uninstall docs-librarian-agent
 ```
+
+**以前のプラグイン名からのアップグレード。** プラグインは `docs-librarian-agent` に改名されました (リポジトリ https://github.com/Emasoft/docs-librarian-agent)。スキルは `dla-` で始まるようになり、MCP ツールは `mcp__plugin_docs-librarian-agent_apple-docs__<tool>` という名前になります。新しい名前でプラグインをインストールし (上記を参照)、その後に古いものをアンインストールしてください (`claude plugin list` でその名前を確認できます)。`CLAUDE_PLUGIN_DATA` はプラグイン名に基づくため、WWDC データはもう一度ダウンロードされます ([WWDC データ](#wwdc-データ)を参照)。
 
 ### トラブルシューティング
 
@@ -97,7 +100,7 @@ claude plugin uninstall emasoft-apple-documentation-plugin
 - **関連 API 発見**: SwiftUI ビュー、UIKit コントローラー、フレームワーク固有の API 関係を検索
 - **プラットフォーム互換性**: iOS 13+、macOS 10.15+、watchOS 6+、tvOS 13+、visionOS 互換性分析
 - **高性能**: Xcode、Swift Playgrounds、AI 駆動開発環境に最適化
-- **スマート UserAgent プール**: 自動障害回復とパフォーマンス監視を備えたインテリジェントな UserAgent ローテーションシステム
+- **スマート UserAgent プール**: 自動障害回復とパフォーマンス監視を備えた、Safari-on-macOS の User-Agent 文字列 (プールに 25 個) のローテーション
 - **マルチプラットフォーム**: 完全な iOS、iPadOS、macOS、watchOS、tvOS、visionOS ドキュメントサポート
 - **ベータ & ステータス追跡**: ベータおよび新リリースの API、非推奨 UIKit メソッド、新しい SwiftUI 機能を追跡
 
@@ -205,33 +208,40 @@ claude plugin uninstall emasoft-apple-documentation-plugin
 
 ## スキル
 
-このプラグインには 13 個のスキルが付属します。`/emasoft-apple-documentation-plugin:eadp-<name>` の形式で呼び出します (`eadp` は Emasoft Apple Documentation Plugin の略です)。`eadp-the-skills-menu` (エージェントがスキルを選ぶために読み込むカタログ) を除くすべてのスキルは、同梱の `apple-docs` MCP サーバーを通じてドキュメントをライブで読み取り、記憶から答えるのではなく、根拠にしたページを引用します。
+このプラグインには 14 個のスキルが付属します: 13 個のドキュメントスキルと `dla-ask-the-librarian` です。`/docs-librarian-agent:dla-<name>` の形式で呼び出します (`dla` は Docs Librarian Agent の略です)。`dla-the-skills-menu` (エージェントがスキルを選ぶために読み込むカタログ) と `dla-ask-the-librarian` (質問をライブラリアンエージェントに渡します。[ライブラリアンエージェント](#ライブラリアンエージェント)を参照) を除くすべてのスキルは、同梱の `apple-docs` MCP サーバーを通じてドキュメントをライブで読み取り、記憶から答えるのではなく、根拠にしたページを引用します。
 
 | スキル | 呼び出し | 内容 |
 |--------|----------|------|
-| `eadp-apple-docs-search` | `/emasoft-apple-documentation-plugin:eadp-apple-docs-search` | Apple の公式ドキュメントを調べます: Swift、SwiftUI、UIKit、AppKit、Objective-C の API、提供状況と非推奨、Human Interface Guidelines、デザインリソース、サンプルコード、テクノロジー概要、WWDC セッション |
-| `eadp-apple-ios-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-ios-sdk-changelog` | iOS SDK リリースノート (13.1 以降、バージョンごとに共有の「iOS & iPadOS」ページが 1 つ) |
-| `eadp-apple-ipados-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-ipados-sdk-changelog` | iPadOS SDK リリースノート (共有の「iOS & iPadOS」ページの別名。iPadOS 16 には専用ページがあります) |
-| `eadp-apple-macos-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-macos-sdk-changelog` | macOS SDK リリースノート (AppKit と Foundation のトピックページは除外され、ヘッダーに件数が表示されます) |
-| `eadp-apple-safari-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-safari-sdk-changelog` | Safari リリースノート (Safari Technology Preview は対象外) |
-| `eadp-apple-swift-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-swift-sdk-changelog` | Xcode のリリースノートから読み取る Swift ツールチェーンのノート。引数は Xcode のバージョンで、Swift のバージョンではありません |
-| `eadp-apple-tvos-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-tvos-sdk-changelog` | tvOS SDK リリースノート |
-| `eadp-apple-visionos-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-visionos-sdk-changelog` | visionOS SDK リリースノート (最初のページは visionOS 1.0。Apple は visionOS のパッチ版ページを公開していません) |
-| `eadp-apple-watchos-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-watchos-sdk-changelog` | watchOS SDK リリースノート |
-| `eadp-apple-xcode-sdk-changelog` | `/emasoft-apple-documentation-plugin:eadp-apple-xcode-sdk-changelog` | Xcode リリースノート (Swift ツールチェーンのセクションを含む) |
-| `eadp-cc-changelog` | `/emasoft-apple-documentation-plugin:eadp-cc-changelog` | 1 つのバージョン、区間、または最新の Claude Code 変更履歴 |
-| `eadp-cc-docs-search` | `/emasoft-apple-documentation-plugin:eadp-cc-docs-search` | 記憶から答えるのではなく、公式の Claude Code ドキュメント (code.claude.com/docs) を調べます |
-| `eadp-the-skills-menu` | ユーザーからは呼び出せません | このプラグインのスキルのカタログ。エージェントが `Skill()` で読み込み、実行時に下流のスキルを選びます |
+| `dla-apple-docs-search` | `/docs-librarian-agent:dla-apple-docs-search` | Apple の公式ドキュメントを調べます: Swift、SwiftUI、UIKit、AppKit、Objective-C の API、提供状況と非推奨、Human Interface Guidelines、デザインリソース、サンプルコード、テクノロジー概要、WWDC セッション |
+| `dla-apple-ios-sdk-changelog` | `/docs-librarian-agent:dla-apple-ios-sdk-changelog` | iOS SDK リリースノート (13.1 以降、バージョンごとに共有の「iOS & iPadOS」ページが 1 つ) |
+| `dla-apple-ipados-sdk-changelog` | `/docs-librarian-agent:dla-apple-ipados-sdk-changelog` | iPadOS SDK リリースノート (共有の「iOS & iPadOS」ページの別名。iPadOS 16 には専用ページがあります) |
+| `dla-apple-macos-sdk-changelog` | `/docs-librarian-agent:dla-apple-macos-sdk-changelog` | macOS SDK リリースノート (AppKit と Foundation のトピックページは除外され、ヘッダーに件数が表示されます) |
+| `dla-apple-safari-sdk-changelog` | `/docs-librarian-agent:dla-apple-safari-sdk-changelog` | Safari リリースノート (Safari Technology Preview は対象外) |
+| `dla-apple-swift-sdk-changelog` | `/docs-librarian-agent:dla-apple-swift-sdk-changelog` | Xcode のリリースノートから読み取る Swift ツールチェーンのノート。引数は Xcode のバージョンで、Swift のバージョンではありません |
+| `dla-apple-tvos-sdk-changelog` | `/docs-librarian-agent:dla-apple-tvos-sdk-changelog` | tvOS SDK リリースノート |
+| `dla-apple-visionos-sdk-changelog` | `/docs-librarian-agent:dla-apple-visionos-sdk-changelog` | visionOS SDK リリースノート (最初のページは visionOS 1.0。Apple は visionOS のパッチ版ページを公開していません) |
+| `dla-apple-watchos-sdk-changelog` | `/docs-librarian-agent:dla-apple-watchos-sdk-changelog` | watchOS SDK リリースノート |
+| `dla-apple-xcode-sdk-changelog` | `/docs-librarian-agent:dla-apple-xcode-sdk-changelog` | Xcode リリースノート (Swift ツールチェーンのセクションを含む) |
+| `dla-ask-the-librarian` | `/docs-librarian-agent:dla-ask-the-librarian` | ライブラリアンエージェントに質問を 1 つ投げ (`/dla-ask-the-librarian <question>`)、出典 URL を添えた回答だけを返します ([ライブラリアンエージェント](#ライブラリアンエージェント)を参照) |
+| `dla-cc-changelog` | `/docs-librarian-agent:dla-cc-changelog` | 1 つのバージョン、区間、または最新の Claude Code 変更履歴 |
+| `dla-cc-docs-search` | `/docs-librarian-agent:dla-cc-docs-search` | 記憶から答えるのではなく、公式の Claude Code ドキュメント (code.claude.com/docs) を調べます |
+| `dla-the-skills-menu` | ユーザーからは呼び出せません | このプラグインのスキルのカタログ。エージェントが `Skill()` で読み込み、実行時に下流のスキルを選びます |
 
 ### リリースノートスキル
 
-9 つの Apple SDK 変更履歴スキル (`eadp-apple-*-sdk-changelog`) はいずれも、バージョン (`18`、`18.4`)、区間 (`17-18`)、`latest N`、または最新版を示す空欄を受け取り、単一のツール `get_apple_sdk_changelog` でリリースノートを読み取ります。これは決定的な読み取りで、Jev は使わず、費用もかかりません。バージョンはそのプラットフォームに存在するものでなければなりません (たとえば watchOS に 18 はありません)。Swift スキルは `26` のような Xcode のバージョンを受け取り、Xcode のリリースノートから Swift ツールチェーンのノートを読み取ります。
+9 つの Apple SDK 変更履歴スキル (`dla-apple-*-sdk-changelog`) はいずれも、バージョン (`18`、`18.4`)、区間 (`17-18`)、`latest N`、または最新版を示す空欄を受け取り、単一のツール `get_apple_sdk_changelog` でリリースノートを読み取ります。これは決定的な読み取りで、Jev は使わず、費用もかかりません。バージョンはそのプラットフォームに存在するものでなければなりません (たとえば watchOS に 18 はありません)。Swift スキルは `26` のような Xcode のバージョンを受け取り、Xcode のリリースノートから Swift ツールチェーンのノートを読み取ります。
 
-`/emasoft-apple-documentation-plugin:eadp-cc-changelog <semver version or interval, empty = most recent>` は、`get_claude_code_changelog` で 1 つのバージョン (`2.1.300`)、区間 (`2.1.300-2.1.310`)、または最新バージョンの Claude Code 変更履歴を読み取ります。
+`/docs-librarian-agent:dla-cc-changelog <semver version or interval, empty = most recent>` は、`get_claude_code_changelog` で 1 つのバージョン (`2.1.300`)、区間 (`2.1.300-2.1.310`)、または最新バージョンの Claude Code 変更履歴を読み取ります。
+
+### ライブラリアンエージェント
+
+このプラグインには調査用のエージェント `docs-librarian-main-agent` (ライブラリアン。Haiku で動作します) も付属します。Apple 開発者ドキュメント (API、Human Interface Guidelines、WWDC セッション、SDK と Xcode のリリースノート) または Claude Code (機能、設定、フック、プラグイン、変更履歴) に関する質問を 1 つだけ受け付けます。自分のコンテキストの中で検索を実行してページを読み、各事実の出典 URL (Claude Code の場合はセクションのパンくずも) を添えた回答だけを返します。見つからない場合は、試したクエリを添えて "Not found in the documentation" と返します。生の検索結果が呼び出し元に届くことはないため、他のエージェントはこれを起動して自分のコンテキストを節約できます。`docs-librarian-agent:docs-librarian-main-agent` という名前で呼び出され、定義は `agents/docs-librarian-main-agent.md` にあります。
+
+自分で質問するには、`/dla-ask-the-librarian <question>` を実行します (完全な形は `/docs-librarian-agent:dla-ask-the-librarian`)。質問が空の場合は、使い方の行だけを表示します。
 
 ## ツール
 
-同梱の MCP サーバーはプラグイン内で `apple-docs` という名前なので、Claude Code は各ツールを `mcp__plugin_emasoft-apple-documentation-plugin_apple-docs__<tool>` として表示します。たとえばツール `search_apple_docs` は `mcp__plugin_emasoft-apple-documentation-plugin_apple-docs__search_apple_docs` として表示されます。これらの名前を入力する必要はありません。必要なことを伝えれば Claude が適切なツールを選びます。
+同梱の MCP サーバーはプラグイン内で `apple-docs` という名前なので、Claude Code は各ツールを `mcp__plugin_docs-librarian-agent_apple-docs__<tool>` として表示します。たとえばツール `search_apple_docs` は `mcp__plugin_docs-librarian-agent_apple-docs__search_apple_docs` として表示されます。これらの名前を入力する必要はありません。必要なことを伝えれば Claude が適切なツールを選びます。
 
 | ツール | 説明 | 主要機能 |
 |--------|------|----------|
@@ -258,7 +268,7 @@ claude plugin uninstall emasoft-apple-documentation-plugin
 | `browse_wwdc_topics` | WWDC トピックカテゴリを ID 付きでリスト | `list_wwdc_videos` のフィルターに使えるトピック ID |
 | `find_related_wwdc_videos` | ビデオに関連するセッションの発見 | 前提セッション、フォローアップ、類似トーク |
 | `list_wwdc_years` | 利用可能なすべての WWDC 年度をリスト | ビデオ数と統計付きの年度情報 |
-| `search_claude_code_docs` | Claude Code ドキュメントを検索 | code.claude.com/docs のライブインデックスと llms-full.txt、短い回答と全セクション本文を含むレポートファイルを返す、Jev が必要 |
+| `search_claude_code_docs` | Claude Code ドキュメントを検索 | code.claude.com/docs のライブインデックスと llms-full.txt、短い回答と全セクション本文を含むレポートファイルを返す (検索ごとにレポートが 1 つ書き込まれ、最新 50 件が保持されるため、読み取り専用ではない)、Jev が必要 |
 | `get_claude_code_doc_content` | Claude Code ドキュメントのページまたはセクションを取得 | ページ URL、または sectionId で 1 セクション |
 | `get_claude_code_changelog` | Claude Code の変更履歴から指定したバージョンだけを取得 | `latest`、`version` (X.Y.Z)、`fromVersion`/`toVersion` (X.Y.Z または X.Y。X.Y はその X.Y.z すべてを含む) のいずれか 1 つ、任意で `fromDate`/`toDate` (YYYY-MM-DD、両端を含む。単独でも使え、いずれか 1 つのモードを絞り込むこともできる)、任意で `tags` (VSCode のような角括弧タグ。大文字小文字を区別せず単語全体で一致) と `categories` (Added、Changed、Improved、Fixed。Fixed は "N bug fixes"、Improved は "N improvements" にも一致) で該当バージョンの一致する項目だけを残す、任意の `source` (既定 `official`、または `extended`: 非公式の Piebald-AI 変更履歴、CC BY 4.0、`badges` `documented`/`wrong-version`/`undocumented` と、回答がページ分割されるときの 1 始まりの `page` を併用可)、該当バージョンのブロックのみ返す、Jev 不要 |
 | `search_claude_code_changelog` | Claude Code の変更履歴を意味検索し、最も一致するバージョンを返す | `query`、任意で `latest`、`version`、`fromVersion`/`toVersion`、`allVersions` のいずれか (既定は最新 50 バージョン)、任意で `fromDate`/`toDate` (YYYY-MM-DD、両端を含む。日付を指定すると既定の最新 50 は適用されず、いずれか 1 つのモードを絞り込む)、任意で `tags`/`categories` (上記と同じ。範囲指定の後に適用され、Jev は残った項目だけを評価)、任意の `source` (既定 `official`、または `extended`: 非公式の Piebald-AI 変更履歴、CC BY 4.0、項目単位のウィンドウで検索。extended の既定範囲は最新 50 バージョン、候補プールが上限を超える場合はそれより少ない。extended では `tags`、`categories`、`fromDate`/`toDate`、`page` は拒否される。既定の extended 検索は約 3 セント、上限時は推定で最大約 4 セント (未計測)、Jev 報告、2026-11-28) と、該当する項目だけを残す `badges` `documented`/`wrong-version`/`undocumented`、一覧に出る各バージョンにはそのまま使える `get_claude_code_changelog` の呼び出しが付く、`maxResults` はバージョン数 (1 から 20、既定 5)、Jev が必要 |
@@ -266,7 +276,7 @@ claude plugin uninstall emasoft-apple-documentation-plugin
 ## 技術アーキテクチャ
 
 ```text
-emasoft-apple-documentation-plugin/
+docs-librarian-agent/
 ├── .claude-plugin/plugin.json        # Claude Code プラグインマニフェスト
 ├── .mcp.json                         # 同梱 MCP サーバー (apple-docs) を登録
 ├── servers/apple-docs/
@@ -284,8 +294,9 @@ emasoft-apple-documentation-plugin/
 ### パフォーマンス機能
 
 - **メモリベースのキャッシュ**: 自動クリーンアップと TTL をサポートする独自のキャッシュ実装
-- **スマート UserAgent プール**: 自動障害回復とパフォーマンス監視を備えたインテリジェントなローテーションシステム
-- **動的ヘッダー**: リアルなブラウザーヘッダー生成 (Accept、Accept-Language、User-Agent)
+- **スマート UserAgent プール**: 25 個の Safari-on-macOS User-Agent 文字列のローテーション。自動障害回復とパフォーマンス監視を備えています ([設定](#設定)を参照)
+- **動的ヘッダー**: 選ばれた User-Agent に合わせて生成されるブラウザー風ヘッダー (Accept、Accept-Encoding、Accept-Language、DNT、Cache-Control)
+- **遅延ウォームアップ**: 起動時のネットワークトラフィックなし。Apple キャッシュのウォームアップと 30 分ごとの更新は、最初の Apple ツール呼び出しで始まります ([キャッシュ戦略](#キャッシュ戦略)を参照)
 - **スマート検索**: 結果フォーマットを強化した Apple 公式検索 API
 - **拡張分析**: オプションの関連 API、プラットフォーム互換性、類似性分析
 - **エラー回復力**: 包括的なエラー処理による優雅な劣化
@@ -306,9 +317,21 @@ emasoft-apple-documentation-plugin/
 
 ダウンロードした Apple Design ファイルはプラグインのディレクトリの外にキャッシュされます。サーバープロセスごとに作成される一時ディレクトリ、または `APPLE_DOCS_MCP_CACHE_DIR` で指定したディレクトリです (「設定」を参照)。これらのファイルは MCP の `resources/list` と `resources/read` を通じて公開されます。
 
+**起動時とウォームアップ。** サーバーは起動時にネットワークリクエストを送らず、起動時に何もプリロードしません。Apple キャッシュのウォームアップは、サーバープロセスごとに 1 回、バックグラウンドで、4 つの Claude Code ドキュメントツール (`search_claude_code_docs`、`get_claude_code_doc_content`、`get_claude_code_changelog`、`search_claude_code_changelog`) と 2 つの統計ツール (`get_performance_report`、`get_cache_stats`) を除く、最初のツール呼び出しで始まります。その呼び出しが遅れることはありません。developer.apple.com の次の 5 つのファイルをダウンロードします。
+
+- `https://developer.apple.com/tutorials/data/documentation/technologies.json` (テクノロジー一覧)
+- `https://developer.apple.com/tutorials/data/documentation/Updates.json` と `https://developer.apple.com/tutorials/data/index/updates` (ドキュメントの更新)
+- `https://developer.apple.com/tutorials/data/documentation/TechnologyOverviews.json` と `https://developer.apple.com/tutorials/data/index/technologyoverviews` (テクノロジー概要)
+
+サーバーが動いている間、30 分ごとに繰り返します。Claude Code ドキュメントツールだけを使うセッションは、このトラフィックを一切送りません。
+
 ## WWDC データ
 
 WWDC ビデオデータ (2014-2026) は**プラグインに同梱されていません**。WWDC ツールを最初に呼び出すと、プラグインのデータリリースからアーカイブ (約 11 MB: 1,400 以上のセッションと完全なトランスクリプト、19 のトピックカテゴリ) を 1 つダウンロードし、SHA-256 を検証して `${CLAUDE_PLUGIN_DATA}/wwdc-data/v2` に展開します (`CLAUDE_PLUGIN_DATA` が未設定の場合は、`APPLE_DOCS_MCP_CACHE_DIR` または `~/.cache/apple-docs-mcp` の下の `wwdc-data/v2`)。以降の呼び出しは、どのセッションでもディスクから読み込みます。サーバーの起動と他のすべてのツールはダウンロードしません。ビデオ、スライド、サンプルプロジェクトはダウンロードされず、WWDC ツールはそのリンクを返すだけです。
+
+**入力チェック。** WWDC ツールは、ファイルパスを組み立てる前に識別子を検証します。`year` はちょうど 4 桁の数字 (`list_wwdc_videos` と `browse_wwdc_topics` は `all` も受け付けます)、`videoId` は数字のみ、`topicId` は小文字の英字、数字、ハイフンでなければなりません。それ以外はエラーになります。
+
+`${CLAUDE_PLUGIN_DATA}` データディレクトリはプラグイン名に基づくため、以前のプラグイン名からアップグレードした後 ([更新とアンインストール](#更新とアンインストール)を参照)、アーカイブはもう一度ダウンロードされます。
 
 オフライン環境や GitHub に接続できないマシンでは、アーカイブを自分で展開し、プラグインにそのパスを指定してください:
 
@@ -345,7 +368,11 @@ export APPLE_DOCS_MCP_WWDC_DATA_DIR=/path/to/wwdc-data
 | `OPENROUTER_API_KEY` | `openrouter` プロバイダー用の API キー | なし |
 | `JEV_GATEWAY_URL`、`JEV_GATEWAY_API_KEY` | `gateway` プロバイダー用の URL と API キー | なし |
 
-サーバーには 12 種類以上の設定済み UserAgent 文字列 (macOS、Windows、Linux 上の Chrome、Firefox、Safari、Edge) のプールが含まれ、自動障害回復を伴ってローテーションします。
+**User-Agent とリクエストヘッダー。** サーバー自身の HTTP クライアントを通して送るリクエスト (たとえば Apple のドキュメントと検索のリクエスト) は、25 個の Safari-on-macOS 文字列 (macOS 12 から macOS 26 ベータ、Safari 15 から Safari 19 ベータ。`src/utils/constants.ts` の `SAFARI_USER_AGENTS`) のプールからランダムに選んだ User-Agent を送ります。自動障害回復があり、生成されたブラウザー風ヘッダー (Accept、Accept-Encoding、Accept-Language、DNT、Cache-Control。Safari の User-Agent には Sec-Fetch-* ヘッダーは付きません) も付きます。プールに Chrome、Firefox、Edge、Windows、Linux の文字列はありません。プールを作成できない場合、クライアントは固定の Safari 文字列を 1 つ送ります。
+
+`search_apple_docs` のバックエンド呼び出し (文書化されていない検索エンドポイントへの POST) は、さらに `https://developer.apple.com` の `Origin` ヘッダーと、クエリに対する developer.apple.com の検索ページを指す `Referer` ヘッダーも送ります。理由: このエンドポイントは developer.apple.com の検索ページが自身の JavaScript から呼び出すものであり、Apple はその仕様を公開しておらず、サーバーはそのページと同じ方法で呼び出しています。このエンドポイントに認証や Cookie は不要です。
+
+Claude Code のドキュメントと変更履歴の読み取り、Apple SDK リリースノートの読み取り、WWDC データのダウンロード、Jev へのリクエストはこの HTTP クライアントを通らず、プールも使いません。
 
 ### Jev セマンティック選択 (キーがあればデフォルトで有効、有料)
 
@@ -371,12 +398,13 @@ export APPLE_DOCS_MCP_WWDC_DATA_DIR=/path/to/wwdc-data
 
 - `maxPages` (1〜10、デフォルト 3) は、見出しでスコアリングする Jev のページ選別が残すページ数です。ドキュメント全体から BM25 で上位 20 セクションが、これとは別に追加されます。その後、Jev が 1 回、これらすべてのセクションのウィンドウをスコアリングします。`maxResults` (1〜20、デフォルト 5) は一覧に出すセクション数です。範囲外の値はエラーになります。クエリは JSON エンコード後 2,000 文字までです。
 - 短い回答には、クエリ行、`Best match: strong | weak | none (best score X)`、`Report: <absolute path>`、一覧の各セクションの 1 行 (`page > heading path | sectionId | score | report lines A-B (best window C-D)`)、変更履歴に一致した場合の変更履歴ポインタ行、セクション #1 の最高スコアのウィンドウ (原文のまま、部分表示と明記)、Jev 使用量の行が含まれます。`strong` は最高スコアが 0.5 以上であることを意味します。`weak` (0.3 以上) と `none` は判断できない帯域です。結論を出す前に、指されたレポートの行を読んでください。この帯域は、ドキュメントがそのトピックを扱っていないという判定ではありません。
-- レポートファイルは Markdown です。報告したすべてのセクションの全文を、コードブロックを保ったまま、省略せずに、ページごとにまとめて収めます。対象は、スコアが 0.3 以上のすべてのセクションです (最低でも最高スコアの 1 つ、最大で `maxResults` の 4 倍)。フォルダーは `APPLE_DOCS_MCP_REPORTS_DIR` (絶対パスが必須)、なければ `$CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search/`、それもなければシステムの一時ディレクトリ配下のフォルダーです。ファイル名は `<YYYYMMDD_HHMMSS+HHMM>-<query-slug>.md` で、重複する場合は `-2`、`-3` が付きます。サーバーはレポートを削除しません。`$CLAUDE_PROJECT_DIR` はサーバーの起動時に読み取られます。Claude Code 以外の MCP クライアントはこれを設定しないため、一時フォルダーが使われます。
+- レポートファイルは Markdown です。報告したすべてのセクションの全文を、コードブロックを保ったまま、省略せずに、ページごとにまとめて収めます。対象は、スコアが 0.3 以上のすべてのセクションです (最低でも最高スコアの 1 つ、最大で `maxResults` の 4 倍)。フォルダーは `APPLE_DOCS_MCP_REPORTS_DIR` (絶対パスが必須)、なければ `$CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search/`、それもなければシステムの一時ディレクトリ配下のフォルダーです。ファイル名は `<YYYYMMDD_HHMMSS+HHMM>-<query-slug>.md` で、重複する場合は `-2`、`-3` が付きます。`$CLAUDE_PROJECT_DIR` はサーバーの起動時に読み取られます。Claude Code 以外の MCP クライアントはこれを設定しないため、一時フォルダーが使われます。
+- 検索ごとにレポートが 1 つ書き込まれ、サーバーはフォルダー内の最新 50 件のレポートファイルだけを保持します (`CC_DOCS_REPORTS_KEEP`)。書き込みのたびに、上記のレポート名に一致する古いファイルを削除し、それ以外のファイルには一切触れません。検索のたびにファイルを書き込むため、`search_claude_code_docs` は読み取り専用のツールではありません (MCP の `readOnlyHint` は `false`)。レポートが誤ってコミットされないよう、レポートフォルダー (例: `reports_dev/cc-docs-search/`) を `.gitignore` に追加してください。
 - まず `Best match` 行とセクション #1 のウィンドウを読み、次に一覧のレポート行範囲を読んでください (またはレポートを grep してください)。レポートにないセクションに限り、`get_claude_code_doc_content` を呼びます。
-- この検索には Jev が必要です。`OPENROUTER_API_KEY` または `TYPESAFE_API_KEY` (または `APPLE_DOCS_MCP_JEV_PROVIDER` とそのキー) が設定されていれば Jev はデフォルトで有効です (上の Jev セクション参照)。`APPLE_DOCS_MCP_JEV_RERANK=0` を設定した場合、またはキーがない場合、検索はリクエストの前に直ちに失敗します。Jev なしのフォールバックはありません。
+- この検索には Jev が必要です。`OPENROUTER_API_KEY` または `TYPESAFE_API_KEY` (または `APPLE_DOCS_MCP_JEV_PROVIDER` とそのキー) が設定されていれば Jev はデフォルトで有効です (上の Jev セクション参照)。`APPLE_DOCS_MCP_JEV_RERANK=0` を設定した場合、またはキーがない場合、検索はリクエストの前に直ちに失敗します。Jev なしのフォールバックはありません。エラーにもそのことが書かれ、対処として、プロバイダーキーの設定、または Apple ドキュメントについては Jev なしで動作する `search_apple_docs` と `select: false` が示されます。
 - 2026-11-29 の実測 (4 件のライブクエリ、Jev 報告): 1 回の検索あたり 0.84〜1.34 セント、1 回の呼び出しあたり 4.3〜6.6 秒です。初期の 2 回の実行は 22 秒かかりましたが、原因は測定していません。
 - 取得の失敗 (古いキャッシュは使われません)、Jev の失敗、レポートの書き込みの失敗、または 120 秒の期限切れのいずれでも、呼び出し全体が失敗します。部分的な結果も、順位付けなしのフォールバックもありません。
-- 詳しい使い方はプラグインの `eadp-cc-docs-search` スキルを参照してください。補助スキル `eadp-cc-changelog` は変更履歴を読み取ります ([スキル](#スキル)を参照)。
+- 詳しい使い方は `dla-cc-docs-search` スキルを参照してください。補助スキル `dla-cc-changelog` は変更履歴を読み取ります ([スキル](#スキル)を参照)。
 
 ## 開発
 
@@ -416,4 +444,4 @@ MIT ライセンス - 詳細は [LICENSE](LICENSE) をご覧ください。オ�
 
 ---
 
-[問題を報告](https://github.com/Emasoft/emasoft-apple-documentation-plugin/issues) • [機能リクエスト](https://github.com/Emasoft/emasoft-apple-documentation-plugin/issues/new) • [ソース](https://github.com/Emasoft/emasoft-apple-documentation-plugin)
+[問題を報告](https://github.com/Emasoft/docs-librarian-agent/issues) • [機能リクエスト](https://github.com/Emasoft/docs-librarian-agent/issues/new) • [ソース](https://github.com/Emasoft/docs-librarian-agent)

@@ -1,8 +1,8 @@
 /**
- * HTTP Headers Generator for browser compatibility and anti-detection
+ * HTTP Headers Generator for browser-style request headers
  *
- * Generates browser-specific HTTP headers to make requests appear more authentic
- * and reduce the likelihood of being detected as automated requests.
+ * Generates browser-style HTTP headers that go with the chosen User-Agent, so the requests of this
+ * server are sent the way a browser sends them. This is disclosed, not hidden: the README says so (TRDD-30ON4G7Y).
  *
  * Features:
  * - Browser-specific header templates (Chrome, Firefox, Safari, Edge)
@@ -46,7 +46,7 @@ const DEFAULT_CONFIG: Required<HeaderGeneratorConfig> = {
 /**
  * HTTP Headers Generator
  *
- * Generates authentic browser headers based on User-Agent strings and configuration.
+ * Generates browser-style headers based on User-Agent strings and configuration.
  * Uses singleton pattern for optimal performance and memory usage.
  *
  * @example
