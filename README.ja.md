@@ -370,7 +370,7 @@ export APPLE_DOCS_MCP_WWDC_DATA_DIR=/path/to/wwdc-data
 
 **User-Agent とリクエストヘッダー。** サーバー自身の HTTP クライアントを通して送るリクエスト (たとえば Apple のドキュメントと検索のリクエスト) は、25 個の Safari-on-macOS 文字列 (macOS 12 から macOS 26 ベータ、Safari 15 から Safari 19 ベータ。`src/utils/constants.ts` の `SAFARI_USER_AGENTS`) のプールからランダムに選んだ User-Agent を送ります。自動障害回復があり、生成されたブラウザー風ヘッダー (Accept、Accept-Encoding、Accept-Language、DNT、Cache-Control。Safari の User-Agent には Sec-Fetch-* ヘッダーは付きません) も付きます。プールに Chrome、Firefox、Edge、Windows、Linux の文字列はありません。プールを作成できない場合、クライアントは固定の Safari 文字列を 1 つ送ります。
 
-`search_apple_docs` のバックエンド呼び出し (文書化されていない検索エンドポイントへの POST) は、さらに `https://developer.apple.com` の `Origin` ヘッダーと、クエリに対する developer.apple.com の検索ページを指す `Referer` ヘッダーも送ります。理由: このエンドポイントは developer.apple.com の検索ページが自身の JavaScript から呼び出すものであり、Apple はその仕様を公開しておらず、サーバーはそのページと同じ方法で呼び出しています。このエンドポイントに認証や Cookie は不要です。
+`search_apple_docs` のバックエンド呼び出し (文書化されていない検索エンドポイントへの POST) は、さらに `https://developer.apple.com` の `Origin` ヘッダーと、クエリに対する developer.apple.com の検索ページを指す `Referer` ヘッダーも送ります。理由(推測であり、テストで確認していません): このエンドポイントは developer.apple.com の検索ページが自身の JavaScript から呼び出すものであり、Apple はその仕様を公開しておらず、サーバーはそのページと同じ方法で呼び出しています；これらのヘッダーがない要求をエンドポイントが拒否することを示すテストはありません。このエンドポイントに認証や Cookie は不要です。
 
 Claude Code のドキュメントと変更履歴の読み取り、Apple SDK リリースノートの読み取り、WWDC データのダウンロード、Jev へのリクエストはこの HTTP クライアントを通らず、プールも使いません。
 

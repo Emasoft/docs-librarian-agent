@@ -370,7 +370,7 @@ export APPLE_DOCS_MCP_WWDC_DATA_DIR=/path/to/wwdc-data
 
 **User-Agent 与请求头。** 服务器通过自身的 HTTP 客户端发出的请求（例如 Apple 文档和搜索请求）都携带一个 User-Agent，它是从 25 个 Safari-on-macOS 字符串（macOS 12 到 macOS 26 测试版，Safari 15 到 Safari 19 测试版；见 `src/utils/constants.ts` 中的 `SAFARI_USER_AGENTS`）组成的池中随机选出的，并带有自动故障恢复，另外还有生成的浏览器风格请求头（Accept、Accept-Encoding、Accept-Language、DNT、Cache-Control；Safari 的 User-Agent 不会附带 Sec-Fetch-* 请求头）。该池中没有 Chrome、Firefox、Edge、Windows 或 Linux 的字符串。如果无法创建该池，客户端会改为发送一个固定的 Safari 字符串。
 
-`search_apple_docs` 的后端调用（向未公开文档的搜索端点发送的 POST）还会发送值为 `https://developer.apple.com` 的 `Origin` 请求头，以及指向您的查询在 developer.apple.com 搜索页面的 `Referer` 请求头。原因：该端点正是 developer.apple.com 搜索页面自己的 JavaScript 所调用的端点，Apple 没有公布其约定，服务器以与该页面相同的方式调用它。该端点不需要认证或 Cookie。
+`search_apple_docs` 的后端调用（向未公开文档的搜索端点发送的 POST）还会发送值为 `https://developer.apple.com` 的 `Origin` 请求头，以及指向您的查询在 developer.apple.com 搜索页面的 `Referer` 请求头。原因(推断，未经测试)：该端点正是 developer.apple.com 搜索页面自己的 JavaScript 所调用的端点，Apple 没有公布其约定，服务器以与该页面相同的方式调用它；没有测试表明该端点会拒绝不带这些头的请求。该端点不需要认证或 Cookie。
 
 Claude Code 文档和更新日志的读取、Apple SDK 发行说明的读取、WWDC 数据的下载以及 Jev 请求都不经过该 HTTP 客户端，也不使用该池。
 
