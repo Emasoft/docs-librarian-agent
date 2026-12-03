@@ -3271,8 +3271,8 @@ var require_utils = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path8) {
-      let input2 = path8;
+    function removeDotSegments(path10) {
+      let input2 = path10;
       const output2 = [];
       let nextSlash = -1;
       let len = 0;
@@ -3346,11 +3346,11 @@ var require_utils = __commonJS({
       }
       return output2.join("");
     }
-    function removeDotSegmentsRelative(path8) {
-      if (path8 === "" || path8[0] === "/") {
-        return removeDotSegments(path8);
+    function removeDotSegmentsRelative(path10) {
+      if (path10 === "" || path10[0] === "/") {
+        return removeDotSegments(path10);
       }
-      const segments = path8.split("/");
+      const segments = path10.split("/");
       const last2 = segments.length - 1;
       const output2 = [];
       let trailingDirectory = false;
@@ -3713,8 +3713,8 @@ var require_schemes = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path8 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path8 && path8 !== "/" ? path8 : void 0;
+        const path10 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path10 && path10 !== "/" ? path10 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -7265,7 +7265,7 @@ var require_dist = __commonJS({
 });
 
 // src/utils/constants.ts
-var API_LIMITS, SEARCH_DEPTH_LIMITS, CACHE_TTL, CACHE_SIZE, JEV_CONFIG, RANKING_CONFIG, WIDE_RECALL_CONFIG, PASS2_PAYLOAD_CAP_BYTES, CC_DOCS_RESPONSE_CHAR_LIMIT, CC_DOCS_QUERY_RESERVE_CHARS, CC_DOCS_SEARCH_HEADER_PREFIX, CC_DOCS_RESPONSE_SEPARATOR, CC_DOCS_QUERY_RESPONSE_CEILING_CHARS, CC_DOCS_QUERY_COST_CAP_CHARS, CC_DOCS_MAX_ENCODED_QUERY_CHARS, APPLE_SDK_MAX_PAGES, APPLE_SDK_MAX_CONCURRENT_PAGE_FETCHES, APPLE_SDK_RESPONSE_CHAR_LIMIT, CC_DOCS_CHANGELOG_URL, CC_EXTENDED_CHANGELOG_README_URL, CC_EXTENDED_CHANGELOG_RELEASES_BASE_URL, CC_EXTENDED_CHANGELOG_REPO_URL, CC_CHANGELOG_CACHE_KEEP_FRESH, CC_CHANGELOG_CACHE_DIR_NAME, CC_CHANGELOG_CACHE_DIR_ENV, CC_EXTENDED_CHANGELOG_CACHE_DIR_NAME, CC_EXTENDED_CHANGELOG_CACHE_DIR_ENV, CC_CHANGELOG_SEARCH_DEFAULT_LATEST, CC_DOCS_FULL_URL, CC_DOCS_FULL_MAX_BYTES, CC_DOCS_CORPUS_CACHE_DIR_NAME, CC_DOCS_CORPUS_CACHE_DIR_ENV, CC_DOCS_SECTION_RANK_CONFIG, CC_DOCS_RECALL_CONFIG, CC_DOCS_REPORTS_DIR_ENV, CC_DOCS_REPORTS_SUBDIR, CC_DOCS_REPORT_SLUG_MAX_CHARS, WWDC_RANK_CONFIG, SAFARI_USER_AGENTS, SAFARI_USER_AGENT_CATEGORIES, REQUEST_CONFIG, STDIN_EOF_BACKSTOP_MS, RATE_LIMIT, PROCESSING_LIMITS, ASSET_REFERENCE_TYPES, APPLE_URLS, WWDC_CONFIG, WWDC_DATA, ERROR_MESSAGES;
+var API_LIMITS, SEARCH_DEPTH_LIMITS, CACHE_TTL, CACHE_SIZE, JEV_CONFIG, RANKING_CONFIG, WIDE_RECALL_CONFIG, PASS2_PAYLOAD_CAP_BYTES, CC_DOCS_RESPONSE_CHAR_LIMIT, CC_DOCS_QUERY_RESERVE_CHARS, CC_DOCS_SEARCH_HEADER_PREFIX, CC_DOCS_RESPONSE_SEPARATOR, CC_DOCS_QUERY_RESPONSE_CEILING_CHARS, CC_DOCS_QUERY_COST_CAP_CHARS, CC_DOCS_MAX_ENCODED_QUERY_CHARS, APPLE_SDK_MAX_PAGES, APPLE_SDK_MAX_CONCURRENT_PAGE_FETCHES, APPLE_SDK_RESPONSE_CHAR_LIMIT, CC_DOCS_CHANGELOG_URL, CC_EXTENDED_CHANGELOG_README_URL, CC_EXTENDED_CHANGELOG_RELEASES_BASE_URL, CC_EXTENDED_CHANGELOG_REPO_URL, DOCS_LIBRARIAN_CACHE_DIR_ENV, DOCS_LIBRARIAN_CACHE_DIR_NAME, LEGACY_ENV_PREFIX, CURRENT_ENV_PREFIX, LEGACY_ENV_NAMES, DESIGN_DOCS_CACHE_DIR_NAME, WWDC_DATA_CACHE_DIR_NAME, REPORTS_CACHE_DIR_NAME, LEGACY_CLEANUP_MARKER_FILE, CC_CHANGELOG_CACHE_KEEP_FRESH, CC_CHANGELOG_CACHE_DIR_NAME, CC_CHANGELOG_CACHE_DIR_ENV, CC_EXTENDED_CHANGELOG_CACHE_DIR_NAME, CC_EXTENDED_CHANGELOG_CACHE_DIR_ENV, CC_CHANGELOG_SEARCH_DEFAULT_LATEST, CC_DOCS_FULL_URL, CC_DOCS_FULL_MAX_BYTES, CC_DOCS_CORPUS_CACHE_DIR_NAME, CC_DOCS_CORPUS_CACHE_DIR_ENV, CC_DOCS_SECTION_RANK_CONFIG, CC_DOCS_RECALL_CONFIG, CC_DOCS_REPORTS_DIR_ENV, CC_DOCS_REPORTS_SUBDIR, CC_DOCS_REPORT_SLUG_MAX_CHARS, WWDC_RANK_CONFIG, SAFARI_USER_AGENTS, SAFARI_USER_AGENT_CATEGORIES, REQUEST_CONFIG, STDIN_EOF_BACKSTOP_MS, HTTP_BODY_MAX_BYTES, RATE_LIMIT, PROCESSING_LIMITS, ASSET_REFERENCE_TYPES, APPLE_URLS, WWDC_CONFIG, WWDC_DATA, ERROR_MESSAGES;
 var init_constants = __esm({
   "src/utils/constants.ts"() {
     "use strict";
@@ -7338,8 +7338,8 @@ var init_constants = __esm({
       // 30 minutes
     };
     JEV_CONFIG = {
-      ENABLE_ENV: "APPLE_DOCS_MCP_JEV_RERANK",
-      PROVIDER_ENV: "APPLE_DOCS_MCP_JEV_PROVIDER",
+      ENABLE_ENV: "DOCS_LIBRARIAN_JEV_RERANK",
+      PROVIDER_ENV: "DOCS_LIBRARIAN_JEV_PROVIDER",
       GATEWAY_URL_ENV: "JEV_GATEWAY_URL",
       // OpenRouter URL is the jevgrep 0.6.0 one (the local jgrep fork 0.4.0 still has /api/alpha/decisions).
       PROVIDERS: {
@@ -7381,7 +7381,7 @@ var init_constants = __esm({
       // relevance is the default: it never ranked the expected result worse than classic (41 examples; docs 3 better/0 worse/19 same, WWDC 14/0/5), see reports/eval/20261002_012902+0200-routes-ABCD-full.md
       DEFAULT_DOCS: "relevance",
       DEFAULT_WWDC: "relevance",
-      ENV: "APPLE_DOCS_MCP_RANKING"
+      ENV: "DOCS_LIBRARIAN_RANKING"
     };
     WIDE_RECALL_CONFIG = {
       DEADLINE_MS: 12e4,
@@ -7413,16 +7413,37 @@ var init_constants = __esm({
     CC_EXTENDED_CHANGELOG_README_URL = "https://raw.githubusercontent.com/Piebald-AI/real-claude-code-changelog/refs/heads/main/README.md";
     CC_EXTENDED_CHANGELOG_RELEASES_BASE_URL = "https://raw.githubusercontent.com/Piebald-AI/real-claude-code-changelog/refs/heads/main/releases/";
     CC_EXTENDED_CHANGELOG_REPO_URL = "https://github.com/Piebald-AI/real-claude-code-changelog";
+    DOCS_LIBRARIAN_CACHE_DIR_ENV = "DOCS_LIBRARIAN_CACHE_DIR";
+    DOCS_LIBRARIAN_CACHE_DIR_NAME = "docs-librarian-cache";
+    LEGACY_ENV_PREFIX = "APPLE_DOCS_MCP_";
+    CURRENT_ENV_PREFIX = "DOCS_LIBRARIAN_";
+    LEGACY_ENV_NAMES = [
+      "APPLE_DOCS_MCP_JEV_RERANK",
+      "APPLE_DOCS_MCP_JEV_PROVIDER",
+      "APPLE_DOCS_MCP_RANKING",
+      "APPLE_DOCS_MCP_WWDC_DATA_DIR",
+      "APPLE_DOCS_MCP_REPORTS_DIR",
+      "APPLE_DOCS_MCP_CACHE_MAX_BYTES",
+      "APPLE_DOCS_MCP_JEV_LIVE",
+      "APPLE_DOCS_MCP_CC_EXTENDED_CHANGELOG_CACHE_DIR",
+      "APPLE_DOCS_MCP_CC_DOCS_CORPUS_CACHE_DIR",
+      "APPLE_DOCS_MCP_CC_CHANGELOG_CACHE_DIR",
+      "APPLE_DOCS_MCP_CACHE_DIR"
+    ];
+    DESIGN_DOCS_CACHE_DIR_NAME = "design-docs";
+    WWDC_DATA_CACHE_DIR_NAME = "wwdc-data";
+    REPORTS_CACHE_DIR_NAME = "reports";
+    LEGACY_CLEANUP_MARKER_FILE = ".legacy-cleanup-done";
     CC_CHANGELOG_CACHE_KEEP_FRESH = 4;
     CC_CHANGELOG_CACHE_DIR_NAME = "cc-changelog";
-    CC_CHANGELOG_CACHE_DIR_ENV = "APPLE_DOCS_MCP_CC_CHANGELOG_CACHE_DIR";
+    CC_CHANGELOG_CACHE_DIR_ENV = "DOCS_LIBRARIAN_CC_CHANGELOG_CACHE_DIR";
     CC_EXTENDED_CHANGELOG_CACHE_DIR_NAME = "cc-changelog-extended";
-    CC_EXTENDED_CHANGELOG_CACHE_DIR_ENV = "APPLE_DOCS_MCP_CC_EXTENDED_CHANGELOG_CACHE_DIR";
+    CC_EXTENDED_CHANGELOG_CACHE_DIR_ENV = "DOCS_LIBRARIAN_CC_EXTENDED_CHANGELOG_CACHE_DIR";
     CC_CHANGELOG_SEARCH_DEFAULT_LATEST = 50;
     CC_DOCS_FULL_URL = "https://code.claude.com/docs/llms-full.txt";
     CC_DOCS_FULL_MAX_BYTES = 32 * 1024 * 1024;
     CC_DOCS_CORPUS_CACHE_DIR_NAME = "cc-docs-corpus";
-    CC_DOCS_CORPUS_CACHE_DIR_ENV = "APPLE_DOCS_MCP_CC_DOCS_CORPUS_CACHE_DIR";
+    CC_DOCS_CORPUS_CACHE_DIR_ENV = "DOCS_LIBRARIAN_CC_DOCS_CORPUS_CACHE_DIR";
     CC_DOCS_SECTION_RANK_CONFIG = {
       WEIGHTS: { heading: 6, pageTitle: 2, slug: 2, body: 1, summary: 1, topics: 0.5 },
       K1: 1.2,
@@ -7435,7 +7456,7 @@ var init_constants = __esm({
       BM25_SECTIONS: 20,
       MAX_PAGES: 10
     };
-    CC_DOCS_REPORTS_DIR_ENV = "APPLE_DOCS_MCP_REPORTS_DIR";
+    CC_DOCS_REPORTS_DIR_ENV = "DOCS_LIBRARIAN_REPORTS_DIR";
     CC_DOCS_REPORTS_SUBDIR = "cc-docs-search";
     CC_DOCS_REPORT_SLUG_MAX_CHARS = 60;
     WWDC_RANK_CONFIG = {
@@ -7547,6 +7568,7 @@ var init_constants = __esm({
       // macOS 15.1, Safari 18.1, Apple Silicon
     };
     STDIN_EOF_BACKSTOP_MS = WIDE_RECALL_CONFIG.DEADLINE_MS + REQUEST_CONFIG.TIMEOUT;
+    HTTP_BODY_MAX_BYTES = 32 * 1024 * 1024;
     RATE_LIMIT = {
       MAX_REQUESTS_PER_MINUTE: 100,
       WINDOW_MS: 6e4
@@ -7621,7 +7643,7 @@ var init_constants = __esm({
       VERSION: "v2",
       URL: "https://github.com/Emasoft/apple-docs-wwdc-data/releases/download/v2/wwdc-data.tar.gz",
       SHA256: "9e436884c29acb8ccef0b1077bc0713e1d380be513ba174cbf865fa7f17bc3bb",
-      DIR_ENV: "APPLE_DOCS_MCP_WWDC_DATA_DIR",
+      DIR_ENV: "DOCS_LIBRARIAN_WWDC_DATA_DIR",
       MARKER_FILE: ".complete",
       // WHY 5 min: a one-off ~11 MB download on a possibly slow link, not an API call.
       DOWNLOAD_TIMEOUT_MS: 5 * 60 * 1e3
@@ -7891,6 +7913,45 @@ var init_error = __esm({
         this.suggestions = init.suggestions;
       }
     };
+  }
+});
+
+// src/utils/bounded-body.ts
+async function readBoundedText(body, maxBytes, tooLargeMessage) {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  const parts = [];
+  let total = 0;
+  let completed = false;
+  try {
+    for (; ; ) {
+      const { done, value } = await reader.read();
+      if (done) {
+        completed = true;
+        break;
+      }
+      total += value.byteLength;
+      if (total > maxBytes) {
+        throw new AppError({ type: "NETWORK_ERROR" /* NETWORK_ERROR */, message: tooLargeMessage });
+      }
+      parts.push(decoder.decode(value, { stream: true }));
+    }
+    parts.push(decoder.decode());
+    return parts.join("");
+  } finally {
+    if (!completed) {
+      try {
+        await reader.cancel();
+      } catch {
+      }
+    }
+    reader.releaseLock();
+  }
+}
+var init_bounded_body = __esm({
+  "src/utils/bounded-body.ts"() {
+    "use strict";
+    init_error();
   }
 });
 
@@ -8437,7 +8498,7 @@ var init_browser_headers = __esm({
 function parseUserAgent(userAgentString) {
   let browserType = "chrome";
   let version2 = "unknown";
-  let os6 = "unknown";
+  let os3 = "unknown";
   let osVersion = "unknown";
   let architecture;
   if (userAgentString.includes("Safari/") && userAgentString.includes("Version/")) {
@@ -8453,7 +8514,7 @@ function parseUserAgent(userAgentString) {
     }
     const macOSMatch = userAgentString.match(/Mac OS X (\d+)_(\d+)(?:_(\d+))?/);
     if (macOSMatch) {
-      os6 = "macOS";
+      os3 = "macOS";
       osVersion = macOSMatch[3] ? `${macOSMatch[1]}.${macOSMatch[2]}.${macOSMatch[3]}` : `${macOSMatch[1]}.${macOSMatch[2]}`;
     }
   } else if (userAgentString.includes("Chrome/") && !userAgentString.includes("Edg/")) {
@@ -8477,32 +8538,32 @@ function parseUserAgent(userAgentString) {
   }
   if (browserType !== "safari") {
     if (userAgentString.includes("Windows NT")) {
-      os6 = "Windows";
+      os3 = "Windows";
       const winMatch = userAgentString.match(/Windows NT ([\d.]+)/);
       if (winMatch) {
         osVersion = winMatch[1];
       }
     } else if (userAgentString.includes("Mac OS X")) {
-      os6 = "macOS";
+      os3 = "macOS";
       const macMatch = userAgentString.match(/Mac OS X ([\d_.]+)/);
       if (macMatch) {
         osVersion = macMatch[1].replace(/_/g, ".");
       }
     } else if (userAgentString.includes("Intel Mac OS X")) {
-      os6 = "macOS";
+      os3 = "macOS";
       const macMatch = userAgentString.match(/Intel Mac OS X ([\d.]+)/);
       if (macMatch) {
         osVersion = macMatch[1];
       }
     } else if (userAgentString.includes("Linux")) {
-      os6 = "Linux";
+      os3 = "Linux";
     }
   }
   return {
     userAgent: userAgentString,
     browserType,
     version: version2,
-    os: os6,
+    os: os3,
     osVersion,
     architecture
   };
@@ -9284,6 +9345,8 @@ var init_http_client = __esm({
   "src/utils/http-client.ts"() {
     "use strict";
     init_constants();
+    init_error();
+    init_bounded_body();
     init_error_handler();
     init_rate_limiter();
     init_user_agent_pool();
@@ -9372,6 +9435,30 @@ var init_http_client = __esm({
        * Get text response with error handling
        */
       async getText(url2, options = {}) {
+        try {
+          return this.getBoundedBody(
+            url2,
+            options,
+            "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            (text3) => text3,
+            (response) => response.text()
+          );
+        } catch (error62) {
+          const appError = handleFetchError(error62, url2);
+          throw appError;
+        }
+      }
+      /**
+       * Shared GET + body read for getText() and getJson(): queue, rate limit, headers, retry, then the body
+       * read through readBoundedText with HTTP_BODY_MAX_BYTES.
+       * WHY (TRDD-7L1FXKQU): the request timeout used to be cleared as soon as headers arrived (get()'s .finally), and
+       * response.text()/json() then buffered the body with no timer and no size cap, so a stalled or oversized body hung
+       * the call or grew memory unbounded. Here the fetch signal/timer is cleaned up only AFTER the body is consumed, so
+       * a timeout (or the caller's signal) aborts the in-flight body read, and the cap refuses an oversized body.
+       * `decodeUnstreamed` handles a Response with no body stream (empty body, or a test double); it keeps the old
+       * response.text()/json() behaviour for that case only.
+       */
+      async getBoundedBody(url2, options, accept, decode3, decodeUnstreamed) {
         const {
           timeout = REQUEST_CONFIG.TIMEOUT,
           retries = REQUEST_CONFIG.MAX_RETRIES,
@@ -9381,28 +9468,32 @@ var init_http_client = __esm({
           headers = {},
           signal
         } = options;
-        try {
-          return this.executeWithQueue(async () => {
-            if (!globalRateLimiter.canMakeRequest()) {
-              throw new Error("Rate limit exceeded. Please try again later.");
-            }
-            const requestHeaders = await this.generateRequestHeaders(
-              headers,
-              "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
-            );
-            const fetchSignalHolder = createFetchSignal(timeout, () => this.createAbortError(), signal);
+        return this.executeWithQueue(async () => {
+          if (!globalRateLimiter.canMakeRequest()) {
+            throw new Error("Rate limit exceeded. Please try again later.");
+          }
+          const requestHeaders = await this.generateRequestHeaders(headers, accept);
+          const fetchSignalHolder = createFetchSignal(timeout, () => this.createAbortError(), signal);
+          try {
             const response = await this.fetchWithRetry(url2, {
               method: "GET",
               headers: requestHeaders,
               redirect,
               signal: fetchSignalHolder.signal
-            }, retries, retryDelay, allowManualRedirect, signal).finally(() => fetchSignalHolder.cleanup());
-            return await response.text();
-          }, signal);
-        } catch (error62) {
-          const appError = handleFetchError(error62, url2);
-          throw appError;
-        }
+            }, retries, retryDelay, allowManualRedirect, signal);
+            if (!response.body) {
+              return await decodeUnstreamed(response);
+            }
+            const text3 = await readBoundedText(
+              response.body,
+              HTTP_BODY_MAX_BYTES,
+              `Response body from ${url2} exceeds the ${HTTP_BODY_MAX_BYTES} byte limit.`
+            );
+            return decode3(text3);
+          } finally {
+            fetchSignalHolder.cleanup();
+          }
+        }, signal);
       }
       /**
        * Make a POST request (string body) with the same queue, rate limit, timeout,
@@ -9583,9 +9674,17 @@ var init_http_client = __esm({
        */
       async getJson(url2, options = {}) {
         try {
-          const response = await this.get(url2, options);
-          return await response.json();
+          return await this.getBoundedBody(
+            url2,
+            options,
+            "application/json",
+            (text3) => JSON.parse(text3),
+            async (response) => await response.json()
+          );
         } catch (error62) {
+          if (error62 instanceof AppError) {
+            throw error62;
+          }
           const appError = handleFetchError(error62, url2);
           throw appError;
         }
@@ -9868,648 +9967,6 @@ var init_list_technologies = __esm({
   }
 });
 
-// src/utils/framework-mapper.ts
-function normalizeFrameworkName(framework) {
-  if (!framework || typeof framework !== "string") {
-    return "";
-  }
-  const trimmed = framework.trim();
-  if (!trimmed) {
-    return "";
-  }
-  const normalized = trimmed.toLowerCase();
-  if (FRAMEWORK_MAPPINGS[normalized]) {
-    return FRAMEWORK_MAPPINGS[normalized];
-  }
-  const exactMatch = Object.values(FRAMEWORK_MAPPINGS).find(
-    (canonical) => canonical.toLowerCase() === normalized
-  );
-  if (exactMatch) {
-    return exactMatch;
-  }
-  return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
-}
-function getFrameworksByCategory(category) {
-  return [...FRAMEWORK_CATEGORIES[category] || []];
-}
-var FRAMEWORK_MAPPINGS, FRAMEWORK_CATEGORIES;
-var init_framework_mapper = __esm({
-  "src/utils/framework-mapper.ts"() {
-    "use strict";
-    FRAMEWORK_MAPPINGS = {
-      // UI Frameworks
-      "swiftui": "SwiftUI",
-      "swift-ui": "SwiftUI",
-      "swift_ui": "SwiftUI",
-      "uikit": "UIKit",
-      "ui-kit": "UIKit",
-      "ui_kit": "UIKit",
-      "appkit": "AppKit",
-      "app-kit": "AppKit",
-      "app_kit": "AppKit",
-      "widgetkit": "WidgetKit",
-      "widget-kit": "WidgetKit",
-      "widget_kit": "WidgetKit",
-      "watchkit": "WatchKit",
-      "watch-kit": "WatchKit",
-      "watch_kit": "WatchKit",
-      "tvuikit": "TVUIKit",
-      "tv-ui-kit": "TVUIKit",
-      "tv_ui_kit": "TVUIKit",
-      // Foundation & Core
-      "foundation": "Foundation",
-      "combine": "Combine",
-      "swift": "Swift",
-      "swiftlang": "Swift",
-      "objective-c": "Objective-C",
-      "objc": "Objective-C",
-      "objectivec": "Objective-C",
-      "cocoa": "Cocoa",
-      "cocoatouch": "Cocoa Touch",
-      "cocoa-touch": "Cocoa Touch",
-      "cocoa_touch": "Cocoa Touch",
-      // Data & Storage
-      "coredata": "Core Data",
-      "core-data": "Core Data",
-      "core_data": "Core Data",
-      "cloudkit": "CloudKit",
-      "cloud-kit": "CloudKit",
-      "cloud_kit": "CloudKit",
-      "userdefaults": "UserDefaults",
-      "user-defaults": "UserDefaults",
-      "user_defaults": "UserDefaults",
-      "keychain": "Keychain Services",
-      "keychainservices": "Keychain Services",
-      "keychain-services": "Keychain Services",
-      "keychain_services": "Keychain Services",
-      "sqlite": "SQLite",
-      "fmdb": "SQLite",
-      // Graphics & Games
-      "arkit": "ARKit",
-      "ar-kit": "ARKit",
-      "ar_kit": "ARKit",
-      "realitykit": "RealityKit",
-      "reality-kit": "RealityKit",
-      "reality_kit": "RealityKit",
-      "scenekit": "SceneKit",
-      "scene-kit": "SceneKit",
-      "scene_kit": "SceneKit",
-      "spritekit": "SpriteKit",
-      "sprite-kit": "SpriteKit",
-      "sprite_kit": "SpriteKit",
-      "gamekit": "GameKit",
-      "game-kit": "GameKit",
-      "game_kit": "GameKit",
-      "gameplaykit": "GameplayKit",
-      "gameplay-kit": "GameplayKit",
-      "gameplay_kit": "GameplayKit",
-      "gamecenter": "Game Center",
-      "game-center": "Game Center",
-      "game_center": "Game Center",
-      "metal": "Metal",
-      "metalkit": "MetalKit",
-      "metal-kit": "MetalKit",
-      "metal_kit": "MetalKit",
-      "metalperformanceshaders": "Metal Performance Shaders",
-      "metal-performance-shaders": "Metal Performance Shaders",
-      "metal_performance_shaders": "Metal Performance Shaders",
-      "mps": "Metal Performance Shaders",
-      "coregraphics": "Core Graphics",
-      "core-graphics": "Core Graphics",
-      "core_graphics": "Core Graphics",
-      "cg": "Core Graphics",
-      "coreimage": "Core Image",
-      "core-image": "Core Image",
-      "core_image": "Core Image",
-      "ci": "Core Image",
-      "coreanimation": "Core Animation",
-      "core-animation": "Core Animation",
-      "core_animation": "Core Animation",
-      "quartzcore": "Core Animation",
-      "quartz-core": "Core Animation",
-      "quartz_core": "Core Animation",
-      "vision": "Vision",
-      "visionkit": "VisionKit",
-      "vision-kit": "VisionKit",
-      "vision_kit": "VisionKit",
-      "imageio": "Image I/O",
-      "image-io": "Image I/O",
-      "image_io": "Image I/O",
-      // Media & Audio
-      "avfoundation": "AVFoundation",
-      "av-foundation": "AVFoundation",
-      "av_foundation": "AVFoundation",
-      "avkit": "AVKit",
-      "av-kit": "AVKit",
-      "av_kit": "AVKit",
-      "coreaudio": "Core Audio",
-      "core-audio": "Core Audio",
-      "core_audio": "Core Audio",
-      "coremidi": "Core MIDI",
-      "core-midi": "Core MIDI",
-      "core_midi": "Core MIDI",
-      "audiotoolbox": "Audio Toolbox",
-      "audio-toolbox": "Audio Toolbox",
-      "audio_toolbox": "Audio Toolbox",
-      "audiounit": "AudioUnit",
-      "audio-unit": "AudioUnit",
-      "audio_unit": "AudioUnit",
-      "musickit": "MusicKit",
-      "music-kit": "MusicKit",
-      "music_kit": "MusicKit",
-      "mediaplayer": "Media Player",
-      "media-player": "Media Player",
-      "media_player": "Media Player",
-      "photokit": "PhotoKit",
-      "photo-kit": "PhotoKit",
-      "photo_kit": "PhotoKit",
-      "photos": "PhotoKit",
-      "photosui": "PhotosUI",
-      "photos-ui": "PhotosUI",
-      "photos_ui": "PhotosUI",
-      // Services & APIs
-      "storekit": "StoreKit",
-      "store-kit": "StoreKit",
-      "store_kit": "StoreKit",
-      "storekit2": "StoreKit",
-      "store-kit-2": "StoreKit",
-      "store_kit_2": "StoreKit",
-      "healthkit": "HealthKit",
-      "health-kit": "HealthKit",
-      "health_kit": "HealthKit",
-      "homekit": "HomeKit",
-      "home-kit": "HomeKit",
-      "home_kit": "HomeKit",
-      "mapkit": "MapKit",
-      "map-kit": "MapKit",
-      "map_kit": "MapKit",
-      "corelocation": "Core Location",
-      "core-location": "Core Location",
-      "core_location": "Core Location",
-      "pushkit": "PushKit",
-      "push-kit": "PushKit",
-      "push_kit": "PushKit",
-      "usernotifications": "User Notifications",
-      "user-notifications": "User Notifications",
-      "user_notifications": "User Notifications",
-      "notificationcenter": "Notification Center",
-      "notification-center": "Notification Center",
-      "notification_center": "Notification Center",
-      "eventkit": "EventKit",
-      "event-kit": "EventKit",
-      "event_kit": "EventKit",
-      "eventkitui": "EventKitUI",
-      "event-kit-ui": "EventKitUI",
-      "event_kit_ui": "EventKitUI",
-      "contacts": "Contacts",
-      "contactsui": "ContactsUI",
-      "contacts-ui": "ContactsUI",
-      "contacts_ui": "ContactsUI",
-      "messageui": "MessageUI",
-      "message-ui": "MessageUI",
-      "message_ui": "MessageUI",
-      "messages": "Messages",
-      "callkit": "CallKit",
-      "call-kit": "CallKit",
-      "call_kit": "CallKit",
-      "alarmkit": "AlarmKit",
-      "alarm-kit": "AlarmKit",
-      "alarm_kit": "AlarmKit",
-      // Machine Learning & AI
-      "coreml": "Core ML",
-      "core-ml": "Core ML",
-      "core_ml": "Core ML",
-      "createml": "Create ML",
-      "create-ml": "Create ML",
-      "create_ml": "Create ML",
-      "naturallanguage": "Natural Language",
-      "natural-language": "Natural Language",
-      "natural_language": "Natural Language",
-      "nlp": "Natural Language",
-      "speech": "Speech",
-      "speechframework": "Speech",
-      "speech-framework": "Speech",
-      "speech_framework": "Speech",
-      "soundanalysis": "Sound Analysis",
-      "sound-analysis": "Sound Analysis",
-      "sound_analysis": "Sound Analysis",
-      // Networking
-      "network": "Network",
-      "networkextension": "Network Extension",
-      "network-extension": "Network Extension",
-      "network_extension": "Network Extension",
-      "nsurlsession": "URLSession",
-      "urlsession": "URLSession",
-      "url-session": "URLSession",
-      "url_session": "URLSession",
-      "cfnetwork": "CFNetwork",
-      "cf-network": "CFNetwork",
-      "cf_network": "CFNetwork",
-      "bonjour": "Bonjour",
-      "netservice": "Bonjour",
-      "net-service": "Bonjour",
-      "net_service": "Bonjour",
-      // Security & Privacy
-      "security": "Security",
-      "localauthentication": "Local Authentication",
-      "local-authentication": "Local Authentication",
-      "local_authentication": "Local Authentication",
-      "biometrics": "Local Authentication",
-      "touchid": "Local Authentication",
-      "touch-id": "Local Authentication",
-      "touch_id": "Local Authentication",
-      "faceid": "Local Authentication",
-      "face-id": "Local Authentication",
-      "face_id": "Local Authentication",
-      "cryptokit": "CryptoKit",
-      "crypto-kit": "CryptoKit",
-      "crypto_kit": "CryptoKit",
-      "apptrackingtransparency": "App Tracking Transparency",
-      "app-tracking-transparency": "App Tracking Transparency",
-      "app_tracking_transparency": "App Tracking Transparency",
-      "att": "App Tracking Transparency",
-      // System & Hardware
-      "corebluetooth": "Core Bluetooth",
-      "core-bluetooth": "Core Bluetooth",
-      "core_bluetooth": "Core Bluetooth",
-      "bluetooth": "Core Bluetooth",
-      "ble": "Core Bluetooth",
-      "coremotion": "Core Motion",
-      "core-motion": "Core Motion",
-      "core_motion": "Core Motion",
-      "motion": "Core Motion",
-      "accelerometer": "Core Motion",
-      "gyroscope": "Core Motion",
-      "magnetometer": "Core Motion",
-      "devicemotion": "Core Motion",
-      "device-motion": "Core Motion",
-      "device_motion": "Core Motion",
-      "corenfc": "Core NFC",
-      "core-nfc": "Core NFC",
-      "core_nfc": "Core NFC",
-      "nfc": "Core NFC",
-      "corewlan": "Core WLAN",
-      "core-wlan": "Core WLAN",
-      "core_wlan": "Core WLAN",
-      "wifi": "Core WLAN",
-      "wlan": "Core WLAN",
-      // Development Tools
-      "xctest": "XCTest",
-      "xc-test": "XCTest",
-      "xc_test": "XCTest",
-      "testing": "XCTest",
-      "unittest": "XCTest",
-      "unit-test": "XCTest",
-      "unit_test": "XCTest",
-      "xcode": "Xcode",
-      "instruments": "Instruments",
-      "simulator": "Simulator",
-      "playgrounds": "Swift Playgrounds",
-      "swift-playgrounds": "Swift Playgrounds",
-      "swift_playgrounds": "Swift Playgrounds",
-      "swift playgrounds": "Swift Playgrounds",
-      // watchOS Specific
-      "watchconnectivity": "Watch Connectivity",
-      "watch-connectivity": "Watch Connectivity",
-      "watch_connectivity": "Watch Connectivity",
-      "clockkit": "ClockKit",
-      "clock-kit": "ClockKit",
-      "clock_kit": "ClockKit",
-      "complications": "ClockKit",
-      // tvOS Specific
-      "tvservices": "TVServices",
-      "tv-services": "TVServices",
-      "tv_services": "TVServices",
-      "tvmlkit": "TVMLKit",
-      "tvml-kit": "TVMLKit",
-      "tvml_kit": "TVMLKit",
-      "tvml": "TVMLKit",
-      // macOS Specific
-      "appstoreconnectapi": "App Store Connect API",
-      "app-store-connect-api": "App Store Connect API",
-      "app_store_connect_api": "App Store Connect API",
-      "automator": "Automator",
-      "applescript": "AppleScript",
-      "apple-script": "AppleScript",
-      "apple_script": "AppleScript",
-      "scriptingbridge": "Scripting Bridge",
-      "scripting-bridge": "Scripting Bridge",
-      "scripting_bridge": "Scripting Bridge",
-      "osascript": "AppleScript",
-      "collaboration": "Collaboration",
-      "discrecording": "Disc Recording",
-      "disc-recording": "Disc Recording",
-      "disc_recording": "Disc Recording",
-      "dvdplayback": "DVD Playback",
-      "dvd-playback": "DVD Playback",
-      "dvd_playback": "DVD Playback",
-      "findersync": "FinderSync",
-      "finder-sync": "FinderSync",
-      "finder_sync": "FinderSync",
-      "imagekit": "ImageKit",
-      "image-kit": "ImageKit",
-      "image_kit": "ImageKit",
-      "inputmethodkit": "Input Method Kit",
-      "input-method-kit": "Input Method Kit",
-      "input_method_kit": "Input Method Kit",
-      "instantmessage": "Instant Message",
-      "instant-message": "Instant Message",
-      "instant_message": "Instant Message",
-      "latentsemanticmapping": "Latent Semantic Mapping",
-      "latent-semantic-mapping": "Latent Semantic Mapping",
-      "latent_semantic_mapping": "Latent Semantic Mapping",
-      "lsm": "Latent Semantic Mapping",
-      "pubsub": "PubSub",
-      "pub-sub": "PubSub",
-      "pub_sub": "PubSub",
-      "quartz": "Quartz",
-      "quartzfilters": "Quartz Filters",
-      "quartz-filters": "Quartz Filters",
-      "quartz_filters": "Quartz Filters",
-      "quartzcomposer": "Quartz Composer",
-      "quartz-composer": "Quartz Composer",
-      "quartz_composer": "Quartz Composer",
-      "quicklook": "Quick Look",
-      "quick-look": "Quick Look",
-      "quick_look": "Quick Look",
-      "ql": "Quick Look",
-      "screensaver": "Screen Saver",
-      "screen-saver": "Screen Saver",
-      "screen_saver": "Screen Saver",
-      "searchkit": "SearchKit",
-      "search-kit": "SearchKit",
-      "search_kit": "SearchKit",
-      "servicemanagemnt": "Service Management",
-      "service-management": "Service Management",
-      "service_management": "Service Management",
-      "syncservices": "Sync Services",
-      "sync-services": "Sync Services",
-      "sync_services": "Sync Services",
-      "systemconfiguration": "System Configuration",
-      "system-configuration": "System Configuration",
-      "system_configuration": "System Configuration",
-      "systemextensions": "System Extensions",
-      "system-extensions": "System Extensions",
-      "system_extensions": "System Extensions",
-      "webkit": "WebKit",
-      "web-kit": "WebKit",
-      "web_kit": "WebKit",
-      "webkit2": "WebKit",
-      "web-kit-2": "WebKit",
-      "web_kit_2": "WebKit"
-    };
-    FRAMEWORK_CATEGORIES = {
-      "UI": ["SwiftUI", "UIKit", "AppKit", "WidgetKit", "WatchKit"],
-      "Graphics": ["Core Graphics", "Core Image", "Core Animation", "Metal"],
-      "Games": ["ARKit", "RealityKit", "SceneKit", "SpriteKit", "GameKit"],
-      "Media": ["AVFoundation", "Core Audio", "PhotoKit", "MusicKit"],
-      "Data": ["Core Data", "CloudKit", "UserDefaults", "Keychain Services"],
-      "ML": ["Core ML", "Create ML", "Natural Language", "Vision", "Speech"],
-      "Services": ["HealthKit", "HomeKit", "MapKit", "StoreKit", "AlarmKit"],
-      "System": ["Core Bluetooth", "Core Motion", "Core Location"],
-      "Foundation": ["Foundation", "Combine", "Swift"]
-    };
-  }
-});
-
-// src/tools/search-framework-symbols.ts
-function findSymbolsRecursive(items, symbolType, namePattern, limit, symbols, depth = 0, seenPaths = /* @__PURE__ */ new Set()) {
-  if (depth > 6) {
-    return false;
-  }
-  for (const item of items) {
-    if (symbols.length >= limit) {
-      return true;
-    }
-    if (symbolType === "all" || item.type === symbolType) {
-      if (!namePattern || matchesPattern(item.title, namePattern)) {
-        if (!seenPaths.has(item.path)) {
-          seenPaths.add(item.path);
-          symbols.push(item);
-        }
-      }
-    }
-    if (item.children && symbols.length < limit) {
-      const limitReached = findSymbolsRecursive(
-        item.children,
-        symbolType,
-        namePattern,
-        limit,
-        symbols,
-        depth + 1,
-        seenPaths
-      );
-      if (limitReached) {
-        return true;
-      }
-    }
-  }
-  return false;
-}
-async function searchFrameworkSymbols(framework, symbolType = "all", namePattern, language = "swift", limit = API_LIMITS.DEFAULT_FRAMEWORK_SYMBOLS_LIMIT, signal) {
-  try {
-    const normalizedFramework = normalizeFrameworkName(framework);
-    logger.info(`Searching ${symbolType} symbols in ${normalizedFramework} framework`);
-    const indexUrl = `${APPLE_URLS.TUTORIALS_DATA}index/${framework.toLowerCase()}`;
-    const cacheKey2 = generateUrlCacheKey(indexUrl, { framework: normalizedFramework, symbolType, namePattern, language, limit });
-    const cachedResult = indexCache.get(cacheKey2);
-    if (cachedResult) {
-      return cachedResult;
-    }
-    const data2 = await httpClient.getJson(indexUrl, signal ? { signal } : void 0);
-    const indexItems = data2.interfaceLanguages?.[language] || [];
-    if (indexItems.length === 0) {
-      const availableLanguages = Object.keys(data2.interfaceLanguages || {});
-      return `Language "${language}" not available for ${framework}. Available languages: ${availableLanguages.join(", ")}`;
-    }
-    const symbols = [];
-    findSymbolsRecursive(indexItems, symbolType, namePattern, limit, symbols);
-    const typeLabel = symbolType === "all" ? "Symbols" : pluralizeType(symbolType);
-    let result = `# ${framework} Framework ${typeLabel}
-
-`;
-    if (symbols.length === 0) {
-      const typeText = symbolType === "all" ? "symbols" : pluralizeType(symbolType).toLowerCase();
-      result += `No ${typeText} found`;
-      if (namePattern) {
-        result += ` matching pattern "${namePattern}"`;
-      }
-      result += ` in ${framework} framework.
-`;
-      const collections = findCollections(indexItems);
-      if (collections.length > 0) {
-        result += "\n## Try exploring these collections:\n\n";
-        for (const col of collections.slice(0, PROCESSING_LIMITS.MAX_COLLECTIONS_TO_SHOW)) {
-          result += `- [${col.title}](https://developer.apple.com${col.path})
-`;
-        }
-      }
-    } else {
-      result += `**Found:** ${symbols.length} ${symbolType === "all" ? "symbols" : pluralizeType(symbolType).toLowerCase()}`;
-      if (namePattern) {
-        result += ` matching "${namePattern}"`;
-      }
-      result += "\n\n";
-      if (symbolType === "all") {
-        const grouped = groupByType(symbols);
-        for (const [type, items] of Object.entries(grouped)) {
-          result += `## ${pluralizeType(type)} (${items.length})
-
-`;
-          for (const item of items) {
-            result += formatSymbolItem(item);
-          }
-          result += "\n";
-        }
-      } else {
-        for (const symbol2 of symbols) {
-          result += formatSymbolItem(symbol2);
-        }
-      }
-    }
-    indexCache.set(cacheKey2, result);
-    return result;
-  } catch (error62) {
-    return `Error searching classes: ${error62 instanceof Error ? error62.message : String(error62)}`;
-  }
-}
-function formatSymbolItem(item) {
-  const url2 = `https://developer.apple.com${item.path}`;
-  let result = `- [**${item.title}**](${url2})`;
-  const metadata = [];
-  if (item.beta) {
-    metadata.push("Beta");
-  }
-  if (item.deprecated) {
-    metadata.push("Deprecated");
-  }
-  if (item.type && item.type !== "groupMarker") {
-    metadata.push(formatTypeLabel(item.type));
-  }
-  if (metadata.length > 0) {
-    result += ` *(${metadata.join(", ")})*`;
-  }
-  return result + "\n";
-}
-function groupByType(symbols) {
-  const groups = {};
-  for (const symbol2 of symbols) {
-    if (!groups[symbol2.type]) {
-      groups[symbol2.type] = [];
-    }
-    groups[symbol2.type].push(symbol2);
-  }
-  return groups;
-}
-function formatTypeLabel(type) {
-  const typeLabels = {
-    "symbol": "Symbol",
-    "module": "Module",
-    "class": "Class",
-    "struct": "Struct",
-    "enum": "Enum",
-    "protocol": "Protocol",
-    "method": "Method",
-    "property": "Property",
-    "init": "Initializer",
-    "case": "Case",
-    "associatedtype": "Associated Type",
-    "typealias": "Type Alias",
-    "article": "Article",
-    "sampleCode": "Sample Code",
-    "overview": "Overview",
-    "collection": "Collection",
-    "func": "Function",
-    "var": "Variable",
-    "let": "Constant",
-    "operator": "Operator",
-    "macro": "Macro",
-    "namespace": "Namespace"
-  };
-  return typeLabels[type] || type.charAt(0).toUpperCase() + type.slice(1);
-}
-function pluralizeType(type) {
-  const typeLabel = formatTypeLabel(type);
-  const pluralRules = {
-    "Class": "Classes",
-    "Property": "Properties",
-    "Associated Type": "Associated Types",
-    "Type Alias": "Type Aliases",
-    "Sample Code": "Sample Code"
-  };
-  return pluralRules[typeLabel] || typeLabel + "s";
-}
-function matchesPattern(name, pattern) {
-  const regexPattern = pattern.split("*").map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".*");
-  const regex = new RegExp(`^${regexPattern}$`, "i");
-  return regex.test(name);
-}
-function findCollections(items) {
-  const collections = [];
-  function search(itemList) {
-    for (const item of itemList) {
-      if (item.type === "collection") {
-        collections.push(item);
-      }
-      if (item.children) {
-        search(item.children);
-      }
-    }
-  }
-  search(items);
-  return collections;
-}
-var searchFrameworkSymbolsTool;
-var init_search_framework_symbols = __esm({
-  "src/tools/search-framework-symbols.ts"() {
-    "use strict";
-    init_cache();
-    init_constants();
-    init_http_client();
-    init_logger();
-    init_framework_mapper();
-    searchFrameworkSymbolsTool = {
-      name: "search_framework_symbols",
-      description: "Browse and search symbols within a specific Apple framework. Perfect for exploring framework APIs, finding all views/controllers/delegates in a framework, or discovering available types. Use after list_technologies to get framework identifiers.",
-      inputSchema: {
-        type: "object",
-        properties: {
-          framework: {
-            type: "string",
-            description: 'Framework identifier in lowercase. Common: "uikit", "swiftui", "foundation", "combine", "coredata". Get exact names from list_technologies. Example: "swiftui" for SwiftUI framework.'
-          },
-          symbolType: {
-            type: "string",
-            enum: ["all", "class", "struct", "enum", "protocol", "method", "property", "init", "func", "var", "let", "typealias"],
-            description: 'Filter by symbol type. Use "class" for UIViewController subclasses, "protocol" for delegates, "struct" for value types. Default: "all" shows everything.'
-          },
-          namePattern: {
-            type: "string",
-            // WHY: matchesPattern builds its RegExp with the 'i' flag, so matching is case-insensitive.
-            description: 'Filter by name pattern. Use "*View" for all views, "UI*" for UI-prefixed symbols, "*Delegate" for delegates. Case-insensitive. Leave empty for all symbols.'
-          },
-          language: {
-            type: "string",
-            enum: ["swift", "occ"],
-            description: 'Language preference. Some APIs differ between Swift and Objective-C. Default: "swift"'
-          },
-          limit: {
-            type: "number",
-            description: `Results limit (default: ${API_LIMITS.DEFAULT_FRAMEWORK_SYMBOLS_LIMIT}, max: ${API_LIMITS.MAX_FRAMEWORK_SYMBOLS_LIMIT}). Includes nested symbols.`,
-            minimum: 1,
-            maximum: API_LIMITS.MAX_FRAMEWORK_SYMBOLS_LIMIT
-          }
-        },
-        required: ["framework"]
-      },
-      annotations: {
-        title: "Search Framework Symbols",
-        readOnlyHint: true
-      }
-    };
-  }
-});
-
 // src/tools/get-documentation-updates.ts
 async function handleGetDocumentationUpdates(category = "all", technology, year, searchQuery, includeBeta = true, limit = 50, signal) {
   try {
@@ -10609,8 +10066,8 @@ function getSectionCategory(title) {
   }
   return "other";
 }
-function extractTechnologyFromPath(path8) {
-  const match = path8.match(/\/documentation\/updates\/([^/]+)/i);
+function extractTechnologyFromPath(path10) {
+  const match = path10.match(/\/documentation\/updates\/([^/]+)/i);
   if (match?.[1]) {
     return match[1].replace(/-/g, " ").split(" ").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
   }
@@ -10988,15 +10445,6 @@ async function warmUpTechnologiesCache(signal) {
   try {
     logger.info("Warming up technologies cache...");
     await handleListTechnologies(void 0, void 0, true, void 0, signal);
-    const popularCategories = [
-      "app-frameworks",
-      "graphics-and-games",
-      "app-services",
-      "system"
-    ];
-    for (const category of popularCategories) {
-      await handleListTechnologies(category, void 0, true, void 0, signal);
-    }
     const stats = technologiesCache.getStats();
     logger.info(`Technologies cache warmed up: ${stats.size} entries`);
   } catch (error62) {
@@ -11011,8 +10459,6 @@ async function warmUpUpdatesCache(signal) {
   try {
     logger.info("Warming up updates cache...");
     await handleGetDocumentationUpdates("all", void 0, void 0, void 0, true, 50, signal);
-    await handleGetDocumentationUpdates("wwdc", void 0, "2026", void 0, true, 20, signal);
-    await handleGetDocumentationUpdates("wwdc", void 0, "2025", void 0, true, 20, signal);
     const stats = updatesCache.getStats();
     logger.info(`Updates cache warmed up: ${stats.size} entries`);
   } catch (error62) {
@@ -11026,16 +10472,7 @@ async function warmUpUpdatesCache(signal) {
 async function warmUpOverviewsCache(signal) {
   try {
     logger.info("Warming up technology overviews cache...");
-    const categories = [
-      "swiftui",
-      "uikit",
-      "app-design-and-ui",
-      "ai-machine-learning",
-      "augmented-reality"
-    ];
-    for (const category of categories) {
-      await handleGetTechnologyOverviews(category, "all", void 0, true, 20, signal);
-    }
+    await handleGetTechnologyOverviews(void 0, "all", void 0, true, void 0, signal);
     const stats = technologyOverviewsCache.getStats();
     logger.info(`Technology overviews cache warmed up: ${stats.size} entries`);
   } catch (error62) {
@@ -11076,95 +10513,6 @@ var init_cache_warmer = __esm({
     init_cache();
     init_logger();
     currentWarmUpController = null;
-  }
-});
-
-// src/utils/preloader.ts
-var preloader_exports = {};
-__export(preloader_exports, {
-  abortPreload: () => abortPreload,
-  getPreloadStats: () => getPreloadStats,
-  preloadFrameworksByUsage: () => preloadFrameworksByUsage,
-  preloadPopularFrameworks: () => preloadPopularFrameworks
-});
-function abortPreload() {
-  currentPreloadController?.abort();
-}
-async function preloadPopularFrameworks() {
-  logger.info("Starting framework preload...");
-  const controller = new AbortController();
-  currentPreloadController = controller;
-  const { signal } = controller;
-  const preloadPromises = POPULAR_FRAMEWORKS.map(async (framework) => {
-    try {
-      const cacheKey2 = `framework-index-${framework}`;
-      if (indexCache.has(cacheKey2)) {
-        logger.debug(`Framework ${framework} already cached, skipping...`);
-        return;
-      }
-      logger.info(`Preloading framework: ${framework}`);
-      await searchFrameworkSymbols(framework, "all", void 0, "swift", 1, signal);
-      logger.info(`Successfully preloaded: ${framework}`);
-    } catch (error62) {
-      if (signal.aborted) {
-        logger.debug(`Preload of ${framework} aborted: client disconnected`);
-        return;
-      }
-      logger.error(`Failed to preload ${framework}:`, error62);
-    }
-  });
-  await Promise.all(preloadPromises);
-  logger.info("Framework preload completed");
-}
-async function preloadFrameworksByUsage(recentFrameworks) {
-  const frameworksToPreload = recentFrameworks.map((f) => normalizeFrameworkName(f)).filter((f) => f && !POPULAR_FRAMEWORKS.includes(f.toLowerCase())).map((f) => f.toLowerCase());
-  if (frameworksToPreload.length === 0) {
-    return;
-  }
-  logger.info(`Preloading ${frameworksToPreload.length} user-specific frameworks...`);
-  const preloadPromises = frameworksToPreload.map(async (framework) => {
-    try {
-      await searchFrameworkSymbols(framework, "all", void 0, "swift", 1);
-      logger.info(`Preloaded user framework: ${framework}`);
-    } catch (error62) {
-      logger.error(`Failed to preload user framework ${framework}:`, error62);
-    }
-  });
-  await Promise.all(preloadPromises);
-}
-function getPreloadStats() {
-  const stats = indexCache.getStats();
-  const preloadedFrameworks = POPULAR_FRAMEWORKS.filter((framework) => {
-    const cacheKey2 = `framework-index-${framework}`;
-    return indexCache.has(cacheKey2);
-  });
-  return {
-    preloadedFrameworks,
-    totalCached: stats.size,
-    cacheHitRate: stats.hitRate
-  };
-}
-var POPULAR_FRAMEWORKS, currentPreloadController;
-var init_preloader = __esm({
-  "src/utils/preloader.ts"() {
-    "use strict";
-    init_search_framework_symbols();
-    init_cache();
-    init_logger();
-    init_framework_mapper();
-    POPULAR_FRAMEWORKS = [
-      ...getFrameworksByCategory("UI"),
-      // SwiftUI, UIKit, etc.
-      ...getFrameworksByCategory("Foundation"),
-      // Foundation, Combine, Swift
-      ...getFrameworksByCategory("Data").slice(0, 2),
-      // Core Data, CloudKit
-      ...getFrameworksByCategory("Graphics").slice(0, 2),
-      // Core Graphics, Metal
-      ...getFrameworksByCategory("Games").slice(0, 3)
-      // ARKit, SceneKit, SpriteKit
-    ].map((f) => f.toLowerCase());
-    currentPreloadController = null;
   }
 });
 
@@ -12291,10 +11639,10 @@ function mergeDefs(...defs) {
 function cloneDef(schema) {
   return mergeDefs(schema._zod.def);
 }
-function getElementAtPath(obj, path8) {
-  if (!path8)
+function getElementAtPath(obj, path10) {
+  if (!path10)
     return obj;
-  return path8.reduce((acc, key) => acc?.[key], obj);
+  return path10.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -12634,11 +11982,11 @@ function explicitlyAborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path8, issues) {
+function prefixIssues(path10, issues) {
   return issues.map((iss) => {
     var _a7;
     (_a7 = iss).path ?? (_a7.path = []);
-    iss.path.unshift(path8);
+    iss.path.unshift(path10);
     return iss;
   });
 }
@@ -13088,16 +12436,16 @@ function flattenError(error62, mapper = (issue2) => issue2.message) {
 }
 function formatError(error62, mapper = (issue2) => issue2.message) {
   const fieldErrors = { _errors: [] };
-  const processError = (error63, path8 = []) => {
+  const processError = (error63, path10 = []) => {
     for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path8, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path10, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path8, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path10, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path8, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path10, ...issue2.path]);
       } else {
-        const fullpath = [...path8, ...issue2.path];
+        const fullpath = [...path10, ...issue2.path];
         if (fullpath.length === 0) {
           fieldErrors._errors.push(mapper(issue2));
         } else {
@@ -13136,17 +12484,17 @@ function formatError(error62, mapper = (issue2) => issue2.message) {
 }
 function treeifyError(error62, mapper = (issue2) => issue2.message) {
   const result = { errors: [] };
-  const processError = (error63, path8 = []) => {
+  const processError = (error63, path10 = []) => {
     var _a7;
     for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path8, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path10, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path8, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path10, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path8, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path10, ...issue2.path]);
       } else {
-        const fullpath = [...path8, ...issue2.path];
+        const fullpath = [...path10, ...issue2.path];
         if (fullpath.length === 0) {
           result.errors.push(mapper(issue2));
           continue;
@@ -13185,8 +12533,8 @@ function treeifyError(error62, mapper = (issue2) => issue2.message) {
 }
 function toDotPath(_path) {
   const segs = [];
-  const path8 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
-  for (const seg of path8) {
+  const path10 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
+  for (const seg of path10) {
     if (typeof seg === "number")
       segs.push(`[${seg}]`);
     else if (typeof seg === "symbol")
@@ -30769,13 +30117,13 @@ function resolveRef(ref, ctx) {
   if (!ref.startsWith("#")) {
     throw new Error("External $ref is not supported, only local refs (#/...) are allowed");
   }
-  const path8 = ref.slice(1).split("/").filter(Boolean);
-  if (path8.length === 0) {
+  const path10 = ref.slice(1).split("/").filter(Boolean);
+  if (path10.length === 0) {
     return ctx.rootSchema;
   }
   const defsKey = ctx.version === "draft-2020-12" ? "$defs" : "definitions";
-  if (path8[0] === defsKey) {
-    const key = path8[1] === void 0 ? void 0 : decodeJSONPointerSegment(path8[1]);
+  if (path10[0] === defsKey) {
+    const key = path10[1] === void 0 ? void 0 : decodeJSONPointerSegment(path10[1]);
     if (!key || !ctx.defs[key]) {
       throw new Error(`Reference not found: ${ref}`);
     }
@@ -34810,16 +34158,16 @@ function convertToJsonApiUrl(webUrl) {
     if (designJsonUrl) {
       return designJsonUrl;
     }
-    let path8 = urlObj.pathname;
-    if (path8.endsWith("/")) {
-      path8 = path8.slice(0, -1);
+    let path10 = urlObj.pathname;
+    if (path10.endsWith("/")) {
+      path10 = path10.slice(0, -1);
     }
-    if (path8.includes("/documentation/")) {
-      path8 = path8.replace("/documentation/", "");
-      return `https://developer.apple.com/tutorials/data/documentation/${path8}.json`;
+    if (path10.includes("/documentation/")) {
+      path10 = path10.replace("/documentation/", "");
+      return `https://developer.apple.com/tutorials/data/documentation/${path10}.json`;
     }
-    if (path8.includes("/tutorials/")) {
-      return `https://developer.apple.com/tutorials/data${path8}.json`;
+    if (path10.includes("/tutorials/")) {
+      return `https://developer.apple.com/tutorials/data${path10}.json`;
     }
     return webUrl;
   } catch {
@@ -34832,14 +34180,14 @@ function convertToDesignJsonApiUrl(webUrl) {
     if (urlObj.hostname !== "developer.apple.com") {
       return null;
     }
-    let path8 = urlObj.pathname;
-    if (path8.endsWith("/")) {
-      path8 = path8.slice(0, -1);
+    let path10 = urlObj.pathname;
+    if (path10.endsWith("/")) {
+      path10 = path10.slice(0, -1);
     }
-    if (path8 !== "/design/human-interface-guidelines" && !path8.startsWith("/design/human-interface-guidelines/")) {
+    if (path10 !== "/design/human-interface-guidelines" && !path10.startsWith("/design/human-interface-guidelines/")) {
       return null;
     }
-    const designPath = path8.replace("/design/", "");
+    const designPath = path10.replace("/design/", "");
     return `https://developer.apple.com/tutorials/data/design/${designPath}.json`;
   } catch {
     return null;
@@ -35461,6 +34809,11 @@ async function fetchAppleDocsSearch(query, filterType, searchUrl, signal) {
       headers: {
         "Content-Type": "application/json",
         Accept: "application/jsonl",
+        // WHY Origin and Referer: this POST goes to the undocumented endpoint that
+        // the developer.apple.com search page calls from its own JavaScript, and
+        // Apple publishes no contract for it, so the request is sent the way that
+        // page sends it. This reason is inferred from the page; no test shows the
+        // endpoint refusing a request without these headers.
         Origin: "https://developer.apple.com",
         Referer: searchUrl
       },
@@ -36556,10 +35909,623 @@ function formatPlatformAnalysisSection(analysis) {
 
 // src/index.ts
 init_list_technologies();
-init_search_framework_symbols();
 
-// src/tools/definitions.ts
-init_search_framework_symbols();
+// src/tools/search-framework-symbols.ts
+init_cache();
+init_constants();
+init_http_client();
+init_logger();
+
+// src/utils/framework-mapper.ts
+var FRAMEWORK_MAPPINGS = {
+  // UI Frameworks
+  "swiftui": "SwiftUI",
+  "swift-ui": "SwiftUI",
+  "swift_ui": "SwiftUI",
+  "uikit": "UIKit",
+  "ui-kit": "UIKit",
+  "ui_kit": "UIKit",
+  "appkit": "AppKit",
+  "app-kit": "AppKit",
+  "app_kit": "AppKit",
+  "widgetkit": "WidgetKit",
+  "widget-kit": "WidgetKit",
+  "widget_kit": "WidgetKit",
+  "watchkit": "WatchKit",
+  "watch-kit": "WatchKit",
+  "watch_kit": "WatchKit",
+  "tvuikit": "TVUIKit",
+  "tv-ui-kit": "TVUIKit",
+  "tv_ui_kit": "TVUIKit",
+  // Foundation & Core
+  "foundation": "Foundation",
+  "combine": "Combine",
+  "swift": "Swift",
+  "swiftlang": "Swift",
+  "objective-c": "Objective-C",
+  "objc": "Objective-C",
+  "objectivec": "Objective-C",
+  "cocoa": "Cocoa",
+  "cocoatouch": "Cocoa Touch",
+  "cocoa-touch": "Cocoa Touch",
+  "cocoa_touch": "Cocoa Touch",
+  // Data & Storage
+  "coredata": "Core Data",
+  "core-data": "Core Data",
+  "core_data": "Core Data",
+  "cloudkit": "CloudKit",
+  "cloud-kit": "CloudKit",
+  "cloud_kit": "CloudKit",
+  "userdefaults": "UserDefaults",
+  "user-defaults": "UserDefaults",
+  "user_defaults": "UserDefaults",
+  "keychain": "Keychain Services",
+  "keychainservices": "Keychain Services",
+  "keychain-services": "Keychain Services",
+  "keychain_services": "Keychain Services",
+  "sqlite": "SQLite",
+  "fmdb": "SQLite",
+  // Graphics & Games
+  "arkit": "ARKit",
+  "ar-kit": "ARKit",
+  "ar_kit": "ARKit",
+  "realitykit": "RealityKit",
+  "reality-kit": "RealityKit",
+  "reality_kit": "RealityKit",
+  "scenekit": "SceneKit",
+  "scene-kit": "SceneKit",
+  "scene_kit": "SceneKit",
+  "spritekit": "SpriteKit",
+  "sprite-kit": "SpriteKit",
+  "sprite_kit": "SpriteKit",
+  "gamekit": "GameKit",
+  "game-kit": "GameKit",
+  "game_kit": "GameKit",
+  "gameplaykit": "GameplayKit",
+  "gameplay-kit": "GameplayKit",
+  "gameplay_kit": "GameplayKit",
+  "gamecenter": "Game Center",
+  "game-center": "Game Center",
+  "game_center": "Game Center",
+  "metal": "Metal",
+  "metalkit": "MetalKit",
+  "metal-kit": "MetalKit",
+  "metal_kit": "MetalKit",
+  "metalperformanceshaders": "Metal Performance Shaders",
+  "metal-performance-shaders": "Metal Performance Shaders",
+  "metal_performance_shaders": "Metal Performance Shaders",
+  "mps": "Metal Performance Shaders",
+  "coregraphics": "Core Graphics",
+  "core-graphics": "Core Graphics",
+  "core_graphics": "Core Graphics",
+  "cg": "Core Graphics",
+  "coreimage": "Core Image",
+  "core-image": "Core Image",
+  "core_image": "Core Image",
+  "ci": "Core Image",
+  "coreanimation": "Core Animation",
+  "core-animation": "Core Animation",
+  "core_animation": "Core Animation",
+  "quartzcore": "Core Animation",
+  "quartz-core": "Core Animation",
+  "quartz_core": "Core Animation",
+  "vision": "Vision",
+  "visionkit": "VisionKit",
+  "vision-kit": "VisionKit",
+  "vision_kit": "VisionKit",
+  "imageio": "Image I/O",
+  "image-io": "Image I/O",
+  "image_io": "Image I/O",
+  // Media & Audio
+  "avfoundation": "AVFoundation",
+  "av-foundation": "AVFoundation",
+  "av_foundation": "AVFoundation",
+  "avkit": "AVKit",
+  "av-kit": "AVKit",
+  "av_kit": "AVKit",
+  "coreaudio": "Core Audio",
+  "core-audio": "Core Audio",
+  "core_audio": "Core Audio",
+  "coremidi": "Core MIDI",
+  "core-midi": "Core MIDI",
+  "core_midi": "Core MIDI",
+  "audiotoolbox": "Audio Toolbox",
+  "audio-toolbox": "Audio Toolbox",
+  "audio_toolbox": "Audio Toolbox",
+  "audiounit": "AudioUnit",
+  "audio-unit": "AudioUnit",
+  "audio_unit": "AudioUnit",
+  "musickit": "MusicKit",
+  "music-kit": "MusicKit",
+  "music_kit": "MusicKit",
+  "mediaplayer": "Media Player",
+  "media-player": "Media Player",
+  "media_player": "Media Player",
+  "photokit": "PhotoKit",
+  "photo-kit": "PhotoKit",
+  "photo_kit": "PhotoKit",
+  "photos": "PhotoKit",
+  "photosui": "PhotosUI",
+  "photos-ui": "PhotosUI",
+  "photos_ui": "PhotosUI",
+  // Services & APIs
+  "storekit": "StoreKit",
+  "store-kit": "StoreKit",
+  "store_kit": "StoreKit",
+  "storekit2": "StoreKit",
+  "store-kit-2": "StoreKit",
+  "store_kit_2": "StoreKit",
+  "healthkit": "HealthKit",
+  "health-kit": "HealthKit",
+  "health_kit": "HealthKit",
+  "homekit": "HomeKit",
+  "home-kit": "HomeKit",
+  "home_kit": "HomeKit",
+  "mapkit": "MapKit",
+  "map-kit": "MapKit",
+  "map_kit": "MapKit",
+  "corelocation": "Core Location",
+  "core-location": "Core Location",
+  "core_location": "Core Location",
+  "pushkit": "PushKit",
+  "push-kit": "PushKit",
+  "push_kit": "PushKit",
+  "usernotifications": "User Notifications",
+  "user-notifications": "User Notifications",
+  "user_notifications": "User Notifications",
+  "notificationcenter": "Notification Center",
+  "notification-center": "Notification Center",
+  "notification_center": "Notification Center",
+  "eventkit": "EventKit",
+  "event-kit": "EventKit",
+  "event_kit": "EventKit",
+  "eventkitui": "EventKitUI",
+  "event-kit-ui": "EventKitUI",
+  "event_kit_ui": "EventKitUI",
+  "contacts": "Contacts",
+  "contactsui": "ContactsUI",
+  "contacts-ui": "ContactsUI",
+  "contacts_ui": "ContactsUI",
+  "messageui": "MessageUI",
+  "message-ui": "MessageUI",
+  "message_ui": "MessageUI",
+  "messages": "Messages",
+  "callkit": "CallKit",
+  "call-kit": "CallKit",
+  "call_kit": "CallKit",
+  "alarmkit": "AlarmKit",
+  "alarm-kit": "AlarmKit",
+  "alarm_kit": "AlarmKit",
+  // Machine Learning & AI
+  "coreml": "Core ML",
+  "core-ml": "Core ML",
+  "core_ml": "Core ML",
+  "createml": "Create ML",
+  "create-ml": "Create ML",
+  "create_ml": "Create ML",
+  "naturallanguage": "Natural Language",
+  "natural-language": "Natural Language",
+  "natural_language": "Natural Language",
+  "nlp": "Natural Language",
+  "speech": "Speech",
+  "speechframework": "Speech",
+  "speech-framework": "Speech",
+  "speech_framework": "Speech",
+  "soundanalysis": "Sound Analysis",
+  "sound-analysis": "Sound Analysis",
+  "sound_analysis": "Sound Analysis",
+  // Networking
+  "network": "Network",
+  "networkextension": "Network Extension",
+  "network-extension": "Network Extension",
+  "network_extension": "Network Extension",
+  "nsurlsession": "URLSession",
+  "urlsession": "URLSession",
+  "url-session": "URLSession",
+  "url_session": "URLSession",
+  "cfnetwork": "CFNetwork",
+  "cf-network": "CFNetwork",
+  "cf_network": "CFNetwork",
+  "bonjour": "Bonjour",
+  "netservice": "Bonjour",
+  "net-service": "Bonjour",
+  "net_service": "Bonjour",
+  // Security & Privacy
+  "security": "Security",
+  "localauthentication": "Local Authentication",
+  "local-authentication": "Local Authentication",
+  "local_authentication": "Local Authentication",
+  "biometrics": "Local Authentication",
+  "touchid": "Local Authentication",
+  "touch-id": "Local Authentication",
+  "touch_id": "Local Authentication",
+  "faceid": "Local Authentication",
+  "face-id": "Local Authentication",
+  "face_id": "Local Authentication",
+  "cryptokit": "CryptoKit",
+  "crypto-kit": "CryptoKit",
+  "crypto_kit": "CryptoKit",
+  "apptrackingtransparency": "App Tracking Transparency",
+  "app-tracking-transparency": "App Tracking Transparency",
+  "app_tracking_transparency": "App Tracking Transparency",
+  "att": "App Tracking Transparency",
+  // System & Hardware
+  "corebluetooth": "Core Bluetooth",
+  "core-bluetooth": "Core Bluetooth",
+  "core_bluetooth": "Core Bluetooth",
+  "bluetooth": "Core Bluetooth",
+  "ble": "Core Bluetooth",
+  "coremotion": "Core Motion",
+  "core-motion": "Core Motion",
+  "core_motion": "Core Motion",
+  "motion": "Core Motion",
+  "accelerometer": "Core Motion",
+  "gyroscope": "Core Motion",
+  "magnetometer": "Core Motion",
+  "devicemotion": "Core Motion",
+  "device-motion": "Core Motion",
+  "device_motion": "Core Motion",
+  "corenfc": "Core NFC",
+  "core-nfc": "Core NFC",
+  "core_nfc": "Core NFC",
+  "nfc": "Core NFC",
+  "corewlan": "Core WLAN",
+  "core-wlan": "Core WLAN",
+  "core_wlan": "Core WLAN",
+  "wifi": "Core WLAN",
+  "wlan": "Core WLAN",
+  // Development Tools
+  "xctest": "XCTest",
+  "xc-test": "XCTest",
+  "xc_test": "XCTest",
+  "testing": "XCTest",
+  "unittest": "XCTest",
+  "unit-test": "XCTest",
+  "unit_test": "XCTest",
+  "xcode": "Xcode",
+  "instruments": "Instruments",
+  "simulator": "Simulator",
+  "playgrounds": "Swift Playgrounds",
+  "swift-playgrounds": "Swift Playgrounds",
+  "swift_playgrounds": "Swift Playgrounds",
+  "swift playgrounds": "Swift Playgrounds",
+  // watchOS Specific
+  "watchconnectivity": "Watch Connectivity",
+  "watch-connectivity": "Watch Connectivity",
+  "watch_connectivity": "Watch Connectivity",
+  "clockkit": "ClockKit",
+  "clock-kit": "ClockKit",
+  "clock_kit": "ClockKit",
+  "complications": "ClockKit",
+  // tvOS Specific
+  "tvservices": "TVServices",
+  "tv-services": "TVServices",
+  "tv_services": "TVServices",
+  "tvmlkit": "TVMLKit",
+  "tvml-kit": "TVMLKit",
+  "tvml_kit": "TVMLKit",
+  "tvml": "TVMLKit",
+  // macOS Specific
+  "appstoreconnectapi": "App Store Connect API",
+  "app-store-connect-api": "App Store Connect API",
+  "app_store_connect_api": "App Store Connect API",
+  "automator": "Automator",
+  "applescript": "AppleScript",
+  "apple-script": "AppleScript",
+  "apple_script": "AppleScript",
+  "scriptingbridge": "Scripting Bridge",
+  "scripting-bridge": "Scripting Bridge",
+  "scripting_bridge": "Scripting Bridge",
+  "osascript": "AppleScript",
+  "collaboration": "Collaboration",
+  "discrecording": "Disc Recording",
+  "disc-recording": "Disc Recording",
+  "disc_recording": "Disc Recording",
+  "dvdplayback": "DVD Playback",
+  "dvd-playback": "DVD Playback",
+  "dvd_playback": "DVD Playback",
+  "findersync": "FinderSync",
+  "finder-sync": "FinderSync",
+  "finder_sync": "FinderSync",
+  "imagekit": "ImageKit",
+  "image-kit": "ImageKit",
+  "image_kit": "ImageKit",
+  "inputmethodkit": "Input Method Kit",
+  "input-method-kit": "Input Method Kit",
+  "input_method_kit": "Input Method Kit",
+  "instantmessage": "Instant Message",
+  "instant-message": "Instant Message",
+  "instant_message": "Instant Message",
+  "latentsemanticmapping": "Latent Semantic Mapping",
+  "latent-semantic-mapping": "Latent Semantic Mapping",
+  "latent_semantic_mapping": "Latent Semantic Mapping",
+  "lsm": "Latent Semantic Mapping",
+  "pubsub": "PubSub",
+  "pub-sub": "PubSub",
+  "pub_sub": "PubSub",
+  "quartz": "Quartz",
+  "quartzfilters": "Quartz Filters",
+  "quartz-filters": "Quartz Filters",
+  "quartz_filters": "Quartz Filters",
+  "quartzcomposer": "Quartz Composer",
+  "quartz-composer": "Quartz Composer",
+  "quartz_composer": "Quartz Composer",
+  "quicklook": "Quick Look",
+  "quick-look": "Quick Look",
+  "quick_look": "Quick Look",
+  "ql": "Quick Look",
+  "screensaver": "Screen Saver",
+  "screen-saver": "Screen Saver",
+  "screen_saver": "Screen Saver",
+  "searchkit": "SearchKit",
+  "search-kit": "SearchKit",
+  "search_kit": "SearchKit",
+  "servicemanagemnt": "Service Management",
+  "service-management": "Service Management",
+  "service_management": "Service Management",
+  "syncservices": "Sync Services",
+  "sync-services": "Sync Services",
+  "sync_services": "Sync Services",
+  "systemconfiguration": "System Configuration",
+  "system-configuration": "System Configuration",
+  "system_configuration": "System Configuration",
+  "systemextensions": "System Extensions",
+  "system-extensions": "System Extensions",
+  "system_extensions": "System Extensions",
+  "webkit": "WebKit",
+  "web-kit": "WebKit",
+  "web_kit": "WebKit",
+  "webkit2": "WebKit",
+  "web-kit-2": "WebKit",
+  "web_kit_2": "WebKit"
+};
+function normalizeFrameworkName(framework) {
+  if (!framework || typeof framework !== "string") {
+    return "";
+  }
+  const trimmed = framework.trim();
+  if (!trimmed) {
+    return "";
+  }
+  const normalized = trimmed.toLowerCase();
+  if (FRAMEWORK_MAPPINGS[normalized]) {
+    return FRAMEWORK_MAPPINGS[normalized];
+  }
+  const exactMatch = Object.values(FRAMEWORK_MAPPINGS).find(
+    (canonical) => canonical.toLowerCase() === normalized
+  );
+  if (exactMatch) {
+    return exactMatch;
+  }
+  return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+}
+
+// src/tools/search-framework-symbols.ts
+var searchFrameworkSymbolsTool = {
+  name: "search_framework_symbols",
+  description: "Browse and search symbols within a specific Apple framework. Perfect for exploring framework APIs, finding all views/controllers/delegates in a framework, or discovering available types. Use after list_technologies to get framework identifiers.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      framework: {
+        type: "string",
+        description: 'Framework identifier in lowercase. Common: "uikit", "swiftui", "foundation", "combine", "coredata". Get exact names from list_technologies. Example: "swiftui" for SwiftUI framework.'
+      },
+      symbolType: {
+        type: "string",
+        enum: ["all", "class", "struct", "enum", "protocol", "method", "property", "init", "func", "var", "let", "typealias"],
+        description: 'Filter by symbol type. Use "class" for UIViewController subclasses, "protocol" for delegates, "struct" for value types. Default: "all" shows everything.'
+      },
+      namePattern: {
+        type: "string",
+        // WHY: matchesPattern builds its RegExp with the 'i' flag, so matching is case-insensitive.
+        description: 'Filter by name pattern. Use "*View" for all views, "UI*" for UI-prefixed symbols, "*Delegate" for delegates. Case-insensitive. Leave empty for all symbols.'
+      },
+      language: {
+        type: "string",
+        enum: ["swift", "occ"],
+        description: 'Language preference. Some APIs differ between Swift and Objective-C. Default: "swift"'
+      },
+      limit: {
+        type: "number",
+        description: `Results limit (default: ${API_LIMITS.DEFAULT_FRAMEWORK_SYMBOLS_LIMIT}, max: ${API_LIMITS.MAX_FRAMEWORK_SYMBOLS_LIMIT}). Includes nested symbols.`,
+        minimum: 1,
+        maximum: API_LIMITS.MAX_FRAMEWORK_SYMBOLS_LIMIT
+      }
+    },
+    required: ["framework"]
+  },
+  annotations: {
+    title: "Search Framework Symbols",
+    readOnlyHint: true
+  }
+};
+function findSymbolsRecursive(items, symbolType, namePattern, limit, symbols, depth = 0, seenPaths = /* @__PURE__ */ new Set()) {
+  if (depth > 6) {
+    return false;
+  }
+  for (const item of items) {
+    if (symbols.length >= limit) {
+      return true;
+    }
+    if (symbolType === "all" || item.type === symbolType) {
+      if (!namePattern || matchesPattern(item.title, namePattern)) {
+        if (!seenPaths.has(item.path)) {
+          seenPaths.add(item.path);
+          symbols.push(item);
+        }
+      }
+    }
+    if (item.children && symbols.length < limit) {
+      const limitReached = findSymbolsRecursive(
+        item.children,
+        symbolType,
+        namePattern,
+        limit,
+        symbols,
+        depth + 1,
+        seenPaths
+      );
+      if (limitReached) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+async function searchFrameworkSymbols(framework, symbolType = "all", namePattern, language = "swift", limit = API_LIMITS.DEFAULT_FRAMEWORK_SYMBOLS_LIMIT, signal) {
+  try {
+    const normalizedFramework = normalizeFrameworkName(framework);
+    logger.info(`Searching ${symbolType} symbols in ${normalizedFramework} framework`);
+    const indexUrl = `${APPLE_URLS.TUTORIALS_DATA}index/${framework.toLowerCase()}`;
+    const cacheKey2 = generateUrlCacheKey(indexUrl, { framework: normalizedFramework, symbolType, namePattern, language, limit });
+    const cachedResult = indexCache.get(cacheKey2);
+    if (cachedResult) {
+      return cachedResult;
+    }
+    const data2 = await httpClient.getJson(indexUrl, signal ? { signal } : void 0);
+    const indexItems = data2.interfaceLanguages?.[language] || [];
+    if (indexItems.length === 0) {
+      const availableLanguages = Object.keys(data2.interfaceLanguages || {});
+      return `Language "${language}" not available for ${framework}. Available languages: ${availableLanguages.join(", ")}`;
+    }
+    const symbols = [];
+    findSymbolsRecursive(indexItems, symbolType, namePattern, limit, symbols);
+    const typeLabel = symbolType === "all" ? "Symbols" : pluralizeType(symbolType);
+    let result = `# ${framework} Framework ${typeLabel}
+
+`;
+    if (symbols.length === 0) {
+      const typeText = symbolType === "all" ? "symbols" : pluralizeType(symbolType).toLowerCase();
+      result += `No ${typeText} found`;
+      if (namePattern) {
+        result += ` matching pattern "${namePattern}"`;
+      }
+      result += ` in ${framework} framework.
+`;
+      const collections = findCollections(indexItems);
+      if (collections.length > 0) {
+        result += "\n## Try exploring these collections:\n\n";
+        for (const col of collections.slice(0, PROCESSING_LIMITS.MAX_COLLECTIONS_TO_SHOW)) {
+          result += `- [${col.title}](https://developer.apple.com${col.path})
+`;
+        }
+      }
+    } else {
+      result += `**Found:** ${symbols.length} ${symbolType === "all" ? "symbols" : pluralizeType(symbolType).toLowerCase()}`;
+      if (namePattern) {
+        result += ` matching "${namePattern}"`;
+      }
+      result += "\n\n";
+      if (symbolType === "all") {
+        const grouped = groupByType(symbols);
+        for (const [type, items] of Object.entries(grouped)) {
+          result += `## ${pluralizeType(type)} (${items.length})
+
+`;
+          for (const item of items) {
+            result += formatSymbolItem(item);
+          }
+          result += "\n";
+        }
+      } else {
+        for (const symbol2 of symbols) {
+          result += formatSymbolItem(symbol2);
+        }
+      }
+    }
+    indexCache.set(cacheKey2, result);
+    return result;
+  } catch (error62) {
+    return `Error searching classes: ${error62 instanceof Error ? error62.message : String(error62)}`;
+  }
+}
+function formatSymbolItem(item) {
+  const url2 = `https://developer.apple.com${item.path}`;
+  let result = `- [**${item.title}**](${url2})`;
+  const metadata = [];
+  if (item.beta) {
+    metadata.push("Beta");
+  }
+  if (item.deprecated) {
+    metadata.push("Deprecated");
+  }
+  if (item.type && item.type !== "groupMarker") {
+    metadata.push(formatTypeLabel(item.type));
+  }
+  if (metadata.length > 0) {
+    result += ` *(${metadata.join(", ")})*`;
+  }
+  return result + "\n";
+}
+function groupByType(symbols) {
+  const groups = {};
+  for (const symbol2 of symbols) {
+    if (!groups[symbol2.type]) {
+      groups[symbol2.type] = [];
+    }
+    groups[symbol2.type].push(symbol2);
+  }
+  return groups;
+}
+function formatTypeLabel(type) {
+  const typeLabels = {
+    "symbol": "Symbol",
+    "module": "Module",
+    "class": "Class",
+    "struct": "Struct",
+    "enum": "Enum",
+    "protocol": "Protocol",
+    "method": "Method",
+    "property": "Property",
+    "init": "Initializer",
+    "case": "Case",
+    "associatedtype": "Associated Type",
+    "typealias": "Type Alias",
+    "article": "Article",
+    "sampleCode": "Sample Code",
+    "overview": "Overview",
+    "collection": "Collection",
+    "func": "Function",
+    "var": "Variable",
+    "let": "Constant",
+    "operator": "Operator",
+    "macro": "Macro",
+    "namespace": "Namespace"
+  };
+  return typeLabels[type] || type.charAt(0).toUpperCase() + type.slice(1);
+}
+function pluralizeType(type) {
+  const typeLabel = formatTypeLabel(type);
+  const pluralRules = {
+    "Class": "Classes",
+    "Property": "Properties",
+    "Associated Type": "Associated Types",
+    "Type Alias": "Type Aliases",
+    "Sample Code": "Sample Code"
+  };
+  return pluralRules[typeLabel] || typeLabel + "s";
+}
+function matchesPattern(name, pattern) {
+  const regexPattern = pattern.split("*").map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".*");
+  const regex = new RegExp(`^${regexPattern}$`, "i");
+  return regex.test(name);
+}
+function findCollections(items) {
+  const collections = [];
+  function search(itemList) {
+    for (const item of itemList) {
+      if (item.type === "collection") {
+        collections.push(item);
+      }
+      if (item.children) {
+        search(item.children);
+      }
+    }
+  }
+  search(items);
+  return collections;
+}
 
 // src/schemas/cc-docs.schema.ts
 init_constants();
@@ -36567,12 +36533,15 @@ var CC_DOCS_QUERY_TEXT = `Search query for the Claude Code documentation. Exampl
 var CC_DOCS_SECTION_ID_TEXT = "Exact sectionId returned by search_claude_code_docs (format <page-slug>--<heading-slug>[--...][~N]); omit it to read the whole page. The sectionId of a level-2 heading that has level-3 subsections returns only its lead (the text before the first subsection); each subsection has its own sectionId.";
 var CC_DOCS_MAX_PAGES_TEXT = `Number of documentation PAGES the Jev page pass keeps for the section search (1 to ${CC_DOCS_RECALL_CONFIG.MAX_PAGES}, default ${CC_DOCS_RECALL_CONFIG.PAGES}); a larger value is rejected with an error. Counts pages, not sections. The changelog is scored by the page pass but never searched by section and never takes one of these slots. A higher value reads more pages' sections (more Jev section windows, a longer search); the best sections of the whole docs by BM25 are added regardless.`;
 var CC_DOCS_MAX_RESULTS_TEXT = `Maximum number of SECTIONS listed in the answer (1 to ${JEV_CONFIG.MAX_RESULTS}, default ${JEV_CONFIG.DEFAULT_MAX_RESULTS}); a larger value is rejected with an error. Counts sections, not pages; only sections scoring at least ${JEV_CONFIG.NO_STRONG_MATCH} are listed (the best one always is). The report file holds up to 4 times as many sections as are listed.`;
+var CC_DOCS_REPORTS_DIR_TEXT = "Optional absolute folder for this search's report file. Leave it out to use the default, an untracked folder (see the tool description). Set it only to save the report on purpose in another folder, such as a tracked one. The folder is created if missing; reports in it are never pruned.";
 var searchClaudeCodeDocsSchema = external_exports.object({
   query: external_exports.string().min(1).describe(CC_DOCS_QUERY_TEXT),
   // WHY the caps: maxResults is capped at JEV_CONFIG.MAX_RESULTS (20) and a larger value is an error, never clamped (TRDD-WXJTXCAY Q2);
   // maxPages is capped at CC_DOCS_RECALL_CONFIG.MAX_PAGES (10) until a larger page count is measured (TRDD-FG8GXGEF Part 3c).
   maxPages: external_exports.number().int().min(1).max(CC_DOCS_RECALL_CONFIG.MAX_PAGES).default(CC_DOCS_RECALL_CONFIG.PAGES).describe(CC_DOCS_MAX_PAGES_TEXT),
-  maxResults: external_exports.number().int().min(1).max(JEV_CONFIG.MAX_RESULTS).default(JEV_CONFIG.DEFAULT_MAX_RESULTS).describe(CC_DOCS_MAX_RESULTS_TEXT)
+  maxResults: external_exports.number().int().min(1).max(JEV_CONFIG.MAX_RESULTS).default(JEV_CONFIG.DEFAULT_MAX_RESULTS).describe(CC_DOCS_MAX_RESULTS_TEXT),
+  // WHY no absolute-path check here: the handler rejects a relative value with INVALID_INPUT before any request (resolveReportsDir).
+  reportsDir: external_exports.string().optional().describe(CC_DOCS_REPORTS_DIR_TEXT)
 });
 var getClaudeCodeDocContentSchema = external_exports.object({
   url: external_exports.string().min(1).describe("Claude Code docs page URL (https://code.claude.com/docs/en/... .md) returned by search_claude_code_docs"),
@@ -36635,48 +36604,223 @@ var searchClaudeCodeChangelogSchema = external_exports.object({
   maxResults: external_exports.number().int().min(1).max(JEV_CONFIG.MAX_RESULTS).default(JEV_CONFIG.DEFAULT_MAX_RESULTS).describe(CC_DOCS_CHANGELOG_SEARCH_MAX_RESULTS_TEXT)
 });
 
+// src/tools/cc-docs/cc-docs-report.ts
+init_error();
+import { mkdir, open as open2, readdir, unlink } from "node:fs/promises";
+import path2 from "node:path";
+
+// src/utils/cache-root.ts
+init_error();
+init_constants();
+import os from "node:os";
+import path from "node:path";
+function resolveCacheRoot(env = process.env) {
+  const configured = env[DOCS_LIBRARIAN_CACHE_DIR_ENV];
+  if (configured !== void 0 && configured !== "") {
+    if (!path.isAbsolute(configured)) {
+      throw new AppError({
+        type: "INVALID_INPUT" /* INVALID_INPUT */,
+        message: `${DOCS_LIBRARIAN_CACHE_DIR_ENV} must be an absolute path, got ${JSON.stringify(configured)}.`,
+        suggestions: [`Set ${DOCS_LIBRARIAN_CACHE_DIR_ENV} to an absolute directory, or unset it to use ~/.cache/${DOCS_LIBRARIAN_CACHE_DIR_NAME}.`]
+      });
+    }
+    return configured;
+  }
+  return path.join(os.homedir(), ".cache", DOCS_LIBRARIAN_CACHE_DIR_NAME);
+}
+
+// src/tools/cc-docs/cc-docs-report.ts
+init_constants();
+init_logger();
+var breadcrumbOf = (r) => [r.section.pageTitle, ...r.section.headingPath].join(" > ");
+var newlinesIn = (text3) => text3.split("\n").length - 1;
+function renderReport(input2) {
+  const lines = [
+    `# Claude Code docs search: ${JSON.stringify(input2.query)}`,
+    "",
+    `- llms-full.txt Last-Modified: ${input2.lastModified ?? "not sent by the server"}`,
+    `- ${input2.bestMatchLine}`,
+    `- ${input2.usage}`,
+    `- Pages kept by the page pass: ${input2.recall.pageUrls.join(", ")}`,
+    `- Pool: ${input2.recall.poolSections} sections, ${input2.recall.poolWindows} windows scored in ${input2.recall.chunks} chunk(s); page pass rows: ${input2.recall.pageRows}`,
+    `- Reported sections: ${input2.sections.length}`
+  ];
+  if (input2.changelogPointer !== null) {
+    lines.push("", input2.changelogPointer);
+  }
+  const byPage = /* @__PURE__ */ new Map();
+  for (const recalled of input2.sections) {
+    const group = byPage.get(recalled.section.pageUrl);
+    if (group === void 0) {
+      byPage.set(recalled.section.pageUrl, [recalled]);
+    } else {
+      group.push(recalled);
+    }
+  }
+  const ranges = /* @__PURE__ */ new Map();
+  for (const group of byPage.values()) {
+    lines.push("", `## ${group[0].section.pageTitle}`);
+    for (const recalled of group) {
+      const { section, unit, bestWindow: bestWindow2 } = recalled;
+      const blockStart = lines.length + 2;
+      lines.push(
+        "",
+        `### ${breadcrumbOf(recalled)}`,
+        `sectionId: ${section.id} | score: ${recalled.score.toFixed(3)} | best window: ${bestWindow2.label}`,
+        section.pageUrl,
+        ""
+      );
+      const textStart = lines.length + 1;
+      for (const line of unit.text.replace(/\n$/, "").split("\n")) {
+        lines.push(line);
+      }
+      const offsetStart = bestWindow2.range.start - unit.byteRange.start;
+      const offsetEnd = bestWindow2.range.end - unit.byteRange.start;
+      const windowStartLine = textStart + newlinesIn(unit.text.slice(0, offsetStart));
+      const windowEndLine = windowStartLine + newlinesIn(unit.text.slice(offsetStart, offsetEnd).replace(/\n+$/, ""));
+      ranges.set(section.id, { block: { start: blockStart, end: lines.length }, bestWindow: { start: windowStartLine, end: windowEndLine } });
+    }
+  }
+  return { text: lines.join("\n") + "\n", ranges };
+}
+function resolveReportsDir(env = process.env, dir) {
+  if (dir !== void 0 && dir !== "") {
+    if (!path2.isAbsolute(dir)) {
+      throw new AppError({
+        type: "INVALID_INPUT" /* INVALID_INPUT */,
+        message: `reportsDir must be an absolute path, got ${JSON.stringify(dir)}.`,
+        suggestions: ["Pass reportsDir as an absolute directory, or leave it out to use the default untracked folder."]
+      });
+    }
+    return { dir, source: "call" };
+  }
+  const override = env[CC_DOCS_REPORTS_DIR_ENV];
+  if (override !== void 0 && override !== "") {
+    if (!path2.isAbsolute(override)) {
+      throw new AppError({
+        type: "INVALID_INPUT" /* INVALID_INPUT */,
+        message: `${CC_DOCS_REPORTS_DIR_ENV} must be an absolute path, got ${JSON.stringify(override)}.`,
+        suggestions: [`Set ${CC_DOCS_REPORTS_DIR_ENV} to an absolute directory.`]
+      });
+    }
+    return { dir: override, source: "env" };
+  }
+  const project = env.CLAUDE_PROJECT_DIR;
+  if (project !== void 0 && project !== "") {
+    return { dir: path2.join(project, "reports_dev", CC_DOCS_REPORTS_SUBDIR), source: "project-default" };
+  }
+  return { dir: path2.join(resolveCacheRoot(env), REPORTS_CACHE_DIR_NAME, CC_DOCS_REPORTS_SUBDIR), source: "tmp-default" };
+}
+function reportSlug(query) {
+  const slug = query.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+/, "").slice(0, CC_DOCS_REPORT_SLUG_MAX_CHARS).replace(/-+$/, "");
+  return slug === "" ? "query" : slug;
+}
+function reportTimestamp(now) {
+  const pad = (n) => String(n).padStart(2, "0");
+  const offsetMinutes = -now.getTimezoneOffset();
+  const sign = offsetMinutes >= 0 ? "+" : "-";
+  const abs = Math.abs(offsetMinutes);
+  return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}${sign}${pad(Math.floor(abs / 60))}${pad(abs % 60)}`;
+}
+var MAX_NAME_ATTEMPTS = 1e3;
+async function writeNewFile(dir, stem, text3) {
+  for (let attempt = 1; attempt <= MAX_NAME_ATTEMPTS; attempt++) {
+    const file2 = path2.join(dir, attempt === 1 ? `${stem}.md` : `${stem}-${attempt}.md`);
+    let handle;
+    try {
+      handle = await open2(file2, "wx");
+    } catch (error62) {
+      if (error62.code === "EEXIST") {
+        continue;
+      }
+      throw error62;
+    }
+    try {
+      await handle.writeFile(text3, "utf8");
+    } catch (error62) {
+      await handle.close();
+      await unlink(file2);
+      throw error62;
+    }
+    await handle.close();
+    return file2;
+  }
+  throw new Error(`no free file name for ${stem}.md after ${MAX_NAME_ATTEMPTS} attempts`);
+}
+var CC_DOCS_REPORTS_KEEP = 50;
+var REPORT_NAME = /^(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})([+-])(\d{2})(\d{2})-[a-z0-9][a-z0-9-]*\.md$/;
+function reportNameInstant(name) {
+  const m = REPORT_NAME.exec(name);
+  if (m === null) {
+    return null;
+  }
+  const [y, mo, d, h, mi, s] = m.slice(1, 7).map(Number);
+  const offsetMinutes = (m[7] === "-" ? -1 : 1) * (Number(m[8]) * 60 + Number(m[9]));
+  return Date.UTC(y, mo - 1, d, h, mi, s) - offsetMinutes * 6e4;
+}
+var writeSeq = (name) => Number(/-(\d+)\.md$/.exec(name)?.[1] ?? 1);
+async function pruneReports(dir, keepFile, removeFile = unlink) {
+  try {
+    const entries = await readdir(dir, { withFileTypes: true });
+    const others = entries.filter((e) => e.isFile() && path2.join(dir, e.name) !== keepFile).map((e) => ({ name: e.name, instant: reportNameInstant(e.name) })).filter((e) => e.instant !== null).sort((a, b) => b.instant - a.instant || writeSeq(b.name) - writeSeq(a.name) || (a.name < b.name ? 1 : a.name > b.name ? -1 : 0));
+    for (const old of others.slice(CC_DOCS_REPORTS_KEEP - 1)) {
+      try {
+        await removeFile(path2.join(dir, old.name));
+      } catch (error62) {
+        logger.warn(`cc-docs report prune: cannot delete ${old.name} (${error62 instanceof Error ? error62.message : String(error62)})`);
+      }
+    }
+  } catch (error62) {
+    logger.warn(`cc-docs report prune: cannot list ${dir} (${error62 instanceof Error ? error62.message : String(error62)})`);
+  }
+}
+async function ensureSelfIgnoring(dir) {
+  let handle;
+  try {
+    handle = await open2(path2.join(dir, ".gitignore"), "wx");
+  } catch (error62) {
+    if (error62.code === "EEXIST") {
+      return;
+    }
+    throw error62;
+  }
+  try {
+    await handle.writeFile("*\n", "utf8");
+  } finally {
+    await handle.close();
+  }
+}
+async function writeSearchReport(input2, opts = {}) {
+  const rendered = renderReport(input2);
+  const { dir, source } = resolveReportsDir(opts.env, opts.dir);
+  const stem = `${reportTimestamp(opts.now ?? /* @__PURE__ */ new Date())}-${reportSlug(input2.query)}`;
+  try {
+    await mkdir(dir, { recursive: true });
+    if (source === "project-default") {
+      await ensureSelfIgnoring(dir);
+    }
+    const file2 = await writeNewFile(dir, stem, rendered.text);
+    if (source === "project-default" || source === "tmp-default") {
+      await pruneReports(dir, file2, opts.removeFile);
+    }
+    return { path: file2, ranges: rendered.ranges };
+  } catch (error62) {
+    throw new AppError({
+      type: "CACHE_ERROR" /* CACHE_ERROR */,
+      message: `Cannot write the search report in ${dir}: ${error62 instanceof Error ? error62.message : String(error62)}`,
+      originalError: error62 instanceof Error ? error62 : void 0,
+      suggestions: [`Set ${CC_DOCS_REPORTS_DIR_ENV} to an absolute directory the server can write to.`]
+    });
+  }
+}
+
 // src/tools/apple-sdk/apple-sdk-index.ts
 init_error();
 init_logger();
 
 // src/tools/apple-sdk/apple-sdk-fetch.ts
 init_error();
-
-// src/utils/bounded-body.ts
-init_error();
-async function readBoundedText(body, maxBytes, tooLargeMessage) {
-  const reader = body.getReader();
-  const decoder = new TextDecoder();
-  const parts = [];
-  let total = 0;
-  let completed = false;
-  try {
-    for (; ; ) {
-      const { done, value } = await reader.read();
-      if (done) {
-        completed = true;
-        break;
-      }
-      total += value.byteLength;
-      if (total > maxBytes) {
-        throw new AppError({ type: "NETWORK_ERROR" /* NETWORK_ERROR */, message: tooLargeMessage });
-      }
-      parts.push(decoder.decode(value, { stream: true }));
-    }
-    parts.push(decoder.decode());
-    return parts.join("");
-  } finally {
-    if (!completed) {
-      try {
-        await reader.cancel();
-      } catch {
-      }
-    }
-    reader.releaseLock();
-  }
-}
-
-// src/tools/apple-sdk/apple-sdk-fetch.ts
+init_bounded_body();
 init_constants();
 var APPLE_SDK_DATA_BASE = "https://developer.apple.com/tutorials/data/documentation/";
 var MAX_BYTES = 4 * 1024 * 1024;
@@ -37037,7 +37181,7 @@ var toolDefinitions = [
         },
         select: {
           type: "boolean",
-          description: "Jev semantic selection: score the results against the query and return only the best results (1-20), each with a relevance score. Default: on when OPENROUTER_API_KEY or TYPESAFE_API_KEY (or APPLE_DOCS_MCP_JEV_PROVIDER and its key) is set, off otherwise; APPLE_DOCS_MCP_JEV_RERANK=0 forces it off. select: true while it is off is an error. Adds a Jev provider call (up to about 15 s on the classic route; relevance route with select: up to about 2 minutes)."
+          description: "Jev semantic selection: score the results against the query and return only the best results (1-20), each with a relevance score. Default: on when OPENROUTER_API_KEY or TYPESAFE_API_KEY (or DOCS_LIBRARIAN_JEV_PROVIDER and its key) is set, off otherwise; DOCS_LIBRARIAN_JEV_RERANK=0 forces it off. select: true while it is off is an error. Adds a Jev provider call (up to about 15 s on the classic route; relevance route with select: up to about 2 minutes)."
         },
         maxResults: {
           type: "number",
@@ -37046,7 +37190,7 @@ var toolDefinitions = [
         ranking: {
           type: "string",
           enum: ["classic", "relevance"],
-          description: 'Ranking route. "classic" = the original search and grouping. "relevance" = wide recall (expanded sub-queries and pages in the same documentation hierarchy) then Jev; relevance route with select: up to about 2 minutes. Default: APPLE_DOCS_MCP_RANKING, else "relevance".'
+          description: 'Ranking route. "classic" = the original search and grouping. "relevance" = wide recall (expanded sub-queries and pages in the same documentation hierarchy) then Jev; relevance route with select: up to about 2 minutes. Default: DOCS_LIBRARIAN_RANKING, else "relevance".'
         }
       },
       required: ["query"]
@@ -37499,6 +37643,7 @@ var toolDefinitions = [
       properties: {
         year: {
           type: "string",
+          pattern: "^(\\d{4}|all)$",
           description: 'WWDC year ("2026", "2025", etc.) or "all". Available: 2014-2026. Example: "2026" for latest.'
         },
         topic: {
@@ -37538,6 +37683,7 @@ var toolDefinitions = [
         },
         year: {
           type: "string",
+          pattern: "^\\d{4}$",
           description: 'Limit to specific year ("2026", "2025", etc.). Leave empty for all years.'
         },
         language: {
@@ -37550,7 +37696,7 @@ var toolDefinitions = [
         },
         select: {
           type: "boolean",
-          description: "Jev semantic selection: score the candidate videos against the query and return only the best videos (1-20), each with a relevance score. Without limit it scores every candidate (up to 256 on the classic route). Default: on when OPENROUTER_API_KEY or TYPESAFE_API_KEY (or APPLE_DOCS_MCP_JEV_PROVIDER and its key) is set, off otherwise; APPLE_DOCS_MCP_JEV_RERANK=0 forces it off. select: true while it is off is an error. Adds a Jev provider call (up to about 15 s on the classic route; relevance route with select: up to about 2 minutes)."
+          description: "Jev semantic selection: score the candidate videos against the query and return only the best videos (1-20), each with a relevance score. Without limit it scores every candidate (up to 256 on the classic route). Default: on when OPENROUTER_API_KEY or TYPESAFE_API_KEY (or DOCS_LIBRARIAN_JEV_PROVIDER and its key) is set, off otherwise; DOCS_LIBRARIAN_JEV_RERANK=0 forces it off. select: true while it is off is an error. Adds a Jev provider call (up to about 15 s on the classic route; relevance route with select: up to about 2 minutes)."
         },
         maxResults: {
           type: "number",
@@ -37559,7 +37705,7 @@ var toolDefinitions = [
         ranking: {
           type: "string",
           enum: ["classic", "relevance"],
-          description: 'Ranking route. "classic" = the original substring match. "relevance" = relaxed matching (any query word, prefixes, typos) ranked by coverage, then Jev; relevance route with select: up to about 2 minutes. Default: APPLE_DOCS_MCP_RANKING, else "relevance".'
+          description: 'Ranking route. "classic" = the original substring match. "relevance" = relaxed matching (any query word, prefixes, typos) ranked by coverage, then Jev. relevance route with select: up to about 2 minutes. Default: DOCS_LIBRARIAN_RANKING, else "relevance".'
         }
       },
       required: ["query"]
@@ -37577,10 +37723,12 @@ var toolDefinitions = [
       properties: {
         year: {
           type: "string",
+          pattern: "^\\d{4}$",
           description: 'WWDC year. Example: "2026"'
         },
         videoId: {
           type: "string",
+          pattern: "^\\d+$",
           description: 'Session ID. Example: "10101" for keynote, "238" for session 238.'
         },
         includeTranscript: {
@@ -37615,6 +37763,7 @@ var toolDefinitions = [
         },
         year: {
           type: "string",
+          pattern: "^\\d{4}$",
           description: 'WWDC year filter ("2026", "2025", etc.).'
         },
         language: {
@@ -37641,6 +37790,7 @@ var toolDefinitions = [
       properties: {
         topicId: {
           type: "string",
+          pattern: "^[a-z0-9-]+$",
           description: 'Topic ID to explore. Available IDs: "accessibility-inclusion", "app-services", "app-store-distribution-marketing", "audio-video", "business-education", "design", "developer-tools", "essentials", "graphics-games", "health-fitness", "machine-learning-ai", "maps-location", "photos-camera", "privacy-security", "safari-web", "spatial-computing", "swift", "swiftui-ui-frameworks", "system-services". Leave empty to see all topics with video counts.'
         },
         includeVideos: {
@@ -37649,7 +37799,8 @@ var toolDefinitions = [
         },
         year: {
           type: "string",
-          description: "Filter topic videos by year. Only when browsing specific topic."
+          pattern: "^(\\d{4}|all)$",
+          description: 'Filter topic videos by year ("2026", "2025", etc.) or "all" for no filter. Only when browsing specific topic.'
         },
         limit: {
           type: "number",
@@ -37671,10 +37822,12 @@ var toolDefinitions = [
       properties: {
         videoId: {
           type: "string",
+          pattern: "^\\d+$",
           description: 'Source video ID. Example: "10101" for keynote.'
         },
         year: {
           type: "string",
+          pattern: "^\\d{4}$",
           description: 'Source video year. Example: "2026"'
         },
         includeExplicitRelated: {
@@ -37716,7 +37869,7 @@ var toolDefinitions = [
   },
   {
     name: "search_claude_code_docs",
-    description: `Search the live Claude Code documentation (https://code.claude.com/docs/llms.txt and llms-full.txt) for SECTIONS of Claude Code docs pages. Best for finding Claude Code CLI, hooks, settings, and usage documentation. Returns a SHORT answer and writes the full text to a Markdown report file. The answer has the query, a "Best match: strong | weak | none (best score ...)" line (a score band, not a claim that the docs answer the query: strong is a best-section score of at least ${JEV_CONFIG.WEAK_MATCH}, weak at least ${JEV_CONFIG.NO_STRONG_MATCH}, otherwise none), "Report: <absolute path>", one line per listed section (page > heading path | sectionId | score | the line range of the section in the report and of its best-scoring window), the changelog pointer line when the changelog page matches, and the verbatim best-scoring window of the #1 section only (labelled; the answer may be elsewhere in that section, so read the listed report lines). Read or grep the report file for the full section text (code blocks intact, never truncated); the sectionIds can be used as-is with get_claude_code_doc_content. Report location: APPLE_DOCS_MCP_REPORTS_DIR if set, else $CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search/, else a folder under the system temporary directory; the server never deletes reports, and a failed write fails the search. The report holds every section scoring at least ${JEV_CONFIG.NO_STRONG_MATCH} (at least the best one, at most 4 times maxResults). The changelog is never searched by section; when it matches, the answer carries a pointer line naming search_claude_code_changelog and get_claude_code_changelog. Latency: one live index fetch, one revalidation of llms-full.txt (about 11 MB, cached on disk and revalidated with If-Modified-Since on every call; a cold start downloads it), then two Jev passes (pages by their headings, then the windows of the sections); the whole call has a ${WIDE_RECALL_CONFIG.DEADLINE_MS / 1e3} s deadline and fails as a whole with TIMEOUT, never partially. Failure: any fetch failure (no stale cache is served), any Jev failure, a report write failure or the deadline fails the whole search; there is no unranked fallback. Requires Jev, which is on by default when OPENROUTER_API_KEY or TYPESAFE_API_KEY (or APPLE_DOCS_MCP_JEV_PROVIDER and its key) is set; APPLE_DOCS_MCP_JEV_RERANK=0 turns it off, and then this search fails before any request. Cost: the Jev usage of each call is the last line of the answer; measured on 2026-11-29 with 4 live queries (Jev-reported), a search cost 0.84 to 1.34 cents and took 4.3 to 6.6 s, and two early runs took 22 s (their cause was not measured).`,
+    description: `Search the live Claude Code documentation (https://code.claude.com/docs/llms.txt and llms-full.txt) for SECTIONS of Claude Code docs pages. Best for finding Claude Code CLI, hooks, settings, and usage documentation. Returns a SHORT answer and writes the full text to a Markdown report file. The answer has the query, a "Best match: strong | weak | none (best score ...)" line (a score band, not a claim that the docs answer the query: strong is a best-section score of at least ${JEV_CONFIG.WEAK_MATCH}, weak at least ${JEV_CONFIG.NO_STRONG_MATCH}, otherwise none), "Report: <absolute path>", one line per listed section (page > heading path | sectionId | score | the line range of the section in the report and of its best-scoring window), the changelog pointer line when the changelog page matches, and the verbatim best-scoring window of the #1 section only (labelled; the answer may be elsewhere in that section, so read the listed report lines). Read or grep the report file for the full section text (code blocks intact, never truncated); the sectionIds can be used as-is with get_claude_code_doc_content. Report location: the reportsDir argument if given, else DOCS_LIBRARIAN_REPORTS_DIR if set, else $CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search/ (which gets a .gitignore holding "*", so it stays untracked in any repository; report files committed there earlier need "git rm --cached"), else the folder reports/cc-docs-search inside the cache root (DOCS_LIBRARIAN_CACHE_DIR, default ~/.cache/docs-librarian-cache). Pass reportsDir only to keep a report on purpose, for example in a tracked folder. The folder is created if missing; reports in a folder given by reportsDir or DOCS_LIBRARIAN_REPORTS_DIR are never pruned (the two default folders keep the newest ${CC_DOCS_REPORTS_KEEP} reports), and a failed write fails the search. The report holds every section scoring at least ${JEV_CONFIG.NO_STRONG_MATCH} (at least the best one, at most 4 times maxResults). The changelog is never searched by section; when it matches, the answer carries a pointer line naming search_claude_code_changelog and get_claude_code_changelog. Latency: one live index fetch, one revalidation of llms-full.txt (about 11 MB, cached on disk and revalidated with If-Modified-Since on every call; a cold start downloads it), then two Jev passes (pages by their headings, then the windows of the sections); the whole call has a ${WIDE_RECALL_CONFIG.DEADLINE_MS / 1e3} s deadline and fails as a whole with TIMEOUT, never partially. Failure: any fetch failure (no stale cache is served), any Jev failure, a report write failure or the deadline fails the whole search; there is no unranked fallback. Requires Jev, which is on by default when OPENROUTER_API_KEY or TYPESAFE_API_KEY (or DOCS_LIBRARIAN_JEV_PROVIDER and its key) is set; DOCS_LIBRARIAN_JEV_RERANK=0 turns it off, and then this search fails before any request. Cost: the Jev usage of each call is the last line of the answer; measured on 2026-11-29 with 4 live queries (Jev-reported), a search cost 0.84 to 1.34 cents and took 4.3 to 6.6 s, and two early runs took 22 s (their cause was not measured).`,
     inputSchema: {
       type: "object",
       properties: {
@@ -37735,13 +37888,18 @@ var toolDefinitions = [
           minimum: 1,
           maximum: JEV_CONFIG.MAX_RESULTS,
           description: CC_DOCS_MAX_RESULTS_TEXT
+        },
+        reportsDir: {
+          type: "string",
+          description: CC_DOCS_REPORTS_DIR_TEXT
         }
       },
       required: ["query"]
     },
     annotations: {
       title: "Search Claude Code Docs",
-      readOnlyHint: true
+      // TRDD-A7SPO2N1: the search writes a report file, so it is not read-only.
+      readOnlyHint: false
     }
   },
   {
@@ -37839,7 +37997,7 @@ var toolDefinitions = [
   },
   {
     name: "search_claude_code_changelog",
-    description: `Search the live Claude Code changelog (https://code.claude.com/docs/en/changelog.md) by meaning and return the best matching VERSIONS with their release notes verbatim. Versions older than the newest 4 are cached per version on disk and re-validated with a conditional request; the newest 4 are always read fresh from a downloaded page. By default only the newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} versions are searched; the first line of the response says which versions were searched, and to search older ones pass allVersions: true or a fromVersion/toVersion range of X.Y.Z or X.Y bounds, where a partial X.Y covers every X.Y.z (use at most one of latest, version, fromVersion/toVersion, allVersions). fromDate/toDate (YYYY-MM-DD, inclusive) restrict the search to versions released in those dates: a date bound is a scope on its own, so it replaces the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} cut, and it narrows any one version mode as an AND. tags and categories narrow the search to the matching bullets: a tag is the bracketed word at the start of a bullet (VSCode, Claude Tag, Cloud sessions, Code Review, Claude Code on the web, Remote Control, SDK, IDE, Windows as of 2026-10-27), matched as a whole word ignoring case; a category is Added, Changed, Improved or Fixed, where Fixed also covers the page headings "N bug fixes" and Improved covers "N improvements". They are not modes: they run after the scope, so with the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} only those versions are filtered (the response says how many matched; pass allVersions or a range for older ones), Jev scores only the kept bullets, and a version without category headings, which is most older versions and a few recent ones (253 of 432 on 2026-10-27), never matches a category filter (the response says how many such versions were in scope; search them without categories). maxResults counts VERSIONS (1 to ${JEV_CONFIG.MAX_RESULTS}, default ${JEV_CONFIG.DEFAULT_MAX_RESULTS}): Jev scores windows of each version and the best windows are grouped per version, so fewer versions can come back when Jev's selected windows cover fewer distinct versions. A version that fits the remaining response budget is shown whole; an over-budget version is shown by its selected windows, whole windows only, each labelled with its window number and score; every version not shown whole is listed with a ready get_claude_code_changelog {"version": "X.Y.Z"} call. To read specific versions without searching use get_claude_code_changelog. Latency: one live page fetch (about 1.1 MB) and one Jev pass; the whole call has a ${WIDE_RECALL_CONFIG.DEADLINE_MS / 1e3} s deadline and fails as a whole with TIMEOUT, never partially. There is no unranked fallback. Requires Jev, which is on by default when OPENROUTER_API_KEY or TYPESAFE_API_KEY (or APPLE_DOCS_MCP_JEV_PROVIDER and its key) is set; APPLE_DOCS_MCP_JEV_RERANK=0 turns it off, and then this search fails before any request. Cost, measured 2026-10-27: about 0.6 cents per search with the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} versions, about 1.3 to 1.5 cents with allVersions: true. source "extended" (default "official") searches the unofficial, CC BY 4.0 Piebald-AI/real-claude-code-changelog by whole item windows (6 KB each) instead of the official windows, and badges (documented, wrong-version, undocumented; 1 to 3) keep only the items with those badges before windowing; badges are rejected with official. The default extended scope (no latest, version, range or allVersions) is the newest 50 versions, or fewer when the pool would pass its caps (1,024 windows, 4 MiB), and the scope line names the versions searched. With extended, tags, categories and fromDate/toDate are rejected (use badges), and page is rejected on search. Extended cost, measured 2026-11-28 (Jev-reported): about $0.03 per default extended search, estimated ceiling about $0.04 at the caps (not measured). Each listed version has a ready get_claude_code_changelog call whose page is valid for the README revision (ETag) the response header names.`,
+    description: `Search the live Claude Code changelog (https://code.claude.com/docs/en/changelog.md) by meaning and return the best matching VERSIONS with their release notes verbatim. Versions older than the newest 4 are cached per version on disk and re-validated with a conditional request; the newest 4 are always read fresh from a downloaded page. By default only the newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} versions are searched; the first line of the response says which versions were searched, and to search older ones pass allVersions: true or a fromVersion/toVersion range of X.Y.Z or X.Y bounds, where a partial X.Y covers every X.Y.z (use at most one of latest, version, fromVersion/toVersion, allVersions). fromDate/toDate (YYYY-MM-DD, inclusive) restrict the search to versions released in those dates: a date bound is a scope on its own, so it replaces the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} cut, and it narrows any one version mode as an AND. tags and categories narrow the search to the matching bullets: a tag is the bracketed word at the start of a bullet (VSCode, Claude Tag, Cloud sessions, Code Review, Claude Code on the web, Remote Control, SDK, IDE, Windows as of 2026-10-27), matched as a whole word ignoring case; a category is Added, Changed, Improved or Fixed, where Fixed also covers the page headings "N bug fixes" and Improved covers "N improvements". They are not modes: they run after the scope, so with the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} only those versions are filtered (the response says how many matched; pass allVersions or a range for older ones), Jev scores only the kept bullets, and a version without category headings, which is most older versions and a few recent ones (253 of 432 on 2026-10-27), never matches a category filter (the response says how many such versions were in scope; search them without categories). maxResults counts VERSIONS (1 to ${JEV_CONFIG.MAX_RESULTS}, default ${JEV_CONFIG.DEFAULT_MAX_RESULTS}): Jev scores windows of each version and the best windows are grouped per version, so fewer versions can come back when Jev's selected windows cover fewer distinct versions. A version that fits the remaining response budget is shown whole; an over-budget version is shown by its selected windows, whole windows only, each labelled with its window number and score; every version not shown whole is listed with a ready get_claude_code_changelog {"version": "X.Y.Z"} call. To read specific versions without searching use get_claude_code_changelog. Latency: one live page fetch (about 1.1 MB) and one Jev pass; the whole call has a ${WIDE_RECALL_CONFIG.DEADLINE_MS / 1e3} s deadline and fails as a whole with TIMEOUT, never partially. There is no unranked fallback. Requires Jev, which is on by default when OPENROUTER_API_KEY or TYPESAFE_API_KEY (or DOCS_LIBRARIAN_JEV_PROVIDER and its key) is set; DOCS_LIBRARIAN_JEV_RERANK=0 turns it off, and then this search fails before any request. Cost, measured 2026-10-27: about 0.6 cents per search with the default newest ${CC_CHANGELOG_SEARCH_DEFAULT_LATEST} versions, about 1.3 to 1.5 cents with allVersions: true. source "extended" (default "official") searches the unofficial, CC BY 4.0 Piebald-AI/real-claude-code-changelog by whole item windows (6 KB each) instead of the official windows, and badges (documented, wrong-version, undocumented; 1 to 3) keep only the items with those badges before windowing; badges are rejected with official. The default extended scope (no latest, version, range or allVersions) is the newest 50 versions, or fewer when the pool would pass its caps (1,024 windows, 4 MiB), and the scope line names the versions searched. With extended, tags, categories and fromDate/toDate are rejected (use badges), and page is rejected on search. Extended cost, measured 2026-11-28 (Jev-reported): about $0.03 per default extended search, estimated ceiling about $0.04 at the caps (not measured). Each listed version has a ready get_claude_code_changelog call whose page is valid for the README revision (ETag) the response header names.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -38116,9 +38274,9 @@ init_constants();
 var searchAppleDocsSchema = external_exports.object({
   query: external_exports.string().describe("Search query for Apple Developer Documentation"),
   type: external_exports.enum(["all", "documentation", "sample"]).default("all").describe("Type of content to search for (documentation=API reference, sample=code samples)"),
-  select: external_exports.boolean().optional().describe("Jev semantic selection: keep only the best-matching results. Default: on when a Jev key is found (see APPLE_DOCS_MCP_JEV_RERANK=0 to turn off); true while it is off is an error"),
+  select: external_exports.boolean().optional().describe("Jev semantic selection: keep only the best-matching results. Default: on when a Jev key is found (see DOCS_LIBRARIAN_JEV_RERANK=0 to turn off); true while it is off is an error"),
   maxResults: external_exports.number().int().min(1).max(JEV_CONFIG.MAX_RESULTS).default(JEV_CONFIG.DEFAULT_MAX_RESULTS).describe(`With select on: how many results to return at most (1-${JEV_CONFIG.MAX_RESULTS}, default ${JEV_CONFIG.DEFAULT_MAX_RESULTS})`),
-  ranking: external_exports.enum(RANKINGS).optional().describe("Ranking route: classic = the original search and grouping; relevance = wide recall (expanded queries and related pages) then Jev. Default follows APPLE_DOCS_MCP_RANKING, else relevance")
+  ranking: external_exports.enum(RANKINGS).optional().describe("Ranking route: classic = the original search and grouping; relevance = wide recall (expanded queries and related pages) then Jev. Default follows DOCS_LIBRARIAN_RANKING, else relevance")
 });
 
 // src/schemas/doc-content.schema.ts
@@ -38242,7 +38400,10 @@ var getAppleDesignExamplesSchema = external_exports.object({
 // src/schemas/wwdc.schemas.ts
 init_constants();
 var listWWDCVideosSchema = external_exports.object({
-  year: external_exports.string().optional().describe("Filter by WWDC year"),
+  // TRDD-3TQ6K93M: year reaches a file path (by-year/<year>/index.json); 'all' means no filter.
+  year: external_exports.string().regex(/^(\d{4}|all)$/, 'year must be four digits (for example 2025) or "all"').optional().describe("Filter by WWDC year"),
+  // No pattern on topic: it is a FREE KEYWORD. The handler tries it as a topic id only when it holds a '-',
+  // inside catch {}, then falls back to a keyword match; the loader itself refuses a bad id.
   topic: external_exports.string().optional().describe("Filter by topic keyword"),
   hasCode: external_exports.boolean().optional().describe("Filter by code availability"),
   limit: external_exports.number().min(1).max(200).default(50).describe("Maximum number of videos")
@@ -38250,39 +38411,45 @@ var listWWDCVideosSchema = external_exports.object({
 var searchWWDCContentSchema = external_exports.object({
   query: external_exports.string().min(1).describe("Search query"),
   searchIn: external_exports.enum(["transcript", "code", "both"]).default("both").describe("Where to search"),
-  year: external_exports.string().optional().describe("Filter by WWDC year"),
+  // TRDD-3TQ6K93M: no 'all' here, the handler does not treat it as no filter.
+  year: external_exports.string().regex(/^\d{4}$/, "year must be four digits (for example 2025)").optional().describe("Filter by WWDC year"),
   language: external_exports.string().optional().describe("Filter code by language"),
   // No zod default: the handler must tell 'limit omitted' (Jev scores every candidate) from an explicit limit.
   // Max is the Jev cap; the handler rejects limit > WWDC_SEARCH_MAX_LIMIT when select is off (that cap is not knowable here).
   limit: external_exports.number().min(1).max(JEV_CONFIG.MAX_CANDIDATES).optional().describe(
     `Maximum number of results (default ${API_LIMITS.WWDC_SEARCH_DEFAULT_LIMIT}, max ${API_LIMITS.WWDC_SEARCH_MAX_LIMIT}). With select on: the recall width scored by Jev (max ${JEV_CONFIG.MAX_CANDIDATES}); omitted = every candidate up to ${JEV_CONFIG.MAX_CANDIDATES}`
   ),
-  select: external_exports.boolean().optional().describe("Jev semantic selection: keep only the best-matching videos. Default: on when a Jev key is found (see APPLE_DOCS_MCP_JEV_RERANK=0 to turn off); true while it is off is an error"),
+  select: external_exports.boolean().optional().describe("Jev semantic selection: keep only the best-matching videos. Default: on when a Jev key is found (see DOCS_LIBRARIAN_JEV_RERANK=0 to turn off); true while it is off is an error"),
   maxResults: external_exports.number().int().min(1).max(JEV_CONFIG.MAX_RESULTS).default(JEV_CONFIG.DEFAULT_MAX_RESULTS).describe(`With select on: how many videos to return at most (1-${JEV_CONFIG.MAX_RESULTS}, default ${JEV_CONFIG.DEFAULT_MAX_RESULTS})`),
-  ranking: external_exports.enum(RANKINGS).optional().describe("Ranking route: classic = the original substring match; relevance = relaxed matching (any query word, prefixes, typos) ranked by coverage, then Jev. Default follows APPLE_DOCS_MCP_RANKING, else relevance")
+  ranking: external_exports.enum(RANKINGS).optional().describe("Ranking route: classic = the original substring match; relevance = relaxed matching (any query word, prefixes, typos) ranked by coverage, then Jev. Default follows DOCS_LIBRARIAN_RANKING, else relevance")
 });
 var getWWDCVideoSchema = external_exports.object({
-  year: external_exports.string().describe("WWDC year"),
-  videoId: external_exports.string().describe("Video ID"),
+  // TRDD-3TQ6K93M: year and videoId are interpolated into videos/<year>-<videoId>.json.
+  year: external_exports.string().regex(/^\d{4}$/, "year must be four digits (for example 2025)").describe("WWDC year"),
+  videoId: external_exports.string().regex(/^\d+$/, "videoId must be digits only").describe("Video ID"),
   includeTranscript: external_exports.boolean().default(true).describe("Include transcript"),
   includeCode: external_exports.boolean().default(true).describe("Include code examples")
 });
 var getWWDCCodeExamplesSchema = external_exports.object({
   framework: external_exports.string().optional().describe("Filter by framework"),
+  // No pattern on topic: free keyword (see listWWDCVideosSchema).
   topic: external_exports.string().optional().describe("Filter by topic"),
-  year: external_exports.string().optional().describe("Filter by WWDC year"),
+  // TRDD-3TQ6K93M: no 'all' here, the handler does not treat it as no filter.
+  year: external_exports.string().regex(/^\d{4}$/, "year must be four digits (for example 2025)").optional().describe("Filter by WWDC year"),
   language: external_exports.string().optional().describe("Filter by programming language"),
   limit: external_exports.number().min(1).max(100).default(30).describe("Maximum number of examples")
 });
 var browseWWDCTopicsSchema = external_exports.object({
-  topicId: external_exports.string().optional().describe("Specific topic ID to browse"),
+  // TRDD-3TQ6K93M: topicId is interpolated into by-topic/<topicId>/index.json.
+  topicId: external_exports.string().regex(/^[a-z0-9-]+$/, "topicId must be lowercase letters, digits and hyphens").optional().describe("Specific topic ID to browse"),
   includeVideos: external_exports.boolean().default(true).describe("Include video list"),
-  year: external_exports.string().optional().describe("Filter videos by year"),
+  year: external_exports.string().regex(/^(\d{4}|all)$/, 'year must be four digits (for example 2025) or "all"').optional().describe("Filter videos by year"),
   limit: external_exports.number().min(1).max(100).default(20).describe("Maximum number of videos per topic")
 });
 var findRelatedWWDCVideosSchema = external_exports.object({
-  videoId: external_exports.string().describe("Video ID to find related videos for"),
-  year: external_exports.string().describe("Year of the source video"),
+  // TRDD-3TQ6K93M: videoId and year are interpolated into file paths.
+  videoId: external_exports.string().regex(/^\d+$/, "videoId must be digits only").describe("Video ID to find related videos for"),
+  year: external_exports.string().regex(/^\d{4}$/, "year must be four digits (for example 2025)").describe("Year of the source video"),
   includeExplicitRelated: external_exports.boolean().default(true).describe("Include explicitly related videos"),
   includeTopicRelated: external_exports.boolean().default(true).describe("Include videos from same topics"),
   includeYearRelated: external_exports.boolean().default(false).describe("Include videos from same year"),
@@ -38300,26 +38467,46 @@ init_constants();
 import { execFile } from "child_process";
 import { createHash as createHash2 } from "crypto";
 import { promises as fs } from "fs";
-import path2 from "path";
+import path4 from "path";
 import { promisify } from "util";
 
 // src/utils/wwdc-data-source-path.ts
+import path3 from "path";
 init_constants();
-import os from "os";
-import path from "path";
 function getWWDCDataDirectory() {
   const override = process.env[WWDC_DATA.DIR_ENV];
   if (override) {
-    return path.resolve(override);
+    return path3.resolve(override);
   }
-  const base = process.env.CLAUDE_PLUGIN_DATA || process.env.APPLE_DOCS_MCP_CACHE_DIR || path.join(os.homedir(), ".cache", "apple-docs-mcp");
-  return path.resolve(base, "wwdc-data", WWDC_DATA.VERSION);
+  return path3.resolve(resolveCacheRoot(), WWDC_DATA_CACHE_DIR_NAME, WWDC_DATA.VERSION);
 }
 
 // src/utils/wwdc-data-source.ts
 init_error();
 var execFileAsync = promisify(execFile);
 var installs = /* @__PURE__ */ new Map();
+var YEAR_RE = /^\d{4}$/;
+var VIDEO_ID_RE = /^\d+$/;
+var TOPIC_ID_RE = /^[a-z0-9-]+$/;
+function assertSafeId(field, pattern, value) {
+  if (typeof value !== "string" || !pattern.test(value)) {
+    throw new AppError({
+      type: "INVALID_INPUT" /* INVALID_INPUT */,
+      message: `Invalid ${field}: must match ${pattern.source}, got ${JSON.stringify(value)}`
+    });
+  }
+}
+function resolveWithinDir(dir, filePath) {
+  const fullPath = path4.join(dir, filePath);
+  const rel = path4.relative(dir, fullPath);
+  if (rel === ".." || rel.startsWith(".." + path4.sep) || path4.isAbsolute(rel)) {
+    throw new AppError({
+      type: "INVALID_INPUT" /* INVALID_INPUT */,
+      message: `Invalid WWDC data path: ${JSON.stringify(filePath)} resolves outside the WWDC data folder`
+    });
+  }
+  return fullPath;
+}
 async function pathExists(target) {
   try {
     await fs.access(target);
@@ -38338,7 +38525,7 @@ function installError(dir, url2, reason2, cause) {
   });
 }
 async function installWWDCData(dir, { url: url2 = WWDC_DATA.URL, sha256: sha2563 = WWDC_DATA.SHA256 } = {}) {
-  const marker = path2.join(dir, WWDC_DATA.MARKER_FILE);
+  const marker = path4.join(dir, WWDC_DATA.MARKER_FILE);
   if (await pathExists(marker)) {
     return dir;
   }
@@ -38368,10 +38555,10 @@ async function installWWDCData(dir, { url: url2 = WWDC_DATA.URL, sha256: sha2563
     } catch (error62) {
       throw fail2(`could not extract the archive with the system tar (${error62 instanceof Error ? error62.message : String(error62)})`, error62);
     }
-    if (!await pathExists(path2.join(tempDir, "index.json"))) {
+    if (!await pathExists(path4.join(tempDir, "index.json"))) {
       throw fail2("the archive has no index.json at its top level");
     }
-    await fs.writeFile(path2.join(tempDir, WWDC_DATA.MARKER_FILE), sha2563, "utf-8");
+    await fs.writeFile(path4.join(tempDir, WWDC_DATA.MARKER_FILE), sha2563, "utf-8");
     if (!await pathExists(marker)) {
       await fs.rm(dir, { recursive: true, force: true });
     }
@@ -38392,7 +38579,7 @@ async function installWWDCData(dir, { url: url2 = WWDC_DATA.URL, sha256: sha2563
 async function ensureWWDCData(source) {
   const dir = getWWDCDataDirectory();
   if (process.env[WWDC_DATA.DIR_ENV]) {
-    if (!await pathExists(path2.join(dir, "index.json"))) {
+    if (!await pathExists(path4.join(dir, "index.json"))) {
       throw new AppError({
         type: "NOT_FOUND" /* NOT_FOUND */,
         // Interpolations precede the curl command (see installError): the CPV scanner flags curl followed by a template interpolation.
@@ -38411,7 +38598,7 @@ async function ensureWWDCData(source) {
 }
 async function readBundledFile(filePath) {
   const dir = await ensureWWDCData();
-  const fullPath = path2.join(dir, filePath);
+  const fullPath = resolveWithinDir(dir, filePath);
   try {
     const content = await fs.readFile(fullPath, "utf-8");
     logger.debug(`Loaded WWDC data: ${filePath}`);
@@ -38449,6 +38636,7 @@ async function loadGlobalMetadata() {
   }
 }
 async function loadTopicIndex(topicId) {
+  assertSafeId("topicId", TOPIC_ID_RE, topicId);
   try {
     const data2 = await fetchData(`by-topic/${topicId}/index.json`);
     return JSON.parse(data2);
@@ -38459,6 +38647,7 @@ async function loadTopicIndex(topicId) {
   }
 }
 async function loadYearIndex(year) {
+  assertSafeId("year", YEAR_RE, year);
   try {
     const data2 = await fetchData(`by-year/${year}/index.json`);
     return JSON.parse(data2);
@@ -38469,6 +38658,8 @@ async function loadYearIndex(year) {
   }
 }
 async function loadVideoData(year, videoId) {
+  assertSafeId("year", YEAR_RE, year);
+  assertSafeId("videoId", VIDEO_ID_RE, videoId);
   try {
     const data2 = await fetchData(`videos/${year}-${videoId}.json`);
     return JSON.parse(data2);
@@ -39532,6 +39723,7 @@ init_constants();
 
 // src/tools/cc-docs/live-index.ts
 init_error();
+init_bounded_body();
 var INDEX_URL = "https://code.claude.com/docs/llms.txt";
 var CC_DOCS_HOST = "code.claude.com";
 var CC_DOCS_BASE_PATH = "/docs/en/";
@@ -39624,13 +39816,13 @@ function hasControlChar(text3) {
   }
   return false;
 }
-function assertUsableTopicPath(path8) {
-  if (!path8.includes(TOPIC_PATH_SEPARATOR) && !hasControlChar(path8)) {
+function assertUsableTopicPath(path10) {
+  if (!path10.includes(TOPIC_PATH_SEPARATOR) && !hasControlChar(path10)) {
     return;
   }
   throw new AppError({
     type: "PARSE_ERROR" /* PARSE_ERROR */,
-    message: `Claude Code docs index contains a malformed topic path: ${JSON.stringify(path8)}`,
+    message: `Claude Code docs index contains a malformed topic path: ${JSON.stringify(path10)}`,
     suggestions: [
       `A topic path must not contain the ${JSON.stringify(TOPIC_PATH_SEPARATOR)} separator: it would merge two topics into one.`,
       "A topic path must not contain control characters: they break the Jev prompt line structure.",
@@ -39686,17 +39878,17 @@ function parseLiveIndex(body) {
     }
     placements++;
     const topicParts = [h2, h3].filter((p) => p !== null);
-    const path8 = topicParts.join("/");
-    assertUsableTopicPath(path8);
+    const path10 = topicParts.join("/");
+    assertUsableTopicPath(path10);
     const index2 = h3 === null ? -1 : h3Index;
     const existing = byUrl.get(canonical);
     if (existing) {
-      existing.placements.push({ h2, h3, path: path8, h3Index: index2 });
+      existing.placements.push({ h2, h3, path: path10, h3Index: index2 });
       continue;
     }
     byUrl.set(canonical, {
       page: { url: canonical, title, topic: "", summary },
-      placements: [{ h2, h3, path: path8, h3Index: index2 }]
+      placements: [{ h2, h3, path: path10, h3Index: index2 }]
     });
     seen.add(canonical);
   }
@@ -40828,11 +41020,10 @@ init_constants();
 // src/tools/cc-docs/cc-docs-changelog-cache.ts
 init_error();
 init_constants();
-init_logger();
 import { createHash as createHash3, randomBytes } from "node:crypto";
-import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
-import os2 from "node:os";
-import path3 from "node:path";
+import { mkdir as mkdir2, readFile, rename, unlink as unlink2, writeFile } from "node:fs/promises";
+import path5 from "node:path";
+init_logger();
 var MANIFEST_FILE = "manifest.json";
 var sha256 = (text3) => createHash3("sha256").update(text3, "utf8").digest("hex");
 function resolveChangelogCacheDir(override) {
@@ -40843,14 +41034,7 @@ function resolveChangelogCacheDir(override) {
   if (fromEnv !== void 0 && fromEnv !== "") {
     return fromEnv;
   }
-  let root2;
-  if (process.platform === "darwin") {
-    root2 = path3.join(os2.homedir(), "Library", "Caches");
-  } else {
-    const xdg = process.env.XDG_CACHE_HOME;
-    root2 = xdg !== void 0 && xdg !== "" ? xdg : path3.join(os2.homedir(), ".cache");
-  }
-  return path3.join(root2, "apple-docs-mcp", CC_CHANGELOG_CACHE_DIR_NAME);
+  return path5.join(resolveCacheRoot(), CC_CHANGELOG_CACHE_DIR_NAME);
 }
 function blockFileName(version2) {
   return `ver_${version2.replaceAll(".", "_")}.md`;
@@ -40886,7 +41070,7 @@ function parseManifest(raw) {
 async function readManifest(dir) {
   let raw;
   try {
-    raw = await readFile(path3.join(dir, MANIFEST_FILE), "utf8");
+    raw = await readFile(path5.join(dir, MANIFEST_FILE), "utf8");
   } catch (error62) {
     if (isEnoent(error62)) {
       return { manifest: null, badReason: null };
@@ -40924,7 +41108,7 @@ async function planRequest(dir, manifest, selection) {
   }
   const texts = /* @__PURE__ */ new Map();
   for (const b of planned) {
-    const file2 = path3.join(dir, blockFileName(b.version));
+    const file2 = path5.join(dir, blockFileName(b.version));
     let text3;
     try {
       text3 = await readFile(file2, "utf8");
@@ -40946,7 +41130,7 @@ async function atomicWrite(file2, content) {
     await rename(tmp, file2);
   } catch (error62) {
     try {
-      await unlink(tmp);
+      await unlink2(tmp);
     } catch {
     }
     throw cacheError(`Cannot write changelog cache file ${file2}`, error62);
@@ -40954,7 +41138,7 @@ async function atomicWrite(file2, content) {
 }
 async function refreshCache(dir, old, trustOld, blocks, bodyText, lastModified) {
   try {
-    await mkdir(dir, { recursive: true });
+    await mkdir2(dir, { recursive: true });
   } catch (error62) {
     throw cacheError(`Cannot create the changelog cache directory ${dir}`, error62);
   }
@@ -40967,7 +41151,7 @@ async function refreshCache(dir, old, trustOld, blocks, bodyText, lastModified) 
     if (fresh.has(b.version)) {
       continue;
     }
-    const file2 = path3.join(dir, blockFileName(b.version));
+    const file2 = path5.join(dir, blockFileName(b.version));
     if (oldHashes !== null) {
       if (oldHashes.get(b.version) !== entries[i].sha256 || oldFresh.has(b.version)) {
         await atomicWrite(file2, b.text);
@@ -40998,7 +41182,7 @@ async function refreshCache(dir, old, trustOld, blocks, bodyText, lastModified) 
     return;
   }
   const manifest = { lastModified: storedLastModified, bodySha256, versions: entries };
-  await atomicWrite(path3.join(dir, MANIFEST_FILE), `${JSON.stringify(manifest, null, 2)}
+  await atomicWrite(path5.join(dir, MANIFEST_FILE), `${JSON.stringify(manifest, null, 2)}
 `);
 }
 function parseCachedBlock(file2, version2, text3) {
@@ -41038,7 +41222,7 @@ async function loadChangelogBlocks(selection, options = {}) {
     }
     const blocks2 = plan.stubs.map((stub) => {
       const text3 = plan.texts.get(stub.version);
-      return text3 === void 0 ? stub : parseCachedBlock(path3.join(dir, blockFileName(stub.version)), stub.version, text3);
+      return text3 === void 0 ? stub : parseCachedBlock(path5.join(dir, blockFileName(stub.version)), stub.version, text3);
     });
     return { blocks: blocks2, total: blocks2.length, newestOnPage: blocks2[0].version, warnings: [] };
   }
@@ -41592,11 +41776,11 @@ async function readClaudeCodeChangelog(request, options = {}) {
 
 // src/tools/cc-docs/cc-changelog-extended.ts
 init_error();
-import { createHash as createHash4, randomBytes as randomBytes2 } from "node:crypto";
-import { mkdir as mkdir2, readFile as readFile2, rename as rename2, unlink as unlink2, writeFile as writeFile2 } from "node:fs/promises";
-import os3 from "node:os";
-import path4 from "node:path";
+init_bounded_body();
 init_constants();
+import { createHash as createHash4, randomBytes as randomBytes2 } from "node:crypto";
+import { mkdir as mkdir3, readFile as readFile2, rename as rename2, unlink as unlink3, writeFile as writeFile2 } from "node:fs/promises";
+import path6 from "node:path";
 init_logger();
 var COMPLETENESS_BY_DIAMONDS = {
   "\u25C6\u25C6\u25C6\u25C6": "complete",
@@ -41737,14 +41921,7 @@ function resolveExtendedChangelogCacheDir(override) {
   if (fromEnv !== void 0 && fromEnv !== "") {
     return fromEnv;
   }
-  let root2;
-  if (process.platform === "darwin") {
-    root2 = path4.join(os3.homedir(), "Library", "Caches");
-  } else {
-    const xdg = process.env.XDG_CACHE_HOME;
-    root2 = xdg !== void 0 && xdg !== "" ? xdg : path4.join(os3.homedir(), ".cache");
-  }
-  return path4.join(root2, "apple-docs-mcp", CC_EXTENDED_CHANGELOG_CACHE_DIR_NAME);
+  return path6.join(resolveCacheRoot(), CC_EXTENDED_CHANGELOG_CACHE_DIR_NAME);
 }
 var sha2562 = (text3) => createHash4("sha256").update(text3, "utf8").digest("hex");
 var isEnoent2 = (error62) => error62?.code === "ENOENT";
@@ -41760,12 +41937,12 @@ function cacheError2(message, error62) {
 async function atomicWrite2(file2, content) {
   const tmp = `${file2}.tmp-${process.pid}-${randomBytes2(4).toString("hex")}`;
   try {
-    await mkdir2(path4.dirname(file2), { recursive: true });
+    await mkdir3(path6.dirname(file2), { recursive: true });
     await writeFile2(tmp, content, "utf8");
     await rename2(tmp, file2);
   } catch (error62) {
     try {
-      await unlink2(tmp);
+      await unlink3(tmp);
     } catch {
     }
     throw cacheError2(`Cannot write extended changelog cache file ${file2}`, error62);
@@ -41840,7 +42017,7 @@ function isEntry(value) {
 async function readManifest2(dir) {
   let raw;
   try {
-    raw = await readFile2(path4.join(dir, MANIFEST_FILE2), "utf8");
+    raw = await readFile2(path6.join(dir, MANIFEST_FILE2), "utf8");
   } catch (error62) {
     if (!isEnoent2(error62)) {
       logger.warn(`extended changelog cache: manifest is unreadable (${describe3(error62)}); downloading again. Cache directory: ${dir}`);
@@ -41918,15 +42095,15 @@ function assertExpandVersions(versions) {
 }
 async function loadPicked(options, pick2, onBlock) {
   const dir = resolveExtendedChangelogCacheDir(options.cacheDir);
-  if (path4.resolve(dir) === path4.resolve(resolveChangelogCacheDir())) {
+  if (path6.resolve(dir) === path6.resolve(resolveChangelogCacheDir())) {
     throw new AppError({ type: "INVALID_INPUT" /* INVALID_INPUT */, message: `The extended changelog cache directory must not be the official changelog cache directory: ${dir}` });
   }
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
   return withDeadline2(options, async (signal) => {
     const manifest = await readManifest2(dir);
-    const commit = async () => atomicWrite2(path4.join(dir, MANIFEST_FILE2), `${JSON.stringify(manifest, null, 2)}
+    const commit = async () => atomicWrite2(path6.join(dir, MANIFEST_FILE2), `${JSON.stringify(manifest, null, 2)}
 `);
-    const readme = await fetchCached(CC_EXTENDED_CHANGELOG_README_URL, path4.join(dir, README_FILE), manifest.readme, fetchImpl, signal, (text3) => splitExtendedChangelog(text3));
+    const readme = await fetchCached(CC_EXTENDED_CHANGELOG_README_URL, path6.join(dir, README_FILE), manifest.readme, fetchImpl, signal, (text3) => splitExtendedChangelog(text3));
     const blocks = splitExtendedChangelog(readme.text);
     if (readme.written) {
       manifest.readme = readme.entry;
@@ -41944,7 +42121,7 @@ async function loadPicked(options, pick2, onBlock) {
       if (truncationLinkOf(block) !== null) {
         const release = await fetchCached(
           `${CC_EXTENDED_CHANGELOG_RELEASES_BASE_URL}${version2}.md`,
-          path4.join(dir, releaseFileName(version2)),
+          path6.join(dir, releaseFileName(version2)),
           manifest.releases[version2],
           fetchImpl,
           signal,
@@ -43260,11 +43437,10 @@ async function searchClaudeCodeChangelog(query, request, opts = {}) {
 // src/tools/cc-docs/docs-corpus.ts
 init_error();
 init_constants();
-init_logger();
 import { createHash as createHash5, randomBytes as randomBytes3 } from "node:crypto";
-import { mkdir as mkdir3, readFile as readFile3, rename as rename3, unlink as unlink3, writeFile as writeFile3 } from "node:fs/promises";
-import os4 from "node:os";
-import path5 from "node:path";
+import { mkdir as mkdir4, readFile as readFile3, rename as rename3, unlink as unlink4, writeFile as writeFile3 } from "node:fs/promises";
+import path7 from "node:path";
+init_logger();
 var TEXT_FILE = "llms-full.txt";
 var META_FILE = "meta.json";
 var HEADING_PATTERN = /^ {0,3}(#{2,4})[ \t]+(.*\S)[ \t]*$/;
@@ -43341,14 +43517,7 @@ function resolveDocsCorpusCacheDir(override) {
   if (fromEnv !== void 0 && fromEnv !== "") {
     return fromEnv;
   }
-  let root2;
-  if (process.platform === "darwin") {
-    root2 = path5.join(os4.homedir(), "Library", "Caches");
-  } else {
-    const xdg = process.env.XDG_CACHE_HOME;
-    root2 = xdg !== void 0 && xdg !== "" ? xdg : path5.join(os4.homedir(), ".cache");
-  }
-  return path5.join(root2, "apple-docs-mcp", CC_DOCS_CORPUS_CACHE_DIR_NAME);
+  return path7.join(resolveCacheRoot(), CC_DOCS_CORPUS_CACHE_DIR_NAME);
 }
 var isEnoent3 = (error62) => error62?.code === "ENOENT";
 var sha256Of = (text3) => createHash5("sha256").update(text3, "utf8").digest("hex");
@@ -43369,7 +43538,7 @@ function parseMeta(raw) {
 async function readCache(dir) {
   let rawMeta;
   try {
-    rawMeta = await readFile3(path5.join(dir, META_FILE), "utf8");
+    rawMeta = await readFile3(path7.join(dir, META_FILE), "utf8");
   } catch (error62) {
     if (isEnoent3(error62)) {
       return null;
@@ -43384,7 +43553,7 @@ async function readCache(dir) {
   }
   let text3;
   try {
-    text3 = await readFile3(path5.join(dir, TEXT_FILE), "utf8");
+    text3 = await readFile3(path7.join(dir, TEXT_FILE), "utf8");
   } catch (error62) {
     logger.warn(`docs corpus cache: text unreadable (${error62 instanceof Error ? error62.message : String(error62)}); cold start`);
     return null;
@@ -43406,20 +43575,20 @@ function cacheError3(message, error62) {
 async function writeFileAtomic(file2, content) {
   const tmp = `${file2}.tmp-${process.pid}-${randomBytes3(4).toString("hex")}`;
   try {
-    await mkdir3(path5.dirname(file2), { recursive: true });
+    await mkdir4(path7.dirname(file2), { recursive: true });
     await writeFile3(tmp, content, "utf8");
     await rename3(tmp, file2);
   } catch (error62) {
     try {
-      await unlink3(tmp);
+      await unlink4(tmp);
     } catch {
     }
     throw cacheError3(`Cannot write the docs corpus cache ${file2}`, error62);
   }
 }
 async function writeCache(dir, text3, meta3) {
-  await writeFileAtomic(path5.join(dir, TEXT_FILE), text3);
-  await writeFileAtomic(path5.join(dir, META_FILE), JSON.stringify(meta3));
+  await writeFileAtomic(path7.join(dir, TEXT_FILE), text3);
+  await writeFileAtomic(path7.join(dir, META_FILE), JSON.stringify(meta3));
 }
 async function fetchFullDocs(options, ifModifiedSince) {
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
@@ -43834,135 +44003,6 @@ async function recallSections(query, corpus, opts = {}) {
   };
 }
 
-// src/tools/cc-docs/cc-docs-report.ts
-init_error();
-init_constants();
-import { mkdir as mkdir4, open as open2, unlink as unlink4 } from "node:fs/promises";
-import os5 from "node:os";
-import path6 from "node:path";
-var breadcrumbOf = (r) => [r.section.pageTitle, ...r.section.headingPath].join(" > ");
-var newlinesIn = (text3) => text3.split("\n").length - 1;
-function renderReport(input2) {
-  const lines = [
-    `# Claude Code docs search: ${JSON.stringify(input2.query)}`,
-    "",
-    `- llms-full.txt Last-Modified: ${input2.lastModified ?? "not sent by the server"}`,
-    `- ${input2.bestMatchLine}`,
-    `- ${input2.usage}`,
-    `- Pages kept by the page pass: ${input2.recall.pageUrls.join(", ")}`,
-    `- Pool: ${input2.recall.poolSections} sections, ${input2.recall.poolWindows} windows scored in ${input2.recall.chunks} chunk(s); page pass rows: ${input2.recall.pageRows}`,
-    `- Reported sections: ${input2.sections.length}`
-  ];
-  if (input2.changelogPointer !== null) {
-    lines.push("", input2.changelogPointer);
-  }
-  const byPage = /* @__PURE__ */ new Map();
-  for (const recalled of input2.sections) {
-    const group = byPage.get(recalled.section.pageUrl);
-    if (group === void 0) {
-      byPage.set(recalled.section.pageUrl, [recalled]);
-    } else {
-      group.push(recalled);
-    }
-  }
-  const ranges = /* @__PURE__ */ new Map();
-  for (const group of byPage.values()) {
-    lines.push("", `## ${group[0].section.pageTitle}`);
-    for (const recalled of group) {
-      const { section, unit, bestWindow: bestWindow2 } = recalled;
-      const blockStart = lines.length + 2;
-      lines.push(
-        "",
-        `### ${breadcrumbOf(recalled)}`,
-        `sectionId: ${section.id} | score: ${recalled.score.toFixed(3)} | best window: ${bestWindow2.label}`,
-        section.pageUrl,
-        ""
-      );
-      const textStart = lines.length + 1;
-      for (const line of unit.text.replace(/\n$/, "").split("\n")) {
-        lines.push(line);
-      }
-      const offsetStart = bestWindow2.range.start - unit.byteRange.start;
-      const offsetEnd = bestWindow2.range.end - unit.byteRange.start;
-      const windowStartLine = textStart + newlinesIn(unit.text.slice(0, offsetStart));
-      const windowEndLine = windowStartLine + newlinesIn(unit.text.slice(offsetStart, offsetEnd).replace(/\n+$/, ""));
-      ranges.set(section.id, { block: { start: blockStart, end: lines.length }, bestWindow: { start: windowStartLine, end: windowEndLine } });
-    }
-  }
-  return { text: lines.join("\n") + "\n", ranges };
-}
-function resolveReportsDir(env = process.env) {
-  const override = env[CC_DOCS_REPORTS_DIR_ENV];
-  if (override !== void 0 && override !== "") {
-    if (!path6.isAbsolute(override)) {
-      throw new AppError({
-        type: "INVALID_INPUT" /* INVALID_INPUT */,
-        message: `${CC_DOCS_REPORTS_DIR_ENV} must be an absolute path, got ${JSON.stringify(override)}.`,
-        suggestions: [`Set ${CC_DOCS_REPORTS_DIR_ENV} to an absolute directory.`]
-      });
-    }
-    return override;
-  }
-  const project = env.CLAUDE_PROJECT_DIR;
-  if (project !== void 0 && project !== "") {
-    return path6.join(project, "reports_dev", CC_DOCS_REPORTS_SUBDIR);
-  }
-  return path6.join(os5.tmpdir(), "apple-docs-mcp", CC_DOCS_REPORTS_SUBDIR);
-}
-function reportSlug(query) {
-  const slug = query.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+/, "").slice(0, CC_DOCS_REPORT_SLUG_MAX_CHARS).replace(/-+$/, "");
-  return slug === "" ? "query" : slug;
-}
-function reportTimestamp(now) {
-  const pad = (n) => String(n).padStart(2, "0");
-  const offsetMinutes = -now.getTimezoneOffset();
-  const sign = offsetMinutes >= 0 ? "+" : "-";
-  const abs = Math.abs(offsetMinutes);
-  return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}${sign}${pad(Math.floor(abs / 60))}${pad(abs % 60)}`;
-}
-var MAX_NAME_ATTEMPTS = 1e3;
-async function writeNewFile(dir, stem, text3) {
-  for (let attempt = 1; attempt <= MAX_NAME_ATTEMPTS; attempt++) {
-    const file2 = path6.join(dir, attempt === 1 ? `${stem}.md` : `${stem}-${attempt}.md`);
-    let handle;
-    try {
-      handle = await open2(file2, "wx");
-    } catch (error62) {
-      if (error62.code === "EEXIST") {
-        continue;
-      }
-      throw error62;
-    }
-    try {
-      await handle.writeFile(text3, "utf8");
-    } catch (error62) {
-      await handle.close();
-      await unlink4(file2);
-      throw error62;
-    }
-    await handle.close();
-    return file2;
-  }
-  throw new Error(`no free file name for ${stem}.md after ${MAX_NAME_ATTEMPTS} attempts`);
-}
-async function writeSearchReport(input2, opts = {}) {
-  const rendered = renderReport(input2);
-  const dir = resolveReportsDir(opts.env);
-  const stem = `${reportTimestamp(opts.now ?? /* @__PURE__ */ new Date())}-${reportSlug(input2.query)}`;
-  try {
-    await mkdir4(dir, { recursive: true });
-    const file2 = await writeNewFile(dir, stem, rendered.text);
-    return { path: file2, ranges: rendered.ranges };
-  } catch (error62) {
-    throw new AppError({
-      type: "CACHE_ERROR" /* CACHE_ERROR */,
-      message: `Cannot write the search report in ${dir}: ${error62 instanceof Error ? error62.message : String(error62)}`,
-      originalError: error62 instanceof Error ? error62 : void 0,
-      suggestions: [`Set ${CC_DOCS_REPORTS_DIR_ENV} to an absolute directory the server can write to.`]
-    });
-  }
-}
-
 // src/tools/cc-docs/cc-docs-assemble.ts
 init_error();
 init_constants();
@@ -44037,7 +44077,10 @@ function assertJevOn(env, what) {
     throw new AppError({
       type: "INVALID_INPUT" /* INVALID_INPUT */,
       message: `${what} requires Jev, which is off: ${JEV_OFF_REASON}.`,
-      suggestions: ["Set a Jev provider key and unset APPLE_DOCS_MCP_JEV_RERANK=0, then retry."]
+      suggestions: [
+        "Set a Jev provider key and unset DOCS_LIBRARIAN_JEV_RERANK=0, then retry.",
+        "Without Jev, search the Apple developer documentation instead: search_apple_docs works with select: false."
+      ]
     });
   }
 }
@@ -44067,6 +44110,7 @@ async function runUnderDeadline(opts, what, work) {
 var REPORTED_PER_LISTED = 4;
 async function handleSearchClaudeCodeDocs(query, maxPages, maxResults, opts = {}) {
   assertCcDocsQueryFits(query);
+  resolveReportsDir({}, opts.reportsDir);
   assertJevOn(opts.env, "Claude Code docs search");
   const run = async (signal) => {
     const index2 = await fetchLiveIndex({ fetchImpl: opts.fetchImpl, signal });
@@ -44089,7 +44133,10 @@ async function handleSearchClaudeCodeDocs(query, maxPages, maxResults, opts = {}
     const changelogScore = changelogIndex === -1 ? void 0 : recall.pageScores[changelogIndex];
     const changelogPointer = changelogScore !== void 0 && changelogScore >= JEV_CONFIG.WEAK_MATCH ? ccDocsChangelogPointer(CC_DOCS_CHANGELOG_URL, changelogScore) : null;
     const usage = formatJevUsage(recall.cost);
-    const report = await writeSearchReport({ query, lastModified: corpus.lastModified, bestMatchLine: bestMatchLine(bestScore), usage, recall, sections: reported, changelogPointer });
+    const report = await writeSearchReport(
+      { query, lastModified: corpus.lastModified, bestMatchLine: bestMatchLine(bestScore), usage, recall, sections: reported, changelogPointer },
+      { dir: opts.reportsDir }
+    );
     const listed = reported.slice(0, maxResults).map((recalled) => {
       const ranges = report.ranges.get(recalled.section.id);
       if (ranges === void 0) {
@@ -44630,11 +44677,104 @@ async function readAppleSdkChangelog(request, options = {}) {
 }
 
 // src/tools/handlers.ts
+init_cache_warmer();
+
+// src/utils/legacy-cache-cleanup.ts
+import { lstat, mkdir as mkdir5, readdir as readdir2, rm, writeFile as writeFile4 } from "node:fs/promises";
+import os2 from "node:os";
+import path8 from "node:path";
+init_constants();
+init_logger();
+var LEGACY_DIR_NAME = "apple-docs-mcp";
+var LEGACY_DESIGN_PREFIX = "apple-docs-mcp-design-";
+var LEGACY_PLUGIN_DATA_PREFIX = "emasoft-apple-documentation-plugin-";
+var LEGACY_WWDC_DIR_NAME = "wwdc-data";
+var nonEmpty = (value) => value !== void 0 && value !== "";
+async function lstatOrNull(target) {
+  try {
+    return await lstat(target);
+  } catch (error62) {
+    if (error62.code === "ENOENT" || error62.code === "ENOTDIR") {
+      return null;
+    }
+    throw error62;
+  }
+}
+async function entriesWithPrefix(dir, prefix) {
+  try {
+    return (await readdir2(dir)).filter((name) => name.startsWith(prefix));
+  } catch {
+    return [];
+  }
+}
+async function legacyCandidates(env, home) {
+  const tmp = nonEmpty(env.TMPDIR) ? env.TMPDIR : os2.tmpdir();
+  const candidates = [path8.join(home, "Library", "Caches", LEGACY_DIR_NAME), path8.join(home, ".cache", LEGACY_DIR_NAME)];
+  if (nonEmpty(env.XDG_CACHE_HOME)) {
+    candidates.push(path8.join(env.XDG_CACHE_HOME, LEGACY_DIR_NAME));
+  }
+  candidates.push(path8.join(tmp, LEGACY_DIR_NAME));
+  for (const name of await entriesWithPrefix(tmp, LEGACY_DESIGN_PREFIX)) {
+    candidates.push(path8.join(tmp, name));
+  }
+  if (nonEmpty(env.CLAUDE_PLUGIN_DATA)) {
+    candidates.push(path8.join(env.CLAUDE_PLUGIN_DATA, LEGACY_WWDC_DIR_NAME));
+  }
+  const pluginDataParent = path8.join(home, ".claude", "plugins", "data");
+  for (const name of await entriesWithPrefix(pluginDataParent, LEGACY_PLUGIN_DATA_PREFIX)) {
+    candidates.push(path8.join(pluginDataParent, name, LEGACY_WWDC_DIR_NAME));
+  }
+  return candidates;
+}
+function isInside(outer, inner) {
+  const relative = path8.relative(outer, inner);
+  return relative === "" || !relative.startsWith("..") && !path8.isAbsolute(relative);
+}
+async function cleanupLegacyCaches(env = process.env, home = os2.homedir()) {
+  const removed = [];
+  try {
+    const root2 = resolveCacheRoot(env);
+    const marker = path8.join(root2, LEGACY_CLEANUP_MARKER_FILE);
+    if (await lstatOrNull(marker) !== null) {
+      return [];
+    }
+    let failed = false;
+    for (const candidate of await legacyCandidates(env, home)) {
+      try {
+        if (isInside(candidate, root2)) {
+          continue;
+        }
+        const info = await lstatOrNull(candidate);
+        if (info === null || info.isSymbolicLink()) {
+          continue;
+        }
+        await rm(candidate, { recursive: true, force: true });
+        removed.push(candidate);
+      } catch (error62) {
+        failed = true;
+        logger.warn(`Legacy cache cleanup could not remove ${candidate}: ${error62 instanceof Error ? error62.message : String(error62)}`);
+      }
+    }
+    if (failed) {
+      logger.warn("Legacy cache cleanup did not finish: at least one legacy folder could not be removed, so it will retry on the next start.");
+      return removed;
+    }
+    await mkdir5(root2, { recursive: true });
+    await writeFile4(marker, `${(/* @__PURE__ */ new Date()).toISOString()}
+${removed.join("\n")}
+`, "utf8");
+  } catch (error62) {
+    logger.warn(`Legacy cache cleanup failed: ${error62 instanceof Error ? error62.message : String(error62)}`);
+  }
+  return removed;
+}
+
+// src/tools/handlers.ts
+init_logger();
 var toolHandlers = {
   get_performance_report: async () => {
     const { httpClient: httpClient2 } = await Promise.resolve().then(() => (init_http_client(), http_client_exports));
     const { getCacheWarmUpStatus: getCacheWarmUpStatus2 } = await Promise.resolve().then(() => (init_cache_warmer(), cache_warmer_exports));
-    const { getPreloadStats: getPreloadStats2 } = await Promise.resolve().then(() => (init_preloader(), preloader_exports));
     const { globalRateLimiter: globalRateLimiter2 } = await Promise.resolve().then(() => (init_rate_limiter(), rate_limiter_exports));
     let report = "# Performance Report\n\n";
     report += httpClient2.getPerformanceReport();
@@ -44650,13 +44790,6 @@ var toolHandlers = {
     report += `- **Updates Cache:** ${warmUpStatus.updatesCacheSize} entries
 `;
     report += `- **Overviews Cache:** ${warmUpStatus.overviewsCacheSize} entries
-
-`;
-    const preloadStats = getPreloadStats2();
-    report += "## Framework Preload Status\n\n";
-    report += `- **Preloaded Frameworks:** ${preloadStats.preloadedFrameworks.join(", ")}
-`;
-    report += `- **Index Cache Hit Rate:** ${preloadStats.cacheHitRate}
 
 `;
     const rateLimiterStats = globalRateLimiter2.getStats();
@@ -44937,7 +45070,8 @@ var toolHandlers = {
     const result = await handleSearchClaudeCodeDocs(
       validatedArgs.query,
       validatedArgs.maxPages,
-      validatedArgs.maxResults
+      validatedArgs.maxResults,
+      { reportsDir: validatedArgs.reportsDir }
     );
     return { content: [{ type: "text", text: result }] };
   },
@@ -44963,12 +45097,49 @@ var toolHandlers = {
     return { content: [{ type: "text", text: result }] };
   }
 };
+var NO_WARMUP_TOOLS = /* @__PURE__ */ new Set([
+  "search_claude_code_docs",
+  "get_claude_code_doc_content",
+  "get_claude_code_changelog",
+  "search_claude_code_changelog",
+  "get_performance_report",
+  "get_cache_stats"
+]);
+var legacyCleanupStarted = false;
+var legacyCleanupOverride = null;
+function startLegacyCacheCleanup() {
+  if (legacyCleanupStarted || legacyCleanupOverride === null && process.env.NODE_ENV === "test") {
+    return;
+  }
+  legacyCleanupStarted = true;
+  const run = legacyCleanupOverride ?? cleanupLegacyCaches;
+  (async () => run())().catch((error62) => {
+    logger.warn(`Legacy cache cleanup failed: ${error62 instanceof Error ? error62.message : String(error62)}`);
+  });
+}
+var warmUpStarted = false;
+function startLazyWarmUp(toolName) {
+  if (warmUpStarted || NO_WARMUP_TOOLS.has(toolName)) {
+    return;
+  }
+  warmUpStarted = true;
+  try {
+    warmUpCaches().catch((error62) => {
+      logger.error("Background cache warm-up failed:", error62);
+    });
+    schedulePeriodicCacheRefresh();
+  } catch (error62) {
+    logger.error("Failed to start cache warm-up:", error62);
+  }
+}
 async function handleToolCall(toolName, args, server) {
   try {
     const handler = toolHandlers[toolName];
     if (!handler) {
       throw new Error(`Unknown tool: ${toolName}`);
     }
+    startLazyWarmUp(toolName);
+    startLegacyCacheCleanup();
     return await handler(args, server);
   } catch (error62) {
     return {
@@ -45674,9 +45845,47 @@ init_get_technology_overviews();
 
 // src/tools/get-sample-code.ts
 init_constants();
+init_error();
+init_bounded_body();
 init_http_client();
 init_cache();
-init_framework_mapper();
+async function readJsonBodyBounded(response, timeoutMs = REQUEST_CONFIG.TIMEOUT) {
+  let timer;
+  const timedOut = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new AppError({ type: "TIMEOUT" /* TIMEOUT */, message: ERROR_MESSAGES.TIMEOUT })), timeoutMs);
+  });
+  timedOut.catch(() => void 0);
+  if (!response.body) {
+    try {
+      return await Promise.race([response.json(), timedOut]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  const source = response.body.getReader();
+  const guarded = new ReadableStream({
+    async pull(controller) {
+      try {
+        const { done, value } = await Promise.race([source.read(), timedOut]);
+        if (done) {
+          controller.close();
+        } else {
+          controller.enqueue(value);
+        }
+      } catch (error62) {
+        await source.cancel(error62).catch(() => void 0);
+        throw error62;
+      }
+    },
+    cancel: (reason2) => source.cancel(reason2)
+  });
+  try {
+    const text3 = await readBoundedText(guarded, HTTP_BODY_MAX_BYTES, `Sample code response exceeds the ${HTTP_BODY_MAX_BYTES} byte limit.`);
+    return JSON.parse(text3);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 async function handleGetSampleCode(framework, beta = "include", searchQuery, limit = 50) {
   const cacheKey2 = generateUrlCacheKey("sample-code", {
     framework,
@@ -45698,8 +45907,8 @@ async function handleGetSampleCode(framework, beta = "include", searchQuery, lim
   if (!indexResponse.ok) {
     throw new Error(`Failed to fetch sample code index: ${indexResponse.statusText}`);
   }
-  const contentData = await contentResponse.json();
-  const indexData = await indexResponse.json();
+  const contentData = await readJsonBodyBounded(contentResponse);
+  const indexData = await readJsonBodyBounded(indexResponse);
   const sampleCodes = parseSampleCodes(contentData, indexData);
   const filters2 = {
     framework,
@@ -45805,8 +46014,8 @@ function processSampleCodeNodes(nodes, sampleCodes, frameworkMap, featuredIds, c
     }
   }
 }
-function extractFrameworkFromPath(path8) {
-  const match = path8.match(/^\/documentation\/([^\/]+)\//);
+function extractFrameworkFromPath(path10) {
+  const match = path10.match(/^\/documentation\/([^\/]+)\//);
   if (match) {
     const framework = match[1];
     if (framework === "samplecode" || framework === "documentation") {
@@ -45816,8 +46025,8 @@ function extractFrameworkFromPath(path8) {
   }
   return null;
 }
-function pathToDocUrl(path8) {
-  return `doc://com.apple.documentation${path8}`;
+function pathToDocUrl(path10) {
+  return `doc://com.apple.documentation${path10}`;
 }
 function applySampleCodeFilters(sampleCodes, filters2) {
   return sampleCodes.filter((code) => {
@@ -60289,13 +60498,11 @@ var load = getLoad(parse9, (dom, options) => options._useHtmlParser2 ? esm_defau
 
 // src/tools/design-docs.ts
 init_cache();
+import { createHash as createHash6, randomUUID } from "node:crypto";
+import { mkdir as mkdir6, open as open3, readFile as readFile4, readdir as readdir3, rm as rm2, stat } from "node:fs/promises";
+import path9 from "node:path";
 init_constants();
 init_http_client();
-import { createHash as createHash6, randomUUID } from "node:crypto";
-import { mkdtempSync } from "node:fs";
-import { mkdir as mkdir5, open as open3, readFile as readFile4, readdir, rm, stat } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path7 from "node:path";
 var APPLE_DESIGN_DOWNLOAD_HOSTS = /* @__PURE__ */ new Set([
   "developer.apple.com",
   "docs-assets.developer.apple.com",
@@ -60327,7 +60534,6 @@ var cachedResourcesByUri = /* @__PURE__ */ new Map();
 var cachedResourcesBySourceUrl = /* @__PURE__ */ new Map();
 var inFlightDownloadsBySourceUrl = /* @__PURE__ */ new Map();
 var resourceCatalogById = /* @__PURE__ */ new Map();
-var defaultDesignCacheDirectory;
 var designCacheWriteQueue = Promise.resolve();
 function formatAppleDesignDocument(jsonData, originalUrl) {
   const documentRecord = asRecord(jsonData);
@@ -60614,10 +60820,10 @@ async function resolvePersistedCachedResource(uri) {
   if (!parsedUri) {
     return void 0;
   }
-  const cacheDirectory = path7.resolve(getDesignCacheDirectory());
-  const filePath = path7.resolve(cacheDirectory, parsedUri.cacheFilename);
-  const relativePath = path7.relative(cacheDirectory, filePath);
-  if (relativePath.startsWith("..") || path7.isAbsolute(relativePath)) {
+  const cacheDirectory = path9.resolve(getDesignCacheDirectory());
+  const filePath = path9.resolve(cacheDirectory, parsedUri.cacheFilename);
+  const relativePath = path9.relative(cacheDirectory, filePath);
+  if (relativePath.startsWith("..") || path9.isAbsolute(relativePath)) {
     return void 0;
   }
   let fileStats;
@@ -60657,7 +60863,7 @@ function parseCachedResourceUri(uri) {
   if (!hash2 || !/^[a-f0-9]{64}$/.test(hash2)) {
     return void 0;
   }
-  if (!cacheFilename || cacheFilename.includes("\\") || cacheFilename.includes("\0") || cacheFilename === "." || cacheFilename === ".." || cacheFilename !== path7.basename(cacheFilename) || !cacheFilename.startsWith(`${hash2}-`)) {
+  if (!cacheFilename || cacheFilename.includes("\\") || cacheFilename.includes("\0") || cacheFilename === "." || cacheFilename === ".." || cacheFilename !== path9.basename(cacheFilename) || !cacheFilename.startsWith(`${hash2}-`)) {
     return void 0;
   }
   return {
@@ -61016,7 +61222,7 @@ async function downloadDesignResourceToCache(resource, byteLimit, normalizedSour
     cacheFilename,
     filePath
   } = await withDesignCacheWriteLock(async () => {
-    await mkdir5(cacheDirectory, { recursive: true, mode: 448 });
+    await mkdir6(cacheDirectory, { recursive: true, mode: 448 });
     await assertDesignCacheCapacity(cacheDirectory, data2.length);
     return await writeExclusiveDesignCacheFile(cacheDirectory, hash2, filename, data2);
   });
@@ -61641,7 +61847,7 @@ function isResourceCatalogLink(link, href, label) {
   }
   const parsedUrl = safeUrl(href);
   const pathname = parsedUrl?.pathname ?? href;
-  const extension = path7.extname(pathname).toLowerCase();
+  const extension = path9.extname(pathname).toLowerCase();
   if (DIRECT_RESOURCE_EXTENSIONS.has(extension)) {
     return true;
   }
@@ -61879,7 +62085,7 @@ function inferFormat(url2, label) {
     return "sketch";
   }
   const parsedUrl = safeUrl(url2);
-  const extension = path7.extname(parsedUrl?.pathname ?? url2).replace(".", "").toLowerCase();
+  const extension = path9.extname(parsedUrl?.pathname ?? url2).replace(".", "").toLowerCase();
   if (extension) {
     return extension;
   }
@@ -61890,7 +62096,7 @@ function detectMimeType(contentType, url2) {
     return contentType.split(";")[0].trim().toLowerCase();
   }
   const parsedUrl = safeUrl(url2);
-  const extension = path7.extname(parsedUrl?.pathname ?? url2).toLowerCase();
+  const extension = path9.extname(parsedUrl?.pathname ?? url2).toLowerCase();
   switch (extension) {
     case ".dmg":
       return "application/x-apple-diskimage";
@@ -61965,14 +62171,14 @@ async function assertDesignCacheCapacity(cacheDirectory, incomingBytes) {
   const projectedBytes = currentBytes + incomingBytes;
   if (projectedBytes > cacheMaxBytes) {
     throw new Error(
-      `Apple Design download cache exceeds the ${cacheMaxBytes} byte cache limit.`
+      `Apple Design download cache exceeds the ${cacheMaxBytes} byte cache limit. Delete the folder ${cacheDirectory} to clear it.`
     );
   }
 }
 async function writeExclusiveDesignCacheFile(cacheDirectory, hash2, filename, data2) {
   for (let attemptCount = 0; attemptCount < 3; attemptCount++) {
     const cacheFilename = createCacheFilename(hash2, filename);
-    const filePath = path7.join(cacheDirectory, cacheFilename);
+    const filePath = path9.join(cacheDirectory, cacheFilename);
     try {
       const fileHandle = await open3(filePath, "wx", 384);
       let writeError;
@@ -61984,7 +62190,7 @@ async function writeExclusiveDesignCacheFile(cacheDirectory, hash2, filename, da
         await fileHandle.close();
       }
       if (writeError) {
-        await rm(filePath, { force: true }).catch(() => void 0);
+        await rm2(filePath, { force: true }).catch(() => void 0);
         throw writeError;
       }
       return {
@@ -62019,7 +62225,7 @@ function createCacheFilename(hash2, filename) {
   return `${hash2}-${randomUUID()}-${filename}`;
 }
 function getDesignCacheMaxBytes() {
-  const configuredLimit = process.env.APPLE_DOCS_MCP_CACHE_MAX_BYTES;
+  const configuredLimit = process.env.DOCS_LIBRARIAN_CACHE_MAX_BYTES;
   if (!configuredLimit) {
     return DEFAULT_DOWNLOAD_CACHE_MAX_BYTES;
   }
@@ -62032,7 +62238,7 @@ function getDesignCacheMaxBytes() {
 async function getDirectoryFileBytes(directory) {
   let entries;
   try {
-    entries = await readdir(directory, { withFileTypes: true });
+    entries = await readdir3(directory, { withFileTypes: true });
   } catch (error62) {
     if (hasErrorCode(error62, "ENOENT")) {
       return 0;
@@ -62042,7 +62248,7 @@ async function getDirectoryFileBytes(directory) {
   let totalBytes = 0;
   for (const entry of entries) {
     if (entry.isFile()) {
-      totalBytes += await getFileSize(path7.join(directory, entry.name));
+      totalBytes += await getFileSize(path9.join(directory, entry.name));
     }
   }
   return totalBytes;
@@ -62069,14 +62275,7 @@ function hasErrorCode(error62, code) {
   return errorWithCode.code === code;
 }
 function getDesignCacheDirectory() {
-  const configuredCacheDirectory = process.env.APPLE_DOCS_MCP_CACHE_DIR;
-  if (configuredCacheDirectory) {
-    return configuredCacheDirectory;
-  }
-  if (!defaultDesignCacheDirectory) {
-    defaultDesignCacheDirectory = mkdtempSync(path7.join(tmpdir(), "apple-docs-mcp-design-"));
-  }
-  return defaultDesignCacheDirectory;
+  return path9.join(resolveCacheRoot(), DESIGN_DOCS_CACHE_DIR_NAME);
 }
 function createTextContent(text3) {
   return {
@@ -62108,7 +62307,7 @@ function resourceMatchesPlatform(resource, platform) {
 }
 function getFilenameFromUrl(url2) {
   const parsedUrl = safeUrl(url2);
-  const basename = path7.basename(parsedUrl?.pathname ?? url2);
+  const basename = path9.basename(parsedUrl?.pathname ?? url2);
   return basename || "apple-design-resource";
 }
 function sanitizeFilename(filename) {
@@ -62202,7 +62401,6 @@ function getStringArray(value) {
 init_constants();
 init_error();
 init_error_handler();
-init_preloader();
 init_cache_warmer();
 init_logger();
 init_constants();
@@ -62216,6 +62414,19 @@ function getPluginVersion() {
     throw new Error("package.json at the plugin root has no version string");
   }
   return manifest.version;
+}
+
+// src/utils/legacy-env.ts
+init_constants();
+function legacyEnvWarnings(env) {
+  const warnings = [];
+  for (const oldName of LEGACY_ENV_NAMES) {
+    if (env[oldName] !== void 0) {
+      const newName = CURRENT_ENV_PREFIX + oldName.slice(LEGACY_ENV_PREFIX.length);
+      warnings.push(`${oldName} is no longer read; rename it to ${newName}.`);
+    }
+  }
+  return warnings;
 }
 
 // src/index.ts
@@ -62247,7 +62458,6 @@ function setupProcessErrorHandling() {
   });
   process.stdin.on("end", () => {
     abortWarmUp();
-    abortPreload();
     setTimeout(() => {
       shutdown(0, "stdin end: forced exit after grace period");
     }, STDIN_EOF_BACKSTOP_MS).unref();
@@ -62517,9 +62727,12 @@ var AppleDeveloperDocsMCPServer = class {
     const transport = new StdioServerTransport();
     await this.server.connect(transport);
     logger.info("Apple Developer Docs MCP server running on stdio");
-    logger.info("WWDC Data: downloaded on first use of a WWDC tool (see APPLE_DOCS_MCP_WWDC_DATA_DIR)");
+    logger.info("WWDC Data: downloaded on first use of a WWDC tool (see DOCS_LIBRARIAN_WWDC_DATA_DIR)");
     logger.info("Cache system initialized with TTL: API(30m), Index(1h), Technologies(2h)");
     logger.info("Note: Search results are not cached to ensure real-time accuracy");
+    for (const warning of legacyEnvWarnings(process.env)) {
+      logger.warn(warning);
+    }
     try {
       const jevLine = jevStartupLine(process.env);
       if (jevLine !== void 0) {
@@ -62528,13 +62741,6 @@ var AppleDeveloperDocsMCPServer = class {
       }
     } catch {
     }
-    Promise.all([
-      preloadPopularFrameworks(),
-      warmUpCaches()
-    ]).catch((error62) => {
-      logger.error("Background initialization failed:", error62);
-    });
-    schedulePeriodicCacheRefresh();
   }
 };
 if (process.env.NODE_ENV !== "test") {
