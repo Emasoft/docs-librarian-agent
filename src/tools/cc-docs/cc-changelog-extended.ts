@@ -14,7 +14,6 @@
 
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { AppError, ErrorType } from '../../types/error.js';
 import { readBoundedText } from '../../utils/bounded-body.js';
@@ -27,6 +26,7 @@ import {
   CC_EXTENDED_CHANGELOG_REPO_URL,
   WIDE_RECALL_CONFIG,
 } from '../../utils/constants.js';
+import { resolveCacheRoot } from '../../utils/cache-root.js';
 import { logger } from '../../utils/logger.js';
 import { VERSION_ARG, compareBlocks, fromEdge, isAboveTo, parseBound, select, validateRequest, versionScopeOf, type ChangelogRequest } from './cc-docs-changelog.js';
 import { resolveChangelogCacheDir } from './cc-docs-changelog-cache.js';
@@ -209,7 +209,7 @@ export function parseReleaseFile(text: string, version: string): string {
   return body;
 }
 
-/** E6, as the official changelog cache: the option wins, then the env override, then the platform cache root. */
+/** E6, as the official changelog cache: the option wins, then the env override, then <cache root>/cc-changelog-extended. */
 export function resolveExtendedChangelogCacheDir(override?: string): string {
   if (override !== undefined) {
     return override;
@@ -218,14 +218,7 @@ export function resolveExtendedChangelogCacheDir(override?: string): string {
   if (fromEnv !== undefined && fromEnv !== '') {
     return fromEnv;
   }
-  let root: string;
-  if (process.platform === 'darwin') {
-    root = path.join(os.homedir(), 'Library', 'Caches');
-  } else {
-    const xdg = process.env.XDG_CACHE_HOME;
-    root = xdg !== undefined && xdg !== '' ? xdg : path.join(os.homedir(), '.cache');
-  }
-  return path.join(root, 'apple-docs-mcp', CC_EXTENDED_CHANGELOG_CACHE_DIR_NAME);
+  return path.join(resolveCacheRoot(), CC_EXTENDED_CHANGELOG_CACHE_DIR_NAME);
 }
 
 const sha256 = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex');

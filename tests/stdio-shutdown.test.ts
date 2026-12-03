@@ -25,11 +25,27 @@
  */
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import path from 'node:path';
+import fs from 'node:fs';
+import os from 'node:os';
 import { REQUEST_CONFIG, STDIN_EOF_BACKSTOP_MS, WIDE_RECALL_CONFIG } from '../src/utils/constants.js';
 
 describe('stdio server shutdown', () => {
   it('flushes all 20 in-flight responses then exits fast on its own after stdin EOF', async () => {
     const entry = path.join(__dirname, '..', 'src', 'index.ts');
+
+    // WHY: the server legacy cache cleanup deletes folders under HOME and TMPDIR (and the cache root), so a spawned
+    // server must never see the real ones: every location it can touch points into a throwaway folder.
+    const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'dla-spawn-'));
+    fs.mkdirSync(path.join(sandbox, 'home'));
+    fs.mkdirSync(path.join(sandbox, 'tmp'));
+    const childEnv: NodeJS.ProcessEnv = {
+      ...process.env,
+      HOME: path.join(sandbox, 'home'),
+      DOCS_LIBRARIAN_CACHE_DIR: path.join(sandbox, 'cache'),
+      TMPDIR: path.join(sandbox, 'tmp'),
+    };
+    delete childEnv.CLAUDE_PLUGIN_DATA;
+    delete childEnv.XDG_CACHE_HOME;
 
     // `process.execPath` + `--import tsx` (Node's native loader hook) spawns
     // portably across platforms/package managers, unlike resolving
@@ -43,7 +59,7 @@ describe('stdio server shutdown', () => {
         // NODE_ENV must NOT be 'test' — the entrypoint only runs the server
         // when it isn't.
         env: {
-          ...process.env,
+          ...childEnv,
           NODE_ENV: 'development',
           // The WWDC data is downloaded on first use in production; the fixture keeps this test offline.
           APPLE_DOCS_MCP_WWDC_DATA_DIR: path.join(__dirname, 'fixtures', 'wwdc-data'),
@@ -150,6 +166,8 @@ describe('stdio server shutdown', () => {
       if (!child.killed) {
         child.kill();
       }
+      // maxRetries: the killed child may still be flushing a file into the sandbox for a moment (ENOTEMPTY).
+      fs.rmSync(sandbox, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     }
   }, 120_000); // WHY 120s (was 15s): must exceed FAILSAFE_MS plus spawn/startup under load
 });

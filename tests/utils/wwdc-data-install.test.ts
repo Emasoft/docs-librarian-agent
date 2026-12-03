@@ -112,7 +112,7 @@ describe('WWDC data on-demand install', () => {
   });
 
   it('shares one download between concurrent first calls and retries after a failure', async () => {
-    process.env.CLAUDE_PLUGIN_DATA = path.join(workDir, 'plugin-data');
+    process.env.DOCS_LIBRARIAN_CACHE_DIR = path.join(workDir, 'plugin-data');
     const source = { url: `${baseUrl}/wwdc-data.tar.gz`, sha256: archiveSha256 };
 
     const results = await Promise.all([ensureWWDCData(source), ensureWWDCData(source), ensureWWDCData(source)]);
@@ -122,7 +122,7 @@ describe('WWDC data on-demand install', () => {
     expect(existsSync(path.join(results[0], 'index.json'))).toBe(true);
     expect(hits).toBe(1);
 
-    process.env.CLAUDE_PLUGIN_DATA = path.join(workDir, 'plugin-data-retry');
+    process.env.DOCS_LIBRARIAN_CACHE_DIR = path.join(workDir, 'plugin-data-retry');
     const failing = { url: `${baseUrl}/missing.tar.gz`, sha256: archiveSha256 };
     await expect(ensureWWDCData(failing)).rejects.toThrow(/HTTP 404/);
     // The failure is not cached: the next call downloads again and succeeds.

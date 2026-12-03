@@ -10,6 +10,8 @@
  */
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import path from 'node:path';
+import fs from 'node:fs';
+import os from 'node:os';
 import { STDIN_EOF_BACKSTOP_MS } from '../src/utils/constants.js';
 
 // Generous failsafe: this must NEVER be hit once the fix is in place (exit is asserted
@@ -27,6 +29,20 @@ describe('stdio server shutdown when offline', () => {
     const entry = path.join(__dirname, '..', 'src', 'index.ts');
     const offlinePreload = path.join(__dirname, 'fixtures', 'offline-fetch-preload.mjs');
 
+    // WHY: the server legacy cache cleanup deletes folders under HOME and TMPDIR (and the cache root), so a spawned
+    // server must never see the real ones: every location it can touch points into a throwaway folder.
+    const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'dla-spawn-'));
+    fs.mkdirSync(path.join(sandbox, 'home'));
+    fs.mkdirSync(path.join(sandbox, 'tmp'));
+    const childEnv: NodeJS.ProcessEnv = {
+      ...process.env,
+      HOME: path.join(sandbox, 'home'),
+      DOCS_LIBRARIAN_CACHE_DIR: path.join(sandbox, 'cache'),
+      TMPDIR: path.join(sandbox, 'tmp'),
+    };
+    delete childEnv.CLAUDE_PLUGIN_DATA;
+    delete childEnv.XDG_CACHE_HOME;
+
     // Two --import flags: tsx registers the TypeScript loader, then our own preload stubs
     // `fetch` — both run before src/index.ts is evaluated, so warm-up/preload never see a
     // real network.
@@ -34,7 +50,7 @@ describe('stdio server shutdown when offline', () => {
       process.execPath,
       ['--import', 'tsx', '--import', offlinePreload, entry],
       {
-        env: { ...process.env, NODE_ENV: 'development', MCP_DEBUG: 'true' },
+        env: { ...childEnv, NODE_ENV: 'development', MCP_DEBUG: 'true' },
         stdio: ['pipe', 'pipe', 'pipe'],
       },
     );
@@ -106,6 +122,8 @@ describe('stdio server shutdown when offline', () => {
       if (!child.killed) {
         child.kill();
       }
+      // maxRetries: the killed child may still be flushing a file into the sandbox for a moment (ENOTEMPTY).
+      fs.rmSync(sandbox, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     }
   }, TEST_TIMEOUT_MS);
 });

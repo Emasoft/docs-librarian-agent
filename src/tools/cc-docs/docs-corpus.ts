@@ -20,7 +20,6 @@
 
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { AppError, ErrorType } from '../../types/error.js';
 import {
@@ -29,6 +28,7 @@ import {
   CC_DOCS_FULL_MAX_BYTES,
   CC_DOCS_FULL_URL,
 } from '../../utils/constants.js';
+import { resolveCacheRoot } from '../../utils/cache-root.js';
 import { logger } from '../../utils/logger.js';
 import { closesFence, opensFence, type FenceState } from './markdown-blocks.js';
 import { CC_DOCS_HOST, fetchLiveIndex, fetchTextWithLimits, type LiveIndex } from './live-index.js';
@@ -211,7 +211,7 @@ export function parseFullDocs(text: string): Map<string, FullDocsPage> {
   return pages;
 }
 
-/** macOS ~/Library/Caches, else $XDG_CACHE_HOME, else ~/.cache (same rule as the changelog caches). The option wins, then the env override. */
+/** The option wins, then the env override, then <cache root>/cc-docs-corpus (same root as the changelog caches). */
 export function resolveDocsCorpusCacheDir(override?: string): string {
   if (override !== undefined) {
     return override;
@@ -220,14 +220,7 @@ export function resolveDocsCorpusCacheDir(override?: string): string {
   if (fromEnv !== undefined && fromEnv !== '') {
     return fromEnv;
   }
-  let root: string;
-  if (process.platform === 'darwin') {
-    root = path.join(os.homedir(), 'Library', 'Caches');
-  } else {
-    const xdg = process.env.XDG_CACHE_HOME;
-    root = xdg !== undefined && xdg !== '' ? xdg : path.join(os.homedir(), '.cache');
-  }
-  return path.join(root, 'apple-docs-mcp', CC_DOCS_CORPUS_CACHE_DIR_NAME);
+  return path.join(resolveCacheRoot(), CC_DOCS_CORPUS_CACHE_DIR_NAME);
 }
 
 const isEnoent = (error: unknown): boolean => (error as NodeJS.ErrnoException | undefined)?.code === 'ENOENT';

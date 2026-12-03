@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 import { createHash } from 'node:crypto';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
   clearDesignResourceCacheForTesting,
+  getDesignCacheDirectory,
   formatAppleDesignDocument,
   handleDownloadAppleDesignResource,
   handleGetAppleDesignContent,
@@ -231,6 +232,8 @@ const SAMPLE_RESOURCES_HTML = `
   </main>
 `;
 
+// The cache root tests/setup.ts points at a temp folder; each test uses its own root and puts this one back afterwards.
+const originalCacheRoot = process.env.DOCS_LIBRARIAN_CACHE_DIR;
 let temporaryCacheDirectory: string | undefined;
 
 function createResponse(
@@ -297,14 +300,18 @@ function createCancelableRedirectResponse(location: string, cancel: () => Promis
 
 beforeEach(async () => {
   temporaryCacheDirectory = await mkdtemp(path.join(tmpdir(), 'apple-design-test-'));
-  process.env.APPLE_DOCS_MCP_CACHE_DIR = temporaryCacheDirectory;
+  process.env.DOCS_LIBRARIAN_CACHE_DIR = temporaryCacheDirectory;
   clearDesignResourceCacheForTesting();
   jest.clearAllMocks();
 });
 
 afterEach(async () => {
   clearDesignResourceCacheForTesting();
-  delete process.env.APPLE_DOCS_MCP_CACHE_DIR;
+  if (originalCacheRoot === undefined) {
+    delete process.env.DOCS_LIBRARIAN_CACHE_DIR;
+  } else {
+    process.env.DOCS_LIBRARIAN_CACHE_DIR = originalCacheRoot;
+  }
   delete process.env.APPLE_DOCS_MCP_CACHE_MAX_BYTES;
 
   if (temporaryCacheDirectory) {
@@ -929,7 +936,8 @@ describe('Apple Design downloads and resources', () => {
 
   it('should count existing cache-directory files toward the aggregate cache limit', async () => {
     process.env.APPLE_DOCS_MCP_CACHE_MAX_BYTES = '10';
-    await writeFile(path.join(temporaryCacheDirectory ?? '', 'old-download.zip'), '12345678');
+    await mkdir(getDesignCacheDirectory(), { recursive: true });
+    await writeFile(path.join(getDesignCacheDirectory(), 'old-download.zip'), '12345678');
     mockedObject(httpClient).get.mockResolvedValue(
       createResponse(Buffer.from('abc'), 'application/zip'),
     );

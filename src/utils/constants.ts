@@ -188,10 +188,30 @@ export const CC_EXTENDED_CHANGELOG_README_URL = 'https://raw.githubusercontent.c
 export const CC_EXTENDED_CHANGELOG_RELEASES_BASE_URL = 'https://raw.githubusercontent.com/Piebald-AI/real-claude-code-changelog/refs/heads/main/releases/';
 export const CC_EXTENDED_CHANGELOG_REPO_URL = 'https://github.com/Piebald-AI/real-claude-code-changelog';
 
+// WHY one cache root (user orders 2026-12-03, verbatim): "make also sure that not even the plugin data folder is used, since that
+// would bloat the ~/.claude folder needlessly, instead use an external folder that can be easily clean up, like
+// `~/.docs-librarian-cache` or similar. do not include the apple word, since it must work for all documents (apple, claude code,
+// and more in the future)", "existing setups must be migrated or cleaned up automatically by some script. do not keep useless
+// legacy env vars around, it is comfusing." and "i said it wrong: the folder with the docs-librarian-cache must be under the .cache/
+// folder of the home, not directly in the home of the user." Every cache of every document source lives under this one folder
+// (deleting it clears them all); nothing reads CLAUDE_PLUGIN_DATA, XDG_CACHE_HOME or a platform cache folder any more.
+/** Env override of the cache root; must be an absolute path. */
+export const DOCS_LIBRARIAN_CACHE_DIR_ENV = 'DOCS_LIBRARIAN_CACHE_DIR';
+/** Default cache root: <home>/.cache/docs-librarian-cache on every platform; this is the last folder name. */
+export const DOCS_LIBRARIAN_CACHE_DIR_NAME = 'docs-librarian-cache';
+/** Subfolder of the cache root for the Apple Design downloads. */
+export const DESIGN_DOCS_CACHE_DIR_NAME = 'design-docs';
+/** Subfolder of the cache root for the WWDC data (<root>/wwdc-data/<version>). */
+export const WWDC_DATA_CACHE_DIR_NAME = 'wwdc-data';
+/** Subfolder of the cache root for the default-location search reports. */
+export const REPORTS_CACHE_DIR_NAME = 'reports';
+/** Marker file in the cache root: the legacy-cache cleanup has run (legacy-cache-cleanup.ts). */
+export const LEGACY_CLEANUP_MARKER_FILE = '.legacy-cleanup-done';
+
 // WHY 4 (user directive 3, TRDD-WVPL9C17): the newest 4 changelog versions are often edited in the days after a release, so
 // they are never written to the cache and are always parsed from a page downloaded in the same call.
 export const CC_CHANGELOG_CACHE_KEEP_FRESH = 4;
-/** Directory name of the per-version changelog cache under the platform cache root. */
+/** Directory name of the per-version changelog cache under the cache root. */
 export const CC_CHANGELOG_CACHE_DIR_NAME = 'cc-changelog';
 /** Env override of the whole changelog cache directory (tests/setup.ts points it at a temp dir; the cacheDir option wins). */
 export const CC_CHANGELOG_CACHE_DIR_ENV = 'APPLE_DOCS_MCP_CC_CHANGELOG_CACHE_DIR';
@@ -211,7 +231,7 @@ export const CC_CHANGELOG_SEARCH_DEFAULT_LATEST = 50;
 export const CC_DOCS_FULL_URL = 'https://code.claude.com/docs/llms-full.txt';
 // WHY 32 MiB: about 3x the size on 2026-11-29, so growth never trips the cap, while a runaway response still stops.
 export const CC_DOCS_FULL_MAX_BYTES = 32 * 1024 * 1024;
-/** Directory name of the docs corpus (heading map) cache under the platform cache root. */
+/** Directory name of the docs corpus (heading map) cache under the cache root. */
 export const CC_DOCS_CORPUS_CACHE_DIR_NAME = 'cc-docs-corpus';
 /** Env override of the whole docs corpus cache directory (tests/setup.ts points it at a temp dir; the cacheDir option wins). */
 export const CC_DOCS_CORPUS_CACHE_DIR_ENV = 'APPLE_DOCS_MCP_CC_DOCS_CORPUS_CACHE_DIR';
@@ -246,9 +266,9 @@ export const CC_DOCS_RECALL_CONFIG = {
   MAX_PAGES: 10,
 } as const;
 
-// Claude Code docs search report files (cc-docs-report.ts, TRDD-FG8GXGEF Part 3c). Directory order: this env var, then
-// $CLAUDE_PROJECT_DIR/reports_dev/<subdir>, then <os tmpdir>/apple-docs-mcp/<subdir> (never process.cwd(): an MCP server's cwd can be
-// a plugin cache that an update wipes). The slug is cut to the max length; nothing is ever deleted by the server.
+// Claude Code docs search report files (cc-docs-report.ts, TRDD-FG8GXGEF Part 3c). Directory order: the reportsDir call argument, this env var,
+// $CLAUDE_PROJECT_DIR/reports_dev/<subdir>, then <cache root>/reports/<subdir> (never process.cwd(): an MCP server's cwd can be
+// a plugin cache that an update wipes; never the plugin data folder, see DOCS_LIBRARIAN_CACHE_DIR_NAME). The slug is cut to the max length; nothing is ever deleted by the server.
 export const CC_DOCS_REPORTS_DIR_ENV = 'APPLE_DOCS_MCP_REPORTS_DIR';
 export const CC_DOCS_REPORTS_SUBDIR = 'cc-docs-search';
 export const CC_DOCS_REPORT_SLUG_MAX_CHARS = 60;

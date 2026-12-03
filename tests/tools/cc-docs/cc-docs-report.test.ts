@@ -108,9 +108,9 @@ describe('renderReport', () => {
 });
 
 describe('resolveReportsDir', () => {
-  const tmpDefault = path.join(os.tmpdir(), 'apple-docs-mcp', 'cc-docs-search');
+  const tmpDefault = path.join(os.homedir(), '.cache', 'docs-librarian-cache', 'reports', 'cc-docs-search');
 
-  it('prefers the per-call dir, then APPLE_DOCS_MCP_REPORTS_DIR, then CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search, then the os tmpdir, and says which one chose', () => {
+  it('prefers the per-call dir, then APPLE_DOCS_MCP_REPORTS_DIR, then CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search, then <cache root>/reports/cc-docs-search, and says which one chose', () => {
     expect(resolveReportsDir({ [CC_DOCS_REPORTS_DIR_ENV]: '/abs/override', CLAUDE_PROJECT_DIR: '/abs/project' }, '/abs/call')).toEqual({ dir: '/abs/call', source: 'call' });
     expect(resolveReportsDir({ [CC_DOCS_REPORTS_DIR_ENV]: '/abs/override', CLAUDE_PROJECT_DIR: '/abs/project' })).toEqual({ dir: '/abs/override', source: 'env' });
     expect(resolveReportsDir({ CLAUDE_PROJECT_DIR: '/abs/project' })).toEqual({ dir: path.join('/abs/project', 'reports_dev', 'cc-docs-search'), source: 'project-default' });

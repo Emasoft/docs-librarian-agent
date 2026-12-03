@@ -27,6 +27,7 @@ interface JsonRpcResponse {
 
 describe('standalone plugin bundle', () => {
   let pluginDir: string;
+  let sandbox: string;
   let child: ChildProcessWithoutNullStreams;
   const waiting = new Map<number, (response: JsonRpcResponse) => void>();
   let stderr = '';
@@ -68,9 +69,20 @@ describe('standalone plugin bundle', () => {
     const cwd = path.join(pluginDir, 'cwd');
     mkdirSync(cwd);
 
+    // WHY: the server legacy cache cleanup deletes folders under HOME and TMPDIR (and the cache root), so a spawned
+    // server must never see the real ones: every location it can touch points into a throwaway folder.
+    sandbox = mkdtempSync(path.join(tmpdir(), 'dla-spawn-'));
+    mkdirSync(path.join(sandbox, 'home'));
+    mkdirSync(path.join(sandbox, 'tmp'));
     child = spawn(process.execPath, [path.join(pluginDir, 'servers', 'apple-docs', 'index.js')], {
       cwd,
-      env: { PATH: process.env.PATH, HOME: process.env.HOME, APPLE_DOCS_MCP_WWDC_DATA_DIR: fixtureDataDir },
+      env: {
+        PATH: process.env.PATH,
+        HOME: path.join(sandbox, 'home'),
+        TMPDIR: path.join(sandbox, 'tmp'),
+        DOCS_LIBRARIAN_CACHE_DIR: path.join(sandbox, 'cache'),
+        APPLE_DOCS_MCP_WWDC_DATA_DIR: fixtureDataDir,
+      },
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     child.stderr.on('data', (chunk: Buffer) => {
@@ -95,6 +107,10 @@ describe('standalone plugin bundle', () => {
 
   afterAll(() => {
     child?.kill('SIGKILL');
+    if (sandbox) {
+      // maxRetries: the killed child may still be flushing a file into the sandbox for a moment (ENOTEMPTY).
+      rmSync(sandbox, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    }
     if (pluginDir) {
       rmSync(pluginDir, { recursive: true, force: true });
     }

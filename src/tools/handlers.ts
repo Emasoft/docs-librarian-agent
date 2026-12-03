@@ -51,6 +51,7 @@ import {
 } from './cc-docs/cc-docs-handlers.js';
 import { readAppleSdkChangelog } from './apple-sdk/apple-sdk-changelog.js';
 import { warmUpCaches, schedulePeriodicCacheRefresh } from '../utils/cache-warmer.js';
+import { cleanupLegacyCaches } from '../utils/legacy-cache-cleanup.js';
 import { logger } from '../utils/logger.js';
 
 /**
@@ -429,6 +430,39 @@ const NO_WARMUP_TOOLS: ReadonlySet<string> = new Set([
   'get_cache_stats',
 ]);
 
+// Once-guard of the legacy cache cleanup (legacy-cache-cleanup.ts): started on the first tool call of any kind, never at startup.
+let legacyCleanupStarted = false;
+// Test seam: replaces cleanupLegacyCaches so a test can observe the trigger without touching any folder.
+let legacyCleanupOverride: (() => Promise<unknown>) | null = null;
+
+/**
+ * Test-only: replace the legacy cache cleanup with `fn` (null restores the real one) and re-arm its once-guard. WHY a seam and not a
+ * NODE_ENV switch: the wiring (first tool call runs it once, a rejection never fails the call) must be testable without the real
+ * cleanup, which deletes folders in the real home.
+ */
+export function setLegacyCleanupForTests(fn: (() => Promise<unknown>) | null): void {
+  legacyCleanupOverride = fn;
+  legacyCleanupStarted = false;
+}
+
+/**
+ * Delete the cache folders of earlier versions, once per process (and once per machine: the cleanup itself writes a marker file).
+ * Fire-and-forget: it never delays or fails the tool call. WHY the first tool call and not startup: startup must stay network- and
+ * disk-quiet (TRDD-ENI8BEI9). WHY skipped under Jest unless a test installed its own cleanup: the real cleanup deletes folders in the
+ * real home folder, which a test must never touch; its own test passes a temporary home.
+ */
+function startLegacyCacheCleanup(): void {
+  if (legacyCleanupStarted || (legacyCleanupOverride === null && process.env.NODE_ENV === 'test')) {
+    return;
+  }
+  legacyCleanupStarted = true;
+  const run = legacyCleanupOverride ?? cleanupLegacyCaches;
+  // The async wrapper turns a synchronous throw of `run` into a rejection too, so no failure can escape into the tool call.
+  (async () => run())().catch((error: unknown) => {
+    logger.warn(`Legacy cache cleanup failed: ${error instanceof Error ? error.message : String(error)}`);
+  });
+}
+
 // TRDD-ENI8BEI9: once-guard so the warm-up and its 30-minute refresh timer start at most once per
 // process; a second start would stack timers and repeat the downloads.
 let warmUpStarted = false;
@@ -475,6 +509,7 @@ export async function handleToolCall(
 
     // TRDD-ENI8BEI9: lazy warm-up trigger (no-op after the first Apple tool call).
     startLazyWarmUp(toolName);
+    startLegacyCacheCleanup();
 
     return await handler(args, server);
   } catch (error) {

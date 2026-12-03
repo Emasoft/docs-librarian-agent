@@ -9,12 +9,12 @@ import type {
 } from '@modelcontextprotocol/sdk/types.js';
 import * as cheerio from 'cheerio';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdtempSync, type Dirent } from 'node:fs';
+import type { Dirent } from 'node:fs';
 import { mkdir, open, readFile, readdir, rm, stat } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { designContentCache, designResourcesCache } from '../utils/cache.js';
-import { APPLE_URLS, REQUEST_CONFIG } from '../utils/constants.js';
+import { resolveCacheRoot } from '../utils/cache-root.js';
+import { APPLE_URLS, DESIGN_DOCS_CACHE_DIR_NAME, REQUEST_CONFIG } from '../utils/constants.js';
 import { httpClient } from '../utils/http-client.js';
 import { convertToDesignJsonApiUrl } from '../utils/url-converter.js';
 
@@ -126,7 +126,6 @@ const cachedResourcesByUri = new Map<string, CachedDesignResource>();
 const cachedResourcesBySourceUrl = new Map<string, CachedDesignResource>();
 const inFlightDownloadsBySourceUrl = new Map<string, InFlightDesignDownload>();
 const resourceCatalogById = new Map<string, DesignResourceCatalogEntry>();
-let defaultDesignCacheDirectory: string | undefined;
 let designCacheWriteQueue: Promise<void> = Promise.resolve();
 
 /**
@@ -2204,7 +2203,7 @@ async function assertDesignCacheCapacity(
 
   if (projectedBytes > cacheMaxBytes) {
     throw new Error(
-      `Apple Design download cache exceeds the ${cacheMaxBytes} byte cache limit.`,
+      `Apple Design download cache exceeds the ${cacheMaxBytes} byte cache limit. Delete the folder ${cacheDirectory} to clear it.`,
     );
   }
 }
@@ -2329,17 +2328,15 @@ function hasErrorCode(error: unknown, code: string): boolean {
   return errorWithCode.code === code;
 }
 
-function getDesignCacheDirectory(): string {
-  const configuredCacheDirectory = process.env.APPLE_DOCS_MCP_CACHE_DIR;
-  if (configuredCacheDirectory) {
-    return configuredCacheDirectory;
-  }
-
-  if (!defaultDesignCacheDirectory) {
-    defaultDesignCacheDirectory = mkdtempSync(path.join(tmpdir(), 'apple-docs-mcp-design-'));
-  }
-
-  return defaultDesignCacheDirectory;
+/**
+ * <cache root>/design-docs (cache root: DOCS_LIBRARIAN_CACHE_DIR, else ~/.cache/docs-librarian-cache). Creates nothing: the download path mkdirs it.
+ * WHY one fixed folder shared by every server process (user order 2026-12-03, a cache that is easy to clear): the files are created with
+ * open(path, 'wx') on a name that carries a random UUID (writeExclusiveDesignCacheFile), so two processes can never write the same file and
+ * a file from an earlier process is found again by resolvePersistedCachedResource. withDesignCacheWriteLock is only an in-process queue that
+ * serialises the capacity check, so across processes the byte limit is soft (each process checks the folder before it writes).
+ */
+export function getDesignCacheDirectory(): string {
+  return path.join(resolveCacheRoot(), DESIGN_DOCS_CACHE_DIR_NAME);
 }
 
 function createTextContent(text: string): ContentBlock {
@@ -2494,7 +2491,4 @@ export async function removeCachedDesignResourcesForTesting(): Promise<void> {
     force: true,
     recursive: true,
   });
-  if (!process.env.APPLE_DOCS_MCP_CACHE_DIR) {
-    defaultDesignCacheDirectory = undefined;
-  }
 }

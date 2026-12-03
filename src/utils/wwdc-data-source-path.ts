@@ -3,22 +3,19 @@
  * it is downloaded once, on first use of a WWDC tool (see wwdc-data-source.ts).
  */
 
-import os from 'os';
 import path from 'path';
-import { WWDC_DATA } from './constants.js';
+import { resolveCacheRoot } from './cache-root.js';
+import { WWDC_DATA, WWDC_DATA_CACHE_DIR_NAME } from './constants.js';
 
 /**
  * Get the WWDC data directory path.
  * Order: APPLE_DOCS_MCP_WWDC_DATA_DIR (a local extracted copy, never downloaded into),
- * else <base>/wwdc-data/<version> with base = CLAUDE_PLUGIN_DATA, else
- * APPLE_DOCS_MCP_CACHE_DIR, else ~/.cache/apple-docs-mcp.
+ * else <cache root>/wwdc-data/<version> (cache root: DOCS_LIBRARIAN_CACHE_DIR, else ~/.cache/docs-librarian-cache).
  */
 export function getWWDCDataDirectory(): string {
   const override = process.env[WWDC_DATA.DIR_ENV];
   if (override) {
     return path.resolve(override);
   }
-  const base =
-    process.env.CLAUDE_PLUGIN_DATA || process.env.APPLE_DOCS_MCP_CACHE_DIR || path.join(os.homedir(), '.cache', 'apple-docs-mcp');
-  return path.resolve(base, 'wwdc-data', WWDC_DATA.VERSION);
+  return path.resolve(resolveCacheRoot(), WWDC_DATA_CACHE_DIR_NAME, WWDC_DATA.VERSION);
 }

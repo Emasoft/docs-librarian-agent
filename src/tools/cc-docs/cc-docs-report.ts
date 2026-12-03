@@ -10,10 +10,10 @@
  */
 
 import { mkdir, open, readdir, unlink } from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { AppError, ErrorType } from '../../types/error.js';
-import { CC_DOCS_REPORT_SLUG_MAX_CHARS, CC_DOCS_REPORTS_DIR_ENV, CC_DOCS_REPORTS_SUBDIR } from '../../utils/constants.js';
+import { resolveCacheRoot } from '../../utils/cache-root.js';
+import { CC_DOCS_REPORT_SLUG_MAX_CHARS, CC_DOCS_REPORTS_DIR_ENV, CC_DOCS_REPORTS_SUBDIR, REPORTS_CACHE_DIR_NAME } from '../../utils/constants.js';
 import { logger } from '../../utils/logger.js';
 import type { RecallResult, RecalledSection } from './cc-docs-recall.js';
 
@@ -113,7 +113,7 @@ export type ReportsDirSource = 'call' | 'env' | 'project-default' | 'tmp-default
 
 /**
  * The reports directory and which rule chose it: the per-call `dir` (the reportsDir argument), else the env var, else
- * $CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search, else <os tmpdir>/apple-docs-mcp/cc-docs-search. An empty value counts as unset.
+ * $CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search, else <cache root>/reports/cc-docs-search (cache root: DOCS_LIBRARIAN_CACHE_DIR, else ~/.cache/docs-librarian-cache). An empty value counts as unset.
  * WHY the source is returned: only the project default sits inside the user's repository, so only it gets the self-ignoring .gitignore.
  */
 export function resolveReportsDir(env: NodeJS.ProcessEnv = process.env, dir?: string): { dir: string; source: ReportsDirSource } {
@@ -145,7 +145,7 @@ export function resolveReportsDir(env: NodeJS.ProcessEnv = process.env, dir?: st
     return { dir: path.join(project, 'reports_dev', CC_DOCS_REPORTS_SUBDIR), source: 'project-default' };
   }
   // WHY not process.cwd(): an MCP server's working directory may be a plugin cache that an update wipes.
-  return { dir: path.join(os.tmpdir(), 'apple-docs-mcp', CC_DOCS_REPORTS_SUBDIR), source: 'tmp-default' };
+  return { dir: path.join(resolveCacheRoot(env), REPORTS_CACHE_DIR_NAME, CC_DOCS_REPORTS_SUBDIR), source: 'tmp-default' };
 }
 
 /** The query lowercased, every run of characters outside [a-z0-9] one `-`, trimmed, at most CC_DOCS_REPORT_SLUG_MAX_CHARS; empty becomes `query`. */

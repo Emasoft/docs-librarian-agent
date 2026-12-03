@@ -15,7 +15,6 @@
 
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { AppError, ErrorType } from '../../types/error.js';
 import {
@@ -24,6 +23,7 @@ import {
   CC_CHANGELOG_CACHE_KEEP_FRESH,
   CC_DOCS_CHANGELOG_URL,
 } from '../../utils/constants.js';
+import { resolveCacheRoot } from '../../utils/cache-root.js';
 import { logger } from '../../utils/logger.js';
 import { newestVersions, select, splitChangelog, VERSION_ARG, versionScopeOf, type ChangelogBlock, type ChangelogRequest } from './cc-docs-changelog.js';
 import { fetchChangelogPage, type CcDocsReadOptions } from './cc-docs-direct-read.js';
@@ -60,7 +60,7 @@ const MANIFEST_FILE = 'manifest.json';
 
 const sha256 = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex');
 
-/** E6: macOS ~/Library/Caches, else $XDG_CACHE_HOME, else ~/.cache. The option wins, then the env override. */
+/** The option wins, then the env override, then <cache root>/cc-changelog (~/.cache/docs-librarian-cache by default, user order 2026-12-03). */
 export function resolveChangelogCacheDir(override?: string): string {
   if (override !== undefined) {
     return override;
@@ -69,14 +69,7 @@ export function resolveChangelogCacheDir(override?: string): string {
   if (fromEnv !== undefined && fromEnv !== '') {
     return fromEnv;
   }
-  let root: string;
-  if (process.platform === 'darwin') {
-    root = path.join(os.homedir(), 'Library', 'Caches');
-  } else {
-    const xdg = process.env.XDG_CACHE_HOME;
-    root = xdg !== undefined && xdg !== '' ? xdg : path.join(os.homedir(), '.cache');
-  }
-  return path.join(root, 'apple-docs-mcp', CC_CHANGELOG_CACHE_DIR_NAME);
+  return path.join(resolveCacheRoot(), CC_CHANGELOG_CACHE_DIR_NAME);
 }
 
 /** 2.1.308 -> ver_2_1_308.md (directive 2). */

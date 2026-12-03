@@ -10,7 +10,7 @@ import path from 'node:path';
 process.env.NODE_ENV = 'test';
 
 // Hermetic changelog cache (TRDD-WVPL9C17 increment 4): without this, any test that reads the changelog through the default
-// directory would write the developer's real ~/Library/Caches/apple-docs-mcp/cc-changelog. One temp dir per test file,
+// directory would write the developer's real cache folder (~/.cache/docs-librarian-cache/cc-changelog). One temp dir per test file,
 // removed after it; tests that assert on cache files pass their own cacheDir option, which wins over this variable.
 const ccChangelogCacheDir = mkdtempSync(path.join(os.tmpdir(), 'apple-docs-cc-changelog-setup-'));
 process.env.APPLE_DOCS_MCP_CC_CHANGELOG_CACHE_DIR = ccChangelogCacheDir;
@@ -20,10 +20,15 @@ process.env.APPLE_DOCS_MCP_CC_EXTENDED_CHANGELOG_CACHE_DIR = ccExtendedChangelog
 // Same for the docs corpus heading-map cache (TRDD-FG8GXGEF): its own directory, never the developer's real cache.
 const ccDocsCorpusCacheDir = mkdtempSync(path.join(os.tmpdir(), 'apple-docs-cc-corpus-setup-'));
 process.env.APPLE_DOCS_MCP_CC_DOCS_CORPUS_CACHE_DIR = ccDocsCorpusCacheDir;
+// The cache root every other cache falls back to (src/utils/cache-root.ts): without this a test would write the developer's real
+// ~/.cache/docs-librarian-cache (WWDC data, design downloads, default-location search reports).
+const docsLibrarianCacheRoot = mkdtempSync(path.join(os.tmpdir(), 'docs-librarian-cache-setup-'));
+process.env.DOCS_LIBRARIAN_CACHE_DIR = docsLibrarianCacheRoot;
 afterAll(() => {
   rmSync(ccChangelogCacheDir, { recursive: true, force: true });
   rmSync(ccExtendedChangelogCacheDir, { recursive: true, force: true });
   rmSync(ccDocsCorpusCacheDir, { recursive: true, force: true });
+  rmSync(docsLibrarianCacheRoot, { recursive: true, force: true });
 });
 
 // Hermetic Jev: selection is on by default when a provider key is in the environment (src/utils/jev-select.ts resolveJevBackend),

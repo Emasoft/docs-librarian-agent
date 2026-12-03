@@ -57,7 +57,7 @@ The search is keyword-based with no platform filter, so "for iOS" is ignored; ch
 
 ## WWDC
 
-- First call (`list_wwdc_years`) took 1.7 s with an empty data dir; data lands in `<CLAUDE_PLUGIN_DATA>/wwdc-data/`. Afterwards calls take 1-250 ms. 13 years (2014-2026), 1402 videos.
+- First call (`list_wwdc_years`) took 1.7 s with an empty data dir; data lands in `~/.cache/docs-librarian-cache/wwdc-data/` (set `DOCS_LIBRARIAN_CACHE_DIR` to move it; delete the folder to clear every cache). Afterwards calls take 1-250 ms. 13 years (2014-2026), 1402 videos.
 - Output can be huge: `search_wwdc_content` `{query: "SwiftData"}` is 68 KB and `get_wwdc_code_examples` with `framework: SwiftUI` is 89 KB. Always pass `limit` (for example 3-5), plus `year`.
 - `get_wwdc_video` `{year: "2024", videoId: "10150"}` is 55 KB; set `includeTranscript: false` or `includeCode: false` to cut it. IDs come from the `/videos/play/wwdc2024/10150/` URL in search and list output.
 - A missing video returns text `Video not found: 2024-999999` and the response is NOT flagged `isError`; check the text.
