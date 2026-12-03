@@ -1,0 +1,2 @@
+#!/bin/sh
+"$HOME/.claude/plugins/data/ai-maestro-janitor-ai-maestro-plugins/shield-hook-stub.py" || exit $?
