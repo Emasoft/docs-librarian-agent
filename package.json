@@ -2,7 +2,7 @@
   "name": "docs-librarian-agent",
   "version": "5.1.1",
   "private": true,
-  "description": "Apple Developer Documentation for Claude Code: search iOS/macOS/SwiftUI/UIKit docs, WWDC videos, Swift/Objective-C APIs and code examples through a bundled MCP server",
+  "description": "Documentation librarian for Claude Code: searches Apple developer docs (APIs, HIG, WWDC videos, SDK release notes) and the Claude Code docs and changelog through a bundled MCP server, and answers through a librarian agent that returns only the answer and its sources",
   "type": "module",
   "packageManager": "pnpm@12.8.1",
   "engines": {
