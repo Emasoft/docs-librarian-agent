@@ -16,8 +16,8 @@ strictDepBuilds: true
 overrides:
   path-to-regexp: ^8.4.2
   qs: ^6.16.1
-  # cross-spawn 7.0.6 (dev tooling only, not in the shipped bundle): CVE-2026-137199, command injection on
-  # Windows when spawning batch files (fixed in 7.1.0). trivy in CI Mega-Linter blocks the publish on it.
+  # cross-spawn 7.0.6 (pulled in by @modelcontextprotocol/sdk and by eslint/jest; not in the shipped bundle): CVE-2026-137199,
+  # command injection on Windows when spawning batch files (fixed in 7.1.0). trivy in CI Mega-Linter blocks the publish on it.
   cross-spawn: ^7.1.0
 
 # Reviewed exceptions for the lockfile as of 2026-10-01 (pnpm install --frozen-lockfile verifies the
