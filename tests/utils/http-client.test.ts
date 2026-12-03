@@ -1,3 +1,5 @@
+// A deliberate non-ASCII test fixture.
+// cspell:ignore héllo
 /**
  * Behavioural tests for src/utils/http-client.ts against a mocked global fetch (TRDD-LLK9H3EW).
  * WHY mocked fetch + real Response objects: the retry, timeout, body-cap and stats logic lives in the client, so the

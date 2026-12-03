@@ -1,3 +1,5 @@
+// The misspelling below sits inside the user's verbatim quote; quotes are never corrected.
+// cspell:ignore comfusing
 /**
  * Configuration constants for Apple Docs MCP
  */
