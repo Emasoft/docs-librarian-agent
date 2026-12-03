@@ -200,6 +200,11 @@ export async function fetchAppleDocsSearch(
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/jsonl',
+        // WHY Origin and Referer: this POST goes to the undocumented endpoint that
+        // the developer.apple.com search page calls from its own JavaScript, and
+        // Apple publishes no contract for it, so the request is sent the way that
+        // page sends it. This reason is inferred from the page; no test shows the
+        // endpoint refusing a request without these headers.
         Origin: 'https://developer.apple.com',
         Referer: searchUrl,
       },
