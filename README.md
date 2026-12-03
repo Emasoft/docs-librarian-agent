@@ -20,6 +20,7 @@ This plugin (`docs-librarian-agent`) is based on [kimsungwhee/apple-docs-mcp](ht
   - [From a Claude Code session](#from-a-claude-code-session)
   - [From a terminal](#from-a-terminal)
   - [Update and uninstall](#update-and-uninstall)
+  - [Upgrading from 5.x](#upgrading-from-5x)
   - [Troubleshooting](#troubleshooting)
 - [Features](#features)
 - [Usage examples](#usage-examples)
@@ -76,7 +77,29 @@ claude plugin update docs-librarian-agent@emasoft-plugins
 claude plugin uninstall docs-librarian-agent
 ```
 
-**Upgrading from the previous plugin name.** The plugin was renamed to `docs-librarian-agent` (repository https://github.com/Emasoft/docs-librarian-agent). Its skills now start with `dla-` and its MCP tools are named `mcp__plugin_docs-librarian-agent_apple-docs__<tool>`. Install the plugin under the new name (see above), then uninstall the old one (`claude plugin list` shows its name). The WWDC data is downloaded once more, because `CLAUDE_PLUGIN_DATA` is named after the plugin (see [WWDC data](#wwdc-data)).
+**Upgrading from the previous plugin name.** The plugin was renamed to `docs-librarian-agent` (repository https://github.com/Emasoft/docs-librarian-agent). Its skills now start with `dla-` and its MCP tools are named `mcp__plugin_docs-librarian-agent_apple-docs__<tool>`. Install the plugin under the new name (see above), then uninstall the old one (`claude plugin list` shows its name). The WWDC data is downloaded once more, into the new cache folder (see [Upgrading from 5.x](#upgrading-from-5x)).
+
+### Upgrading from 5.x
+
+The plugin is now named `docs-librarian-agent`; install it as `docs-librarian-agent@emasoft-plugins`.
+
+**Caches.** On the first tool call after the upgrade, the server removes, once, the cache folders of earlier versions: `~/Library/Caches/apple-docs-mcp`, `~/.cache/apple-docs-mcp`, `$XDG_CACHE_HOME/apple-docs-mcp`, `apple-docs-mcp` and `apple-docs-mcp-design-*` in the system temporary folder, and the `wwdc-data` folder in the data folder of the old plugin. They are caches: their content is downloaded again into the new folder, `~/.cache/docs-librarian-cache` (see [Caching strategy](#caching-strategy)). If a folder cannot be removed, the removal is retried at the next start.
+
+**Environment variables.** These variables were renamed. The old names are no longer read; if one is still set, a startup warning names the new variable. `APPLE_DOCS_MCP_CACHE_DIR` is removed: use `DOCS_LIBRARIAN_CACHE_DIR`.
+
+| Old name | New name |
+|----------|----------|
+| `APPLE_DOCS_MCP_JEV_RERANK` | `DOCS_LIBRARIAN_JEV_RERANK` |
+| `APPLE_DOCS_MCP_JEV_PROVIDER` | `DOCS_LIBRARIAN_JEV_PROVIDER` |
+| `APPLE_DOCS_MCP_RANKING` | `DOCS_LIBRARIAN_RANKING` |
+| `APPLE_DOCS_MCP_WWDC_DATA_DIR` | `DOCS_LIBRARIAN_WWDC_DATA_DIR` |
+| `APPLE_DOCS_MCP_REPORTS_DIR` | `DOCS_LIBRARIAN_REPORTS_DIR` |
+| `APPLE_DOCS_MCP_CACHE_MAX_BYTES` | `DOCS_LIBRARIAN_CACHE_MAX_BYTES` |
+| `APPLE_DOCS_MCP_JEV_LIVE` | `DOCS_LIBRARIAN_JEV_LIVE` |
+| `APPLE_DOCS_MCP_CC_CHANGELOG_CACHE_DIR` | `DOCS_LIBRARIAN_CC_CHANGELOG_CACHE_DIR` |
+| `APPLE_DOCS_MCP_CC_EXTENDED_CHANGELOG_CACHE_DIR` | `DOCS_LIBRARIAN_CC_EXTENDED_CHANGELOG_CACHE_DIR` |
+| `APPLE_DOCS_MCP_CC_DOCS_CORPUS_CACHE_DIR` | `DOCS_LIBRARIAN_CC_DOCS_CORPUS_CACHE_DIR` |
+| `APPLE_DOCS_MCP_CACHE_DIR` | `DOCS_LIBRARIAN_CACHE_DIR` (removed; see above) |
 
 ### Troubleshooting
 
@@ -268,7 +291,7 @@ The bundled MCP server is named `apple-docs` inside the plugin, so Claude Code s
 | `browse_wwdc_topics` | List WWDC topic categories with their IDs | Topic IDs usable as filters in `list_wwdc_videos` |
 | `find_related_wwdc_videos` | Discover sessions related to a video | Prerequisites, follow-up sessions, similar talks |
 | `list_wwdc_years` | List all available WWDC years | Conference years with video counts and statistics |
-| `search_claude_code_docs` | Search the Claude Code documentation | Live index of code.claude.com/docs plus llms-full.txt, returns a short answer and a report file with the full section text (one report is written per search and the newest 50 are kept, so the tool is not read-only), requires Jev |
+| `search_claude_code_docs` | Search the Claude Code documentation | Live index of code.claude.com/docs plus llms-full.txt, returns a short answer and a report file with the full section text (optional `reportsDir`: an absolute folder for the report of that one search; one report is written per search and the newest 50 of the two default folders are kept, so the tool is not read-only), requires Jev |
 | `get_claude_code_doc_content` | Read a Claude Code docs page or section | Page URL or one section by its sectionId |
 | `get_claude_code_changelog` | Read specific Claude Code versions from the changelog | Exactly one of `latest`, `version` (X.Y.Z) or `fromVersion`/`toVersion` (X.Y.Z or X.Y; a partial X.Y covers every X.Y.z), plus optional `fromDate`/`toDate` (YYYY-MM-DD, inclusive; enough on their own, or narrowing any one mode) and optional `tags` (bracketed bullet tags such as VSCode, matched as whole words ignoring case) and `categories` (Added, Changed, Improved, Fixed; Fixed also matches "N bug fixes", Improved "N improvements") that keep only the matching bullets of those versions; optional `source` (`official`, the default, or `extended`: the unofficial Piebald-AI changelog, CC BY 4.0, with `badges` `documented`/`wrong-version`/`undocumented` and a 1-based `page` when the answer is paged); returns only those version blocks, no Jev |
 | `search_claude_code_changelog` | Search the Claude Code changelog by meaning and return the best matching versions | `query`; optional `latest`, `version`, `fromVersion`/`toVersion` or `allVersions` (default: newest 50 versions), plus optional `fromDate`/`toDate` (YYYY-MM-DD, inclusive; a date bound replaces the default newest 50 and narrows any one mode) and optional `tags` / `categories` (as above; applied after the scope, and Jev scores only the kept bullets); optional `source` (`official`, the default, or `extended`: the unofficial Piebald-AI changelog, CC BY 4.0, searched by whole item windows; the default extended scope is the newest 50 versions or fewer when the pool would pass its caps, and `tags`, `categories`, `fromDate`/`toDate` and `page` are rejected with it; about 3 cents per default extended search, an estimated 4 cents at most at the caps (not measured), Jev-reported 2026-11-28) with `badges` `documented`/`wrong-version`/`undocumented` to keep only those items; each listed version has a ready `get_claude_code_changelog` call; `maxResults` counts versions (1 to 20, default 5); needs Jev |
@@ -315,7 +338,14 @@ docs-librarian-agent/
 | Apple Design Content | 2 hours | 100 entries | HIG and Design pages are stable during a session |
 | Apple Design Resources | 2 hours | 20 entries | Catalog metadata changes less often than page reads |
 
-Downloaded Apple Design files are cached outside the plugin directory: in a temporary directory created per server process, or in the directory named by `APPLE_DOCS_MCP_CACHE_DIR` (see Configuration). They are exposed through MCP `resources/list` and `resources/read`.
+Every download and cache of the plugin lives under ONE folder, `~/.cache/docs-librarian-cache`, on every platform. Set `DOCS_LIBRARIAN_CACHE_DIR` (an absolute path) to move the whole folder. Its subfolders are:
+
+- `wwdc-data/<version>`: the WWDC data, downloaded on first use of a WWDC tool (see [WWDC data](#wwdc-data))
+- `design-docs`: the downloaded Apple Design files, exposed through MCP `resources/list` and `resources/read`
+- `cc-changelog`, `cc-changelog-extended` and `cc-docs-corpus`: the cached Claude Code changelogs and docs corpus
+- `reports/cc-docs-search`: the reports of `search_claude_code_docs` when no project folder is known (see [Claude Code docs search](#claude-code-docs-search-requires-jev))
+
+To clear every cache, run `rm -rf ~/.cache/docs-librarian-cache`; what you use again is downloaded again. Nothing is stored in the Claude Code plugin data folder.
 
 **Startup and warm-up.** The server sends no network request when it starts, and nothing is preloaded at startup. The Apple cache warm-up starts once per server process, in the background, on the first call of any tool except the four Claude Code docs tools (`search_claude_code_docs`, `get_claude_code_doc_content`, `get_claude_code_changelog`, `search_claude_code_changelog`) and the two statistics tools (`get_performance_report`, `get_cache_stats`); it never delays that call. It downloads these five files of developer.apple.com:
 
@@ -327,11 +357,11 @@ It repeats every 30 minutes while the server runs. A session that only uses the 
 
 ## WWDC data
 
-The WWDC video data (2014-2026) is **not shipped with the plugin**. The first call of a WWDC tool downloads one archive (about 11 MB: 1,400+ sessions with full transcripts, 19 topic categories) from the plugin's data release, checks its SHA-256 and extracts it into `${CLAUDE_PLUGIN_DATA}/wwdc-data/v2` (or into `wwdc-data/v2` under `APPLE_DOCS_MCP_CACHE_DIR`, or under `~/.cache/apple-docs-mcp`, when `CLAUDE_PLUGIN_DATA` is not set). Later calls, in any session, read it from disk. Starting the server and every other tool never download it. Videos, slides and sample projects are never downloaded: the WWDC tools only return their links.
+The WWDC video data (2014-2026) is **not shipped with the plugin**. The first call of a WWDC tool downloads one archive (about 11 MB: 1,400+ sessions with full transcripts, 19 topic categories) from the plugin's data release, checks its SHA-256 and extracts it into `~/.cache/docs-librarian-cache/wwdc-data/v2` (or into `wwdc-data/v2` under `DOCS_LIBRARIAN_CACHE_DIR`, when that variable is set). Later calls, in any session, read it from disk. Starting the server and every other tool never download it. Videos, slides and sample projects are never downloaded: the WWDC tools only return their links.
 
 **Input checks.** The WWDC tools validate their identifiers before they build any file path: a `year` must be exactly 4 digits (`list_wwdc_videos` and `browse_wwdc_topics` also accept `all`), a `videoId` must be digits only, and a `topicId` must be lowercase letters, digits and hyphens. Anything else is an error.
 
-The data directory `${CLAUDE_PLUGIN_DATA}` is named after the plugin, so after an upgrade from the previous plugin name (see [Update and uninstall](#update-and-uninstall)) the archive is downloaded once more.
+After an upgrade from 5.x the old WWDC data folder is removed and the archive is downloaded once more into the new cache folder (see [Upgrading from 5.x](#upgrading-from-5x)).
 
 To install the data offline or on a machine without access to GitHub, extract the archive yourself and point the plugin at it:
 
@@ -339,10 +369,10 @@ To install the data offline or on a machine without access to GitHub, extract th
 mkdir -p /path/to/wwdc-data
 curl -L -o wwdc-data.tar.gz https://github.com/Emasoft/apple-docs-wwdc-data/releases/download/v2/wwdc-data.tar.gz
 tar xzf wwdc-data.tar.gz -C /path/to/wwdc-data
-export APPLE_DOCS_MCP_WWDC_DATA_DIR=/path/to/wwdc-data
+export DOCS_LIBRARIAN_WWDC_DATA_DIR=/path/to/wwdc-data
 ```
 
-The SHA-256 of the archive is `9e436884c29acb8ccef0b1077bc0713e1d380be513ba174cbf865fa7f17bc3bb`. If the download fails, the WWDC tools report an error naming the URL, the target directory and `APPLE_DOCS_MCP_WWDC_DATA_DIR`.
+The SHA-256 of the archive is `9e436884c29acb8ccef0b1077bc0713e1d380be513ba174cbf865fa7f17bc3bb`. If the download fails, the WWDC tools report an error naming the URL, the target directory and `DOCS_LIBRARIAN_WWDC_DATA_DIR`.
 
 > **Note**: Update the plugin to get a newer WWDC data release.
 
@@ -352,18 +382,19 @@ The server reads these optional environment variables when it starts. Set them i
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `APPLE_DOCS_MCP_CACHE_DIR` | Directory for downloaded Apple Design files (and, when `CLAUDE_PLUGIN_DATA` is not set, for the WWDC data) | A temporary directory per server process (WWDC data: `~/.cache/apple-docs-mcp`) |
-| `APPLE_DOCS_MCP_WWDC_DATA_DIR` | Directory with an already extracted WWDC data archive; nothing is downloaded when it is set (see [WWDC Data](#wwdc-data)) | Unset: the data is downloaded on first use |
-| `APPLE_DOCS_MCP_CACHE_MAX_BYTES` | Size limit of the download cache, in bytes | 1073741824 (1 GiB) |
+| `DOCS_LIBRARIAN_CACHE_DIR` | Absolute path of the one folder that holds every download and cache of the plugin (see [Caching strategy](#caching-strategy)) | `~/.cache/docs-librarian-cache` on every platform |
+| `DOCS_LIBRARIAN_WWDC_DATA_DIR` | Directory with an already extracted WWDC data archive; nothing is downloaded when it is set (see [WWDC Data](#wwdc-data)) | Unset: the data is downloaded on first use |
+| `DOCS_LIBRARIAN_CACHE_MAX_BYTES` | Size limit of the download cache, in bytes | 1073741824 (1 GiB) |
+| `DOCS_LIBRARIAN_REPORTS_DIR` | Absolute folder for the reports of `search_claude_code_docs` (see [Claude Code docs search](#claude-code-docs-search-requires-jev)) | Unset: `$CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search/`, else `~/.cache/docs-librarian-cache/reports/cc-docs-search/` |
 | `MCP_DEBUG` | Set to `true` to enable debug logging | Off |
 | `DEFAULT_ACCEPT_LANGUAGE` | Accept-Language header sent to Apple servers | `en-US,en;q=0.9` |
 | `DISABLE_LANGUAGE_ROTATION` | Set to `true` to stop rotating the Accept-Language header | Off |
 | `DISABLE_SEC_FETCH` | Set to `true` to drop the Sec-Fetch-* headers | Off |
 | `DISABLE_DNT` | Set to `true` to drop the DNT header | Off |
 | `SIMPLE_HEADERS_MODE` | Set to `true` to send minimal request headers | Off |
-| `APPLE_DOCS_MCP_RANKING` | Default ranking route of `search_apple_docs` and `search_wwdc_content`: `classic` or `relevance` (see below) | `relevance` |
-| `APPLE_DOCS_MCP_JEV_RERANK` | Jev semantic selection is on by default when a provider key is found; set to `0` to turn it off, `1` to require it (see below); any other value is an error | Unset (Jev on when a key is found) |
-| `APPLE_DOCS_MCP_JEV_PROVIDER` | Jev provider: `typesafe`, `openrouter` or `gateway`; when unset, `OPENROUTER_API_KEY` is used if set, else `TYPESAFE_API_KEY` | Auto-detected |
+| `DOCS_LIBRARIAN_RANKING` | Default ranking route of `search_apple_docs` and `search_wwdc_content`: `classic` or `relevance` (see below) | `relevance` |
+| `DOCS_LIBRARIAN_JEV_RERANK` | Jev semantic selection is on by default when a provider key is found; set to `0` to turn it off, `1` to require it (see below); any other value is an error | Unset (Jev on when a key is found) |
+| `DOCS_LIBRARIAN_JEV_PROVIDER` | Jev provider: `typesafe`, `openrouter` or `gateway`; when unset, `OPENROUTER_API_KEY` is used if set, else `TYPESAFE_API_KEY` | Auto-detected |
 | `TYPESAFE_API_KEY` | API key for the `typesafe` provider | None |
 | `OPENROUTER_API_KEY` | API key for the `openrouter` provider | None |
 | `JEV_GATEWAY_URL`, `JEV_GATEWAY_API_KEY` | URL and API key for the `gateway` provider | None |
@@ -376,11 +407,11 @@ The Claude Code docs and changelog reads, the Apple SDK release-notes reads, the
 
 ### Jev semantic selection (on by default when a key is set, paid)
 
-`search_wwdc_content` and `search_apple_docs` can use the Jev relevance-scoring service to narrow their results to the few that best match the query (5 by default, up to 20), each printed with a relevance score. It is on by default whenever a key is found: `OPENROUTER_API_KEY` is used if set, else `TYPESAFE_API_KEY`; or choose a provider with `APPLE_DOCS_MCP_JEV_PROVIDER` and set that provider's key (`TYPESAFE_API_KEY`, `OPENROUTER_API_KEY`, or `JEV_GATEWAY_URL` plus `JEV_GATEWAY_API_KEY`; `gateway` is used only when set explicitly). **Any such key in the environment means every search spends Jev credit**; the server prints one line on stderr at start naming the provider and the off switch. Set `APPLE_DOCS_MCP_JEV_RERANK=0` to turn Jev off whatever keys exist. `APPLE_DOCS_MCP_JEV_RERANK=1` with no resolvable provider and any value other than `0` or `1` are errors. With no key found, Jev is off and the Apple and WWDC searches run without selection.
+`search_wwdc_content` and `search_apple_docs` can use the Jev relevance-scoring service to narrow their results to the few that best match the query (5 by default, up to 20), each printed with a relevance score. It is on by default whenever a key is found: `OPENROUTER_API_KEY` is used if set, else `TYPESAFE_API_KEY`; or choose a provider with `DOCS_LIBRARIAN_JEV_PROVIDER` and set that provider's key (`TYPESAFE_API_KEY`, `OPENROUTER_API_KEY`, or `JEV_GATEWAY_URL` plus `JEV_GATEWAY_API_KEY`; `gateway` is used only when set explicitly). **Any such key in the environment means every search spends Jev credit**; the server prints one line on stderr at start naming the provider and the off switch. Set `DOCS_LIBRARIAN_JEV_RERANK=0` to turn Jev off whatever keys exist. `DOCS_LIBRARIAN_JEV_RERANK=1` with no resolvable provider and any value other than `0` or `1` are errors. With no key found, Jev is off and the Apple and WWDC searches run without selection.
 
-If you exported one of these keys for another tool and do not want Jev, set `APPLE_DOCS_MCP_JEV_RERANK=0`.
+If you exported one of these keys for another tool and do not want Jev, set `DOCS_LIBRARIAN_JEV_RERANK=0`.
 
-- **Ranking route:** both tools accept `ranking`: `classic` or `relevance`. The default is `relevance`; `APPLE_DOCS_MCP_RANKING` overrides it and the tool argument overrides both. `classic` is the original behaviour: the original search and grouping for `search_apple_docs`, the substring match for `search_wwdc_content`. `relevance` is wide-recall. For `search_apple_docs` with Jev selection off, it runs the same single search as `classic` and only changes the ordering and grouping of the results; the wide recall happens only with selection on: up to 6 sub-queries derived from your query plus pages from the same documentation hierarchy as the best hits, from which Jev chooses. For `search_wwdc_content` it uses relaxed matching (any query word, prefixes, one typo tolerated) ranked by how many query words a video covers. The latency figures below are for the first call after the server starts (each query ran in a fresh server process, so every figure includes starting the server and its first network connections); they are not per-search times. A running MCP server pays that start-up cost only once, and later calls in the same session are faster. `search_apple_docs` (real Apple requests): median of about 12 s on both routes with selection off and about 15 s on `relevance` with selection on (p90 about 25 s). `search_wwdc_content` runs on local data; on that first call `relevance` takes about 1.5-3x as long as `classic` (median about 8 s against 5 s with selection off). The worst case is the first read of the data files from disk: up to about 45 s for a broad one-word query such as "SwiftUI", where the same query took about 8-11 s once the files were cached. The 120 s deadline is the ceiling for `relevance` with selection on.
+- **Ranking route:** both tools accept `ranking`: `classic` or `relevance`. The default is `relevance`; `DOCS_LIBRARIAN_RANKING` overrides it and the tool argument overrides both. `classic` is the original behaviour: the original search and grouping for `search_apple_docs`, the substring match for `search_wwdc_content`. `relevance` is wide-recall. For `search_apple_docs` with Jev selection off, it runs the same single search as `classic` and only changes the ordering and grouping of the results; the wide recall happens only with selection on: up to 6 sub-queries derived from your query plus pages from the same documentation hierarchy as the best hits, from which Jev chooses. For `search_wwdc_content` it uses relaxed matching (any query word, prefixes, one typo tolerated) ranked by how many query words a video covers. The latency figures below are for the first call after the server starts (each query ran in a fresh server process, so every figure includes starting the server and its first network connections); they are not per-search times. A running MCP server pays that start-up cost only once, and later calls in the same session are faster. `search_apple_docs` (real Apple requests): median of about 12 s on both routes with selection off and about 15 s on `relevance` with selection on (p90 about 25 s). `search_wwdc_content` runs on local data; on that first call `relevance` takes about 1.5-3x as long as `classic` (median about 8 s against 5 s with selection off). The worst case is the first read of the data files from disk: up to about 45 s for a broad one-word query such as "SwiftUI", where the same query took about 8-11 s once the files were cached. The 120 s deadline is the ceiling for `relevance` with selection on.
 - **Top result and evaluation:** on the `relevance` route, `search_apple_docs` selection always keeps the direct top result of your original query first (marked as pinned) and lets Jev fill the remaining slots; pass `select: false` for the full list. With `ranking: 'classic'` and selection on, `search_apple_docs` prints the original unpinned, grouped output. In a 20-query evaluation, WWDC selection put the right session in the top 5 for 8 of 8 queries versus 5 of 8 without it, while for Apple documentation the direct top result was usually already right, which is why the `relevance` route always keeps it.
 - **Parameters:** both tools accept `select` (`true` or `false`; the default is on whenever Jev is on, see above) and `maxResults` (1-20, default 5, ignored when selection is off). For list-style requests ("all X", "list every Y") pass `maxResults: 20` or `select: false`. `select: true` while Jev is not enabled is an error.
 - **Weak and no-strong-match notices:** if the best score is below 0.50, the results carry the note "Weak match: the best score is ... These results are related to the query, not a confident answer; try shorter identifier-level queries." If no result scores above 0.30, only the best result (for `search_apple_docs` on the `relevance` route: the pinned top result plus Jev's best guess) is returned with a "No strong match" note. Only `search_apple_docs` on the `relevance` route states the 0.30 threshold and the best score in that note. The exact sentence differs by tool and route: the `classic` route of `search_apple_docs` says "no result scored above the relevance threshold" and ends "Treat the result below as a weak guess.", and `search_wwdc_content` prints "no video scored above the relevance threshold" on both routes.
@@ -398,10 +429,10 @@ The selection design is ported from [jgrep](https://github.com/kyu1204/jgrep) (M
 
 - `maxPages` (1 to 10, default 3) is the number of pages the Jev page pass keeps, scored by their headings. The 20 best sections of the whole docs by BM25 are added regardless. One Jev pass then scores the windows of all those sections. `maxResults` (1 to 20, default 5) is the number of sections listed. A value outside the range is an error. The query is limited to 2,000 characters after JSON encoding.
 - The short answer has the query line; `Best match: strong | weak | none (best score X)`; `Report: <absolute path>`; one line per listed section (`page > heading path | sectionId | score | report lines A-B (best window C-D)`); the changelog pointer line when the changelog matches; the best-scoring window of section #1, verbatim and labelled as a partial view; and the Jev usage line. `strong` means a best score of at least 0.5. `weak` (at least 0.3) and `none` are indeterminate: read the pointed report lines before concluding. A band is never a verdict that the docs do not cover the topic.
-- The report file is Markdown. It holds the full text of every reported section, code blocks intact and never truncated, grouped by page: every section scoring at least 0.3 (at least the best one, at most 4 times `maxResults`). The folder is `APPLE_DOCS_MCP_REPORTS_DIR` (must be absolute), else `$CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search/`, else a folder under the system temporary directory. The name is `<YYYYMMDD_HHMMSS+HHMM>-<query-slug>.md`, with `-2`, `-3` on a clash. It reads `$CLAUDE_PROJECT_DIR` when it starts; MCP clients other than Claude Code do not set it and get the temporary folder.
-- One report is written per search, and the server keeps only the newest 50 report files of the folder (`CC_DOCS_REPORTS_KEEP`): after each write it deletes the older files whose names match the report name above; any other file in the folder is never touched. Because every search writes a file, `search_claude_code_docs` is not a read-only tool (its MCP `readOnlyHint` is `false`). Add the report folder (for example `reports_dev/cc-docs-search/`) to your `.gitignore` so the reports are not committed by accident.
+- The report file is Markdown. It holds the full text of every reported section, code blocks intact and never truncated, grouped by page: every section scoring at least 0.3 (at least the best one, at most 4 times `maxResults`). The folder is the first of these: the optional `reportsDir` argument of the call (an absolute folder, for that one search); `DOCS_LIBRARIAN_REPORTS_DIR` (must be absolute); `$CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search/`; `~/.cache/docs-librarian-cache/reports/cc-docs-search/`. The name is `<YYYYMMDD_HHMMSS+HHMM>-<query-slug>.md`, with `-2`, `-3` on a clash. It reads `$CLAUDE_PROJECT_DIR` when it starts; MCP clients other than Claude Code do not set it and get the folder under `~/.cache/docs-librarian-cache`. The first time the server writes into the project default folder, it puts a `.gitignore` holding `*` there, so the reports stay untracked in any repository; reports committed there earlier need `git rm --cached`.
+- One report is written per search, and the server keeps only the newest 50 report files of the two default folders (`CC_DOCS_REPORTS_KEEP`): after each write it deletes the older files whose names match the report name above; any other file in the folder is never touched. A folder chosen with `reportsDir` or `DOCS_LIBRARIAN_REPORTS_DIR` is never pruned. Because every search writes a file, `search_claude_code_docs` is not a read-only tool (its MCP `readOnlyHint` is `false`).
 - Read the `Best match` line and the #1 window first, then the listed report line ranges (or grep the report). Call `get_claude_code_doc_content` only for a section that is not in the report.
-- The search requires Jev, which is on by default when `OPENROUTER_API_KEY` or `TYPESAFE_API_KEY` (or `APPLE_DOCS_MCP_JEV_PROVIDER` and its key) is set (see the Jev section above). With `APPLE_DOCS_MCP_JEV_RERANK=0` or no key, the search fails at once, before any request. There is no fallback without Jev: the error says so, and its suggestions name setting a provider key or, for Apple documentation, `search_apple_docs` with `select: false`, which works without Jev.
+- The search requires Jev, which is on by default when `OPENROUTER_API_KEY` or `TYPESAFE_API_KEY` (or `DOCS_LIBRARIAN_JEV_PROVIDER` and its key) is set (see the Jev section above). With `DOCS_LIBRARIAN_JEV_RERANK=0` or no key, the search fails at once, before any request. There is no fallback without Jev: the error says so, and its suggestions name setting a provider key or, for Apple documentation, `search_apple_docs` with `select: false`, which works without Jev.
 - Measured on 2026-11-29 (4 live queries, Jev-reported): 0.84 to 1.34 cents per search and 4.3 to 6.6 s per call. Two early runs took 22 s; their cause was not measured.
 - Any fetch failure (no stale cache is served), any Jev failure, a report write failure or the 120 s deadline fails the whole call. There is no partial result and no unranked fallback.
 - The skill `dla-cc-docs-search` covers usage in detail. Its companion skill `dla-cc-changelog` reads the changelog (see [Skills](#skills)).
