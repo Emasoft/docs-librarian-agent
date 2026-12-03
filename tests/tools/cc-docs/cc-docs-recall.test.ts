@@ -29,7 +29,7 @@ interface Sent {
 
 type Row = Record<string, unknown>;
 
-const ENV = { APPLE_DOCS_MCP_JEV_PROVIDER: 'openrouter', OPENROUTER_API_KEY: 'test-key' };
+const ENV = { DOCS_LIBRARIAN_JEV_PROVIDER: 'openrouter', OPENROUTER_API_KEY: 'test-key' }; // ubs:ignore -- fake test fixture, not a real secret
 const noSleep = (): Promise<void> => Promise.resolve();
 
 /** Fake System One endpoint: records every request body and answers each row with score(row); every request costs 0.0001 USD and 10 input tokens. */

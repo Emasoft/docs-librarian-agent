@@ -1,6 +1,6 @@
 /**
  * The default ranking route reaches both search handlers end to end: no ranking argument and no
- * APPLE_DOCS_MCP_RANKING, so the route comes from RANKING_CONFIG alone. Apple search uses the REAL captured jsonl
+ * DOCS_LIBRARIAN_RANKING, so the route comes from RANKING_CONFIG alone. Apple search uses the REAL captured jsonl
  * fixture served at global.fetch; WWDC data goes through the same data-source mock the other WWDC tests use.
  */
 import { readFileSync } from 'fs';
@@ -18,7 +18,7 @@ import { handleSearchWWDCContent } from '../../src/tools/wwdc/wwdc-handlers.js';
 import { loadGlobalMetadata, loadYearIndex, loadVideoData } from '../../src/utils/wwdc-data-source.js';
 import { apiCache, searchCache } from '../../src/utils/cache.js';
 
-const ENV_KEYS = ['APPLE_DOCS_MCP_RANKING', 'APPLE_DOCS_MCP_JEV_RERANK', 'APPLE_DOCS_MCP_JEV_PROVIDER', 'OPENROUTER_API_KEY'];
+const ENV_KEYS = ['DOCS_LIBRARIAN_RANKING', 'DOCS_LIBRARIAN_JEV_RERANK', 'DOCS_LIBRARIAN_JEV_PROVIDER', 'OPENROUTER_API_KEY'];
 const savedEnv: Record<string, string | undefined> = {};
 
 beforeEach(() => {

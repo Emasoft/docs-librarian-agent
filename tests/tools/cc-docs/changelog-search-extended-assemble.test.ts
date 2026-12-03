@@ -18,7 +18,7 @@ import { CC_DOCS_RESPONSE_CHAR_LIMIT, CC_EXTENDED_CHANGELOG_README_URL, CC_EXTEN
 import { jevScoreCache } from '../../../src/utils/cache.js';
 
 const JEV_URL = 'https://openrouter.ai/api/v1/systemone';
-const ENV = { APPLE_DOCS_MCP_JEV_PROVIDER: 'openrouter', OPENROUTER_API_KEY: 'test-key' };
+const ENV = { DOCS_LIBRARIAN_JEV_PROVIDER: 'openrouter', OPENROUTER_API_KEY: 'test-key' }; // ubs:ignore -- fake test fixture, not a real secret
 const BACK = '[Back to the changelog](../README.md#changelog)';
 const noSleep = (): Promise<void> => Promise.resolve();
 const TARGET = 'TARGET-ITEM';

@@ -46,8 +46,8 @@ id_rsa*
 *.key
 # <<< ai-maestro-janitor: credential ignore rules (TRDD-V4DQJ1NV) <<<
 # Downloaded media and data never go in git (user order 2026-12-03, "media of any kind"). The plugin downloads WWDC
-# data at runtime into CLAUDE_PLUGIN_DATA, else APPLE_DOCS_MCP_CACHE_DIR, else ~/.cache: outside the repo by default,
-# but APPLE_DOCS_MCP_CACHE_DIR can point inside one, so wwdc-data/ is ignored at any depth. The small synthetic
+# data at runtime into DOCS_LIBRARIAN_CACHE_DIR, else ~/.cache/docs-librarian-cache: outside the repo by default,
+# but DOCS_LIBRARIAN_CACHE_DIR can point inside one, so wwdc-data/ is ignored at any depth. The small synthetic
 # fixtures under tests/fixtures/wwdc-data/ stay tracked through the negation below.
 wwdc-data/
 !tests/fixtures/wwdc-data/

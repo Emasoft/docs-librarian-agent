@@ -2270,7 +2270,7 @@ function createCacheFilename(hash: string, filename: string): string {
 }
 
 function getDesignCacheMaxBytes(): number {
-  const configuredLimit = process.env.APPLE_DOCS_MCP_CACHE_MAX_BYTES;
+  const configuredLimit = process.env.DOCS_LIBRARIAN_CACHE_MAX_BYTES;
   if (!configuredLimit) {
     return DEFAULT_DOWNLOAD_CACHE_MAX_BYTES;
   }

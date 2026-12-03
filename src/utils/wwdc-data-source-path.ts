@@ -9,7 +9,7 @@ import { WWDC_DATA, WWDC_DATA_CACHE_DIR_NAME } from './constants.js';
 
 /**
  * Get the WWDC data directory path.
- * Order: APPLE_DOCS_MCP_WWDC_DATA_DIR (a local extracted copy, never downloaded into),
+ * Order: DOCS_LIBRARIAN_WWDC_DATA_DIR (a local extracted copy, never downloaded into),
  * else <cache root>/wwdc-data/<version> (cache root: DOCS_LIBRARIAN_CACHE_DIR, else ~/.cache/docs-librarian-cache).
  */
 export function getWWDCDataDirectory(): string {

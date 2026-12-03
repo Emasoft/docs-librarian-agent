@@ -312,7 +312,7 @@ afterEach(async () => {
   } else {
     process.env.DOCS_LIBRARIAN_CACHE_DIR = originalCacheRoot;
   }
-  delete process.env.APPLE_DOCS_MCP_CACHE_MAX_BYTES;
+  delete process.env.DOCS_LIBRARIAN_CACHE_MAX_BYTES;
 
   if (temporaryCacheDirectory) {
     await rm(temporaryCacheDirectory, {
@@ -918,7 +918,7 @@ describe('Apple Design downloads and resources', () => {
   });
 
   it('should reject downloads that exceed the aggregate cache limit', async () => {
-    process.env.APPLE_DOCS_MCP_CACHE_MAX_BYTES = '10';
+    process.env.DOCS_LIBRARIAN_CACHE_MAX_BYTES = '10';
     const firstArchiveBytes = Buffer.from('123456');
     const secondArchiveBytes = Buffer.from('abcdef');
     mockedObject(httpClient).get
@@ -935,7 +935,7 @@ describe('Apple Design downloads and resources', () => {
   });
 
   it('should count existing cache-directory files toward the aggregate cache limit', async () => {
-    process.env.APPLE_DOCS_MCP_CACHE_MAX_BYTES = '10';
+    process.env.DOCS_LIBRARIAN_CACHE_MAX_BYTES = '10';
     await mkdir(getDesignCacheDirectory(), { recursive: true });
     await writeFile(path.join(getDesignCacheDirectory(), 'old-download.zip'), '12345678');
     mockedObject(httpClient).get.mockResolvedValue(
@@ -948,7 +948,7 @@ describe('Apple Design downloads and resources', () => {
   });
 
   it('should enforce the aggregate cache limit across concurrent downloads', async () => {
-    process.env.APPLE_DOCS_MCP_CACHE_MAX_BYTES = '10';
+    process.env.DOCS_LIBRARIAN_CACHE_MAX_BYTES = '10';
     mockedObject(httpClient).get
       .mockResolvedValueOnce(createResponse(Buffer.from('123456'), 'application/zip'))
       .mockResolvedValueOnce(createResponse(Buffer.from('abcdef'), 'application/zip'));

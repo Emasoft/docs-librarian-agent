@@ -7,7 +7,7 @@
  *
  * The WWDC data is not shipped with the plugin (it is downloaded on first
  * use), so the child reads the small fixture corpus through
- * APPLE_DOCS_MCP_WWDC_DATA_DIR and the call stays offline. The child is
+ * DOCS_LIBRARIAN_WWDC_DATA_DIR and the call stays offline. The child is
  * spawned with an explicit minimal env, never one inherited from jest.
  */
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
@@ -81,7 +81,7 @@ describe('standalone plugin bundle', () => {
         HOME: path.join(sandbox, 'home'),
         TMPDIR: path.join(sandbox, 'tmp'),
         DOCS_LIBRARIAN_CACHE_DIR: path.join(sandbox, 'cache'),
-        APPLE_DOCS_MCP_WWDC_DATA_DIR: fixtureDataDir,
+        DOCS_LIBRARIAN_WWDC_DATA_DIR: fixtureDataDir,
       },
       stdio: ['pipe', 'pipe', 'pipe'],
     });

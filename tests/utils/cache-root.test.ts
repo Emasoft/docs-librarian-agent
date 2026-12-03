@@ -105,7 +105,7 @@ describe('every resolver defaults to a folder under the cache root', () => {
 });
 
 describe('WWDC data folder order', () => {
-  it('APPLE_DOCS_MCP_WWDC_DATA_DIR beats the cache root, and the cache root is used otherwise; the old APPLE_DOCS_MCP_CACHE_DIR is not read', () => {
+  it('DOCS_LIBRARIAN_WWDC_DATA_DIR beats the cache root, and the cache root is used otherwise; the old APPLE_DOCS_MCP_CACHE_DIR is not read', () => {
     const local = path.join(os.tmpdir(), 'local-wwdc-copy');
     process.env.APPLE_DOCS_MCP_CACHE_DIR = path.join(os.tmpdir(), 'old-alias-root');
     process.env[DOCS_LIBRARIAN_CACHE_DIR_ENV] = MOVED_ROOT;

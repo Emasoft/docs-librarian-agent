@@ -34,7 +34,7 @@ const BASE = 'https://code.claude.com/docs/en/';
 const INDEX_URL = 'https://code.claude.com/docs/llms.txt';
 const JEV_URL = 'https://openrouter.ai/api/v1/systemone';
 const LAST_MODIFIED = 'Sat, 28 Nov 2026 10:00:00 GMT';
-const ENV = { APPLE_DOCS_MCP_JEV_PROVIDER: 'openrouter', OPENROUTER_API_KEY: 'test-key' }; // ubs:ignore fake test key, not a secret
+const ENV = { DOCS_LIBRARIAN_JEV_PROVIDER: 'openrouter', OPENROUTER_API_KEY: 'test-key' }; // ubs:ignore fake test key, not a secret
 const noSleep = (): Promise<void> => Promise.resolve();
 
 const BLOCKQUOTE = [
@@ -432,7 +432,7 @@ describe('handler failures', () => {
     expect(readdirSync(reportsDir)).toHaveLength(0);
   });
 
-  it('fails the whole call, naming APPLE_DOCS_MCP_REPORTS_DIR, when the report cannot be written; nothing is returned', async () => {
+  it('fails the whole call, naming DOCS_LIBRARIAN_REPORTS_DIR, when the report cannot be written; nothing is returned', async () => {
     const blocker = path.join(reportsDir, 'a-file');
     writeFileSync(blocker, 'x');
     process.env[CC_DOCS_REPORTS_DIR_ENV] = path.join(blocker, 'reports');
@@ -444,7 +444,7 @@ describe('handler failures', () => {
   });
 
   it('requires Jev: with Jev off (no key, or RERANK=0 beside a key) the search is INVALID_INPUT and makes zero requests', async () => {
-    for (const env of [{}, { ...ENV, APPLE_DOCS_MCP_JEV_RERANK: '0' }]) {
+    for (const env of [{}, { ...ENV, DOCS_LIBRARIAN_JEV_RERANK: '0' }]) {
       const world = makeWorld({ slugs: ['alpha'], pages: { alpha: HIT_PAGE('Alpha') } });
       const err = await failure(handleSearchClaudeCodeDocs('hooks', 3, 5, { env, fetchImpl: world.fetchImpl, sleep: noSleep }));
       expect(err).toBeInstanceOf(AppError);
@@ -468,7 +468,7 @@ describe('handler failures', () => {
 
   it('an explicit provider without its key rejects with the resolver error and makes zero fetches', async () => {
     const world = makeWorld({ slugs: ['alpha'], pages: { alpha: HIT_PAGE('Alpha') } });
-    const err = await failure(handleSearchClaudeCodeDocs('hooks', 3, 5, { env: { APPLE_DOCS_MCP_JEV_PROVIDER: 'openrouter' }, fetchImpl: world.fetchImpl, sleep: noSleep }));
+    const err = await failure(handleSearchClaudeCodeDocs('hooks', 3, 5, { env: { DOCS_LIBRARIAN_JEV_PROVIDER: 'openrouter' }, fetchImpl: world.fetchImpl, sleep: noSleep }));
     expect((err as AppError).type).toBe(ErrorType.INVALID_INPUT);
     expect((err as AppError).message).toMatch(/needs OPENROUTER_API_KEY/);
     expect(world.calls).toHaveLength(0);

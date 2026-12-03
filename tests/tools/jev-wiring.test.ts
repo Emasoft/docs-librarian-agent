@@ -20,12 +20,12 @@ import { apiCache, jevScoreCache, searchCache } from '../../src/utils/cache.js';
 import { fetchAppleDocsSearch } from '../../src/tools/apple-search-api.js';
 
 const mockFetch = global.fetch as jest.Mock;
-const ENV_KEYS = ['APPLE_DOCS_MCP_JEV_RERANK', 'APPLE_DOCS_MCP_JEV_PROVIDER', 'OPENROUTER_API_KEY', 'APPLE_DOCS_MCP_RANKING'];
+const ENV_KEYS = ['DOCS_LIBRARIAN_JEV_RERANK', 'DOCS_LIBRARIAN_JEV_PROVIDER', 'OPENROUTER_API_KEY', 'DOCS_LIBRARIAN_RANKING'];
 const savedEnv: Record<string, string | undefined> = {};
 
 const enableJev = (): void => {
-  process.env.APPLE_DOCS_MCP_JEV_RERANK = '1';
-  process.env.APPLE_DOCS_MCP_JEV_PROVIDER = 'openrouter';
+  process.env.DOCS_LIBRARIAN_JEV_RERANK = '1';
+  process.env.DOCS_LIBRARIAN_JEV_PROVIDER = 'openrouter';
   process.env.OPENROUTER_API_KEY = 'test-key';
 };
 
@@ -44,7 +44,7 @@ const jevResponse = (score: (row: Record<string, unknown>) => number, init: { st
       return new Response('upstream said no', { status: init.status });
     }
     const answers: Record<string, unknown> = {};
-    body.state.rows.forEach(r => {
+    body.state.rows.forEach(r => { // ubs:ignore -- fake test fixture, not a real secret
       answers[String(r.id) + '.match'] = { type: 'noul', noul: score(r) };
     });
     return new Response(JSON.stringify({ answers, usage: { input_tokens: 10 }, cost: 0.0001 }), { status: 200 });
@@ -145,21 +145,21 @@ describe('search_wwdc_content with Jev selection', () => {
     expect(mockFetch).not.toHaveBeenCalled();
   });
 
-  it('select: true while Jev is not enabled is an error naming APPLE_DOCS_MCP_JEV_RERANK', async () => {
+  it('select: true while Jev is not enabled is an error naming DOCS_LIBRARIAN_JEV_RERANK', async () => {
     const text = await handleSearchWWDCContent('concurrency', 'transcript', undefined, undefined, 20, true);
 
     expect(text).toMatch(/^Error:/);
-    expect(text).toContain('APPLE_DOCS_MCP_JEV_RERANK');
+    expect(text).toContain('DOCS_LIBRARIAN_JEV_RERANK');
     expect(headingCount(text)).toBe(0);
   });
 
   it('enabled but misconfigured is an error, not an unranked list', async () => {
-    process.env.APPLE_DOCS_MCP_JEV_RERANK = '1';
+    process.env.DOCS_LIBRARIAN_JEV_RERANK = '1';
 
     const text = await handleSearchWWDCContent('concurrency', 'transcript', undefined, undefined, 20);
 
     expect(text).toMatch(/^Error:/);
-    expect(text).toContain('APPLE_DOCS_MCP_JEV_PROVIDER');
+    expect(text).toContain('DOCS_LIBRARIAN_JEV_PROVIDER');
     expect(headingCount(text)).toBe(0);
   });
 
@@ -241,7 +241,7 @@ describe('search_apple_docs with Jev selection', () => {
 
   // The default route is relevance; this block pins the classic route's Jev wiring.
   beforeEach(() => {
-    process.env.APPLE_DOCS_MCP_RANKING = 'classic';
+    process.env.DOCS_LIBRARIAN_RANKING = 'classic';
   });
 
   const scoreByRow = (score: (rowIndex: number) => number) =>
@@ -318,7 +318,7 @@ describe('search_apple_docs with Jev selection', () => {
     const res = await server.searchAppleDocs('SwiftUI NavigationStack', 'all', true);
 
     expect(res).toHaveProperty('isError', true);
-    expect(res.content[0].text).toContain('APPLE_DOCS_MCP_JEV_RERANK');
+    expect(res.content[0].text).toContain('DOCS_LIBRARIAN_JEV_RERANK');
   });
 
   it('a Jev failure is a tool error, not an unranked list', async () => {
@@ -386,7 +386,7 @@ describe('search_apple_docs ranking routes', () => {
 
   // The default route is relevance; tests of the classic route and of the env switch pin it explicitly.
   beforeEach(() => {
-    process.env.APPLE_DOCS_MCP_RANKING = 'classic';
+    process.env.DOCS_LIBRARIAN_RANKING = 'classic';
   });
 
   beforeEach(() => {
@@ -396,7 +396,7 @@ describe('search_apple_docs ranking routes', () => {
   });
   afterEach(() => {
     jest.useRealTimers();
-    delete process.env.APPLE_DOCS_MCP_RANKING;
+    delete process.env.DOCS_LIBRARIAN_RANKING;
   });
 
   describe('classic', () => {
@@ -592,8 +592,8 @@ describe('search_apple_docs ranking routes', () => {
   });
 
   describe('ranking resolution', () => {
-    it('APPLE_DOCS_MCP_RANKING=bogus is a tool error naming the value', async () => {
-      process.env.APPLE_DOCS_MCP_RANKING = 'bogus';
+    it('DOCS_LIBRARIAN_RANKING=bogus is a tool error naming the value', async () => {
+      process.env.DOCS_LIBRARIAN_RANKING = 'bogus';
       route({ search: () => navJsonl });
 
       const res = await server.searchAppleDocs('SwiftUI NavigationStack', 'all', false);
@@ -603,8 +603,8 @@ describe('search_apple_docs ranking routes', () => {
       expect(mockFetch).not.toHaveBeenCalled();
     });
 
-    it('APPLE_DOCS_MCP_RANKING=relevance switches the route when the argument is omitted', async () => {
-      process.env.APPLE_DOCS_MCP_RANKING = 'relevance';
+    it('DOCS_LIBRARIAN_RANKING=relevance switches the route when the argument is omitted', async () => {
+      process.env.DOCS_LIBRARIAN_RANKING = 'relevance';
       route({ search: () => navJsonl });
 
       const text = (await server.searchAppleDocs('SwiftUI NavigationStack', 'all', false)).content[0].text;

@@ -13,13 +13,13 @@ process.env.NODE_ENV = 'test';
 // directory would write the developer's real cache folder (~/.cache/docs-librarian-cache/cc-changelog). One temp dir per test file,
 // removed after it; tests that assert on cache files pass their own cacheDir option, which wins over this variable.
 const ccChangelogCacheDir = mkdtempSync(path.join(os.tmpdir(), 'apple-docs-cc-changelog-setup-'));
-process.env.APPLE_DOCS_MCP_CC_CHANGELOG_CACHE_DIR = ccChangelogCacheDir;
+process.env.DOCS_LIBRARIAN_CC_CHANGELOG_CACHE_DIR = ccChangelogCacheDir;
 // Same for the extended changelog cache (TRDD-JCCVRHSP): its own directory, never shared with the official one.
 const ccExtendedChangelogCacheDir = mkdtempSync(path.join(os.tmpdir(), 'apple-docs-cc-extended-setup-'));
-process.env.APPLE_DOCS_MCP_CC_EXTENDED_CHANGELOG_CACHE_DIR = ccExtendedChangelogCacheDir;
+process.env.DOCS_LIBRARIAN_CC_EXTENDED_CHANGELOG_CACHE_DIR = ccExtendedChangelogCacheDir;
 // Same for the docs corpus heading-map cache (TRDD-FG8GXGEF): its own directory, never the developer's real cache.
 const ccDocsCorpusCacheDir = mkdtempSync(path.join(os.tmpdir(), 'apple-docs-cc-corpus-setup-'));
-process.env.APPLE_DOCS_MCP_CC_DOCS_CORPUS_CACHE_DIR = ccDocsCorpusCacheDir;
+process.env.DOCS_LIBRARIAN_CC_DOCS_CORPUS_CACHE_DIR = ccDocsCorpusCacheDir;
 // The cache root every other cache falls back to (src/utils/cache-root.ts): without this a test would write the developer's real
 // ~/.cache/docs-librarian-cache (WWDC data, design downloads, default-location search reports).
 const docsLibrarianCacheRoot = mkdtempSync(path.join(os.tmpdir(), 'docs-librarian-cache-setup-'));
@@ -34,7 +34,7 @@ afterAll(() => {
 // Hermetic Jev: selection is on by default when a provider key is in the environment (src/utils/jev-select.ts resolveJevBackend),
 // so a developer shell with OPENROUTER_API_KEY would send tests to a live backend. Tests that need Jev set these variables
 // themselves, per test or per call (explicit env objects).
-// WHY always scrub, even with APPLE_DOCS_MCP_JEV_LIVE=1: a developer who exports the LIVE flag must not send the whole suite
+// WHY always scrub, even with DOCS_LIBRARIAN_JEV_LIVE=1: a developer who exports the LIVE flag must not send the whole suite
 // to the real key. The original values are kept in a frozen snapshot that only the by-hand live smoke
 // (tests/utils/jev-select.test.ts) reads, and only when the flag is set.
 declare global {
@@ -42,8 +42,8 @@ declare global {
   var __JEV_LIVE_ENV__: Readonly<Record<string, string | undefined>>;
 }
 const JEV_ENV_NAMES = [
-  'APPLE_DOCS_MCP_JEV_RERANK',
-  'APPLE_DOCS_MCP_JEV_PROVIDER',
+  'DOCS_LIBRARIAN_JEV_RERANK',
+  'DOCS_LIBRARIAN_JEV_PROVIDER',
   'OPENROUTER_API_KEY',
   'TYPESAFE_API_KEY',
   'JEV_GATEWAY_API_KEY',

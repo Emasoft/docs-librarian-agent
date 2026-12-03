@@ -34,10 +34,10 @@ const check = (name: string, actual: string): void => {
 
 // The default route is relevance; the goldens pin the classic route, selected through the env.
 beforeEach(() => {
-  process.env.APPLE_DOCS_MCP_RANKING = 'classic';
+  process.env.DOCS_LIBRARIAN_RANKING = 'classic';
 });
 afterEach(() => {
-  delete process.env.APPLE_DOCS_MCP_RANKING;
+  delete process.env.DOCS_LIBRARIAN_RANKING;
 });
 
 describe('classic route golden output', () => {

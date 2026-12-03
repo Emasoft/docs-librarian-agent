@@ -6,7 +6,7 @@ export const RANKINGS = ['classic', 'relevance'] as const;
 export type RankingTool = 'docs' | 'wwdc';
 
 /**
- * Resolves a search tool's ranking route: the tool argument, else APPLE_DOCS_MCP_RANKING, else the per-tool default.
+ * Resolves a search tool's ranking route: the tool argument, else DOCS_LIBRARIAN_RANKING, else the per-tool default.
  * An env value outside the enum is an error naming both the value and the choices (no silent default); the schemas
  * already reject a bad argument, but the check is repeated so direct callers fail the same way.
  */

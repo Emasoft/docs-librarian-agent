@@ -44,6 +44,7 @@ import { logger } from './utils/logger.js';
 import { API_LIMITS, STDIN_EOF_BACKSTOP_MS } from './utils/constants.js';
 import { getPluginVersion } from './utils/plugin-version.js';
 import { jevStartupLine } from './utils/jev-select.js';
+import { legacyEnvWarnings } from './utils/legacy-env.js';
 
 function isAppError(error: unknown): error is AppError {
   return (
@@ -515,9 +516,15 @@ export default class AppleDeveloperDocsMCPServer {
     await this.server.connect(transport);
 
     logger.info('Apple Developer Docs MCP server running on stdio');
-    logger.info('WWDC Data: downloaded on first use of a WWDC tool (see APPLE_DOCS_MCP_WWDC_DATA_DIR)');
+    logger.info('WWDC Data: downloaded on first use of a WWDC tool (see DOCS_LIBRARIAN_WWDC_DATA_DIR)');
     logger.info('Cache system initialized with TTL: API(30m), Index(1h), Technologies(2h)');
     logger.info('Note: Search results are not cached to ensure real-time accuracy');
+
+    // USER decision 2026-12-03: the old APPLE_DOCS_MCP_* names are not read at all. One warning per old name that is set,
+    // so a stale export is noticed (names only, never values; no network, no disk write).
+    for (const warning of legacyEnvWarnings(process.env)) {
+      logger.warn(warning);
+    }
 
     // Visibility only: Jev is on by default when a key is found and spends credit, so say so once. stderr, because
     // stdout carries the MCP protocol. A misconfiguration must not crash the server: it surfaces, with the same

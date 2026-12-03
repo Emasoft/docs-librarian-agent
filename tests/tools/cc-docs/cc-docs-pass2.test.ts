@@ -33,7 +33,7 @@ interface Sent {
   questions: Record<string, { instructions: string }>;
 }
 
-const ENV = { APPLE_DOCS_MCP_JEV_PROVIDER: 'openrouter', OPENROUTER_API_KEY: 'test-key' };
+const ENV = { DOCS_LIBRARIAN_JEV_PROVIDER: 'openrouter', OPENROUTER_API_KEY: 'test-key' }; // ubs:ignore -- fake test fixture, not a real secret
 const noSleep = (): Promise<void> => Promise.resolve();
 
 /** Fake System One endpoint: records every request body and answers each row with score(row). */

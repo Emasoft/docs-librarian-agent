@@ -2,11 +2,11 @@
  * TRDD-FG8GXGEF Part 3c — the report file of search_claude_code_docs.
  *
  * Contract under test (design/specs/TRDD-FG8GXGEF-part3c-wire-search.md, with the coordinator corrections):
- * - directory order: APPLE_DOCS_MCP_REPORTS_DIR, then $CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search, then <os tmpdir>/apple-docs-mcp/cc-docs-search;
+ * - directory order: DOCS_LIBRARIAN_REPORTS_DIR, then $CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search, then <os tmpdir>/apple-docs-mcp/cc-docs-search;
  * - file name <local time with offset, no colon>-<slug>.md, an existing name gets -2, -3 (exclusive create, no overwrite, also under parallel writes);
  * - the report holds the FULL unit text of every reported section, code fence intact; pages ordered by their best section;
  * - the line ranges returned point at the section block and at its best window inside the file;
- * - a write failure fails the call and names APPLE_DOCS_MCP_REPORTS_DIR.
+ * - a write failure fails the call and names DOCS_LIBRARIAN_REPORTS_DIR.
  *
  * Every test writes under a real temp directory (removed in afterEach); the repo reports/ folder is never touched.
  */
@@ -110,7 +110,7 @@ describe('renderReport', () => {
 describe('resolveReportsDir', () => {
   const tmpDefault = path.join(os.homedir(), '.cache', 'docs-librarian-cache', 'reports', 'cc-docs-search');
 
-  it('prefers the per-call dir, then APPLE_DOCS_MCP_REPORTS_DIR, then CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search, then <cache root>/reports/cc-docs-search, and says which one chose', () => {
+  it('prefers the per-call dir, then DOCS_LIBRARIAN_REPORTS_DIR, then CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search, then <cache root>/reports/cc-docs-search, and says which one chose', () => {
     expect(resolveReportsDir({ [CC_DOCS_REPORTS_DIR_ENV]: '/abs/override', CLAUDE_PROJECT_DIR: '/abs/project' }, '/abs/call')).toEqual({ dir: '/abs/call', source: 'call' });
     expect(resolveReportsDir({ [CC_DOCS_REPORTS_DIR_ENV]: '/abs/override', CLAUDE_PROJECT_DIR: '/abs/project' })).toEqual({ dir: '/abs/override', source: 'env' });
     expect(resolveReportsDir({ CLAUDE_PROJECT_DIR: '/abs/project' })).toEqual({ dir: path.join('/abs/project', 'reports_dev', 'cc-docs-search'), source: 'project-default' });
@@ -123,7 +123,7 @@ describe('resolveReportsDir', () => {
     expect(resolveReportsDir({}).dir.startsWith(process.cwd())).toBe(false);
   });
 
-  it('rejects a relative APPLE_DOCS_MCP_REPORTS_DIR and a relative per-call dir', () => {
+  it('rejects a relative DOCS_LIBRARIAN_REPORTS_DIR and a relative per-call dir', () => {
     expect(() => resolveReportsDir({ [CC_DOCS_REPORTS_DIR_ENV]: 'relative/dir' })).toThrow(/absolute path/);
     expect(() => resolveReportsDir({}, 'relative/dir')).toThrow(/reportsDir must be an absolute path/);
   });
@@ -181,7 +181,7 @@ describe('writeSearchReport', () => {
     written.forEach((w, i) => expect(readFileSync(w.path, 'utf8')).toContain(`- writer ${i + 1}`));
   });
 
-  it('fails the call with a CACHE_ERROR that names APPLE_DOCS_MCP_REPORTS_DIR when the directory cannot be created', async () => {
+  it('fails the call with a CACHE_ERROR that names DOCS_LIBRARIAN_REPORTS_DIR when the directory cannot be created', async () => {
     const blocker = path.join(dir, 'a-file');
     writeFileSync(blocker, 'x');
     const target = path.join(blocker, 'reports');

@@ -219,7 +219,7 @@ describe('cc-docs tool definitions (TRDD-WXJTXCAY increment 2)', () => {
     expect(text).not.toContain('median 0.6 to 0.8 cents');
     expect(text).toContain('measured on 2026-11-29 with 4 live queries');
     expect(text).toContain('on by default when OPENROUTER_API_KEY or TYPESAFE_API_KEY');
-    expect(text).toContain('APPLE_DOCS_MCP_JEV_RERANK=0 turns it off');
+    expect(text).toContain('DOCS_LIBRARIAN_JEV_RERANK=0 turns it off');
   });
 
   it('def-band-text: the description defines the Best match bands with the JEV_CONFIG thresholds and says the band is not a claim that the docs answer', () => {
@@ -262,7 +262,7 @@ describe('cc-docs tool definitions (TRDD-WXJTXCAY increment 2)', () => {
     expect(text).toContain('Jev');
     expect(text).toContain('llms-full.txt');
     expect(text).toContain('Report: <absolute path>');
-    expect(text).toContain('APPLE_DOCS_MCP_REPORTS_DIR');
+    expect(text).toContain('DOCS_LIBRARIAN_REPORTS_DIR');
     expect(text).toContain(`${WIDE_RECALL_CONFIG.DEADLINE_MS / 1000} s deadline`);
   });
 });
@@ -370,13 +370,13 @@ describe('cc-docs handler registration and dispatch (TRDD-WXJTXCAY increment 2)'
 
     const cacheDir = mkdtempSync(path.join(os.tmpdir(), 'cc-docs-dispatch-cache-'));
     const reportsDir = mkdtempSync(path.join(os.tmpdir(), 'cc-docs-dispatch-reports-'));
-    const envKeys = [CC_DOCS_CORPUS_CACHE_DIR_ENV, CC_DOCS_REPORTS_DIR_ENV, 'APPLE_DOCS_MCP_JEV_PROVIDER'];
+    const envKeys = [CC_DOCS_CORPUS_CACHE_DIR_ENV, CC_DOCS_REPORTS_DIR_ENV, 'DOCS_LIBRARIAN_JEV_PROVIDER'];
     const savedEnv = envKeys.map(key => process.env[key]);
     const realFetch = global.fetch;
     try {
       process.env[CC_DOCS_CORPUS_CACHE_DIR_ENV] = cacheDir;
       process.env[CC_DOCS_REPORTS_DIR_ENV] = reportsDir;
-      process.env.APPLE_DOCS_MCP_JEV_PROVIDER = 'openrouter';
+      process.env.DOCS_LIBRARIAN_JEV_PROVIDER = 'openrouter';
       global.fetch = fakeFetch as unknown as typeof fetch;
       jevScoreCache.clear();
       mockedFetchLiveIndex.mockImplementation(

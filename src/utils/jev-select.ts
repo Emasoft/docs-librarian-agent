@@ -127,7 +127,7 @@ export function jevStartupLine(env: NodeJS.ProcessEnv = process.env): string | u
 /**
  * THE one Jev resolver, used by every caller (resolveSelect, selectWithJev, Claude Code docs search).
  * Returns the backend to use, or undefined when Jev is off; throws on a misconfiguration.
- * WHY: user decision 2026-10-27: Jev is on by default when a key is found; APPLE_DOCS_MCP_JEV_RERANK=0 is the off switch.
+ * WHY: user decision 2026-10-27: Jev is on by default when a key is found; DOCS_LIBRARIAN_JEV_RERANK=0 is the off switch.
  * Order: RERANK (0 = off, 1 = require a backend, other = error) -> explicit PROVIDER (gateway is only ever explicit)
  * -> auto-detect openrouter, then typesafe, by their key.
  */

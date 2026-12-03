@@ -62,7 +62,7 @@ describe('stdio server shutdown', () => {
           ...childEnv,
           NODE_ENV: 'development',
           // The WWDC data is downloaded on first use in production; the fixture keeps this test offline.
-          APPLE_DOCS_MCP_WWDC_DATA_DIR: path.join(__dirname, 'fixtures', 'wwdc-data'),
+          DOCS_LIBRARIAN_WWDC_DATA_DIR: path.join(__dirname, 'fixtures', 'wwdc-data'),
         },
         stdio: ['pipe', 'pipe', 'pipe'],
       },

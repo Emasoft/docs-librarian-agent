@@ -19,7 +19,7 @@ import { CC_CHANGELOG_SEARCH_DEFAULT_LATEST, CC_DOCS_CHANGELOG_URL } from '../..
 const INDEX_FIXTURE = readFileSync(path.join(__dirname, '../../fixtures/cc-docs-index-llms-20261019.txt'), 'utf8');
 const INDEX_URL = 'https://code.claude.com/docs/llms.txt';
 const JEV_URL = 'https://openrouter.ai/api/v1/systemone';
-const ENV = { APPLE_DOCS_MCP_JEV_PROVIDER: 'openrouter', OPENROUTER_API_KEY: 'test-key' };
+const ENV = { DOCS_LIBRARIAN_JEV_PROVIDER: 'openrouter', OPENROUTER_API_KEY: 'test-key' }; // ubs:ignore -- fake test fixture, not a real secret
 const INDEX_TEXT = `${INDEX_FIXTURE}\n## Changelog test\n\n- [Changelog](${CC_DOCS_CHANGELOG_URL}): release notes\n`;
 const noSleep = (): Promise<void> => Promise.resolve();
 

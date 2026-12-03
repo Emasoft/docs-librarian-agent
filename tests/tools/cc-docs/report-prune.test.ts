@@ -107,7 +107,7 @@ describe('report pruning', () => {
   // WHY (coordinator order 2026-12-03): an explicit folder, such as a tracked reports/ folder, can hold development reports whose names match the report pattern; the server must never prune it.
   it.each([
     ['the reportsDir argument', 'call'],
-    ['APPLE_DOCS_MCP_REPORTS_DIR', 'env'],
+    ['DOCS_LIBRARIAN_REPORTS_DIR', 'env'],
   ])('never prunes a folder chosen by %s: 55 report-named files all stay', async (_label, how) => {
     const explicit = mkdtempSync(path.join(os.tmpdir(), 'cc-docs-prune-explicit-'));
     try {

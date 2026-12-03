@@ -74,8 +74,8 @@ export const CACHE_SIZE = {
 
 // Jev semantic selection (src/utils/jev-select.ts). Env vars are read at CALL time, not import time.
 export const JEV_CONFIG = {
-  ENABLE_ENV: 'APPLE_DOCS_MCP_JEV_RERANK',
-  PROVIDER_ENV: 'APPLE_DOCS_MCP_JEV_PROVIDER',
+  ENABLE_ENV: 'DOCS_LIBRARIAN_JEV_RERANK',
+  PROVIDER_ENV: 'DOCS_LIBRARIAN_JEV_PROVIDER',
   GATEWAY_URL_ENV: 'JEV_GATEWAY_URL',
   // OpenRouter URL is the jevgrep 0.6.0 one (the local jgrep fork 0.4.0 still has /api/alpha/decisions).
   PROVIDERS: {
@@ -107,7 +107,7 @@ export const RANKING_CONFIG = {
   // relevance is the default: it never ranked the expected result worse than classic (41 examples; docs 3 better/0 worse/19 same, WWDC 14/0/5), see reports/eval/20261002_012902+0200-routes-ABCD-full.md
   DEFAULT_DOCS: 'relevance',
   DEFAULT_WWDC: 'relevance',
-  ENV: 'APPLE_DOCS_MCP_RANKING',
+  ENV: 'DOCS_LIBRARIAN_RANKING',
 } as const;
 
 // Wide-recall (relevance route with select) budgets. One deadline bounds the whole tool call.
@@ -199,6 +199,29 @@ export const CC_EXTENDED_CHANGELOG_REPO_URL = 'https://github.com/Piebald-AI/rea
 export const DOCS_LIBRARIAN_CACHE_DIR_ENV = 'DOCS_LIBRARIAN_CACHE_DIR';
 /** Default cache root: <home>/.cache/docs-librarian-cache on every platform; this is the last folder name. */
 export const DOCS_LIBRARIAN_CACHE_DIR_NAME = 'docs-librarian-cache';
+/**
+ * The env var names of the old APPLE_DOCS_MCP_ prefix. They are NOT read any more; the server only warns once at startup when
+ * one of them is set (src/utils/legacy-env.ts). WHY: USER decision 2026-12-03, option "Rename all, no aliases (Recommended)":
+ * every APPLE_DOCS_MCP_* variable became DOCS_LIBRARIAN_* with the same suffix and the old names are not read at all
+ * (earlier order: "do not keep useless legacy env vars around, it is comfusing"). The warning exists because a silent
+ * ignore would leave a user with a stale export wondering why their setting stopped working.
+ */
+export const LEGACY_ENV_PREFIX = 'APPLE_DOCS_MCP_';
+/** The new prefix of the same variables (the suffix is unchanged). */
+export const CURRENT_ENV_PREFIX = 'DOCS_LIBRARIAN_';
+export const LEGACY_ENV_NAMES = [
+  'APPLE_DOCS_MCP_JEV_RERANK',
+  'APPLE_DOCS_MCP_JEV_PROVIDER',
+  'APPLE_DOCS_MCP_RANKING',
+  'APPLE_DOCS_MCP_WWDC_DATA_DIR',
+  'APPLE_DOCS_MCP_REPORTS_DIR',
+  'APPLE_DOCS_MCP_CACHE_MAX_BYTES',
+  'APPLE_DOCS_MCP_JEV_LIVE',
+  'APPLE_DOCS_MCP_CC_EXTENDED_CHANGELOG_CACHE_DIR',
+  'APPLE_DOCS_MCP_CC_DOCS_CORPUS_CACHE_DIR',
+  'APPLE_DOCS_MCP_CC_CHANGELOG_CACHE_DIR',
+  'APPLE_DOCS_MCP_CACHE_DIR',
+] as const;
 /** Subfolder of the cache root for the Apple Design downloads. */
 export const DESIGN_DOCS_CACHE_DIR_NAME = 'design-docs';
 /** Subfolder of the cache root for the WWDC data (<root>/wwdc-data/<version>). */
@@ -214,12 +237,12 @@ export const CC_CHANGELOG_CACHE_KEEP_FRESH = 4;
 /** Directory name of the per-version changelog cache under the cache root. */
 export const CC_CHANGELOG_CACHE_DIR_NAME = 'cc-changelog';
 /** Env override of the whole changelog cache directory (tests/setup.ts points it at a temp dir; the cacheDir option wins). */
-export const CC_CHANGELOG_CACHE_DIR_ENV = 'APPLE_DOCS_MCP_CC_CHANGELOG_CACHE_DIR';
+export const CC_CHANGELOG_CACHE_DIR_ENV = 'DOCS_LIBRARIAN_CC_CHANGELOG_CACHE_DIR';
 
 /** Directory name of the extended changelog cache; never the official cache directory (TRDD-JCCVRHSP). */
 export const CC_EXTENDED_CHANGELOG_CACHE_DIR_NAME = 'cc-changelog-extended';
 /** Env override of the whole extended changelog cache directory (the cacheDir option wins). */
-export const CC_EXTENDED_CHANGELOG_CACHE_DIR_ENV = 'APPLE_DOCS_MCP_CC_EXTENDED_CHANGELOG_CACHE_DIR';
+export const CC_EXTENDED_CHANGELOG_CACHE_DIR_ENV = 'DOCS_LIBRARIAN_CC_EXTENDED_CHANGELOG_CACHE_DIR';
 
 // WHY 50: search_claude_code_changelog searches the newest 50 version blocks unless the caller widens the scope. Measured
 // 2026-10-27: 50 versions are 74 scoring windows, about USD 0.0056 per search; all 432 versions are 458 windows, about USD
@@ -234,7 +257,7 @@ export const CC_DOCS_FULL_MAX_BYTES = 32 * 1024 * 1024;
 /** Directory name of the docs corpus (heading map) cache under the cache root. */
 export const CC_DOCS_CORPUS_CACHE_DIR_NAME = 'cc-docs-corpus';
 /** Env override of the whole docs corpus cache directory (tests/setup.ts points it at a temp dir; the cacheDir option wins). */
-export const CC_DOCS_CORPUS_CACHE_DIR_ENV = 'APPLE_DOCS_MCP_CC_DOCS_CORPUS_CACHE_DIR';
+export const CC_DOCS_CORPUS_CACHE_DIR_ENV = 'DOCS_LIBRARIAN_CC_DOCS_CORPUS_CACHE_DIR';
 
 // Field-weighted BM25 ranker over the docs pages (src/tools/cc-docs/docs-fuzzy-rank.ts). WHY these weights (user spec,
 // TRDD-FG8GXGEF): the page title and its file name say what the page is about, headings say what it contains, the index
@@ -269,7 +292,7 @@ export const CC_DOCS_RECALL_CONFIG = {
 // Claude Code docs search report files (cc-docs-report.ts, TRDD-FG8GXGEF Part 3c). Directory order: the reportsDir call argument, this env var,
 // $CLAUDE_PROJECT_DIR/reports_dev/<subdir>, then <cache root>/reports/<subdir> (never process.cwd(): an MCP server's cwd can be
 // a plugin cache that an update wipes; never the plugin data folder, see DOCS_LIBRARIAN_CACHE_DIR_NAME). The slug is cut to the max length; nothing is ever deleted by the server.
-export const CC_DOCS_REPORTS_DIR_ENV = 'APPLE_DOCS_MCP_REPORTS_DIR';
+export const CC_DOCS_REPORTS_DIR_ENV = 'DOCS_LIBRARIAN_REPORTS_DIR';
 export const CC_DOCS_REPORTS_SUBDIR = 'cc-docs-search';
 export const CC_DOCS_REPORT_SLUG_MAX_CHARS = 60;
 
@@ -542,7 +565,7 @@ export const WWDC_DATA = {
   VERSION: 'v2',
   URL: 'https://github.com/Emasoft/apple-docs-wwdc-data/releases/download/v2/wwdc-data.tar.gz',
   SHA256: '9e436884c29acb8ccef0b1077bc0713e1d380be513ba174cbf865fa7f17bc3bb',
-  DIR_ENV: 'APPLE_DOCS_MCP_WWDC_DATA_DIR',
+  DIR_ENV: 'DOCS_LIBRARIAN_WWDC_DATA_DIR',
   MARKER_FILE: '.complete',
   // WHY 5 min: a one-off ~11 MB download on a possibly slow link, not an API call.
   DOWNLOAD_TIMEOUT_MS: 5 * 60 * 1000,

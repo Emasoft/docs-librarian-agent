@@ -138,7 +138,7 @@ export async function handleListWWDCVideos(
 
 /**
  * Search WWDC content. `ranking` picks the route: classic (literal whole-query match, unchanged) or relevance
- * (wide-recall matcher, see wwdc-rank.ts); omitted, it resolves from APPLE_DOCS_MCP_RANKING and the per-tool default.
+ * (wide-recall matcher, see wwdc-rank.ts); omitted, it resolves from DOCS_LIBRARIAN_RANKING and the per-tool default.
  */
 export async function handleSearchWWDCContent(
   query: string,
