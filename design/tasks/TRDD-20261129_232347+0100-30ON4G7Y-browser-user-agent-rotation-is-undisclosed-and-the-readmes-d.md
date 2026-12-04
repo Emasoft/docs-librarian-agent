@@ -4,7 +4,7 @@ title: Browser User-Agent rotation is undisclosed and the READMEs describe it wr
 column: testing
 status: tasked
 created: 2026-11-29T23:23:47+0100
-updated: 2026-12-03T18:34:09+0100
+updated: 2026-12-04T20:26:14+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: docs
@@ -46,3 +46,4 @@ Policy: keep the behaviour and document it (agent recommendation), honest User-A
 ## Decision
 
 2026-12-03: keep the 25-string Safari pool and document it honestly in the 4 READMEs and in code comments (762be0b). The README's reason for the Origin/Referer headers is inferred, not taken from a source document.
+- 2026-12-04: criterion 3 met by aea67dd (http-client.ts comment no longer says 'avoid detection'; it was the only such wording in src). Criterion 1's 'why' added to all 4 READMEs by 7746d44, marked inferred, with the real failure rule (3 consecutive failures or 403/429 disables a string for 5 minutes). Criterion 2 stays NEEDS-USER: the policy is keep-and-document (the 2026-12-03 entry above) but no user message chose it; the agent did.
