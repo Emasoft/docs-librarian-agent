@@ -4,7 +4,7 @@ title: Follow-ups left after the 6.0.0 docs-librarian-agent rename
 column: backburner
 status: tasked
 created: 2026-12-04T03:18:27+0100
-updated: 2026-12-04T03:18:27+0100
+updated: 2026-12-04T04:08:39+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: infra
@@ -35,3 +35,7 @@ Owed items carried from TRDD-NVCRSC0D (closed 2026-12-04), recorded here so they
 ## Approval log
 
 - 2026-12-04T03:18:27+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+
+## Testing-column check
+
+- 2026-12-04: criteria checked against code, no tests run (host overloaded): reports_dev/testing-card-triage/20261204_035449+0100-criteria-check.md. Close after their named test file passes: 3TQ6K93M, A7SPO2N1, 09HIQGGT. Keep: QTGO9IRI (needs a full-suite run), LLK9H3EW (mutation evidence), 7L1FXKQU (get_sample_code body read not under the request timeout). Need the user: ENI8BEI9 (warm-up policy; stdio-shutdown and standalone-bundle tests still start real warm-up traffic), 30ON4G7Y (User-Agent policy; stale avoid-detection comment at src/utils/http-client.ts:13-14).
