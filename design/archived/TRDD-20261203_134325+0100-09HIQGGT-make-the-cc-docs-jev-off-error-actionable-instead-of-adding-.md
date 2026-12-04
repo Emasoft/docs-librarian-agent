@@ -1,10 +1,10 @@
 ---
 trdd-id: 09HIQGGT
 title: Make the cc-docs Jev-off error actionable instead of adding a fallback
-column: testing
-status: tasked
+column: complete
+status: archived
 created: 2026-12-03T13:43:25+0100
-updated: 2026-12-03T18:23:21+0100
+updated: 2026-12-04T20:29:14+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -35,6 +35,7 @@ When `search_claude_code_docs` or `search_claude_code_changelog` runs with Jev o
 src/tools/cc-docs/cc-docs-handlers.ts:40-48 (`assertJevOn`): keep the message and type (INVALID_INPUT, zero requests), extend the suggestions with the working alternative (`search_apple_docs` with `select: false`, or run in a session where the Jev key is exported), and keep naming JEV_OFF_REASON so the configuration cause stays visible.
 
 Tests to update (message assertions only, behaviour assertions unchanged): tests/tools/cc-docs/search-handler.test.ts:446-455, tests/tools/cc-docs/changelog-search.test.ts:250-256. Add one assertion that the suggestion names `select: false`.
+- 2026-12-04, first-hand: assertJevOn keeps type INVALID_INPUT and names JEV_OFF_REASON, and its suggestion at cc-docs-handlers.ts:49 says 'search_apple_docs works with select: false'; that wording also sits in src/utils/jev-select.ts:83. search-handler.test.ts and changelog-search.test.ts (the two files that assert the suggestions include select: false) passed 2026-12-04, 88 tests.
 
 ## Out of scope
 
@@ -44,3 +45,10 @@ Any BM25 or classifier fallback (see the evidence above); changing resolveJevBac
 
 - 2026-12-03T13:43:25+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
 - 2026-12-03T18:23:21+0100 — column → testing by main-agent@apple-docs-mcp. code committed and its unit tests pass; full suite pending before the 6.0.0 publish
+- 2026-12-04T20:29:14+0100 — COMPLETE by main-agent@apple-docs-mcp. checklist written from the card Change and verified in code and by the two test files.
+
+## Acceptance criteria
+
+- [x] assertJevOn keeps type INVALID_INPUT, names JEV_OFF_REASON and adds the suggestion search_apple_docs with select: false
+- [x] the two message assertions in search-handler.test.ts and changelog-search.test.ts name select: false
+- [x] no automatic unranked fallback is added
