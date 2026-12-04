@@ -4,7 +4,7 @@ title: Delete the pre-rewrite backup refs after repointing card SHAs
 column: proposal
 status: proposed
 created: 2026-12-04T03:30:30+0100
-updated: 2026-12-04T03:30:30+0100
+updated: 2026-12-04T03:34:00+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: infra
@@ -20,3 +20,7 @@ Prerequisite found 2026-12-04 (reports_dev/testing-card-triage/20261204_032221+0
 Steps: repoint the SHAs (trddgrep set per card); verify none of the 8 old SHAs remain in design/; after user approval, delete both refs (the git safety guard needs the user's OTP).
 
 ## Approval log
+
+## Verification
+
+- 2026-12-04, main agent first-hand: each of the 8 pairs has identical git patch-id --stable, and each new SHA is an ancestor of v6.0.0 (merge-base --is-ancestor exit 0).
