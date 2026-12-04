@@ -279,27 +279,36 @@ describe('handleGetSampleCode', () => {
 
 
 
+
   it('shares one deadline across both body reads, so a starved second read times out instead of starting a fresh timeout', async () => {
-    // WHY (TRDD-7L1FXKQU review): the deadline is computed ONCE, after both headers. A first body that consumes the whole
-    // deadline must leave the second read with no time at all, so the second read fails as TIMEOUT immediately; a fresh
-    // per-read timeout would give it another full deadline, doubling the worst case. A real 60 s stall is not testable, and
-    // a ReadableStream is pulled eagerly at construction (before the handler runs), so the clock is modelled explicitly: the
-    // handler calls Date.now once for the deadline and once per body read, and from the third call on the clock is past it.
+    // WHY (TRDD-7L1FXKQU review): the deadline is computed ONCE, after both headers. A first body that consumes almost all
+    // of it must leave the second read only the sliver left, so that read fails a moment later; a fresh per-read timeout
+    // would hand it another full 60 s and the two body phases could take twice the timeout in total.
+    // The first body spends the deadline for real, on a fake timer, instead of faking Date.now: a call-counted clock would
+    // pin the handler's number of Date.now calls, so any unrelated extra clock read would break this test or, worse, let it
+    // pass for the wrong reason. Fake timers advance Date.now too, so the deadline is spent by the same mechanism as in
+    // production, only faster than real time.
     jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
     try {
-      const startedAt = Date.now();
-      const deadlineCalls = 3;
-      let nowCalls = 0;
-      const nowSpy = jest.spyOn(Date, 'now').mockImplementation(() => {
-        nowCalls += 1;
-        return nowCalls >= deadlineCalls ? startedAt + REQUEST_CONFIG.TIMEOUT + 1000 : startedAt;
-      });
-
-      // A complete first body (read while the deadline is still fresh) and a second body that never sends a byte.
-      const firstBody = { ok: true, body: new Response('{}').body } as unknown as Response;
+      // Resolves the first body after all but the last millisecond of the shared deadline.
+      const slowFirstBody = {
+        ok: true,
+        body: new ReadableStream<Uint8Array>({
+          pull(controller) {
+            return new Promise<void>(resolve => {
+              setTimeout(() => {
+                controller.enqueue(new TextEncoder().encode('{}'));
+                controller.close();
+                resolve();
+              }, REQUEST_CONFIG.TIMEOUT - 1);
+            });
+          },
+        }),
+      } as unknown as Response;
+      // The second body never sends a byte: only the deadline can end that read.
       const stalledSecondBody = { ok: true, body: new ReadableStream<Uint8Array>() } as unknown as Response;
 
-      mockHttpClient.get.mockResolvedValueOnce(firstBody).mockResolvedValueOnce(stalledSecondBody);
+      mockHttpClient.get.mockResolvedValueOnce(slowFirstBody).mockResolvedValueOnce(stalledSecondBody);
 
       const { handleGetSampleCode } = await import('../../src/tools/get-sample-code');
       let outcome: unknown = 'pending';
@@ -312,15 +321,14 @@ describe('handleGetSampleCode', () => {
         },
       );
 
-      // WHY 5 ms and not a full deadline: the remaining time is already negative, so the timer fires on the next tick and
-      // the sampling of Date.now during the advance keeps the modelled clock consistent. A per-read timeout stays pending.
-      await jest.advanceTimersByTimeAsync(5);
+      // One advance of the full deadline drains the slow first body and then lets the ~1 ms left on the shared deadline
+      // expire the second read during the same window. With a per-read timeout the second read would still be waiting.
+      await jest.advanceTimersByTimeAsync(REQUEST_CONFIG.TIMEOUT);
 
       expect(outcome).toMatchObject({
         type: ErrorType.TIMEOUT,
         message: ERROR_MESSAGES.TIMEOUT,
       });
-      nowSpy.mockRestore();
     } finally {
       jest.useRealTimers();
     }
