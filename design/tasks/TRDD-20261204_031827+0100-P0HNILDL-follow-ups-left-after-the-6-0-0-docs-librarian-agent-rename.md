@@ -27,7 +27,7 @@ Owed items carried from TRDD-NVCRSC0D (closed 2026-12-04), recorded here so they
 - About 2.4 MB of stale tracked test fixtures: decide keep or remove.
 - The apple-docs-wwdc-data README links the old repo name (GitHub redirects it today).
 - 603a8d4 comments in three test files say the warm-up log 'blocked the 6.0.0 publish' as a settled cause; 5717833 calls it the cause seen once: soften them.
-- User-only: delete local refs backup/pre-hook-path-rewrite and refs/original/refs/heads/main (only copy of the pre-rewrite history, which holds the home path).
+- User-only: deleting the pre-rewrite backup refs moved to its own proposal, TRDD-BWYWD57O (card SHAs must be repointed first).
 - User-only: whether to replace the 9 fake test keys in 6 test files with a non-secret-named shared constant and drop their ubs:ignore marks.
 - Report to the user (not ours to edit): a user rules file still names the old repo.
 - NVCRSC0D was archived as published without a release-via field; archived cards are immutable, so it stays as is.
