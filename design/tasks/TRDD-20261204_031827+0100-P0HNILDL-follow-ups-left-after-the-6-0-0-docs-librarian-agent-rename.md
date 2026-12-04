@@ -26,7 +26,7 @@ Owed items carried from TRDD-NVCRSC0D (closed 2026-12-04), recorded here so they
 - Add a test of the legacyEnvWarnings wiring at startup.
 - About 2.4 MB of stale tracked test fixtures: decide keep or remove.
 - The apple-docs-wwdc-data README links the old repo name (GitHub redirects it today).
-- 603a8d4 comments in three test files say the warm-up log 'blocked the 6.0.0 publish' as a settled cause; 5717833 calls it the cause seen once: soften them.
+- DONE (f2357c3): the three 603a8d4 comments now call the warm-up log the cause seen once, not settled fact.
 - User-only: deleting the pre-rewrite backup refs moved to its own proposal, TRDD-BWYWD57O (card SHAs must be repointed first).
 - User-only: the fake-test-key constant moved to its own proposal, TRDD-R62UZLLT.
 - Report to the user (not ours to edit): a user rules file still names the old repo.
