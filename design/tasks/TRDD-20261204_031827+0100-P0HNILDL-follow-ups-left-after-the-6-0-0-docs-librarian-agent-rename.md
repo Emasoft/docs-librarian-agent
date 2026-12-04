@@ -4,7 +4,7 @@ title: Follow-ups left after the 6.0.0 docs-librarian-agent rename
 column: backburner
 status: tasked
 created: 2026-12-04T03:18:27+0100
-updated: 2026-12-04T04:59:52+0100
+updated: 2026-12-04T20:28:41+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: infra
@@ -40,3 +40,4 @@ Owed items carried from TRDD-NVCRSC0D (closed 2026-12-04), recorded here so they
 
 - 2026-12-04: criteria checked against code, no tests run (host overloaded): reports_dev/testing-card-triage/20261204_035449+0100-criteria-check.md. Close after their named test file passes: 3TQ6K93M, A7SPO2N1, 09HIQGGT. Keep: QTGO9IRI (needs a full-suite run), LLK9H3EW (mutation evidence), 7L1FXKQU (get_sample_code body read not under the request timeout). Need the user: ENI8BEI9 (warm-up policy; stdio-shutdown and standalone-bundle tests still start real warm-up traffic), 30ON4G7Y (User-Agent policy; stale avoid-detection comment at src/utils/http-client.ts:13-14).
 - 2026-12-04 corrections: (a) 3TQ6K93M criterion 1 holds for ids only; by the worker's report a free keyword topic is rejected by loadTopicIndex and then matched as plain text, not refused, so reword the criterion before closing. (b) The translated-README line numbers behind A7SPO2N1 are by the worker's report; harness checked README.ja.md:433 only. (c) Criterion 1 of archived TRDD-NVCRSC0D is not fully true: open files in design/tasks still name the old names: A7SPO2N1 line 37 (eadp-cc-docs-search, now dla-cc-docs-search), U2RD1RG6-work-order.md lines 13 and 118 and WVPL9C17-inc4-work-order.md line 120 (old plugin name in tool ids; historical work orders). design/proposals has none. Fix: update A7SPO2N1 line 37 to dla-cc-docs-search; leave the work orders as history or move them to archived.
+- 2026-12-04 closed after first-hand verification: 3TQ6K93M (regexes wwdc-data-source.ts:30-32 asserted :255/:271/:287-288, zod wwdc.schemas.ts:14-85, bundle, traversal test 64/64) -> complete (1bf3f21). A7SPO2N1 (pruneReports cc-docs-report.ts:242 keep 50 :217 called :301, readOnlyHint false definitions.ts:799, rule in README.md:434-435 of all 4 READMEs plus SKILL.md:33-35, report-prune test) -> complete; its evidence could not be written into the card (archived cards are immutable), so it is here. Tests run 2026-12-04: http-client, report-prune, wwdc-data-source-traversal (64) and search-handler + changelog-search (88) all pass.
