@@ -1,4 +1,5 @@
-import { APPLE_URLS } from '../../src/utils/constants';
+import { APPLE_URLS, ERROR_MESSAGES, REQUEST_CONFIG } from '../../src/utils/constants';
+import { ErrorType } from '../../src/types/error';
 
 // Mock the modules
 jest.mock('../../src/utils/http-client');
@@ -271,5 +272,57 @@ describe('handleGetSampleCode', () => {
 
     const { handleGetSampleCode } = await import('../../src/tools/get-sample-code');
     await expect(handleGetSampleCode()).rejects.toThrow('Failed to fetch sample code content: Not Found');
+  });
+
+
+
+
+
+
+  it('shares one deadline across both body reads, so a starved second read times out instead of starting a fresh timeout', async () => {
+    // WHY (TRDD-7L1FXKQU review): the deadline is computed ONCE, after both headers. A first body that consumes the whole
+    // deadline must leave the second read with no time at all, so the second read fails as TIMEOUT immediately; a fresh
+    // per-read timeout would give it another full deadline, doubling the worst case. A real 60 s stall is not testable, and
+    // a ReadableStream is pulled eagerly at construction (before the handler runs), so the clock is modelled explicitly: the
+    // handler calls Date.now once for the deadline and once per body read, and from the third call on the clock is past it.
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
+    try {
+      const startedAt = Date.now();
+      const deadlineCalls = 3;
+      let nowCalls = 0;
+      const nowSpy = jest.spyOn(Date, 'now').mockImplementation(() => {
+        nowCalls += 1;
+        return nowCalls >= deadlineCalls ? startedAt + REQUEST_CONFIG.TIMEOUT + 1000 : startedAt;
+      });
+
+      // A complete first body (read while the deadline is still fresh) and a second body that never sends a byte.
+      const firstBody = { ok: true, body: new Response('{}').body } as unknown as Response;
+      const stalledSecondBody = { ok: true, body: new ReadableStream<Uint8Array>() } as unknown as Response;
+
+      mockHttpClient.get.mockResolvedValueOnce(firstBody).mockResolvedValueOnce(stalledSecondBody);
+
+      const { handleGetSampleCode } = await import('../../src/tools/get-sample-code');
+      let outcome: unknown = 'pending';
+      void handleGetSampleCode().then(
+        () => {
+          outcome = 'resolved';
+        },
+        (error: unknown) => {
+          outcome = error;
+        },
+      );
+
+      // WHY 5 ms and not a full deadline: the remaining time is already negative, so the timer fires on the next tick and
+      // the sampling of Date.now during the advance keeps the modelled clock consistent. A per-read timeout stays pending.
+      await jest.advanceTimersByTimeAsync(5);
+
+      expect(outcome).toMatchObject({
+        type: ErrorType.TIMEOUT,
+        message: ERROR_MESSAGES.TIMEOUT,
+      });
+      nowSpy.mockRestore();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
