@@ -45907,8 +45907,9 @@ async function handleGetSampleCode(framework, beta = "include", searchQuery, lim
   if (!indexResponse.ok) {
     throw new Error(`Failed to fetch sample code index: ${indexResponse.statusText}`);
   }
-  const contentData = await readJsonBodyBounded(contentResponse);
-  const indexData = await readJsonBodyBounded(indexResponse);
+  const bodyDeadline = Date.now() + REQUEST_CONFIG.TIMEOUT;
+  const contentData = await readJsonBodyBounded(contentResponse, bodyDeadline - Date.now());
+  const indexData = await readJsonBodyBounded(indexResponse, bodyDeadline - Date.now());
   const sampleCodes = parseSampleCodes(contentData, indexData);
   const filters2 = {
     framework,
