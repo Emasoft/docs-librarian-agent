@@ -290,6 +290,9 @@ describe('handleGetSampleCode', () => {
     // production, only faster than real time.
     jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
     try {
+      // Positive control: set when the first body actually delivers, so a TIMEOUT raised by the FIRST read (which
+      // would satisfy the rejection assertion on its own) is distinguishable from one raised by the starved second read.
+      let firstBodyDrained = false;
       // Resolves the first body after all but the last millisecond of the shared deadline.
       const slowFirstBody = {
         ok: true,
@@ -297,6 +300,7 @@ describe('handleGetSampleCode', () => {
           pull(controller) {
             return new Promise<void>(resolve => {
               setTimeout(() => {
+                firstBodyDrained = true;
                 controller.enqueue(new TextEncoder().encode('{}'));
                 controller.close();
                 resolve();
@@ -325,6 +329,9 @@ describe('handleGetSampleCode', () => {
       // expire the second read during the same window. With a per-read timeout the second read would still be waiting.
       await jest.advanceTimersByTimeAsync(REQUEST_CONFIG.TIMEOUT);
 
+      // WHY this control first: without it the single rejection assertion would also pass if the FIRST read timed out,
+      // which is a different bug (a slow first body) from the one under test (a shared deadline starving the second read).
+      expect(firstBodyDrained).toBe(true);
       expect(outcome).toMatchObject({
         type: ErrorType.TIMEOUT,
         message: ERROR_MESSAGES.TIMEOUT,
