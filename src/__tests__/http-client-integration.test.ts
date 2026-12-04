@@ -81,21 +81,22 @@ describe('HTTP Client User-Agent Integration', () => {
       expect(init.headers['User-Agent']).toBe(customUserAgent);
     });
 
-    it('should maintain statistics tracking', () => {
-      const initialStats = httpClient.getPerformanceStats();
+    it('should maintain statistics tracking', async () => {
+      // WHY a real request and not just property checks (TRDD-LLK9H3EW): the previous version asserted only that the
+      // counters EXIST and are numbers, so a client that reported frozen zeroes passed it. This one drives a request
+      // through the mocked fetch and asserts the counters actually moved.
+      const mockFetch = global.fetch as jest.Mock;
+      httpClient.resetStats();
+      mockFetch.mockReset();
+      mockFetch.mockResolvedValue(new Response('{}', { status: 200 }));
 
-      expect(initialStats).toHaveProperty('totalRequests');
-      expect(initialStats).toHaveProperty('successfulRequests');
-      expect(initialStats).toHaveProperty('failedRequests');
-      expect(initialStats).toHaveProperty('totalResponseTime');
-      expect(initialStats).toHaveProperty('averageResponseTime');
-      expect(initialStats).toHaveProperty('successRate');
-      expect(initialStats).toHaveProperty('requestsByStatus');
-      expect(initialStats).toHaveProperty('requestsByDomain');
+      await httpClient.get('https://example.com/stats', { retries: 0 });
 
-      expect(typeof initialStats.totalRequests).toBe('number');
-      expect(typeof initialStats.successfulRequests).toBe('number');
-      expect(typeof initialStats.failedRequests).toBe('number');
+      const stats = httpClient.getPerformanceStats();
+      expect(stats.totalRequests).toBeGreaterThan(0);
+      expect(stats.successfulRequests).toBeGreaterThan(0);
+      expect(stats.requestsByDomain['example.com']).toBeGreaterThan(0);
+      expect(stats.requestsByStatus[200]).toBeGreaterThan(0);
     });
 
     it('should reset statistics correctly', () => {
