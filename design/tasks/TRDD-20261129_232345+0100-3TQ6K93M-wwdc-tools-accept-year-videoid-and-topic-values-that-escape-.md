@@ -4,7 +4,7 @@ title: WWDC tools accept year, videoId and topic values that escape the data fol
 column: testing
 status: tasked
 created: 2026-11-29T23:23:45+0100
-updated: 2026-12-03T18:23:20+0100
+updated: 2026-12-04T05:49:22+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: security
@@ -45,3 +45,4 @@ In the loaders (one choke point) require year ^\d{4}$, videoId ^\d+$, topic ^[a-
 ## Resolution
 
 WWDC id validation and path containment landed in 7a80d29 (regex check before any read; resolveWithinDir). 37 traversal tests added.
+- 2026-12-04 caveat (by the criteria-check worker, reports_dev/testing-card-triage/20261204_035449+0100-criteria-check.md): criterion 1 'refused before any file read' holds for year, videoId and topicId; a free keyword topic (list_wwdc_videos, get_wwdc_code_examples) is rejected by loadTopicIndex and then matched as plain text, not refused, and never builds a path (src/tools/wwdc/wwdc-handlers.ts:59, :441). Reword the criterion to ids before closing; then close after tests/utils/wwdc-data-source-traversal.test.ts passes.

@@ -34,7 +34,7 @@ Prune after each write (keep the newest N, or delete files older than D days); s
 
 - [ ] old reports are pruned by a documented rule, with a test
 - [ ] the tool annotation no longer claims read-only
-- [ ] the README and the eadp-cc-docs-search skill state the pruning rule and the gitignore advice
+- [ ] the README and the dla-cc-docs-search skill (eadp-cc-docs-search before the 6.0.0 rename) state the pruning rule and the gitignore advice
 
 ## Approval log
 
