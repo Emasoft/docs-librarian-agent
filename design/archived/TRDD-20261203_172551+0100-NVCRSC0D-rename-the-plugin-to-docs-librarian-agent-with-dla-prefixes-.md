@@ -1,10 +1,10 @@
 ---
 trdd-id: NVCRSC0D
 title: Rename the plugin to docs-librarian-agent with dla prefixes, a docs-librarian-main-agent and a dla-ask-the-librarian skill
-column: dev
-status: tasked
+column: published
+status: archived
 created: 2026-12-03T17:25:51+0100
-updated: 2026-12-03T23:21:10+0100
+updated: 2026-12-04T03:14:33+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: refactor
@@ -55,14 +55,15 @@ Answer to the agent question (2026-12-03): "Rename repo + marketplace (Recommend
 
 ## Acceptance criteria
 
-- [ ] no live file names the old plugin, the eadp- prefix or librarian-agent
-- [ ] claude plugin validate and CPV strict pass
-- [ ] /dla-ask-the-librarian answers one test question through the agent
-- [ ] repo renamed and marketplace entry replaced
+- [x] no live file names the old plugin, the eadp- prefix or librarian-agent
+- [x] claude plugin validate and CPV strict pass
+- [x] /dla-ask-the-librarian answers one test question through the agent
+- [x] repo renamed and marketplace entry replaced
 
 ## Approval log
 
 - 2026-12-03T17:25:51+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-12-04T03:14:33+0100 — PUBLISHED by main-agent@apple-docs-mcp. 6.0.0 released 2026-12-03, acceptance criteria met.
 
 ## Repo rename safety
 
@@ -73,3 +74,4 @@ User order (verbatim, 2026-12-03): "be careful when renaming the github repo, si
 2026-12-03: rename done (05c06dc). Probe confirmed /docs-librarian-agent:dla-ask-the-librarian answers with a source URL. examples.md matches the old file byte for byte; tools.md changes only the tool-id prefix on line 3. Remaining: version 6.0.0, build, full suite, CPV strict, GitHub repo rename, publish.
 2026-12-03T18:34:06+0100 — also remaining: rename the Emasoft/emasoft-plugins marketplace entry (name, source.repo, repository, description) to docs-librarian-agent before the publish push; its update-submodules.yml matches the dispatch on entry name only and never adds entries.
 - 2026-12-03: 6.0.0 published (tag v6.0.0, release, CI, Release and Notify Marketplace all green; marketplace entry at 6.0.0). Old to new commit names after the rewrite: 33f92ca->914e358, a485a56->c51c213, e5cace8->df5e2f7, c0e5429->d675c5d; the hook fix itself now lives in bc646dc. Follow-ups committed: d4688ca, d1fc2f9, c066e18, 5717833. Open: anyone with emasoft-apple-documentation-plugin@emasoft-plugins installed must reinstall as docs-librarian-agent@emasoft-plugins; the 9 fake keys in tests still carry ubs:ignore instead of a non-secret constant.
+- 2026-12-04: all 4 acceptance criteria met (6.0.0 live, probe answered, CPV strict passed in publish.py, repo and marketplace renamed); closed. Still open with the user: deleting the local refs backup/pre-hook-path-rewrite and refs/original/refs/heads/main (destructive, user-only), and the shared constant for the 9 fake test keys.
