@@ -4,7 +4,7 @@ title: Follow-ups left after the 6.0.0 docs-librarian-agent rename
 column: backburner
 status: tasked
 created: 2026-12-04T03:18:27+0100
-updated: 2026-12-04T04:08:39+0100
+updated: 2026-12-04T04:59:52+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: infra
@@ -39,3 +39,4 @@ Owed items carried from TRDD-NVCRSC0D (closed 2026-12-04), recorded here so they
 ## Testing-column check
 
 - 2026-12-04: criteria checked against code, no tests run (host overloaded): reports_dev/testing-card-triage/20261204_035449+0100-criteria-check.md. Close after their named test file passes: 3TQ6K93M, A7SPO2N1, 09HIQGGT. Keep: QTGO9IRI (needs a full-suite run), LLK9H3EW (mutation evidence), 7L1FXKQU (get_sample_code body read not under the request timeout). Need the user: ENI8BEI9 (warm-up policy; stdio-shutdown and standalone-bundle tests still start real warm-up traffic), 30ON4G7Y (User-Agent policy; stale avoid-detection comment at src/utils/http-client.ts:13-14).
+- 2026-12-04 corrections: (a) 3TQ6K93M criterion 1 holds for ids only; by the worker's report a free keyword topic is rejected by loadTopicIndex and then matched as plain text, not refused, so reword the criterion before closing. (b) The translated-README line numbers behind A7SPO2N1 are by the worker's report; harness checked README.ja.md:433 only. (c) Criterion 1 of archived TRDD-NVCRSC0D is not fully true: open files in design/tasks still name the old names: A7SPO2N1 line 37 (eadp-cc-docs-search, now dla-cc-docs-search), U2RD1RG6-work-order.md lines 13 and 118 and WVPL9C17-inc4-work-order.md line 120 (old plugin name in tool ids; historical work orders). design/proposals has none. Fix: update A7SPO2N1 line 37 to dla-cc-docs-search; leave the work orders as history or move them to archived.
