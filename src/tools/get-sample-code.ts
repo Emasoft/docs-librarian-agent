@@ -171,9 +171,11 @@ export async function handleGetSampleCode(
     throw new Error(`Failed to fetch sample code index: ${indexResponse.statusText}`);
   }
 
+  // WHY (TRDD-7L1FXKQU): both bodies share ONE deadline computed once after the headers, so the whole body phase cannot take twice the timeout.
+  const bodyDeadline = Date.now() + REQUEST_CONFIG.TIMEOUT;
   // WHY bounded read (TRDD-7L1FXKQU): see readJsonBodyBounded; bare response.json() had no timer and no byte cap.
-  const contentData = await readJsonBodyBounded<SampleCodeContent>(contentResponse);
-  const indexData = await readJsonBodyBounded<SampleCodeIndex>(indexResponse);
+  const contentData = await readJsonBodyBounded<SampleCodeContent>(contentResponse, bodyDeadline - Date.now());
+  const indexData = await readJsonBodyBounded<SampleCodeIndex>(indexResponse, bodyDeadline - Date.now());
 
 
   // Parse the sample codes
