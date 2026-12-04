@@ -9,8 +9,8 @@
  * - Rate limiting integration
  * - Request timeout and error handling
  *
- * The client automatically rotates through a pool of Safari User-Agents and generates
- * realistic browser headers to avoid detection and improve API reliability.
+ * The client sends a User-Agent picked at random from a fixed pool of Safari-on-macOS
+ * strings, with matching browser-style headers; the README discloses this (TRDD-30ON4G7Y).
  *
  * @author Apple Docs MCP
  * @version 1.0.0
