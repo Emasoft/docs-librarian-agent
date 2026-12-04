@@ -401,7 +401,7 @@ export DOCS_LIBRARIAN_WWDC_DATA_DIR=/path/to/wwdc-data
 
 **User-Agent와 요청 헤더.** 서버가 자체 HTTP 클라이언트를 통해 보내는 요청(예: Apple 문서와 검색 요청)에는 Safari-on-macOS 문자열 25개(macOS 12부터 macOS 26 베타까지, Safari 15부터 Safari 19 베타까지, `src/utils/constants.ts`의 `SAFARI_USER_AGENTS`)로 이루어진 풀에서 무작위로 고른 User-Agent가 담기며, 자동 장애 복구가 적용됩니다. 여기에 생성된 브라우저 형식 헤더(Accept, Accept-Encoding, Accept-Language, DNT, Cache-Control. Safari User-Agent에는 Sec-Fetch-* 헤더가 붙지 않습니다)가 더해집니다. 풀에는 Chrome, Firefox, Edge, Windows, Linux 문자열이 없습니다. 풀을 만들 수 없으면 클라이언트는 고정된 Safari 문자열 하나를 보냅니다.
 
-이유(코드에서 추론한 것이며 출처 문서는 없습니다): User-Agent를 돌려 쓰는 것은 오래 살아 있는 하나의 클라이언트가 Apple에 매 요청마다 같은 신원을 내세우지 않게 하기 위해서이고, 풀을 Safari-on-macOS로만 구성한 것은 문서 사이트가 염두에 둔 클라이언트가 그것들이기 때문입니다. 연속 3회 실패한 User-Agent, 또는 403이나 429를 받은 User-Agent는 5분 동안 비활성화되고 클라이언트는 다른 것으로 넘어갑니다 (`src/utils/user-agent-pool.ts`).
+User-Agent를 돌려 쓰는 이유는 코드에도 출처 문서에도 적혀 있지 않으므로, 그 이유는 알 수 없는 것으로 다루십시오. 코드에서 확인되는 것은 다음과 같습니다. 연속 3회 실패한 User-Agent, 또는 403이나 429를 받은 User-Agent는 5분 동안 비활성화되고 클라이언트는 다른 것으로 넘어갑니다 (`src/utils/user-agent-pool.ts`). 풀이 Safari-on-macOS로만 이루어진 것은 풀이 정의하는 문자열이 그것들뿐이기 때문이며, 문서화된 요구 사항이 있어서가 아닙니다.
 
 `search_apple_docs` 백엔드 호출(문서화되지 않은 검색 엔드포인트로 보내는 POST)은 추가로 `https://developer.apple.com`의 `Origin` 헤더와, 질의에 대한 developer.apple.com 검색 페이지를 가리키는 `Referer` 헤더도 보냅니다. 이유(추정이며 테스트로 확인하지 않음): 이 엔드포인트는 developer.apple.com 검색 페이지가 자체 JavaScript에서 호출하는 것이고, Apple은 이에 대한 명세를 공개하지 않으며, 서버는 그 페이지와 같은 방식으로 호출합니다; 이 헤더가 없는 요청을 엔드포인트가 거부한다는 테스트는 없습니다. 이 엔드포인트에는 인증이나 쿠키가 필요하지 않습니다.
 
