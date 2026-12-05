@@ -1,7 +1,7 @@
 # Docs Librarian Agent
 
 <!--BADGES-START-->
-[![Version](https://img.shields.io/badge/version-6.0.0-blue)](https://github.com/Emasoft/docs-librarian-agent/releases)
+[![Version](https://img.shields.io/badge/version-6.0.1-blue)](https://github.com/Emasoft/docs-librarian-agent/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 <!--BADGES-END-->
 
