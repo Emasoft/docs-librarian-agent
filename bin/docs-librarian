@@ -1,0 +1,13 @@
+#!/bin/sh
+# Command-line front end of the bundled server: docs-librarian list | help <tool> | <tool> [--key value]...
+# Follow symlinks by hand (readlink -f is not portable) so a link on PATH still finds the bundle.
+self=$0
+while [ -L "$self" ]; do
+  target=$(readlink "$self")
+  case $target in
+    /*) self=$target ;;
+    *) self=$(dirname -- "$self")/$target ;;
+  esac
+done
+dir=$(CDPATH= cd -- "$(dirname -- "$self")" && pwd -P)
+exec node "$dir/../servers/apple-docs/index.js" cli "$@"

@@ -19,7 +19,8 @@ import { handleListTechnologies } from './tools/list-technologies.js';
 import { searchFrameworkSymbols } from './tools/search-framework-symbols.js';
 import { toolDefinitions } from './tools/definitions.js';
 import { handleGetRelatedApis } from './tools/get-related-apis.js';
-import { handleToolCall } from './tools/handlers.js';
+import { disableLazyWarmUp, handleToolCall } from './tools/handlers.js';
+import { runCli } from './cli.js';
 import { handleResolveReferencesBatch } from './tools/resolve-references-batch.js';
 import { handleGetPlatformCompatibility } from './tools/get-platform-compatibility.js';
 import { handleFindSimilarApis } from './tools/find-similar-apis.js';
@@ -545,11 +546,31 @@ export default class AppleDeveloperDocsMCPServer {
   }
 }
 
-// Run server (only in non-test environment)
-if (process.env.NODE_ENV !== 'test') {
+function fatal(error: unknown): void {
+  logger.error('Fatal error in main():', error);
+  process.exit(1);
+}
+
+if (process.argv[2] === 'cli') {
+  // One-shot command line mode (bin/docs-librarian): the stdio transport is never started. Not gated on NODE_ENV: a user's
+  // shell may export NODE_ENV=test, and the command must not then exit silently without doing anything.
   const server = new AppleDeveloperDocsMCPServer();
-  void server.run().catch((error) => {
-    logger.error('Fatal error in main():', error);
-    process.exit(1);
-  });
+  disableLazyWarmUp();
+  // The server's own signal handlers exit 0, and an interrupted command must not look successful: these run first.
+  process.prependListener('SIGINT', () => process.exit(130));
+  process.prependListener('SIGTERM', () => process.exit(143));
+  // A reader that closes the pipe early (`| head`) is not a failure.
+  process.stdout.on('error', (error: NodeJS.ErrnoException) => process.exit(error.code === 'EPIPE' ? 0 : 1));
+  // Resolves once the chunk is flushed, so the explicit exit below cannot truncate piped output.
+  const write = (stream: NodeJS.WriteStream) => (text: string) =>
+    new Promise<void>((resolve) => {
+      stream.write(text, () => resolve());
+    });
+  void runCli(process.argv.slice(3), server, { stdout: write(process.stdout), stderr: write(process.stderr) })
+    // Explicit exit: a handle left over by a tool must not keep a finished command running.
+    .then((code) => process.exit(code))
+    .catch(fatal);
+} else if (process.env.NODE_ENV !== 'test') {
+  // Run server (only in non-test environment)
+  void new AppleDeveloperDocsMCPServer().run().catch(fatal);
 }

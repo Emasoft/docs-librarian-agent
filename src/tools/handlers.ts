@@ -472,6 +472,11 @@ export function resetLazyWarmUpForTests(): void {
   warmUpStarted = false;
 }
 
+/** For the one-shot command line: it exits right after its tool call, so a warm-up would only be downloaded and thrown away. */
+export function disableLazyWarmUp(): void {
+  warmUpStarted = true;
+}
+
 /**
  * Start the Apple cache warm-up and its periodic refresh, once, on the first Apple tool call.
  * Fire-and-forget: it never delays or fails the tool call (errors are logged only). WHY lazy
