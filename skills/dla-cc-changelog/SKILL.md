@@ -1,7 +1,7 @@
 ---
 name: dla-cc-changelog
 description: Reads the official Claude Code changelog for one version, a version interval, or the newest version, via the apple-docs MCP server. Invoke as /docs-librarian-agent:dla-cc-changelog with a semver version (2.1.300), an interval (2.1.300-2.1.310) or nothing for the newest. Use when the user asks what changed in a Claude Code release. Not for Apple docs (dla-apple-docs-search), Claude Code feature docs (dla-cc-docs-search), or topic search across versions (search_claude_code_changelog via dla-cc-docs-search).
-argument-hint: <semver version | from-to interval, empty = latest>
+argument-hint: <semver version | from-to interval | latest N, empty = latest>
 ---
 
 # /docs-librarian-agent:dla-cc-changelog
@@ -13,6 +13,7 @@ The argument is `$ARGUMENTS`. Normalize it, then map it to exactly one call. Nor
 | Argument | Tool call |
 |---|---|
 | empty | `{"latest": 1}` (the most recent version) |
+| `latest N` or `newest N`, N from 1 to 20 | `{"latest": N}` (the N most recent versions) |
 | `X.Y.Z`, e.g. `2.1.300` | `{"version": "X.Y.Z"}` |
 | `X.Y`, e.g. `2.1` (a whole minor series; may return many versions, the response then names the rest with ready-made calls) | `{"fromVersion": "X.Y", "toVersion": "X.Y"}` |
 | interval `A-B`, `A..B` or `A to B`, e.g. `2.1.300-2.1.310` | `{"fromVersion": "A", "toVersion": "B"}` |
@@ -20,6 +21,10 @@ The argument is `$ARGUMENTS`. Normalize it, then map it to exactly one call. Nor
 | open interval `-B`, `..B` or `to B` (from the oldest) | `{"toVersion": "B"}` |
 
 Each bound is `X.Y.Z` or `X.Y` (digits only; a partial `X.Y` covers every `X.Y.z`; `fromVersion` must be <= `toVersion`). Versions are returned newest first.
+
+## How to run the call
+
+Where a shell is available, run `docs-librarian get_claude_code_changelog --json '<the object from the table>'` (the plugin's `bin/` is on PATH); `search_claude_code_changelog` runs the same way. Without a shell, call the MCP tool with the same object.
 
 ## Invalid argument
 

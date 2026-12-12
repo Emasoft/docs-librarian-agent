@@ -14,8 +14,8 @@ Catalog of the 13 skills of the `docs-librarian-agent` plugin. It tells an agent
 ## Prerequisites
 
 - The calling agent has `Skill` in its `tools:` list.
-- The `apple-docs` MCP server of this plugin is connected (in Claude Code its tools are named `mcp__plugin_docs-librarian-agent_apple-docs__<tool>`).
-- The two Claude Code search tools (`search_claude_code_docs`, `search_claude_code_changelog`) require Jev, which needs a provider key; dla-cc-docs-search lists the accepted variables.
+- Where a shell is available, the tools run as `docs-librarian <tool> --flag value` (the plugin's `bin/` is on PATH). Without a shell, the `apple-docs` MCP server of this plugin is connected (in Claude Code its tools are named `mcp__plugin_docs-librarian-agent_apple-docs__<tool>`).
+- The two Claude Code search tools use Jev, which needs a provider key; dla-cc-docs-search lists the accepted variables. Without a key `search_claude_code_changelog` fails, and `search_claude_code_docs` uses the free docs site search, which ranks less well.
 
 ## Instructions
 
@@ -200,7 +200,7 @@ No standalone skills were discovered for this plugin.
 
 **Outputs:** a short answer plus a report file with the full text of the matching Claude Code docs sections, cited by page URL and breadcrumb; changelog versions found by meaning when asked.
 
-**Dependencies:** search_claude_code_docs, get_claude_code_doc_content, get_claude_code_changelog, search_claude_code_changelog. The two search tools require Jev (a provider key) and spend a little credit; there is no unranked fallback.
+**Dependencies:** search_claude_code_docs, get_claude_code_doc_content, get_claude_code_changelog, search_claude_code_changelog. The changelog search requires Jev (a provider key). The docs search uses Jev when a key is set and otherwise the free docs site search, which ranks less well. A Jev search spends a little credit.
 
 ### docs-librarian-agent:dla-cc-changelog
 

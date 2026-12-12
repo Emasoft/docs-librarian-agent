@@ -27,6 +27,10 @@ Each interval bound is `X`, `X.Y` or `X.Y.Z` and is exact, never rounded: a miss
 
 If the user gives a Swift version (such as Swift 6.2, or a bare number below 10), make no tool call: explain that the notes are keyed by Xcode version, and ask which Xcode version they mean (the Xcode index starts at 10).
 
+## How to run the call
+
+Where a shell is available, run `docs-librarian get_apple_sdk_changelog --json '<the object from the table>'` (the plugin's `bin/` is on PATH). Without a shell, call the MCP tool with the same object.
+
 ## Invalid argument
 
 Anything else (a beta suffix such as `27.2 beta 3`, a word, a date, more than two bounds) is not guessed: reply with the accepted forms above and make no tool call. If the tool itself rejects a value (INVALID_INPUT), report its message and suggestions verbatim. A well-formed version with no page gives NOT_FOUND naming the nearest earlier page: relay it and offer that page (the error carries a ready call). A beta is an in-place edit of the newest X.Y page, so its notes are read as that version. Do not retry with altered input unless the user agrees; the ready calls the tool itself lists are its own suggestions, not altered input (see below).

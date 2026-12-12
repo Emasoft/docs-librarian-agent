@@ -9,6 +9,10 @@ Verify Claude Code behaviour with the four `apple-docs` MCP tools in the Tool ro
 
 The docs are read live where it matters. Every search fetches the index https://code.claude.com/docs/llms.txt live. The page text comes from llms-full.txt (about 11 MB), which is cached on disk and revalidated with If-Modified-Since on every call; a cold start downloads it. Pages are not fetched one by one. Never answer from a remembered copy of the docs; search again instead. Only the Jev relevance scores are reused: an identical search in the same server session is answered from cached scores, so read the results you have rather than repeating a search.
 
+## How to call a tool
+
+Where a shell is available, search with `docs-librarian claude "your question"` (the plugin's `bin/` is on PATH). Run any other tool of this skill as `docs-librarian <tool> --flag value`; `docs-librarian help <tool>` lists its flags. Each command is a new process, so no Jev score is cached between commands: a repeated search is billed again. Without a shell, call the MCP tool of the same name.
+
 ## Decision flow
 
 1. Question about a Claude Code feature, setting, hook, plugin, skill, subagent, MCP, CLI flag or environment variable: `search_claude_code_docs` with a specific term.
@@ -37,9 +41,9 @@ The docs are read live where it matters. Every search fetches the index https://
 - `get_claude_code_doc_content` needs a URL that starts with `https://code.claude.com/docs/en/` and ends in `.md`, as returned by the search. The bare page slug as `sectionId` (for example `hooks` or `agent-sdk/typescript`) reads the page intro, the text before the first section, when the page has text before its first section; otherwise the read is NOT_FOUND. The changelog is refused (see Changelog).
 - The changelog is never searched by section. When it matches, the response carries a pointer line naming `search_claude_code_changelog` and `get_claude_code_changelog`.
 
-## Requirements: Jev is mandatory
+## Jev, and what happens without a key
 
-`search_claude_code_docs` REQUIRES Jev, which is on by default when a key is found: `OPENROUTER_API_KEY` is used if set, else `TYPESAFE_API_KEY`; or set `DOCS_LIBRARIAN_JEV_PROVIDER` to `typesafe`, `openrouter` or `gateway` plus that provider's key (`TYPESAFE_API_KEY`, `OPENROUTER_API_KEY` or `JEV_GATEWAY_API_KEY`; `gateway` is used only when set explicitly and also needs `JEV_GATEWAY_URL`). `DOCS_LIBRARIAN_JEV_RERANK=0` turns Jev off whatever keys exist; with no key found, Jev is off too. When Jev is off, the search fails at once, before any request. There is NO unranked fallback: when a Jev call fails, the whole search fails. Any key in the environment means each search spends Jev credit (see Cost and latency). `get_claude_code_doc_content` and `get_claude_code_changelog` do not use Jev.
+`search_claude_code_docs` ranks with Jev, which is on by default when a key is found: `OPENROUTER_API_KEY` is used if set, else `TYPESAFE_API_KEY`; or set `DOCS_LIBRARIAN_JEV_PROVIDER` to `typesafe`, `openrouter` or `gateway` plus that provider's key (`TYPESAFE_API_KEY`, `OPENROUTER_API_KEY` or `JEV_GATEWAY_API_KEY`; `gateway` is used only when set explicitly and also needs `JEV_GATEWAY_URL`). `DOCS_LIBRARIAN_JEV_RERANK=0` turns Jev off whatever keys exist. When Jev is off, the search still works: it uses the docs site's own search endpoint (free, no key). That answer says so on its second line, ranks less well (on 20 test queries it had the right section in its top 5 for 11, Jev for 18), returns results even when nothing matches, and its report file holds excerpts, so read a section with `get_claude_code_doc_content` before relying on it. When Jev is on and a Jev call fails, the whole search fails. Each Jev search spends credit (see Cost and latency). `get_claude_code_doc_content` and `get_claude_code_changelog` do not use Jev.
 
 ## Changelog
 
@@ -71,7 +75,7 @@ Measured on 2026-11-29 with 4 live queries (Jev-reported): a search costs 0.84 t
 - `maxPages` outside 1 to 10 is rejected, and so is `maxResults` outside 1 to 20: use a whole number in range.
 - `DOCS_LIBRARIAN_REPORTS_DIR must be an absolute path`: tell the user to set it to an absolute folder or to unset it.
 - `Cannot write the search report in <dir>`: the search fails. Tell the user to set `DOCS_LIBRARIAN_REPORTS_DIR` to a writable absolute folder.
-- `Claude Code docs search requires Jev, which is off: DOCS_LIBRARIAN_JEV_RERANK=0 turns it off, or no provider key was found (set DOCS_LIBRARIAN_JEV_PROVIDER and its key, or OPENROUTER_API_KEY or TYPESAFE_API_KEY).`: a configuration problem. Tell the user to set a provider key and unset `DOCS_LIBRARIAN_JEV_RERANK=0`; do not retry. The error also suggests `search_apple_docs` with `select: false`, which works without Jev; that is an option only for Apple documentation, not for the Claude Code docs.
+- `Claude Code changelog search requires Jev, which is off: DOCS_LIBRARIAN_JEV_RERANK=0 turns it off, or no provider key was found (set DOCS_LIBRARIAN_JEV_PROVIDER and its key, or OPENROUTER_API_KEY or TYPESAFE_API_KEY).`: a configuration problem. Tell the user to set a provider key and unset `DOCS_LIBRARIAN_JEV_RERANK=0`; do not retry. Only the changelog search needs the key: `search_claude_code_docs` works without one. The error also suggests `search_apple_docs` with `select: false`, which searches Apple documentation without Jev.
 - `Jev selection failed: ...` with a configuration cause (`DOCS_LIBRARIAN_JEV_RERANK must be 0 or 1 (got "...")`, `DOCS_LIBRARIAN_JEV_RERANK=1 needs a provider: ...`, `DOCS_LIBRARIAN_JEV_PROVIDER must be one of ... (got "...")`, `provider "..." needs <KEY> to be set`, or an HTTP 401 or 403 from the provider): a configuration problem. Tell the user which variable to set or check; do not retry.
 - `Jev selection failed: ...` with any other cause (rate limit, server error, timeout after the built-in retries): retry at most once later; if it fails again, report it.
 - A failed fetch of the index or of llms-full.txt fails the whole search, and no stale cache is served: retry at most once later; if it fails again, report it.

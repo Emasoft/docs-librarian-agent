@@ -8,7 +8,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { toolDefinitions } from '../src/tools/definitions.js';
 import { APPLE_SDK_PLATFORM_SOURCE } from '../src/tools/apple-sdk/apple-sdk-index.js';
-import { APPLE_SDK_MAX_PAGES, APPLE_SDK_RESPONSE_CHAR_LIMIT, CC_DOCS_RECALL_CONFIG } from '../src/utils/constants.js';
+import { APPLE_SDK_MAX_PAGES, APPLE_SDK_RESPONSE_CHAR_LIMIT, CC_DOCS_RECALL_CONFIG, JEV_CONFIG } from '../src/utils/constants.js';
 import { CC_DOCS_MAX_PAGES_TEXT } from '../src/schemas/cc-docs.schema.js';
 
 const skillDir = path.resolve(__dirname, '..', 'skills', 'dla-apple-docs-search');
@@ -39,7 +39,7 @@ const changelogSchema = readFileSync(path.resolve(__dirname, '..', 'src', 'schem
 
 // TRDD-FG8GXGEF: maxPages now counts the pages the Jev page pass keeps (1 to MAX_PAGES, default PAGES); the old
 // 'up to 5 always fits' pool-cap guidance (D-F1) no longer applies, because the recall module chunks the Jev pool.
-describe('dla-cc-docs-search maxPages guidance', () => {
+describe('dla-cc-docs-search maxPages and maxResults guidance', () => {
   const docsSkill = readFileSync(path.resolve(__dirname, '..', 'skills', 'dla-cc-docs-search', 'SKILL.md'), 'utf8');
   const range = '`maxPages` (1 to ' + CC_DOCS_RECALL_CONFIG.MAX_PAGES + ', default ' + CC_DOCS_RECALL_CONFIG.PAGES + ')';
   it('SKILL.md states the maxPages range and default from the constants, and drops the old pool-cap guidance', () => {
@@ -48,6 +48,16 @@ describe('dla-cc-docs-search maxPages guidance', () => {
   });
   it('the maxPages schema text states the same range and default', () => {
     expect(CC_DOCS_MAX_PAGES_TEXT).toContain('(1 to ' + CC_DOCS_RECALL_CONFIG.MAX_PAGES + ', default ' + CC_DOCS_RECALL_CONFIG.PAGES + ')');
+  });
+  // TRDD-HXFYU1PA: the skill repeats the maxResults range in several places; every copy must match the constants.
+  it('every "maxResults (1 to N, default M)" copy in SKILL.md matches the constants', () => {
+    const stated = Array.from(docsSkill.matchAll(/`maxResults` \(1 to (\d+), default (\d+)/g), (m) => [Number(m[1]), Number(m[2])]);
+    expect(stated.length).toBeGreaterThan(0);
+    for (const pair of stated) {
+      expect(pair).toEqual([JEV_CONFIG.MAX_RESULTS, JEV_CONFIG.DEFAULT_MAX_RESULTS]);
+    }
+    // The error-recovery line states the same maximum in other words.
+    expect(docsSkill).toContain(`\`maxResults\` outside 1 to ${JEV_CONFIG.MAX_RESULTS}`);
   });
 });
 
@@ -136,7 +146,12 @@ describe.each(appleSdkSkills)('%s skill', (name, platform) => {
     const source = APPLE_SDK_PLATFORM_SOURCE[platform as keyof typeof APPLE_SDK_PLATFORM_SOURCE];
     const fixture = path.resolve(__dirname, 'fixtures', 'apple-sdk', source + '-release-notes.index.json');
     expect(existsSync(fixture)).toBe(true);
-    const index = JSON.parse(readFileSync(fixture, 'utf8')) as { references: Record<string, { url?: string }> };
+    let index: { references: Record<string, { url?: string }> };
+    try {
+      index = JSON.parse(readFileSync(fixture, 'utf8')) as typeof index;
+    } catch (error) {
+      throw new Error(`unreadable fixture ${fixture}: ${String(error)}`, { cause: error });
+    }
     // The first digit run of a page slug is its version (ios-ipados-14_5_1-release-notes, macos-mojave_10_14_4-release-notes).
     const pad = (parts: string[]): string => [0, 1, 2].map((i) => parts[i] ?? '0').join('.');
     const pages = Object.values(index.references).flatMap((r) => {

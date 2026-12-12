@@ -16,6 +16,10 @@ Verify Apple API details with the `apple-docs` MCP tools rather than from memory
 - WWDC
 - Listing
 
+## How to call a tool
+
+Where a shell is available, search with `docs-librarian apple "NavigationStack"` (the plugin's `bin/` is on PATH). Run any other tool of this skill as `docs-librarian <tool> --flag value`; `docs-librarian help <tool>` lists its flags. Each command is a new process: caches held in memory are lost between commands, files cached on disk are kept. Without a shell, call the MCP tool of the same name.
+
 ## Decision flow
 
 1. API, class, method, or guide: `search_apple_docs`, then `get_apple_doc_content` on the best URL.
@@ -51,7 +55,7 @@ Apple's own SDK release notes are served by `get_apple_sdk_changelog`. To read t
 - A task that spans several APIs or steps (for example web view, loading, script injection, URL building): first break it into the 2-5 APIs or frameworks involved and run one short identifier-level search for each, in parallel, then read the best pages. A single long multi-part sentence can return mostly delegate-method noise, and Jev cannot recover pages the search never returned. A single-concept question in plain English is fine as one search. See the worked example in [references/examples.md](references/examples.md).
 - The search has no platform filter; do not add "for iOS" to the query. Check availability with `get_platform_compatibility` or `includePlatformAnalysis` instead.
 - Use symbol or framework names: `NavigationStack`, `SwiftUI List`, `URLSession authentication`. Vague phrases such as `how to make a list` still work but return tutorials after the main hit.
-- `search_apple_docs` takes about 5-25 s (measured 9-11 s); identical queries are cached for 10 minutes, so do not repeat them. Every other tool answers in under a second except `get_platform_compatibility` with `compareMode: "framework"` (about 5 s).
+- `search_apple_docs` takes about 5-25 s (measured 9-11 s); the MCP server caches identical queries for 10 minutes (shell commands do not share that cache), so do not repeat them. Every other tool answers in under a second except `get_platform_compatibility` with `compareMode: "framework"` (about 5 s).
 - `get_apple_doc_content` and the relation tools need a full URL starting `https://developer.apple.com/documentation/`; copy it from a search result. Design tools take `https://developer.apple.com/design/...` URLs.
 - `get_sample_code` returns complete projects; `search_apple_docs` with `type: "sample"` returns snippets.
 
