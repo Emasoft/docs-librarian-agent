@@ -83,7 +83,7 @@ claude plugin uninstall docs-librarian-agent
 
 플러그인 이름은 이제 `docs-librarian-agent`입니다. `docs-librarian-agent@emasoft-plugins`로 설치하세요.
 
-**캐시.** 업그레이드 후 첫 번째 도구 호출에서 서버는 이전 버전의 캐시 폴더를 한 번 삭제합니다. `~/Library/Caches/apple-docs-mcp`, `~/.cache/apple-docs-mcp`, `$XDG_CACHE_HOME/apple-docs-mcp`, 시스템 임시 폴더의 `apple-docs-mcp`와 `apple-docs-mcp-design-*`, 그리고 이전 플러그인의 데이터 폴더에 있는 `wwdc-data` 폴더입니다. 이것들은 캐시이므로 내용은 새 폴더 `~/.cache/docs-librarian-cache`에 다시 다운로드됩니다([캐싱 전략](#캐싱-전략) 참조). 폴더를 삭제하지 못하면 다음 시작 때 다시 시도합니다.
+**캐시.** 업그레이드 후 첫 번째 도구 호출에서 `docs-librarian` 명령은 이전 버전의 캐시 폴더를 한 번 삭제합니다. `~/Library/Caches/apple-docs-mcp`, `~/.cache/apple-docs-mcp`, `$XDG_CACHE_HOME/apple-docs-mcp`, 시스템 임시 폴더의 `apple-docs-mcp`와 `apple-docs-mcp-design-*`, 그리고 이전 플러그인의 데이터 폴더에 있는 `wwdc-data` 폴더입니다. 이것들은 캐시이므로 내용은 새 폴더 `~/.cache/docs-librarian-cache`에 다시 다운로드됩니다([캐싱 전략](#캐싱-전략) 참조). 폴더를 삭제하지 못하면 다음 시작 때 다시 시도합니다.
 
 **환경 변수.** 다음 변수의 이름이 바뀌었습니다. 이전 이름은 더 이상 읽지 않으며, 이전 이름이 아직 설정되어 있으면 시작 시 경고가 새 변수 이름을 알려 줍니다. `APPLE_DOCS_MCP_CACHE_DIR`은 제거되었습니다. `DOCS_LIBRARIAN_CACHE_DIR`을 사용하세요.
 
@@ -305,7 +305,7 @@ docs-librarian-agent/
 ├── servers/apple-docs/
 │   ├── index.js                      # 커밋된 esbuild 번들, docs-librarian이 실행하는 파일
 │   └── THIRD_PARTY_LICENSES.txt      # 번들된 의존성의 라이선스
-├── src/                              # 서버의 TypeScript 소스
+├── src/                              # 번들의 TypeScript 소스
 │   ├── index.ts                      # 진입점, 모든 도구 포함
 │   ├── cli.ts                        # 명령줄 프런트엔드 (docs-librarian)
 │   ├── tools/                        # 도구 구현 (docs, design, WWDC 등)
@@ -325,7 +325,7 @@ docs-librarian-agent/
 - **향상된 분석**: 선택적 관련 API, 플랫폼 호환성 및 유사성 분석
 - **오류 복원력**: 포괄적인 오류 처리를 통한 우아한 성능 저하
 - **타입 안전성**: Zod 런타임 검증을 갖춘 완전한 TypeScript
-- **런타임 의존성 없음**: 서버는 하나의 번들 파일로 배포되며 설치할 node_modules가 없습니다
+- **런타임 의존성 없음**: `docs-librarian` 명령은 하나의 번들 파일로 배포되며 설치할 node_modules가 없습니다
 
 ### 캐싱 전략
 
@@ -336,7 +336,7 @@ docs-librarian-agent/
 | 프레임워크 인덱스 | 1시간 | 100 항목 | 안정적인 구조, 변경 빈도 낮음 |
 | 기술 목록 | 2시간 | 50 항목 | 거의 변경되지 않음, 대용량 콘텐츠 |
 | 문서 업데이트 | 30분 | 100 항목 | 정기 업데이트, WWDC 발표 |
-| Apple Design 콘텐츠 | 2시간 | 100 항목 | HIG와 Design 페이지는 세션 동안 안정적 |
+| Apple Design 콘텐츠 | 2시간 | 100 항목 | HIG와 Design 페이지는 릴리스 사이에 안정적 |
 | Apple Design 리소스 | 2시간 | 20 항목 | 카탈로그 메타데이터는 페이지 읽기보다 덜 자주 변경됨 |
 
 이 기간과 크기는 하나의 명령 안에서만 적용되는 프로세스 내 한도이며, `docs-librarian` 호출 사이에는 디스크에 캐시된 파일(아래) 외에는 아무것도 공유되지 않습니다.
@@ -360,7 +360,7 @@ docs-librarian-agent/
 
 ## WWDC 데이터
 
-WWDC 비디오 데이터(2014-2026)는 **플러그인에 포함되어 있지 않습니다**. WWDC 도구를 처음 호출하면 플러그인의 데이터 릴리스에서 아카이브 하나(약 11 MB: 1,400개 이상의 세션과 전체 대본, 19개 주제 카테고리)를 다운로드하고 SHA-256을 검증한 뒤 `~/.cache/docs-librarian-cache/wwdc-data/v2`에 풉니다(`DOCS_LIBRARIAN_CACHE_DIR`가 설정된 경우 그 아래의 `wwdc-data/v2`). 이후 호출은 어느 세션에서든 디스크에서 읽습니다. 서버 시작과 다른 모든 도구는 다운로드하지 않습니다. 비디오, 슬라이드, 샘플 프로젝트는 다운로드되지 않으며 WWDC 도구는 링크만 반환합니다.
+WWDC 비디오 데이터(2014-2026)는 **플러그인에 포함되어 있지 않습니다**. WWDC 도구를 처음 호출하면 플러그인의 데이터 릴리스에서 아카이브 하나(약 11 MB: 1,400개 이상의 세션과 전체 대본, 19개 주제 카테고리)를 다운로드하고 SHA-256을 검증한 뒤 `~/.cache/docs-librarian-cache/wwdc-data/v2`에 풉니다(`DOCS_LIBRARIAN_CACHE_DIR`가 설정된 경우 그 아래의 `wwdc-data/v2`). 이후 호출은 어느 세션에서든 디스크에서 읽습니다. `docs-librarian` 명령 시작과 다른 모든 도구는 다운로드하지 않습니다. 비디오, 슬라이드, 샘플 프로젝트는 다운로드되지 않으며 WWDC 도구는 링크만 반환합니다.
 
 **입력 검사.** WWDC 도구는 파일 경로를 만들기 전에 식별자를 검증합니다. `year`는 정확히 4자리 숫자여야 하고(`list_wwdc_videos`와 `browse_wwdc_topics`는 `all`도 받습니다), `videoId`는 숫자만, `topicId`는 소문자, 숫자, 하이픈만 허용됩니다. 그 밖의 값은 오류입니다.
 
@@ -381,7 +381,7 @@ export DOCS_LIBRARIAN_WWDC_DATA_DIR=/path/to/wwdc-data
 
 ## 설정
 
-서버는 시작할 때 다음의 선택적 환경 변수를 읽습니다. 변수는 Claude Code를 시작하는 프로세스의 환경에 설정해야 합니다. GUI로 실행한 Claude Code는 셸 프로필에서 export한 변수를 인식하지 못하기 때문입니다(Claude Code 2.1.285에서 확인, 공식 문서에는 없음). 설정하려면 변수를 export한 터미널에서 Claude Code를 실행하거나, macOS에서는 `launchctl setenv NAME value`를 실행한 뒤 Claude Code를 다시 시작하세요(launchctl 값은 재부팅하면 사라집니다).
+`docs-librarian` 명령은 시작할 때 다음의 선택적 환경 변수를 읽습니다. 변수는 Claude Code를 시작하는 프로세스의 환경에 설정해야 합니다. GUI로 실행한 Claude Code는 셸 프로필에서 export한 변수를 인식하지 못하기 때문입니다(Claude Code 2.1.285에서 확인, 공식 문서에는 없음). 설정하려면 변수를 export한 터미널에서 Claude Code를 실행하거나, macOS에서는 `launchctl setenv NAME value`를 실행한 뒤 Claude Code를 다시 시작하세요(launchctl 값은 재부팅하면 사라집니다).
 
 | 변수 | 설명 | 기본값 |
 |------|------|--------|
@@ -402,21 +402,21 @@ export DOCS_LIBRARIAN_WWDC_DATA_DIR=/path/to/wwdc-data
 | `OPENROUTER_API_KEY` | `openrouter` 제공자용 API 키 | 없음 |
 | `JEV_GATEWAY_URL`, `JEV_GATEWAY_API_KEY` | `gateway` 제공자용 URL과 API 키 | 없음 |
 
-**User-Agent와 요청 헤더.** 서버가 자체 HTTP 클라이언트를 통해 보내는 요청(예: Apple 문서와 검색 요청)에는 Safari-on-macOS 문자열 25개(macOS 12부터 macOS 26 베타까지, Safari 15부터 Safari 19 베타까지, `src/utils/constants.ts`의 `SAFARI_USER_AGENTS`)로 이루어진 풀에서 무작위로 고른 User-Agent가 담기며, 자동 장애 복구가 적용됩니다. 여기에 생성된 브라우저 형식 헤더(Accept, Accept-Encoding, Accept-Language, DNT, Cache-Control. Safari User-Agent에는 Sec-Fetch-* 헤더가 붙지 않습니다)가 더해집니다. 풀에는 Chrome, Firefox, Edge, Windows, Linux 문자열이 없습니다. 풀을 만들 수 없으면 클라이언트는 고정된 Safari 문자열 하나를 보냅니다.
+**User-Agent와 요청 헤더.** `docs-librarian` 명령이 자체 HTTP 클라이언트를 통해 보내는 요청(예: Apple 문서와 검색 요청)에는 Safari-on-macOS 문자열 25개(macOS 12부터 macOS 26 베타까지, Safari 15부터 Safari 19 베타까지, `src/utils/constants.ts`의 `SAFARI_USER_AGENTS`)로 이루어진 풀에서 무작위로 고른 User-Agent가 담기며, 자동 장애 복구가 적용됩니다. 여기에 생성된 브라우저 형식 헤더(Accept, Accept-Encoding, Accept-Language, DNT, Cache-Control. Safari User-Agent에는 Sec-Fetch-* 헤더가 붙지 않습니다)가 더해집니다. 풀에는 Chrome, Firefox, Edge, Windows, Linux 문자열이 없습니다. 풀을 만들 수 없으면 클라이언트는 고정된 Safari 문자열 하나를 보냅니다.
 
 User-Agent를 돌려 쓰는 이유는 코드에도 출처 문서에도 적혀 있지 않으므로, 그 이유는 알 수 없는 것으로 다루십시오. 코드에서 확인되는 것은 다음과 같습니다. 연속 3회 실패한 User-Agent, 또는 403이나 429를 받은 User-Agent는 5분 동안 비활성화되고 클라이언트는 다른 것으로 넘어갑니다 (`src/utils/user-agent-pool.ts`). 풀이 Safari-on-macOS로만 이루어진 것은 풀이 정의하는 문자열이 그것들뿐이기 때문이며, 문서화된 요구 사항이 있어서가 아닙니다.
 
-`search_apple_docs` 백엔드 호출(문서화되지 않은 검색 엔드포인트로 보내는 POST)은 추가로 `https://developer.apple.com`의 `Origin` 헤더와, 질의에 대한 developer.apple.com 검색 페이지를 가리키는 `Referer` 헤더도 보냅니다. 이유(추정이며 테스트로 확인하지 않음): 이 엔드포인트는 developer.apple.com 검색 페이지가 자체 JavaScript에서 호출하는 것이고, Apple은 이에 대한 명세를 공개하지 않으며, 서버는 그 페이지와 같은 방식으로 호출합니다; 이 헤더가 없는 요청을 엔드포인트가 거부한다는 테스트는 없습니다. 이 엔드포인트에는 인증이나 쿠키가 필요하지 않습니다.
+`search_apple_docs` 백엔드 호출(문서화되지 않은 검색 엔드포인트로 보내는 POST)은 추가로 `https://developer.apple.com`의 `Origin` 헤더와, 질의에 대한 developer.apple.com 검색 페이지를 가리키는 `Referer` 헤더도 보냅니다. 이유(추정이며 테스트로 확인하지 않음): 이 엔드포인트는 developer.apple.com 검색 페이지가 자체 JavaScript에서 호출하는 것이고, Apple은 이에 대한 명세를 공개하지 않으며, `docs-librarian` 명령은 그 페이지와 같은 방식으로 호출합니다; 이 헤더가 없는 요청을 엔드포인트가 거부한다는 테스트는 없습니다. 이 엔드포인트에는 인증이나 쿠키가 필요하지 않습니다.
 
 Claude Code 문서와 변경 내역 읽기, Apple SDK 릴리스 노트 읽기, WWDC 데이터 다운로드, Jev 요청은 이 HTTP 클라이언트를 거치지 않으며 풀도 사용하지 않습니다.
 
 ### Jev 시맨틱 선택 (키가 설정되어 있으면 기본 켜짐, 유료)
 
-`search_wwdc_content`와 `search_apple_docs`는 Jev 관련도 점수 서비스를 사용해 결과를 쿼리와 가장 잘 맞는 소수(기본 5개, 최대 20개)로 좁히고, 각 결과에 관련도 점수를 함께 표시할 수 있습니다. 키가 발견되면 기본으로 켜집니다. `OPENROUTER_API_KEY`가 설정되어 있으면 그것을, 없으면 `TYPESAFE_API_KEY`를 사용합니다. 또는 `DOCS_LIBRARIAN_JEV_PROVIDER`로 제공자를 선택하고 해당 제공자의 키(`TYPESAFE_API_KEY`, `OPENROUTER_API_KEY`, 또는 `JEV_GATEWAY_URL`과 `JEV_GATEWAY_API_KEY`. `gateway`는 명시적으로 설정한 경우에만 사용)를 설정합니다. **환경에 이런 키가 있으면 검색할 때마다 Jev 크레딧이 소모됩니다.** 서버는 시작할 때 제공자 이름과 끄는 방법을 알리는 한 줄을 stderr에 출력합니다. 키가 있어도 Jev를 끄려면 `DOCS_LIBRARIAN_JEV_RERANK=0`을 설정하세요. 확인 가능한 제공자가 없는데 `DOCS_LIBRARIAN_JEV_RERANK=1`을 설정한 경우와 `0`, `1` 이외의 값은 오류입니다. 키를 찾지 못하면 Jev는 꺼지고 Apple 및 WWDC 검색은 선택 없이 실행됩니다.
+`search_wwdc_content`와 `search_apple_docs`는 Jev 관련도 점수 서비스를 사용해 결과를 쿼리와 가장 잘 맞는 소수(기본 5개, 최대 20개)로 좁히고, 각 결과에 관련도 점수를 함께 표시할 수 있습니다. 키가 발견되면 기본으로 켜집니다. `OPENROUTER_API_KEY`가 설정되어 있으면 그것을, 없으면 `TYPESAFE_API_KEY`를 사용합니다. 또는 `DOCS_LIBRARIAN_JEV_PROVIDER`로 제공자를 선택하고 해당 제공자의 키(`TYPESAFE_API_KEY`, `OPENROUTER_API_KEY`, 또는 `JEV_GATEWAY_URL`과 `JEV_GATEWAY_API_KEY`. `gateway`는 명시적으로 설정한 경우에만 사용)를 설정합니다. **환경에 이런 키가 있으면 검색할 때마다 Jev 크레딧이 소모됩니다.** 각 `docs-librarian` 명령 프로세스는 시작할 때 제공자 이름과 끄는 방법을 알리는 한 줄을 stderr에 출력합니다. 키가 있어도 Jev를 끄려면 `DOCS_LIBRARIAN_JEV_RERANK=0`을 설정하세요. 확인 가능한 제공자가 없는데 `DOCS_LIBRARIAN_JEV_RERANK=1`을 설정한 경우와 `0`, `1` 이외의 값은 오류입니다. 키를 찾지 못하면 Jev는 꺼지고 Apple 및 WWDC 검색은 선택 없이 실행됩니다.
 
 다른 도구를 위해 이 키 중 하나를 내보냈고 Jev를 쓰고 싶지 않다면 `DOCS_LIBRARIAN_JEV_RERANK=0`을 설정하세요.
 
-- **랭킹 경로:** 두 도구 모두 `ranking`(`classic` 또는 `relevance`)을 받습니다. 기본값은 `relevance`이며 `DOCS_LIBRARIAN_RANKING`으로 덮어쓸 수 있고, 도구 인수가 둘 다보다 우선합니다. `classic`은 기존 동작으로, `search_apple_docs`에서는 기존 검색과 그룹화, `search_wwdc_content`에서는 부분 문자열 일치입니다. `relevance`는 넓은 리콜입니다. `search_apple_docs`에서 Jev 선택이 꺼져 있으면 `classic`과 같은 검색을 한 번 수행하고 결과의 정렬과 그룹화만 바뀝니다. 넓은 리콜은 선택이 켜져 있을 때만 일어나며, 쿼리에서 파생한 최대 6개의 하위 쿼리와 상위 결과와 같은 문서 계층의 페이지 중에서 Jev가 고릅니다. `search_wwdc_content`에서는 느슨한 일치(쿼리 단어 중 하나, 접두사, 오타 한 글자 허용)를 사용하고 비디오가 포함하는 쿼리 단어 수로 순위를 매깁니다. 아래 지연 시간 수치는 서버를 시작한 뒤 첫 번째 호출에 대한 것입니다(각 쿼리를 새 서버 프로세스에서 실행했으므로 모든 수치에 서버 시작과 첫 네트워크 연결 시간이 포함됩니다). `docs-librarian` 명령은 호출할 때마다 새 프로세스를 시작하므로 이 시작 비용을 매번 치릅니다. `search_apple_docs`(실제 Apple 요청을 보냄)의 중앙값은 선택이 꺼져 있을 때 두 경로 모두 약 12초, 선택이 켜진 `relevance`에서는 약 15초(p90은 약 25초)입니다. `search_wwdc_content`는 로컬 데이터로 동작하며, 그 첫 번째 호출에서 `relevance`는 `classic`보다 약 1.5~3배 걸립니다(선택이 꺼져 있을 때 중앙값 약 8초 대 5초). 최악의 경우는 데이터 파일을 디스크에서 처음 읽을 때로, "SwiftUI" 같은 넓은 한 단어 쿼리는 최대 약 45초가 걸리지만 파일이 캐시된 뒤에는 같은 쿼리가 약 8~11초였습니다. 선택이 켜진 `relevance`의 상한은 120초의 제한 시간입니다.
+- **랭킹 경로:** 두 도구 모두 `ranking`(`classic` 또는 `relevance`)을 받습니다. 기본값은 `relevance`이며 `DOCS_LIBRARIAN_RANKING`으로 덮어쓸 수 있고, 도구 인수가 둘 다보다 우선합니다. `classic`은 기존 동작으로, `search_apple_docs`에서는 기존 검색과 그룹화, `search_wwdc_content`에서는 부분 문자열 일치입니다. `relevance`는 넓은 리콜입니다. `search_apple_docs`에서 Jev 선택이 꺼져 있으면 `classic`과 같은 검색을 한 번 수행하고 결과의 정렬과 그룹화만 바뀝니다. 넓은 리콜은 선택이 켜져 있을 때만 일어나며, 쿼리에서 파생한 최대 6개의 하위 쿼리와 상위 결과와 같은 문서 계층의 페이지 중에서 Jev가 고릅니다. `search_wwdc_content`에서는 느슨한 일치(쿼리 단어 중 하나, 접두사, 오타 한 글자 허용)를 사용하고 비디오가 포함하는 쿼리 단어 수로 순위를 매깁니다. 아래 지연 시간 수치는 새 프로세스의 첫 번째 호출에 대한 것입니다(각 쿼리를 새 프로세스에서 실행했으므로 모든 수치에 프로세스 시작과 첫 네트워크 연결 시간이 포함됩니다). `docs-librarian` 명령은 호출할 때마다 새 프로세스를 시작하므로 이 시작 비용을 매번 치릅니다. `search_apple_docs`(실제 Apple 요청을 보냄)의 중앙값은 선택이 꺼져 있을 때 두 경로 모두 약 12초, 선택이 켜진 `relevance`에서는 약 15초(p90은 약 25초)입니다. `search_wwdc_content`는 로컬 데이터로 동작하며, 그 첫 번째 호출에서 `relevance`는 `classic`보다 약 1.5~3배 걸립니다(선택이 꺼져 있을 때 중앙값 약 8초 대 5초). 최악의 경우는 데이터 파일을 디스크에서 처음 읽을 때로, "SwiftUI" 같은 넓은 한 단어 쿼리는 최대 약 45초가 걸리지만 파일이 캐시된 뒤에는 같은 쿼리가 약 8~11초였습니다. 선택이 켜진 `relevance`의 상한은 120초의 제한 시간입니다.
 - **첫 번째 결과와 평가:** `relevance` 경로에서는 `search_apple_docs`의 선택이 항상 원래 쿼리의 검색 첫 번째 결과를 (고정으로 표시해) 맨 앞에 유지하고 나머지 자리를 Jev가 채웁니다. 전체 목록은 `select: false`로 확인할 수 있습니다. `ranking: 'classic'`에 선택이 켜져 있으면 `search_apple_docs`는 기존의 고정 없는 그룹화된 출력을 표시합니다. 20개 쿼리 평가에서 WWDC 선택은 올바른 세션을 상위 5개에 8/8번 올렸고(선택 없이는 5/8), Apple 문서에서는 직접 검색의 첫 번째 결과가 대체로 이미 정답이었으므로 `relevance` 경로에서는 항상 유지합니다.
 - **매개변수:** 두 도구 모두 `select`(`true` 또는 `false`, 기본값은 Jev가 켜져 있으면 항상 켜짐, 위 참조)와 `maxResults`(1~20, 기본값 5, 선택이 꺼져 있으면 무시됨)를 받습니다. 목록형 요청("모든 X", "모든 Y 나열")에는 `maxResults: 20` 또는 `select: false`를 사용하세요. Jev가 켜져 있지 않을 때 `select: true`는 오류입니다.
 - **약한 일치 및 강한 일치 없음 안내:** 최고 점수가 0.50 미만이면 결과에 "Weak match: the best score is ... These results are related to the query, not a confident answer; try shorter identifier-level queries." 안내가 붙습니다. 0.30을 넘는 점수의 결과가 없으면 가장 좋은 결과만(`relevance` 경로의 `search_apple_docs`에서는 고정된 첫 번째 결과와 Jev의 최선의 추측) "No strong match" 안내와 함께 반환됩니다. 이 안내에 0.30 임계값과 최고 점수가 표시되는 것은 `relevance` 경로의 `search_apple_docs`뿐입니다. 정확한 문장은 도구와 경로에 따라 다릅니다. `search_apple_docs`의 `classic` 경로는 "no result scored above the relevance threshold"라고 표시하고 "Treat the result below as a weak guess."로 끝나며, `search_wwdc_content`는 두 경로 모두에서 "no video scored above the relevance threshold"라고 표시합니다.
@@ -435,7 +435,7 @@ Claude Code 문서와 변경 내역 읽기, Apple SDK 릴리스 노트 읽기, W
 - `maxPages`(1~10, 기본값 3)는 제목으로 점수를 매기는 Jev 페이지 선별이 남기는 페이지 수입니다. 문서 전체에서 BM25 상위 20개 섹션이 `maxPages`와 관계없이 추가됩니다. 그다음 Jev가 한 번, 이 모든 섹션의 윈도우에 점수를 매깁니다. `maxResults`(1~20, 기본값 5)는 목록에 표시할 섹션 수입니다. 범위를 벗어난 값은 오류입니다. 쿼리는 JSON 인코딩 후 2,000자로 제한됩니다.
 - 짧은 답변에는 쿼리 줄, `Best match: strong | weak | none (best score X)`, `Report: <절대 경로>`, 목록에 표시된 섹션마다 한 줄(`page > heading path | sectionId | score | report lines A-B (best window C-D)`), 변경 이력이 일치할 때의 변경 이력 안내 줄, 섹션 #1의 최고 점수 윈도우(원문 그대로, 부분 보기라고 표시), Jev 사용량 줄이 들어 있습니다. `strong`은 최고 점수가 0.5 이상이라는 뜻입니다. `weak`(0.3 이상)와 `none`은 판단할 수 없는 구간입니다. 결론을 내리기 전에 가리키는 보고서 줄을 읽으세요. 이 구간은 문서가 그 주제를 다루지 않는다는 판정이 아닙니다.
 - 보고서 파일은 Markdown입니다. 보고된 모든 섹션의 전체 본문을 코드 블록을 그대로 두고 잘라내지 않은 채 페이지별로 묶어 담습니다. 점수가 0.3 이상인 모든 섹션이 대상입니다(최소 최고 점수 하나, 최대 `maxResults`의 4배). 폴더는 다음 중 처음 해당하는 것입니다. 호출의 선택 인수 `reportsDir`(절대 경로 폴더, 그 한 번의 검색에만 적용), `DOCS_LIBRARIAN_REPORTS_DIR`(절대 경로여야 함), `$CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search/`, `~/.cache/docs-librarian-cache/reports/cc-docs-search/`. 파일 이름은 `<YYYYMMDD_HHMMSS+HHMM>-<query-slug>.md`이며, 겹치면 `-2`, `-3`이 붙습니다. `$CLAUDE_PROJECT_DIR`는 시작할 때 읽습니다. Claude Code 밖에서는 이 변수가 설정되지 않으므로 `~/.cache/docs-librarian-cache` 아래의 폴더가 사용됩니다. 명령이 프로젝트 기본 폴더에 처음 기록할 때 `*`만 담은 `.gitignore`를 그 폴더에 만들므로, 어떤 저장소에서도 보고서는 추적되지 않습니다. 이전에 그곳에 커밋된 보고서에는 `git rm --cached`가 필요합니다.
-- 검색할 때마다 보고서가 하나씩 기록되며, 서버는 두 기본 폴더에서만 각각 가장 최근 보고서 파일 50개를 유지합니다(`CC_DOCS_REPORTS_KEEP`). 기록할 때마다 위의 보고서 이름 형식과 일치하는 오래된 파일을 삭제하고, 그 밖의 파일은 절대 건드리지 않습니다. `reportsDir` 또는 `DOCS_LIBRARIAN_REPORTS_DIR`로 정한 폴더는 절대 정리되지 않습니다. 검색할 때마다 파일을 쓰므로 `search_claude_code_docs`는 읽기 전용 도구가 아닙니다.
+- 검색할 때마다 보고서가 하나씩 기록되며, `docs-librarian` 명령은 두 기본 폴더에서만 각각 가장 최근 보고서 파일 50개를 유지합니다(`CC_DOCS_REPORTS_KEEP`). 기록할 때마다 위의 보고서 이름 형식과 일치하는 오래된 파일을 삭제하고, 그 밖의 파일은 절대 건드리지 않습니다. `reportsDir` 또는 `DOCS_LIBRARIAN_REPORTS_DIR`로 정한 폴더는 절대 정리되지 않습니다. 검색할 때마다 파일을 쓰므로 `search_claude_code_docs`는 읽기 전용 도구가 아닙니다.
 - 먼저 `Best match` 줄과 섹션 #1의 윈도우를 읽고, 그다음 목록에 표시된 보고서 줄 범위를 읽으세요(또는 보고서를 grep하세요). 보고서에 없는 섹션에 대해서만 `get_claude_code_doc_content`를 호출하세요.
 - 이 검색에는 Jev가 필요합니다. `OPENROUTER_API_KEY` 또는 `TYPESAFE_API_KEY`(또는 `DOCS_LIBRARIAN_JEV_PROVIDER`와 해당 키)가 설정되어 있으면 Jev는 기본으로 켜집니다(위의 Jev 섹션 참조). `DOCS_LIBRARIAN_JEV_RERANK=0`이거나 키가 없으면 검색은 요청을 보내기 전에 즉시 실패합니다. Jev 없이 사용하는 대체 경로는 없습니다. 오류 메시지도 그렇게 알려 주며, 해결책으로 공급자 키를 설정하거나, Apple 문서의 경우 Jev 없이 동작하는 `search_apple_docs`와 `select: false`를 제안합니다.
 - 2026-11-29 실측(라이브 쿼리 4개, Jev 보고): 검색 1회당 0.84~1.34센트, 호출 1회당 4.3~6.6초입니다. 초기의 두 번의 실행은 22초가 걸렸으며, 그 원인은 측정하지 않았습니다.
@@ -472,7 +472,7 @@ pnpm start                       # 빌드된 stdio 서버 실행 (node servers/a
 
 ## 라이선스
 
-MIT 라이선스 - 자세한 내용은 [LICENSE](LICENSE)를 참조하세요. 원본 저작권은 kimsungwhee에게, 추가된 부분의 저작권은 Emasoft에게 있습니다. 서버에 번들된 의존성의 라이선스는 [servers/apple-docs/THIRD_PARTY_LICENSES.txt](servers/apple-docs/THIRD_PARTY_LICENSES.txt)에 나열되어 있습니다.
+MIT 라이선스 - 자세한 내용은 [LICENSE](LICENSE)를 참조하세요. 원본 저작권은 kimsungwhee에게, 추가된 부분의 저작권은 Emasoft에게 있습니다. 번들에 포함된 의존성의 라이선스는 [servers/apple-docs/THIRD_PARTY_LICENSES.txt](servers/apple-docs/THIRD_PARTY_LICENSES.txt)에 나열되어 있습니다.
 
 ## 면책조항
 

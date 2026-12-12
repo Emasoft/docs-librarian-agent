@@ -83,7 +83,7 @@ claude plugin uninstall docs-librarian-agent
 
 插件现在名为 `docs-librarian-agent`；请以 `docs-librarian-agent@emasoft-plugins` 安装。
 
-**缓存。** 升级后第一次调用工具时，服务器会一次性删除早期版本的缓存文件夹：`~/Library/Caches/apple-docs-mcp`、`~/.cache/apple-docs-mcp`、`$XDG_CACHE_HOME/apple-docs-mcp`、系统临时文件夹中的 `apple-docs-mcp` 和 `apple-docs-mcp-design-*`，以及旧插件数据文件夹中的 `wwdc-data` 文件夹。它们只是缓存：其内容会重新下载到新文件夹 `~/.cache/docs-librarian-cache`（见[缓存策略](#缓存策略)）。如果某个文件夹无法删除，会在下次启动时重试。
+**缓存。** 升级后第一次调用工具时，`docs-librarian` 命令会一次性删除早期版本的缓存文件夹：`~/Library/Caches/apple-docs-mcp`、`~/.cache/apple-docs-mcp`、`$XDG_CACHE_HOME/apple-docs-mcp`、系统临时文件夹中的 `apple-docs-mcp` 和 `apple-docs-mcp-design-*`，以及旧插件数据文件夹中的 `wwdc-data` 文件夹。它们只是缓存：其内容会重新下载到新文件夹 `~/.cache/docs-librarian-cache`（见[缓存策略](#缓存策略)）。如果某个文件夹无法删除，会在下次启动时重试。
 
 **环境变量。** 以下变量已更名。旧名称不再被读取；如果仍设置了旧名称，启动时的警告会指出新变量。`APPLE_DOCS_MCP_CACHE_DIR` 已移除：请使用 `DOCS_LIBRARIAN_CACHE_DIR`。
 
@@ -305,7 +305,7 @@ docs-librarian-agent/
 ├── servers/apple-docs/
 │   ├── index.js                      # 已提交的 esbuild 打包文件，由 docs-librarian 运行
 │   └── THIRD_PARTY_LICENSES.txt      # 已打包依赖的许可证
-├── src/                              # 服务器的 TypeScript 源码
+├── src/                              # 打包文件的 TypeScript 源码
 │   ├── index.ts                      # 入口点，包含所有工具
 │   ├── cli.ts                        # 命令行前端 (docs-librarian)
 │   ├── tools/                        # 工具实现 (docs、design、WWDC 等)
@@ -325,7 +325,7 @@ docs-librarian-agent/
 - **增强分析**: 可选的相关 API、平台兼容性和相似性分析
 - **错误恢复**: 优雅降级，全面的错误处理
 - **类型安全**: 完整的 TypeScript，使用 Zod 进行运行时验证
-- **零运行时依赖**: 服务器以单个打包文件发布，无需安装 node_modules
+- **零运行时依赖**: `docs-librarian` 命令以单个打包文件发布，无需安装 node_modules
 
 ### 缓存策略
 
@@ -336,7 +336,7 @@ docs-librarian-agent/
 | 框架索引 | 1 小时 | 100 项 | 稳定结构，变化较少 |
 | 技术列表 | 2 小时 | 50 项 | 很少变化，内容较大 |
 | 文档更新 | 30 分钟 | 100 项 | 定期更新，WWDC 公告 |
-| Apple Design 内容 | 2 小时 | 100 项 | HIG 和 Design 页面在会话期间保持稳定 |
+| Apple Design 内容 | 2 小时 | 100 项 | HIG 和 Design 页面在版本发布之间保持稳定 |
 | Apple Design 资源 | 2 小时 | 20 项 | 目录元数据的变化比页面读取少 |
 
 这些时长和大小是仅在一条命令内生效的进程内限制：除了磁盘上缓存的文件（见下文）之外，`docs-librarian` 的各次调用之间不共享任何内容。
@@ -360,7 +360,7 @@ docs-librarian-agent/
 
 ## WWDC 数据
 
-WWDC 视频数据 (2014-2026) **不随插件发布**。首次调用 WWDC 工具时，会从插件的数据发布页下载一个压缩包 (约 11 MB：1,400 多个会议及完整文字记录，19 个主题类别)，校验其 SHA-256，并解压到 `~/.cache/docs-librarian-cache/wwdc-data/v2` (设置了 `DOCS_LIBRARIAN_CACHE_DIR` 时，位于其下的 `wwdc-data/v2`)。之后的调用在任何会话中都直接从磁盘读取。启动服务器和所有其他工具都不会下载它。视频、幻灯片和示例项目从不下载：WWDC 工具只返回它们的链接。
+WWDC 视频数据 (2014-2026) **不随插件发布**。首次调用 WWDC 工具时，会从插件的数据发布页下载一个压缩包 (约 11 MB：1,400 多个会议及完整文字记录，19 个主题类别)，校验其 SHA-256，并解压到 `~/.cache/docs-librarian-cache/wwdc-data/v2` (设置了 `DOCS_LIBRARIAN_CACHE_DIR` 时，位于其下的 `wwdc-data/v2`)。之后的调用在任何会话中都直接从磁盘读取。启动 `docs-librarian` 命令和所有其他工具都不会下载它。视频、幻灯片和示例项目从不下载：WWDC 工具只返回它们的链接。
 
 **输入检查。** WWDC 工具在构造任何文件路径之前先校验标识符：`year` 必须恰好是 4 位数字（`list_wwdc_videos` 和 `browse_wwdc_topics` 还接受 `all`），`videoId` 只能是数字，`topicId` 只能是小写字母、数字和连字符。其他任何值都会报错。
 
@@ -381,7 +381,7 @@ export DOCS_LIBRARIAN_WWDC_DATA_DIR=/path/to/wwdc-data
 
 ## 配置
 
-服务器启动时会读取以下可选环境变量。这些变量必须设置在启动 Claude Code 的进程的环境中，因为通过图形界面启动的 Claude Code 看不到在 shell 配置文件中 export 的变量（已在 Claude Code 2.1.285 上验证，官方文档未记载）。设置方法：在已 export 这些变量的终端中启动 Claude Code；或在 macOS 上运行 `launchctl setenv NAME value`，然后重启 Claude Code（launchctl 设置的值在重启电脑后会失效）。
+`docs-librarian` 命令启动时会读取以下可选环境变量。这些变量必须设置在启动 Claude Code 的进程的环境中，因为通过图形界面启动的 Claude Code 看不到在 shell 配置文件中 export 的变量（已在 Claude Code 2.1.285 上验证，官方文档未记载）。设置方法：在已 export 这些变量的终端中启动 Claude Code；或在 macOS 上运行 `launchctl setenv NAME value`，然后重启 Claude Code（launchctl 设置的值在重启电脑后会失效）。
 
 | 变量 | 描述 | 默认值 |
 |------|------|--------|
@@ -402,21 +402,21 @@ export DOCS_LIBRARIAN_WWDC_DATA_DIR=/path/to/wwdc-data
 | `OPENROUTER_API_KEY` | `openrouter` 提供方的 API 密钥 | 无 |
 | `JEV_GATEWAY_URL`、`JEV_GATEWAY_API_KEY` | `gateway` 提供方的 URL 和 API 密钥 | 无 |
 
-**User-Agent 与请求头。** 服务器通过自身的 HTTP 客户端发出的请求（例如 Apple 文档和搜索请求）都携带一个 User-Agent，它是从 25 个 Safari-on-macOS 字符串（macOS 12 到 macOS 26 测试版，Safari 15 到 Safari 19 测试版；见 `src/utils/constants.ts` 中的 `SAFARI_USER_AGENTS`）组成的池中随机选出的，并带有自动故障恢复，另外还有生成的浏览器风格请求头（Accept、Accept-Encoding、Accept-Language、DNT、Cache-Control；Safari 的 User-Agent 不会附带 Sec-Fetch-* 请求头）。该池中没有 Chrome、Firefox、Edge、Windows 或 Linux 的字符串。如果无法创建该池，客户端会改为发送一个固定的 Safari 字符串。
+**User-Agent 与请求头。** `docs-librarian` 命令通过自身的 HTTP 客户端发出的请求（例如 Apple 文档和搜索请求）都携带一个 User-Agent，它是从 25 个 Safari-on-macOS 字符串（macOS 12 到 macOS 26 测试版，Safari 15 到 Safari 19 测试版；见 `src/utils/constants.ts` 中的 `SAFARI_USER_AGENTS`）组成的池中随机选出的，并带有自动故障恢复，另外还有生成的浏览器风格请求头（Accept、Accept-Encoding、Accept-Language、DNT、Cache-Control；Safari 的 User-Agent 不会附带 Sec-Fetch-* 请求头）。该池中没有 Chrome、Firefox、Edge、Windows 或 Linux 的字符串。如果无法创建该池，客户端会改为发送一个固定的 Safari 字符串。
 
 User-Agent 为何轮换，代码和任何来源文档都没有说明，因此请把它当作原因未知。代码能说明的是：连续失败 3 次的 User-Agent，或收到 403、429 的 User-Agent，会被停用 5 分钟，客户端改用另一个（`src/utils/user-agent-pool.ts`）。池中只有 Safari-on-macOS 字符串，是因为它只定义了这些字符串，并非有任何书面要求。
 
-`search_apple_docs` 的后端调用（向未公开文档的搜索端点发送的 POST）还会发送值为 `https://developer.apple.com` 的 `Origin` 请求头，以及指向您的查询在 developer.apple.com 搜索页面的 `Referer` 请求头。原因(推断，未经测试)：该端点正是 developer.apple.com 搜索页面自己的 JavaScript 所调用的端点，Apple 没有公布其约定，服务器以与该页面相同的方式调用它；没有测试表明该端点会拒绝不带这些头的请求。该端点不需要认证或 Cookie。
+`search_apple_docs` 的后端调用（向未公开文档的搜索端点发送的 POST）还会发送值为 `https://developer.apple.com` 的 `Origin` 请求头，以及指向您的查询在 developer.apple.com 搜索页面的 `Referer` 请求头。原因(推断，未经测试)：该端点正是 developer.apple.com 搜索页面自己的 JavaScript 所调用的端点，Apple 没有公布其约定，`docs-librarian` 命令以与该页面相同的方式调用它；没有测试表明该端点会拒绝不带这些头的请求。该端点不需要认证或 Cookie。
 
 Claude Code 文档和更新日志的读取、Apple SDK 发行说明的读取、WWDC 数据的下载以及 Jev 请求都不经过该 HTTP 客户端，也不使用该池。
 
 ### Jev 语义筛选（设置密钥后默认开启，付费）
 
-`search_wwdc_content` 和 `search_apple_docs` 可以使用 Jev 相关度评分服务，把结果缩小为与查询最匹配的少数几条（默认 5 条，最多 20 条），并为每条显示相关度分数。只要找到密钥就默认开启：设置了 `OPENROUTER_API_KEY` 时使用它，否则使用 `TYPESAFE_API_KEY`；也可以用 `DOCS_LIBRARIAN_JEV_PROVIDER` 选择提供方并设置该提供方的密钥（`TYPESAFE_API_KEY`、`OPENROUTER_API_KEY`，或 `JEV_GATEWAY_URL` 加 `JEV_GATEWAY_API_KEY`；`gateway` 仅在显式设置时使用）。**环境中只要有这类密钥，每次搜索都会消耗 Jev 额度。** 服务器启动时会在 stderr 打印一行，说明所用提供方和关闭方法。设置 `DOCS_LIBRARIAN_JEV_RERANK=0` 可在任何密钥存在时关闭 Jev。设置 `DOCS_LIBRARIAN_JEV_RERANK=1` 但无法解析出提供方，以及取 `0`、`1` 以外的值，都会报错。找不到密钥时，Jev 关闭，Apple 和 WWDC 搜索不做筛选直接运行。
+`search_wwdc_content` 和 `search_apple_docs` 可以使用 Jev 相关度评分服务，把结果缩小为与查询最匹配的少数几条（默认 5 条，最多 20 条），并为每条显示相关度分数。只要找到密钥就默认开启：设置了 `OPENROUTER_API_KEY` 时使用它，否则使用 `TYPESAFE_API_KEY`；也可以用 `DOCS_LIBRARIAN_JEV_PROVIDER` 选择提供方并设置该提供方的密钥（`TYPESAFE_API_KEY`、`OPENROUTER_API_KEY`，或 `JEV_GATEWAY_URL` 加 `JEV_GATEWAY_API_KEY`；`gateway` 仅在显式设置时使用）。**环境中只要有这类密钥，每次搜索都会消耗 Jev 额度。** 每个 `docs-librarian` 命令进程启动时会在 stderr 打印一行，说明所用提供方和关闭方法。设置 `DOCS_LIBRARIAN_JEV_RERANK=0` 可在任何密钥存在时关闭 Jev。设置 `DOCS_LIBRARIAN_JEV_RERANK=1` 但无法解析出提供方，以及取 `0`、`1` 以外的值，都会报错。找不到密钥时，Jev 关闭，Apple 和 WWDC 搜索不做筛选直接运行。
 
 如果你为其他工具导出了这些密钥之一，但不想使用 Jev，请设置 `DOCS_LIBRARIAN_JEV_RERANK=0`。
 
-- **排序路线：** 两个工具都接受 `ranking`：`classic` 或 `relevance`。默认是 `relevance`；`DOCS_LIBRARIAN_RANKING` 可覆盖默认值，工具参数优先于两者。`classic` 是原有行为：`search_apple_docs` 使用原有的搜索和分组，`search_wwdc_content` 使用子串匹配。`relevance` 是广召回。对 `search_apple_docs`，关闭 Jev 筛选时，它与 `classic` 执行同一次搜索，只改变结果的排序和分组；广召回仅在开启筛选时发生：最多 6 个由您的查询派生的子查询，加上与最佳命中位于同一文档层级的页面，再由 Jev 从中挑选。对 `search_wwdc_content`，它使用宽松匹配（任一查询词、前缀、容忍一处拼写错误），按视频覆盖的查询词数量排序。下面的延迟数字是服务器启动后第一次调用的耗时（每个查询都在全新的服务器进程中运行，因此每个数字都包含服务器启动和首批网络连接的时间）。每条 `docs-librarian` 命令都会启动一个全新的进程，因此每次调用都要付出这笔启动开销。`search_apple_docs`（会发出真实的 Apple 请求）的中位数：关闭筛选时两条路线都约为 12 秒，开启筛选的 `relevance` 约为 15 秒（p90 约 25 秒）。`search_wwdc_content` 基于本地数据运行，在这第一次调用中 `relevance` 耗时约为 `classic` 的 1.5-3 倍（关闭筛选时中位数约 8 秒对 5 秒）。最坏的情况是首次从磁盘读取数据文件：像 “SwiftUI” 这样宽泛的单词查询最长可达约 45 秒，而文件缓存之后同一查询约需 8-11 秒。对开启筛选的 `relevance`，上限是 120 秒的截止时间。
+- **排序路线：** 两个工具都接受 `ranking`：`classic` 或 `relevance`。默认是 `relevance`；`DOCS_LIBRARIAN_RANKING` 可覆盖默认值，工具参数优先于两者。`classic` 是原有行为：`search_apple_docs` 使用原有的搜索和分组，`search_wwdc_content` 使用子串匹配。`relevance` 是广召回。对 `search_apple_docs`，关闭 Jev 筛选时，它与 `classic` 执行同一次搜索，只改变结果的排序和分组；广召回仅在开启筛选时发生：最多 6 个由您的查询派生的子查询，加上与最佳命中位于同一文档层级的页面，再由 Jev 从中挑选。对 `search_wwdc_content`，它使用宽松匹配（任一查询词、前缀、容忍一处拼写错误），按视频覆盖的查询词数量排序。下面的延迟数字是全新进程中第一次调用的耗时（每个查询都在全新的进程中运行，因此每个数字都包含进程启动和首批网络连接的时间）。每条 `docs-librarian` 命令都会启动一个全新的进程，因此每次调用都要付出这笔启动开销。`search_apple_docs`（会发出真实的 Apple 请求）的中位数：关闭筛选时两条路线都约为 12 秒，开启筛选的 `relevance` 约为 15 秒（p90 约 25 秒）。`search_wwdc_content` 基于本地数据运行，在这第一次调用中 `relevance` 耗时约为 `classic` 的 1.5-3 倍（关闭筛选时中位数约 8 秒对 5 秒）。最坏的情况是首次从磁盘读取数据文件：像 “SwiftUI” 这样宽泛的单词查询最长可达约 45 秒，而文件缓存之后同一查询约需 8-11 秒。对开启筛选的 `relevance`，上限是 120 秒的截止时间。
 - **首条结果与评测：** 在 `relevance` 路线上，`search_apple_docs` 的筛选始终把原始查询的直接首条结果（标记为置顶）放在最前，其余名额由 Jev 填充；传 `select: false` 可查看完整列表。使用 `ranking: 'classic'` 且开启筛选时，`search_apple_docs` 输出原有的未置顶、分组的结果。在 20 个查询的评测中，WWDC 筛选使正确的会话在前 5 名中出现了 8/8 次，而未筛选时为 5/8；对于 Apple 文档，直接搜索的首条结果通常已经正确，因此 `relevance` 路线始终保留它。
 - **参数：** 两个工具都接受 `select`（`true` 或 `false`；默认只要 Jev 开启就开启，见上文）和 `maxResults`（1-20，默认 5，关闭筛选时忽略）。对于列表式请求（“所有 X”“列出每个 Y”），请传 `maxResults: 20` 或 `select: false`。Jev 未启用时传 `select: true` 会报错。
 - **弱匹配与无强匹配提示：** 如果最佳分数低于 0.50，结果会带有提示 “Weak match: the best score is ... These results are related to the query, not a confident answer; try shorter identifier-level queries.”。如果没有结果的分数超过 0.30，则只返回最佳结果（对 `relevance` 路线上的 `search_apple_docs`：置顶的首条结果加 Jev 的最佳猜测），并附带 “No strong match” 提示。只有 `relevance` 路线上的 `search_apple_docs` 会在该提示中写明 0.30 的阈值和最佳分数。具体句子因工具和路线而异：`search_apple_docs` 的 `classic` 路线写作 “no result scored above the relevance threshold” 并以 “Treat the result below as a weak guess.” 结尾，`search_wwdc_content` 则在两条路线上都写作 “no video scored above the relevance threshold”。
@@ -435,7 +435,7 @@ Claude Code 文档和更新日志的读取、Apple SDK 发行说明的读取、W
 - `maxPages`（1 到 10，默认值 3）是 Jev 页面筛选（按标题评分）保留的页面数。整个文档中 BM25 得分最高的 20 个章节会另外加入。随后 Jev 再用一次评分，为所有这些章节的窗口打分。`maxResults`（1 到 20，默认值 5）是列出的章节数。超出范围的值会报错。查询在 JSON 编码后限制为 2,000 个字符。
 - 简短回答包含：查询行；`Best match: strong | weak | none (best score X)`；`Report: <绝对路径>`；每个列出的章节一行（`page > heading path | sectionId | score | report lines A-B (best window C-D)`）；更新日志匹配时的更新日志指引行；章节 #1 得分最高的窗口（原文照录，并标明为部分视图）；以及 Jev 用量行。`strong` 表示最高得分至少为 0.5。`weak`（至少 0.3）和 `none` 是无法下结论的区间：下结论之前，请先阅读所指向的报告行。该区间绝不表示文档没有覆盖该主题。
 - 报告文件是 Markdown。它包含每个所报告章节的完整正文，代码块保持完整，绝不截断，并按页面分组。凡得分至少为 0.3 的章节都在其中（至少包含得分最高的一个，最多为 `maxResults` 的 4 倍）。文件夹取以下第一个可用者：本次调用的可选参数 `reportsDir`（绝对路径文件夹，仅对这一次搜索有效）；`DOCS_LIBRARIAN_REPORTS_DIR`（必须是绝对路径）；`$CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search/`；`~/.cache/docs-librarian-cache/reports/cc-docs-search/`。文件名为 `<YYYYMMDD_HHMMSS+HHMM>-<query-slug>.md`，重名时加 `-2`、`-3`。`$CLAUDE_PROJECT_DIR` 在启动时读取；在 Claude Code 之外不会设置该变量，因此使用 `~/.cache/docs-librarian-cache` 下的文件夹。该命令第一次写入项目默认文件夹时，会在其中放一个只含 `*` 的 `.gitignore`，因此在任何仓库中报告都不会被跟踪；之前已提交到那里的报告需要执行 `git rm --cached`。
-- 每次搜索写入一份报告，服务器只在两个默认文件夹中各保留最新的 50 个报告文件（`CC_DOCS_REPORTS_KEEP`）：每次写入之后，它会删除文件名符合上述报告名称格式的较旧文件，文件夹中的其他文件绝不会被触碰。用 `reportsDir` 或 `DOCS_LIBRARIAN_REPORTS_DIR` 指定的文件夹绝不会被清理。由于每次搜索都会写入文件，`search_claude_code_docs` 不是只读工具。
+- 每次搜索写入一份报告，`docs-librarian` 命令只在两个默认文件夹中各保留最新的 50 个报告文件（`CC_DOCS_REPORTS_KEEP`）：每次写入之后，它会删除文件名符合上述报告名称格式的较旧文件，文件夹中的其他文件绝不会被触碰。用 `reportsDir` 或 `DOCS_LIBRARIAN_REPORTS_DIR` 指定的文件夹绝不会被清理。由于每次搜索都会写入文件，`search_claude_code_docs` 不是只读工具。
 - 请先阅读 `Best match` 行和章节 #1 的窗口，再阅读所列的报告行范围（或在报告中 grep）。只有对不在报告中的章节，才调用 `get_claude_code_doc_content`。
 - 该搜索需要 Jev：只要设置了 `OPENROUTER_API_KEY` 或 `TYPESAFE_API_KEY`（或 `DOCS_LIBRARIAN_JEV_PROVIDER` 及其密钥），Jev 默认开启（见上方 Jev 部分）。设置 `DOCS_LIBRARIAN_JEV_RERANK=0` 或没有密钥时，搜索会在发出任何请求之前立即失败。没有 Jev 时没有回退方案：错误信息会这样说明，并建议设置提供商密钥，或者（针对 Apple 文档）使用无需 Jev 即可工作的 `search_apple_docs` 加 `select: false`。
 - 2026-11-29 实测（4 个实时查询，Jev 报告）：每次搜索 0.84 至 1.34 美分，每次调用 4.3 至 6.6 秒。早期有两次运行耗时 22 秒，其原因未经测量。
@@ -472,7 +472,7 @@ pnpm start                       # 运行已构建的 stdio 服务器 (node serv
 
 ## 许可证
 
-MIT 许可证 - 详见 [LICENSE](LICENSE)。原始版权归 kimsungwhee 所有，新增部分版权归 Emasoft 所有。服务器中已打包依赖的许可证列在 [servers/apple-docs/THIRD_PARTY_LICENSES.txt](servers/apple-docs/THIRD_PARTY_LICENSES.txt) 中。
+MIT 许可证 - 详见 [LICENSE](LICENSE)。原始版权归 kimsungwhee 所有，新增部分版权归 Emasoft 所有。打包文件中所含依赖的许可证列在 [servers/apple-docs/THIRD_PARTY_LICENSES.txt](servers/apple-docs/THIRD_PARTY_LICENSES.txt) 中。
 
 ## 免责声明
 
