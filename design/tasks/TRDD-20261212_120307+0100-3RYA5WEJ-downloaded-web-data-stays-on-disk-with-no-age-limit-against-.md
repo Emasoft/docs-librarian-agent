@@ -4,7 +4,7 @@ title: Downloaded web data stays on disk with no age limit, against the owner on
 column: todo
 status: tasked
 created: 2026-12-12T12:03:07+0100
-updated: 2026-12-12T12:03:07+0100
+updated: 2026-12-12T12:07:43+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: security
@@ -45,3 +45,8 @@ A 1-hour age limit means a re-download after an hour: llms-full.txt 11 MB (cheap
 ## Approval log
 
 - 2026-12-12T12:03:07+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+
+## Notes and lessons learned
+
+- 2026-12-12 read first-hand after review: constants.ts:255 is wrong (docs-corpus.ts writeCache stores the whole llms-full.txt, not a heading map) and constants.ts:296 is wrong (pruneReports deletes beyond 50); cli.ts saveImage names a file from the bytes hash plus an extension from a MIME map, so never a UBS extension; design-docs.ts sanitizeFilename (2385-2388) only replaces characters outside [A-Za-z0-9._-], so a remote URL name ending .js or .py is kept and WOULD be scanned if staged. Not re-read by me: the retention facts for design downloads (1 GiB cap) and the changelog and WWDC writers are per the audit worker report.
+- 2026-12-12 gaps found by review, not yet fixed: (1) the cache root has no self-ignoring .gitignore, so DOCS_LIBRARIAN_CACHE_DIR pointing inside a repo would leave llms-full.txt, the changelog caches and design downloads trackable (.gitignore ignores only wwdc-data/, *_dev/ and media extensions); the report folder already writes a self-ignoring file. (2) "no downloaded data tracked" rests on a four-marker regex over 269 .md files; the 52 non-.md files under reports/ and tests/fixtures were not content-scanned. (3) .mega-linter.yml and package.json scripts were not checked for a UBS call. The recommended option B above is a recommendation only; the owner has not chosen.
