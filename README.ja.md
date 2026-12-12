@@ -412,7 +412,7 @@ Claude Code のドキュメントと変更履歴の読み取り、Apple SDK リ�
 
 ### Jev セマンティック選択 (キーがあればデフォルトで有効、有料)
 
-`search_wwdc_content` と `search_apple_docs` は、Jev 関連度スコアリングサービスを使って結果をクエリに最も合致する少数 (デフォルト 5 件、最大 20 件) に絞り込み、それぞれに関連度スコアを付けて表示できます。キーが見つかればデフォルトで有効です。`OPENROUTER_API_KEY` が設定されていればそれを使い、なければ `TYPESAFE_API_KEY` を使います。または `DOCS_LIBRARIAN_JEV_PROVIDER` でプロバイダーを選び、そのプロバイダーのキー (`TYPESAFE_API_KEY`、`OPENROUTER_API_KEY`、または `JEV_GATEWAY_URL` と `JEV_GATEWAY_API_KEY`。`gateway` は明示的に設定した場合のみ使用) を設定します。**環境にこれらのキーがあれば、検索のたびに Jev のクレジットを消費します。** 各 `docs-librarian` コマンドプロセスは起動時に、プロバイダー名とオフにする方法を示す 1 行を stderr に出力します。キーの有無にかかわらず Jev をオフにするには `DOCS_LIBRARIAN_JEV_RERANK=0` を設定します。解決可能なプロバイダーがないのに `DOCS_LIBRARIAN_JEV_RERANK=1` を設定した場合、および `0` と `1` 以外の値はエラーです。キーが見つからない場合、Jev はオフになり、Apple と WWDC の検索は選択なしで実行されます。
+`search_wwdc_content` と `search_apple_docs` は、Jev 関連度スコアリングサービスを使って結果をクエリに最も合致する少数 (デフォルト 5 件、最大 20 件) に絞り込み、それぞれに関連度スコアを付けて表示できます。キーが見つかればデフォルトで有効です。`OPENROUTER_API_KEY` が設定されていればそれを使い、なければ `TYPESAFE_API_KEY` を使います。または `DOCS_LIBRARIAN_JEV_PROVIDER` でプロバイダーを選び、そのプロバイダーのキー (`TYPESAFE_API_KEY`、`OPENROUTER_API_KEY`、または `JEV_GATEWAY_URL` と `JEV_GATEWAY_API_KEY`。`gateway` は明示的に設定した場合のみ使用) を設定します。**環境にこれらのキーがあれば、検索のたびに Jev のクレジットを消費します。** `docs-librarian` コマンドは起動時にこれについての通知を出力しません。キーの有無にかかわらず Jev をオフにするには `DOCS_LIBRARIAN_JEV_RERANK=0` を設定します。解決可能なプロバイダーがないのに `DOCS_LIBRARIAN_JEV_RERANK=1` を設定した場合、および `0` と `1` 以外の値はエラーです。キーが見つからない場合、Jev はオフになり、Apple と WWDC の検索は選択なしで実行されます。
 
 他のツール用にこれらのキーのいずれかをエクスポートしていて、Jev を使いたくない場合は、`DOCS_LIBRARIAN_JEV_RERANK=0` を設定してください。
 

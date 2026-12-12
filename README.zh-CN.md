@@ -412,7 +412,7 @@ Claude Code 文档和更新日志的读取、Apple SDK 发行说明的读取、W
 
 ### Jev 语义筛选（设置密钥后默认开启，付费）
 
-`search_wwdc_content` 和 `search_apple_docs` 可以使用 Jev 相关度评分服务，把结果缩小为与查询最匹配的少数几条（默认 5 条，最多 20 条），并为每条显示相关度分数。只要找到密钥就默认开启：设置了 `OPENROUTER_API_KEY` 时使用它，否则使用 `TYPESAFE_API_KEY`；也可以用 `DOCS_LIBRARIAN_JEV_PROVIDER` 选择提供方并设置该提供方的密钥（`TYPESAFE_API_KEY`、`OPENROUTER_API_KEY`，或 `JEV_GATEWAY_URL` 加 `JEV_GATEWAY_API_KEY`；`gateway` 仅在显式设置时使用）。**环境中只要有这类密钥，每次搜索都会消耗 Jev 额度。** 每个 `docs-librarian` 命令进程启动时会在 stderr 打印一行，说明所用提供方和关闭方法。设置 `DOCS_LIBRARIAN_JEV_RERANK=0` 可在任何密钥存在时关闭 Jev。设置 `DOCS_LIBRARIAN_JEV_RERANK=1` 但无法解析出提供方，以及取 `0`、`1` 以外的值，都会报错。找不到密钥时，Jev 关闭，Apple 和 WWDC 搜索不做筛选直接运行。
+`search_wwdc_content` 和 `search_apple_docs` 可以使用 Jev 相关度评分服务，把结果缩小为与查询最匹配的少数几条（默认 5 条，最多 20 条），并为每条显示相关度分数。只要找到密钥就默认开启：设置了 `OPENROUTER_API_KEY` 时使用它，否则使用 `TYPESAFE_API_KEY`；也可以用 `DOCS_LIBRARIAN_JEV_PROVIDER` 选择提供方并设置该提供方的密钥（`TYPESAFE_API_KEY`、`OPENROUTER_API_KEY`，或 `JEV_GATEWAY_URL` 加 `JEV_GATEWAY_API_KEY`；`gateway` 仅在显式设置时使用）。**环境中只要有这类密钥，每次搜索都会消耗 Jev 额度。** `docs-librarian` 命令启动时不会为此打印任何提示。设置 `DOCS_LIBRARIAN_JEV_RERANK=0` 可在任何密钥存在时关闭 Jev。设置 `DOCS_LIBRARIAN_JEV_RERANK=1` 但无法解析出提供方，以及取 `0`、`1` 以外的值，都会报错。找不到密钥时，Jev 关闭，Apple 和 WWDC 搜索不做筛选直接运行。
 
 如果你为其他工具导出了这些密钥之一，但不想使用 Jev，请设置 `DOCS_LIBRARIAN_JEV_RERANK=0`。
 
