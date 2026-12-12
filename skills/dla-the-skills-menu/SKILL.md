@@ -9,12 +9,12 @@ allowed-tools: Read
 
 ## Overview
 
-Catalog of the 13 skills of the `docs-librarian-agent` plugin. It tells an agent which skill answers which question and how to load it dynamically with `Skill()`, so no skill has to be preloaded in agent frontmatter. 12 of the 13 skills read documentation live through the `apple-docs` MCP server; dla-ask-the-librarian is the user-invocable entry point that forks to the docs-librarian-main-agent.
+Catalog of the 13 skills of the `docs-librarian-agent` plugin. It tells an agent which skill answers which question and how to load it dynamically with `Skill()`, so no skill has to be preloaded in agent frontmatter. 12 of the 13 skills read documentation live through the docs-librarian CLI; dla-ask-the-librarian is the user-invocable entry point that forks to the docs-librarian-main-agent.
 
 ## Prerequisites
 
 - The calling agent has `Skill` in its `tools:` list.
-- Where a shell is available, the tools run as `docs-librarian <tool> --flag value` (the plugin's `bin/` is on PATH). Without a shell, the `apple-docs` MCP server of this plugin is connected (in Claude Code its tools are named `mcp__plugin_docs-librarian-agent_apple-docs__<tool>`).
+- The tools run as `docs-librarian <tool> --flag value` (the plugin's `bin/` is on PATH).
 - The two Claude Code search tools use Jev, which needs a provider key; dla-cc-docs-search lists the accepted variables. Without a key `search_claude_code_changelog` fails, and `search_claude_code_docs` uses the free docs site search, which ranks less well.
 
 ## Instructions
@@ -60,7 +60,7 @@ No standalone skills were discovered for this plugin.
 
 **Outputs:** documentation, availability, design or WWDC content, each cited by its developer.apple.com URL.
 
-**Dependencies:** apple-docs MCP tools search_apple_docs, get_apple_doc_content, get_related_apis, get_platform_compatibility, find_similar_apis, list_technologies, search_framework_symbols, get_sample_code, get_technology_overviews, get_documentation_updates, search_apple_design_docs, get_apple_design_content, list_apple_design_resources, download_apple_design_resource, search_wwdc_content, list_wwdc_videos, get_wwdc_video, get_wwdc_code_examples, find_related_wwdc_videos, browse_wwdc_topics, list_wwdc_years, resolve_references_batch, get_apple_design_examples. Jev selection is on by default when a provider key is set (spends a little Jev credit per search).
+**Dependencies:** docs-librarian CLI tools search_apple_docs, get_apple_doc_content, get_related_apis, get_platform_compatibility, find_similar_apis, list_technologies, search_framework_symbols, get_sample_code, get_technology_overviews, get_documentation_updates, search_apple_design_docs, get_apple_design_content, list_apple_design_resources, download_apple_design_resource, search_wwdc_content, list_wwdc_videos, get_wwdc_video, get_wwdc_code_examples, find_related_wwdc_videos, browse_wwdc_topics, list_wwdc_years, resolve_references_batch, get_apple_design_examples. Jev selection is on by default when a provider key is set (spends a little Jev credit per search).
 
 ### docs-librarian-agent:dla-apple-ios-sdk-changelog
 
@@ -228,7 +228,7 @@ No standalone skills were discovered for this plugin.
 
 **Outputs:** the direct answer with the source URL of each fact (for Claude Code, also the section breadcrumb), or "Not found in the documentation" with the queries tried.
 
-**Dependencies:** the docs-librarian-main-agent and, through it, all the apple-docs MCP tools listed above.
+**Dependencies:** the docs-librarian-main-agent and, through it, all the docs-librarian CLI tools listed above.
 
 ## Resources
 

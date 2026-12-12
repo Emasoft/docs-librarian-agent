@@ -6,7 +6,7 @@ argument-hint: <Xcode version x | x.y | x.y.z | from-to interval | latest N, emp
 
 # /docs-librarian-agent:dla-apple-swift-sdk-changelog
 
-Companion of `dla-apple-docs-search`. Show the Swift toolchain (Xcode) release notes the user asked for, read live with `get_apple_sdk_changelog` (a deterministic read: no Jev, no cost). In Claude Code the tool is named `mcp__plugin_docs-librarian-agent_apple-docs__get_apple_sdk_changelog`. Apple has no separate Swift release-notes page: the Swift notes are read from the Xcode release notes, so the argument is an Xcode version, never a Swift version; say so when presenting. Apple notes state the pairing: Xcode 26 includes Swift 6.2 and Xcode 27 includes Swift 6.4 (from the Overview of those pages). Every call sends `"swiftToolchain": true`, which keeps only the Swift toolchain sections; SwiftUI and SwiftData are frameworks, not toolchain, and are not included (use dla-apple-xcode-sdk-changelog with `framework` for them). Never answer from memory: cite each page title exactly as returned.
+Companion of `dla-apple-docs-search`. Show the Swift toolchain (Xcode) release notes the user asked for, read live with `get_apple_sdk_changelog` (a deterministic read: no Jev, no cost). Apple has no separate Swift release-notes page: the Swift notes are read from the Xcode release notes, so the argument is an Xcode version, never a Swift version; say so when presenting. Apple notes state the pairing: Xcode 26 includes Swift 6.2 and Xcode 27 includes Swift 6.4 (from the Overview of those pages). Every call sends `"swiftToolchain": true`, which keeps only the Swift toolchain sections; SwiftUI and SwiftData are frameworks, not toolchain, and are not included (use dla-apple-xcode-sdk-changelog with `framework` for them). Never answer from memory: cite each page title exactly as returned.
 
 The argument is `$ARGUMENTS`. Normalize it, then map it to exactly one call. Normalizing: trim it and collapse inner whitespace to single spaces; treat `latest` or `newest` (any case) as empty; strip one leading `v` or `V` from each bound; read `A - B` (spaced hyphen) and an en dash `A–B` as `A-B`. Every call carries `"platform": "xcode"` and `"swiftToolchain": true`.
 
@@ -29,7 +29,7 @@ If the user gives a Swift version (such as Swift 6.2, or a bare number below 10)
 
 ## How to run the call
 
-Where a shell is available, run `docs-librarian get_apple_sdk_changelog --json '<the object from the table>'` (the plugin's `bin/` is on PATH). Without a shell, call the MCP tool with the same object.
+Run `docs-librarian get_apple_sdk_changelog --json '<the object from the table>'` (the plugin's `bin/` is on PATH).
 
 ## Invalid argument
 

@@ -1,8 +1,8 @@
 /**
- * skills/dla-apple-docs-search tells Claude which MCP tools to call. If a tool is
- * renamed or removed in src/tools/definitions.ts and the skill files are not
- * updated, the skill sends Claude to tools that do not exist. This test fails
- * CI when a snake_case tool name used in the skill is not a defined tool.
+ * The skills tell Claude which tools to run with the docs-librarian command (bin/docs-librarian <tool>). If a tool is
+ * renamed or removed in src/tools/definitions.ts and the skill files are not updated, the skill sends Claude to tools
+ * that do not exist. This test fails CI when a snake_case tool name used in a skill, or in a docs-librarian command of
+ * a skill, is not a defined tool.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -31,6 +31,37 @@ describe('dla-apple-docs-search skill', () => {
   it('SKILL.md mentions every defined tool', () => {
     const text = readFileSync(path.join(skillDir, 'SKILL.md'), 'utf8');
     expect([...toolNames].filter((n) => !text.includes(n))).toEqual([]);
+  });
+});
+
+// TRDD-OTFCMOYK: the plugin ships no MCP server; the skills run every tool as a shell command, `docs-librarian <tool> ...`
+// (bin/docs-librarian). A command naming a renamed or removed tool fails only at run time, so every name in such a command
+// must be a defined tool or one of the CLI's own commands (src/cli.ts: list, help, and the apple and claude search shortcuts).
+// Only commands in code are checked (after a backtick, or at the start of a code-block line), so prose such as
+// 'the docs-librarian tools' is not read as a command.
+const cliCommands = new Set(['list', 'help', 'apple', 'claude']);
+const cliCommand = /(?:`|^[ \t]*(?:\$ )?)docs-librarian (?:help )?([a-z][a-z_]*)/gm;
+const markdownFiles = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      return markdownFiles(full);
+    }
+    return entry.name.endsWith('.md') ? [full] : [];
+  });
+
+describe('docs-librarian commands in the skills', () => {
+  const skillsRoot = path.resolve(__dirname, '..', 'skills');
+  const commands = markdownFiles(skillsRoot).flatMap((file) =>
+    [...readFileSync(file, 'utf8').matchAll(cliCommand)].map((m) => ({ file: path.relative(skillsRoot, file), name: m[1] })),
+  );
+
+  it('the skills run at least one docs-librarian command', () => {
+    expect(commands.length).toBeGreaterThan(0);
+  });
+
+  it('every docs-librarian command names a defined tool or a CLI command', () => {
+    expect(commands.filter((c) => !toolNames.has(c.name) && !cliCommands.has(c.name))).toEqual([]);
   });
 });
 

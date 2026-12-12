@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 <!--BADGES-END-->
 
-Claude Code용 Apple 개발자 문서: iOS, macOS, watchOS, tvOS, visionOS 문서, 프레임워크, API, SwiftUI, UIKit 및 WWDC 비디오를 검색하고, Swift/Objective-C 코드 예제, API 레퍼런스 및 기술 가이드를 Claude Code 세션에서 바로 확인할 수 있습니다. 플러그인에 MCP(모델 컨텍스트 프로토콜) 서버가 포함되어 있으므로 플러그인만 설치하면 됩니다.
+Claude Code용 Apple 개발자 문서: iOS, macOS, watchOS, tvOS, visionOS 문서, 프레임워크, API, SwiftUI, UIKit 및 WWDC 비디오를 검색하고, Swift/Objective-C 코드 예제, API 레퍼런스 및 기술 가이드를 Claude Code 세션에서 바로 확인할 수 있습니다. 플러그인에 명령줄 도구 `docs-librarian`이 포함되어 있으므로 플러그인만 설치하면 됩니다.
 
 이 플러그인은 14개의 스킬(`/docs-librarian-agent:dla-<name>`)도 제공합니다. Apple 문서 검색, 플랫폼별 Apple SDK 릴리스 노트, Claude Code 문서 검색 및 변경 내역, 그리고 `/dla-ask-the-librarian`입니다([스킬](#스킬) 및 [사서 에이전트](#사서-에이전트) 참조).
 
@@ -51,7 +51,7 @@ Claude Code용 Apple 개발자 문서: iOS, macOS, watchOS, tvOS, visionOS 문�
 ### 요구 사항
 
 - [Claude Code](https://code.claude.com/docs/en/overview)
-- `PATH`에 있는 `node`(Node.js 22 이상). Claude Code는 포함된 서버를 `node`로 실행하며, 네이티브 설치 프로그램은 Node.js를 포함하지 않습니다. `node --version`으로 확인하세요.
+- `PATH`에 있는 `node`(Node.js 22 이상). 포함된 `docs-librarian` 명령은 `node`로 실행되며, Claude Code의 네이티브 설치 프로그램은 Node.js를 포함하지 않습니다. `node --version`으로 확인하세요.
 - WWDC 데이터를 위한 약 11 MB의 디스크 공간. WWDC 도구를 처음 사용할 때 한 번만 다운로드됩니다([WWDC 데이터](#wwdc-데이터) 참조).
 
 ### Claude Code 세션에서
@@ -68,7 +68,7 @@ claude plugin marketplace add Emasoft/emasoft-plugins
 claude plugin install docs-librarian-agent@emasoft-plugins --scope user
 ```
 
-Claude Code를 재시작하거나 `/reload-plugins`를 실행하여 플러그인을 활성화한 다음, `/mcp`로 이 플러그인의 `apple-docs` 서버가 연결되었는지 확인하세요.
+Claude Code를 재시작하거나 `/reload-plugins`를 실행하여 플러그인을 활성화한 다음, Claude에게 `docs-librarian list` 실행을 요청하세요. 플러그인의 모든 도구가 표시됩니다.
 
 ### 업데이트 및 제거
 
@@ -77,7 +77,7 @@ claude plugin update docs-librarian-agent@emasoft-plugins
 claude plugin uninstall docs-librarian-agent
 ```
 
-**이전 플러그인 이름에서 업그레이드.** 플러그인 이름이 `docs-librarian-agent`로 바뀌었습니다(저장소 https://github.com/Emasoft/docs-librarian-agent). 스킬은 이제 `dla-`로 시작하고 MCP 도구 이름은 `mcp__plugin_docs-librarian-agent_apple-docs__<tool>`입니다. 새 이름으로 플러그인을 설치한 다음(위 참조) 이전 플러그인을 제거하세요(`claude plugin list`에 그 이름이 표시됩니다). WWDC 데이터는 새 캐시 폴더에 한 번 더 다운로드됩니다([5.x에서 업그레이드](#5x에서-업그레이드) 참조).
+**이전 플러그인 이름에서 업그레이드.** 플러그인 이름이 `docs-librarian-agent`로 바뀌었습니다(저장소 https://github.com/Emasoft/docs-librarian-agent). 스킬은 이제 `dla-`로 시작하고 도구는 `docs-librarian` 명령으로 실행합니다([도구](#도구) 참조). 새 이름으로 플러그인을 설치한 다음(위 참조) 이전 플러그인을 제거하세요(`claude plugin list`에 그 이름이 표시됩니다). WWDC 데이터는 새 캐시 폴더에 한 번 더 다운로드됩니다([5.x에서 업그레이드](#5x에서-업그레이드) 참조).
 
 ### 5.x에서 업그레이드
 
@@ -103,17 +103,17 @@ claude plugin uninstall docs-librarian-agent
 
 ### 문제 해결
 
-- **서버가 시작되지 않거나 `/mcp`에 실패로 표시되나요?** Claude Code는 `node` 명령으로 서버를 실행합니다. GUI 앱은 셸의 `PATH`를 상속하지 않을 수 있습니다. 터미널에서 `which node`를 실행하고, 해당 디렉터리가 Claude Code를 시작하는 프로세스의 `PATH`에 포함되어 있는지 확인하세요. 플러그인에는 Node.js 22 이상이 필요합니다.
+- **`docs-librarian`이 시작되지 않나요?** 이 명령은 `node`로 실행됩니다. GUI 앱은 셸의 `PATH`를 상속하지 않을 수 있습니다. 터미널에서 `which node`를 실행하고, 해당 디렉터리가 Claude Code를 시작하는 프로세스의 `PATH`에 포함되어 있는지 확인하세요. 플러그인에는 Node.js 22 이상이 필요합니다.
 - **`search_apple_docs`가 아무것도 반환하지 않거나 오류가 나나요?** developer.apple.com의 검색 페이지가 내부적으로 사용하는 비공개 Apple 검색 백엔드(`devintserv.msc.sbz.apple.com`)에 의존합니다. Apple이 응답 형식을 변경하면 이 플러그인이 따라잡을 때까지 `search_apple_docs`가 동작하지 않을 수 있습니다. `get_apple_doc_content`, `search_framework_symbols` 및 WWDC 도구는 이 엔드포인트에 의존하지 않으므로 계속 동작합니다.
-- **`search_apple_docs`가 느린가요?** Apple이 전체 결과를 스트리밍으로 보내므로 검색에는 보통 5~25초(중앙값 약 10초)가 걸립니다. 10분 이내에 같은 쿼리를 반복하면 로컬 캐시에서 응답합니다.
+- **`search_apple_docs`가 느린가요?** Apple이 전체 결과를 스트리밍으로 보내므로 검색에는 보통 5~25초(중앙값 약 10초)가 걸립니다.
 
 ## 기능
 
 - **스마트 검색**: SwiftUI, UIKit, Foundation, CoreData, ARKit 등 Apple 개발자 문서 지능형 검색
 - **완전한 문서 액세스**: Swift, Objective-C 및 프레임워크 문서를 위한 Apple JSON API 완전 액세스
 - **Apple Design 및 HIG 액세스**: Human Interface Guidelines JSON, Apple Design 페이지 및 Design Resources 카탈로그 항목 읽기
-- **디자인 리소스 미리보기**: Apple 제공 HIG 이미지와 리소스 썸네일을 MCP 이미지 콘텐츠 블록으로 반환
-- **다운로드 가능한 디자인 리소스**: Apple에서 직접 호스팅하는 템플릿, 폰트, 도구, 아카이브를 로컬 MCP 리소스 캐시에 다운로드
+- **디자인 리소스 미리보기**: Apple 제공 HIG 이미지와 리소스 썸네일을 반환하며, `docs-librarian`이 각 이미지를 파일로 저장하고 경로를 표시
+- **다운로드 가능한 디자인 리소스**: Apple에서 직접 호스팅하는 템플릿, 폰트, 도구, 아카이브를 로컬 캐시에 다운로드하며, `docs-librarian`이 캐시된 각 파일의 경로를 표시
 - **프레임워크 인덱스**: iOS, macOS, watchOS, tvOS, visionOS 프레임워크의 계층적 API 구조 탐색
 - **기술 카탈로그**: SwiftUI, UIKit, Metal, Core ML, Vision, ARKit을 포함한 Apple 기술 탐색
 - **문서 업데이트**: WWDC 2025/2026 발표, iOS 27, macOS 27 및 최신 SDK 릴리스 추적
@@ -231,7 +231,7 @@ claude plugin uninstall docs-librarian-agent
 
 ## 스킬
 
-이 플러그인은 14개의 스킬을 제공합니다: 문서 스킬 13개와 `dla-ask-the-librarian`. `/docs-librarian-agent:dla-<name>` 형식으로 호출합니다(`dla`는 Docs Librarian Agent의 약자). `dla-the-skills-menu`(에이전트가 스킬을 고르기 위해 불러오는 카탈로그)와 `dla-ask-the-librarian`(질문을 사서 에이전트에게 넘김, [사서 에이전트](#사서-에이전트) 참조)을 제외한 모든 스킬은 포함된 `apple-docs` MCP 서버를 통해 문서를 실시간으로 읽고, 기억에 의존해 답하는 대신 근거로 삼은 페이지를 인용합니다.
+이 플러그인은 14개의 스킬을 제공합니다: 문서 스킬 13개와 `dla-ask-the-librarian`. `/docs-librarian-agent:dla-<name>` 형식으로 호출합니다(`dla`는 Docs Librarian Agent의 약자). `dla-the-skills-menu`(에이전트가 스킬을 고르기 위해 불러오는 카탈로그)와 `dla-ask-the-librarian`(질문을 사서 에이전트에게 넘김, [사서 에이전트](#사서-에이전트) 참조)을 제외한 모든 스킬은 포함된 `docs-librarian` 명령을 통해 문서를 실시간으로 읽고, 기억에 의존해 답하는 대신 근거로 삼은 페이지를 인용합니다.
 
 | 스킬 | 호출 | 기능 |
 |------|------|------|
@@ -264,7 +264,7 @@ claude plugin uninstall docs-librarian-agent
 
 ## 도구
 
-포함된 MCP 서버는 플러그인 안에서 `apple-docs`라는 이름이므로 Claude Code는 각 도구를 `mcp__plugin_docs-librarian-agent_apple-docs__<tool>` 형식으로 표시합니다. 도구 `search_apple_docs`는 `mcp__plugin_docs-librarian-agent_apple-docs__search_apple_docs`로 표시됩니다. 이 이름을 직접 입력할 필요는 없습니다. 필요한 내용을 설명하면 Claude가 알맞은 도구를 선택합니다.
+도구는 `docs-librarian` 명령으로 실행합니다. 검색하려면 Apple 개발자 문서는 `docs-librarian apple "NavigationStack"`, Claude Code 문서는 `docs-librarian claude "hooks"`를 사용합니다. 그 밖의 작업은 `docs-librarian list`, `docs-librarian help <tool>`을 실행한 뒤 `docs-librarian <tool> --flag value`를 실행합니다. 플러그인의 `bin/docs-librarian`은 Claude Code의 Bash 도구에서 PATH에 있으며 Node 22 이상이 필요합니다. 이 명령을 직접 입력할 필요는 없습니다. 필요한 내용을 설명하면 Claude가 도구를 실행합니다.
 
 | 도구 | 설명 | 주요 기능 |
 |------|------|----------|
@@ -273,8 +273,8 @@ claude plugin uninstall docs-librarian-agent
 | `search_apple_design_docs` | Apple Design 및 HIG 콘텐츠 검색 | HIG JSON 참조, Design 페이지, Design Resources 카탈로그 |
 | `get_apple_design_content` | Apple Design 및 HIG 페이지 읽기 | HIG JSON 렌더링, `/design/` 페이지용 HTML 폴백 |
 | `list_apple_design_resources` | Apple Design Resources 나열 | 안정적인 리소스 ID, 카테고리/플랫폼/포맷 필터, 미리보기 및 링크 |
-| `download_apple_design_resource` | Apple Design 리소스 직접 다운로드 | 로컬 캐시, MCP `resource_link` 블록, `resources/read` 블롭 액세스 |
-| `get_apple_design_examples` | Apple Design 시각 예제 반환 | base64 데이터와 MIME 타입을 포함한 MCP `image` 블록 |
+| `download_apple_design_resource` | Apple Design 리소스 직접 다운로드 | 로컬 캐시, `docs-librarian`이 각 리소스 링크와, 캐시된 경우 그 파일의 경로를 표시 |
+| `get_apple_design_examples` | Apple Design 시각 예제 반환 | 이미지를 파일로 저장하고 `docs-librarian`이 각 경로를 표시 |
 | `list_technologies` | 모든 Apple 기술 탐색 | 카테고리 필터링, 언어 지원, 베타 상태 |
 | `search_framework_symbols` | 특정 프레임워크 내 심볼 검색 | 클래스, 구조체, 프로토콜, 와일드카드 패턴, 타입 필터링 |
 | `get_related_apis` | 관련 API 찾기 | 상속, 준수, "참고" 관계 |
@@ -301,13 +301,14 @@ claude plugin uninstall docs-librarian-agent
 ```text
 docs-librarian-agent/
 ├── .claude-plugin/plugin.json        # Claude Code 플러그인 매니페스트
-├── .mcp.json                         # 포함된 MCP 서버(apple-docs) 등록
+├── bin/docs-librarian                # 명령줄 도구, Claude Code의 Bash 도구에서 PATH에 있음
 ├── servers/apple-docs/
-│   ├── index.js                      # 커밋된 esbuild 번들, 사용자가 실행하는 서버
+│   ├── index.js                      # 커밋된 esbuild 번들, docs-librarian이 실행하는 파일
 │   └── THIRD_PARTY_LICENSES.txt      # 번들된 의존성의 라이선스
 ├── src/                              # 서버의 TypeScript 소스
-│   ├── index.ts                      # MCP 서버 진입점, 모든 도구 포함
-│   ├── tools/                        # MCP 도구 구현 (docs, design, WWDC 등)
+│   ├── index.ts                      # 진입점, 모든 도구 포함
+│   ├── cli.ts                        # 명령줄 프런트엔드 (docs-librarian)
+│   ├── tools/                        # 도구 구현 (docs, design, WWDC 등)
 │   └── utils/                        # 캐시, HTTP 클라이언트, UserAgent 풀, 오류 처리
 ├── scripts/                          # build-bundle.mjs 및 publish.py
 ├── tests/                            # Jest 테스트 스위트
@@ -316,10 +317,10 @@ docs-librarian-agent/
 
 ### 성능 기능
 
-- **메모리 기반 캐싱**: 자동 정리 및 TTL 지원을 갖춘 커스텀 캐시 구현
+- **메모리 기반 캐싱**: 자동 정리 및 TTL 지원을 갖춘 커스텀 캐시 구현. 각 호출은 새 프로세스이므로 메모리 캐시는 `docs-librarian` 호출 한 번 동안만 유지됩니다
 - **스마트 UserAgent 풀**: Safari-on-macOS User-Agent 문자열 25개의 로테이션, 자동 장애 복구 및 성능 모니터링 포함([설정](#설정) 참조)
 - **동적 헤더**: 선택된 User-Agent에 맞춰 생성되는 브라우저 형식 헤더 (Accept, Accept-Encoding, Accept-Language, DNT, Cache-Control)
-- **지연 예열**: 시작 시 네트워크 트래픽 없음. Apple 캐시 예열과 30분 간격 갱신은 첫 Apple 도구 호출에서 시작됩니다([캐싱 전략](#캐싱-전략) 참조)
+- **예열 트래픽 없음**: 각 호출은 도구 호출 직후 종료되므로 `docs-librarian`은 Apple 캐시 예열을 실행하지 않습니다([캐싱 전략](#캐싱-전략) 참조)
 - **스마트 검색**: 향상된 결과 포맷팅을 갖춘 공식 Apple 검색 API
 - **향상된 분석**: 선택적 관련 API, 플랫폼 호환성 및 유사성 분석
 - **오류 복원력**: 포괄적인 오류 처리를 통한 우아한 성능 저하
@@ -338,22 +339,24 @@ docs-librarian-agent/
 | Apple Design 콘텐츠 | 2시간 | 100 항목 | HIG와 Design 페이지는 세션 동안 안정적 |
 | Apple Design 리소스 | 2시간 | 20 항목 | 카탈로그 메타데이터는 페이지 읽기보다 덜 자주 변경됨 |
 
+이 기간과 크기는 하나의 명령 안에서만 적용되는 프로세스 내 한도이며, `docs-librarian` 호출 사이에는 디스크에 캐시된 파일(아래) 외에는 아무것도 공유되지 않습니다.
+
 플러그인의 모든 다운로드와 캐시는 모든 플랫폼에서 하나의 폴더 `~/.cache/docs-librarian-cache` 아래에 있습니다. 폴더 전체를 옮기려면 `DOCS_LIBRARIAN_CACHE_DIR`(절대 경로)를 설정하세요. 하위 폴더는 다음과 같습니다.
 
 - `wwdc-data/<version>`: WWDC 데이터. WWDC 도구를 처음 사용할 때 다운로드됩니다([WWDC 데이터](#wwdc-데이터) 참조)
-- `design-docs`: 다운로드한 Apple Design 파일. MCP `resources/list`와 `resources/read`를 통해 노출됩니다
+- `design-docs`: 다운로드한 Apple Design 파일. `docs-librarian`은 반환하는 각 리소스 링크 옆에 캐시된 파일의 경로를 표시합니다
 - `cc-changelog`, `cc-changelog-extended`, `cc-docs-corpus`: 캐시된 Claude Code 변경 로그와 문서 코퍼스
 - `reports/cc-docs-search`: 프로젝트 폴더를 알 수 없을 때 `search_claude_code_docs`의 보고서([Claude Code 문서 검색](#claude-code-문서-검색-jev-필요) 참조)
 
 모든 캐시를 지우려면 `rm -rf ~/.cache/docs-librarian-cache`를 실행하세요. 다시 사용하는 것은 다시 다운로드됩니다. Claude Code 플러그인 데이터 폴더에는 아무것도 저장되지 않습니다.
 
-**시작과 예열.** 서버는 시작할 때 네트워크 요청을 보내지 않으며, 시작 시 아무것도 미리 불러오지 않습니다. Apple 캐시 예열은 서버 프로세스마다 한 번, 백그라운드에서, Claude Code 문서 도구 4개(`search_claude_code_docs`, `get_claude_code_doc_content`, `get_claude_code_changelog`, `search_claude_code_changelog`)와 통계 도구 2개(`get_performance_report`, `get_cache_stats`)를 제외한 첫 도구 호출에서 시작되며, 그 호출을 지연시키지 않습니다. developer.apple.com의 다음 파일 5개를 다운로드합니다.
+**시작과 예열.** `docs-librarian` 명령은 시작할 때 네트워크 요청을 보내지 않으며 Apple 캐시 예열도 실행하지 않습니다. 각 호출은 도구 호출 직후 종료되므로 예열은 다운로드한 뒤 버려질 뿐이기 때문입니다. 예열은 플러그인이 시작하지 않는 번들의 상주 stdio 서버 모드(`pnpm start`, [개발](#개발) 참조)에서만 실행됩니다. 그 모드에서는 프로세스마다 한 번, 백그라운드에서, Claude Code 문서 도구 4개(`search_claude_code_docs`, `get_claude_code_doc_content`, `get_claude_code_changelog`, `search_claude_code_changelog`)와 통계 도구 2개(`get_performance_report`, `get_cache_stats`)를 제외한 첫 도구 호출에서 시작되며, 그 호출을 지연시키지 않습니다. developer.apple.com의 다음 파일 5개를 다운로드합니다.
 
 - `https://developer.apple.com/tutorials/data/documentation/technologies.json` (기술 목록)
 - `https://developer.apple.com/tutorials/data/documentation/Updates.json`과 `https://developer.apple.com/tutorials/data/index/updates` (문서 업데이트)
 - `https://developer.apple.com/tutorials/data/documentation/TechnologyOverviews.json`과 `https://developer.apple.com/tutorials/data/index/technologyoverviews` (기술 개요)
 
-서버가 실행되는 동안 30분마다 반복합니다. Claude Code 문서 도구만 사용하는 세션은 이 트래픽을 전혀 보내지 않습니다.
+그 서버가 실행되는 동안 30분마다 반복합니다. Claude Code 문서 도구만 사용하는 세션은 이 트래픽을 전혀 보내지 않습니다.
 
 ## WWDC 데이터
 
@@ -413,7 +416,7 @@ Claude Code 문서와 변경 내역 읽기, Apple SDK 릴리스 노트 읽기, W
 
 다른 도구를 위해 이 키 중 하나를 내보냈고 Jev를 쓰고 싶지 않다면 `DOCS_LIBRARIAN_JEV_RERANK=0`을 설정하세요.
 
-- **랭킹 경로:** 두 도구 모두 `ranking`(`classic` 또는 `relevance`)을 받습니다. 기본값은 `relevance`이며 `DOCS_LIBRARIAN_RANKING`으로 덮어쓸 수 있고, 도구 인수가 둘 다보다 우선합니다. `classic`은 기존 동작으로, `search_apple_docs`에서는 기존 검색과 그룹화, `search_wwdc_content`에서는 부분 문자열 일치입니다. `relevance`는 넓은 리콜입니다. `search_apple_docs`에서 Jev 선택이 꺼져 있으면 `classic`과 같은 검색을 한 번 수행하고 결과의 정렬과 그룹화만 바뀝니다. 넓은 리콜은 선택이 켜져 있을 때만 일어나며, 쿼리에서 파생한 최대 6개의 하위 쿼리와 상위 결과와 같은 문서 계층의 페이지 중에서 Jev가 고릅니다. `search_wwdc_content`에서는 느슨한 일치(쿼리 단어 중 하나, 접두사, 오타 한 글자 허용)를 사용하고 비디오가 포함하는 쿼리 단어 수로 순위를 매깁니다. 아래 지연 시간 수치는 서버를 시작한 뒤 첫 번째 호출에 대한 것입니다(각 쿼리를 새 서버 프로세스에서 실행했으므로 모든 수치에 서버 시작과 첫 네트워크 연결 시간이 포함됩니다). 검색 한 번당 걸리는 시간이 아닙니다. 실행 중인 MCP 서버는 이 시작 비용을 한 번만 치르며, 같은 세션의 이후 호출은 더 빠릅니다. `search_apple_docs`(실제 Apple 요청을 보냄)의 중앙값은 선택이 꺼져 있을 때 두 경로 모두 약 12초, 선택이 켜진 `relevance`에서는 약 15초(p90은 약 25초)입니다. `search_wwdc_content`는 로컬 데이터로 동작하며, 그 첫 번째 호출에서 `relevance`는 `classic`보다 약 1.5~3배 걸립니다(선택이 꺼져 있을 때 중앙값 약 8초 대 5초). 최악의 경우는 데이터 파일을 디스크에서 처음 읽을 때로, "SwiftUI" 같은 넓은 한 단어 쿼리는 최대 약 45초가 걸리지만 파일이 캐시된 뒤에는 같은 쿼리가 약 8~11초였습니다. 선택이 켜진 `relevance`의 상한은 120초의 제한 시간입니다.
+- **랭킹 경로:** 두 도구 모두 `ranking`(`classic` 또는 `relevance`)을 받습니다. 기본값은 `relevance`이며 `DOCS_LIBRARIAN_RANKING`으로 덮어쓸 수 있고, 도구 인수가 둘 다보다 우선합니다. `classic`은 기존 동작으로, `search_apple_docs`에서는 기존 검색과 그룹화, `search_wwdc_content`에서는 부분 문자열 일치입니다. `relevance`는 넓은 리콜입니다. `search_apple_docs`에서 Jev 선택이 꺼져 있으면 `classic`과 같은 검색을 한 번 수행하고 결과의 정렬과 그룹화만 바뀝니다. 넓은 리콜은 선택이 켜져 있을 때만 일어나며, 쿼리에서 파생한 최대 6개의 하위 쿼리와 상위 결과와 같은 문서 계층의 페이지 중에서 Jev가 고릅니다. `search_wwdc_content`에서는 느슨한 일치(쿼리 단어 중 하나, 접두사, 오타 한 글자 허용)를 사용하고 비디오가 포함하는 쿼리 단어 수로 순위를 매깁니다. 아래 지연 시간 수치는 서버를 시작한 뒤 첫 번째 호출에 대한 것입니다(각 쿼리를 새 서버 프로세스에서 실행했으므로 모든 수치에 서버 시작과 첫 네트워크 연결 시간이 포함됩니다). `docs-librarian` 명령은 호출할 때마다 새 프로세스를 시작하므로 이 시작 비용을 매번 치릅니다. `search_apple_docs`(실제 Apple 요청을 보냄)의 중앙값은 선택이 꺼져 있을 때 두 경로 모두 약 12초, 선택이 켜진 `relevance`에서는 약 15초(p90은 약 25초)입니다. `search_wwdc_content`는 로컬 데이터로 동작하며, 그 첫 번째 호출에서 `relevance`는 `classic`보다 약 1.5~3배 걸립니다(선택이 꺼져 있을 때 중앙값 약 8초 대 5초). 최악의 경우는 데이터 파일을 디스크에서 처음 읽을 때로, "SwiftUI" 같은 넓은 한 단어 쿼리는 최대 약 45초가 걸리지만 파일이 캐시된 뒤에는 같은 쿼리가 약 8~11초였습니다. 선택이 켜진 `relevance`의 상한은 120초의 제한 시간입니다.
 - **첫 번째 결과와 평가:** `relevance` 경로에서는 `search_apple_docs`의 선택이 항상 원래 쿼리의 검색 첫 번째 결과를 (고정으로 표시해) 맨 앞에 유지하고 나머지 자리를 Jev가 채웁니다. 전체 목록은 `select: false`로 확인할 수 있습니다. `ranking: 'classic'`에 선택이 켜져 있으면 `search_apple_docs`는 기존의 고정 없는 그룹화된 출력을 표시합니다. 20개 쿼리 평가에서 WWDC 선택은 올바른 세션을 상위 5개에 8/8번 올렸고(선택 없이는 5/8), Apple 문서에서는 직접 검색의 첫 번째 결과가 대체로 이미 정답이었으므로 `relevance` 경로에서는 항상 유지합니다.
 - **매개변수:** 두 도구 모두 `select`(`true` 또는 `false`, 기본값은 Jev가 켜져 있으면 항상 켜짐, 위 참조)와 `maxResults`(1~20, 기본값 5, 선택이 꺼져 있으면 무시됨)를 받습니다. 목록형 요청("모든 X", "모든 Y 나열")에는 `maxResults: 20` 또는 `select: false`를 사용하세요. Jev가 켜져 있지 않을 때 `select: true`는 오류입니다.
 - **약한 일치 및 강한 일치 없음 안내:** 최고 점수가 0.50 미만이면 결과에 "Weak match: the best score is ... These results are related to the query, not a confident answer; try shorter identifier-level queries." 안내가 붙습니다. 0.30을 넘는 점수의 결과가 없으면 가장 좋은 결과만(`relevance` 경로의 `search_apple_docs`에서는 고정된 첫 번째 결과와 Jev의 최선의 추측) "No strong match" 안내와 함께 반환됩니다. 이 안내에 0.30 임계값과 최고 점수가 표시되는 것은 `relevance` 경로의 `search_apple_docs`뿐입니다. 정확한 문장은 도구와 경로에 따라 다릅니다. `search_apple_docs`의 `classic` 경로는 "no result scored above the relevance threshold"라고 표시하고 "Treat the result below as a weak guess."로 끝나며, `search_wwdc_content`는 두 경로 모두에서 "no video scored above the relevance threshold"라고 표시합니다.
@@ -431,8 +434,8 @@ Claude Code 문서와 변경 내역 읽기, Apple SDK 릴리스 노트 읽기, W
 
 - `maxPages`(1~10, 기본값 3)는 제목으로 점수를 매기는 Jev 페이지 선별이 남기는 페이지 수입니다. 문서 전체에서 BM25 상위 20개 섹션이 `maxPages`와 관계없이 추가됩니다. 그다음 Jev가 한 번, 이 모든 섹션의 윈도우에 점수를 매깁니다. `maxResults`(1~20, 기본값 5)는 목록에 표시할 섹션 수입니다. 범위를 벗어난 값은 오류입니다. 쿼리는 JSON 인코딩 후 2,000자로 제한됩니다.
 - 짧은 답변에는 쿼리 줄, `Best match: strong | weak | none (best score X)`, `Report: <절대 경로>`, 목록에 표시된 섹션마다 한 줄(`page > heading path | sectionId | score | report lines A-B (best window C-D)`), 변경 이력이 일치할 때의 변경 이력 안내 줄, 섹션 #1의 최고 점수 윈도우(원문 그대로, 부분 보기라고 표시), Jev 사용량 줄이 들어 있습니다. `strong`은 최고 점수가 0.5 이상이라는 뜻입니다. `weak`(0.3 이상)와 `none`은 판단할 수 없는 구간입니다. 결론을 내리기 전에 가리키는 보고서 줄을 읽으세요. 이 구간은 문서가 그 주제를 다루지 않는다는 판정이 아닙니다.
-- 보고서 파일은 Markdown입니다. 보고된 모든 섹션의 전체 본문을 코드 블록을 그대로 두고 잘라내지 않은 채 페이지별로 묶어 담습니다. 점수가 0.3 이상인 모든 섹션이 대상입니다(최소 최고 점수 하나, 최대 `maxResults`의 4배). 폴더는 다음 중 처음 해당하는 것입니다. 호출의 선택 인수 `reportsDir`(절대 경로 폴더, 그 한 번의 검색에만 적용), `DOCS_LIBRARIAN_REPORTS_DIR`(절대 경로여야 함), `$CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search/`, `~/.cache/docs-librarian-cache/reports/cc-docs-search/`. 파일 이름은 `<YYYYMMDD_HHMMSS+HHMM>-<query-slug>.md`이며, 겹치면 `-2`, `-3`이 붙습니다. `$CLAUDE_PROJECT_DIR`는 서버가 시작될 때 읽습니다. Claude Code가 아닌 MCP 클라이언트는 이 값을 설정하지 않으므로 `~/.cache/docs-librarian-cache` 아래의 폴더가 사용됩니다. 서버가 프로젝트 기본 폴더에 처음 기록할 때 `*`만 담은 `.gitignore`를 그 폴더에 만들므로, 어떤 저장소에서도 보고서는 추적되지 않습니다. 이전에 그곳에 커밋된 보고서에는 `git rm --cached`가 필요합니다.
-- 검색할 때마다 보고서가 하나씩 기록되며, 서버는 두 기본 폴더에서만 각각 가장 최근 보고서 파일 50개를 유지합니다(`CC_DOCS_REPORTS_KEEP`). 기록할 때마다 위의 보고서 이름 형식과 일치하는 오래된 파일을 삭제하고, 그 밖의 파일은 절대 건드리지 않습니다. `reportsDir` 또는 `DOCS_LIBRARIAN_REPORTS_DIR`로 정한 폴더는 절대 정리되지 않습니다. 검색할 때마다 파일을 쓰므로 `search_claude_code_docs`는 읽기 전용 도구가 아닙니다(MCP `readOnlyHint`는 `false`).
+- 보고서 파일은 Markdown입니다. 보고된 모든 섹션의 전체 본문을 코드 블록을 그대로 두고 잘라내지 않은 채 페이지별로 묶어 담습니다. 점수가 0.3 이상인 모든 섹션이 대상입니다(최소 최고 점수 하나, 최대 `maxResults`의 4배). 폴더는 다음 중 처음 해당하는 것입니다. 호출의 선택 인수 `reportsDir`(절대 경로 폴더, 그 한 번의 검색에만 적용), `DOCS_LIBRARIAN_REPORTS_DIR`(절대 경로여야 함), `$CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search/`, `~/.cache/docs-librarian-cache/reports/cc-docs-search/`. 파일 이름은 `<YYYYMMDD_HHMMSS+HHMM>-<query-slug>.md`이며, 겹치면 `-2`, `-3`이 붙습니다. `$CLAUDE_PROJECT_DIR`는 시작할 때 읽습니다. Claude Code 밖에서는 이 변수가 설정되지 않으므로 `~/.cache/docs-librarian-cache` 아래의 폴더가 사용됩니다. 명령이 프로젝트 기본 폴더에 처음 기록할 때 `*`만 담은 `.gitignore`를 그 폴더에 만들므로, 어떤 저장소에서도 보고서는 추적되지 않습니다. 이전에 그곳에 커밋된 보고서에는 `git rm --cached`가 필요합니다.
+- 검색할 때마다 보고서가 하나씩 기록되며, 서버는 두 기본 폴더에서만 각각 가장 최근 보고서 파일 50개를 유지합니다(`CC_DOCS_REPORTS_KEEP`). 기록할 때마다 위의 보고서 이름 형식과 일치하는 오래된 파일을 삭제하고, 그 밖의 파일은 절대 건드리지 않습니다. `reportsDir` 또는 `DOCS_LIBRARIAN_REPORTS_DIR`로 정한 폴더는 절대 정리되지 않습니다. 검색할 때마다 파일을 쓰므로 `search_claude_code_docs`는 읽기 전용 도구가 아닙니다.
 - 먼저 `Best match` 줄과 섹션 #1의 윈도우를 읽고, 그다음 목록에 표시된 보고서 줄 범위를 읽으세요(또는 보고서를 grep하세요). 보고서에 없는 섹션에 대해서만 `get_claude_code_doc_content`를 호출하세요.
 - 이 검색에는 Jev가 필요합니다. `OPENROUTER_API_KEY` 또는 `TYPESAFE_API_KEY`(또는 `DOCS_LIBRARIAN_JEV_PROVIDER`와 해당 키)가 설정되어 있으면 Jev는 기본으로 켜집니다(위의 Jev 섹션 참조). `DOCS_LIBRARIAN_JEV_RERANK=0`이거나 키가 없으면 검색은 요청을 보내기 전에 즉시 실패합니다. Jev 없이 사용하는 대체 경로는 없습니다. 오류 메시지도 그렇게 알려 주며, 해결책으로 공급자 키를 설정하거나, Apple 문서의 경우 Jev 없이 동작하는 `search_apple_docs`와 `select: false`를 제안합니다.
 - 2026-11-29 실측(라이브 쿼리 4개, Jev 보고): 검색 1회당 0.84~1.34센트, 호출 1회당 4.3~6.6초입니다. 초기의 두 번의 실행은 22초가 걸렸으며, 그 원인은 측정하지 않았습니다.

@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 <!--BADGES-END-->
 
-Apple Developer Documentation for Claude Code: search iOS, macOS, watchOS, tvOS and visionOS documentation, frameworks, APIs, SwiftUI, UIKit and WWDC videos, and get Swift/Objective-C code examples, API references and technical guides directly in your Claude Code session. The plugin bundles an MCP (Model Context Protocol) server, so installing the plugin is all it takes.
+Apple Developer Documentation for Claude Code: search iOS, macOS, watchOS, tvOS and visionOS documentation, frameworks, APIs, SwiftUI, UIKit and WWDC videos, and get Swift/Objective-C code examples, API references and technical guides directly in your Claude Code session. The plugin bundles a command-line tool, `docs-librarian`, so installing the plugin is all it takes.
 
 The plugin also ships 14 skills (`/docs-librarian-agent:dla-<name>`): Apple documentation search, Apple SDK release notes per platform, Claude Code docs search and changelog, and `/dla-ask-the-librarian` (see [Skills](#skills) and [Librarian agent](#librarian-agent)).
 
@@ -51,7 +51,7 @@ This plugin (`docs-librarian-agent`) is based on [kimsungwhee/apple-docs-mcp](ht
 ### Requirements
 
 - [Claude Code](https://code.claude.com/docs/en/overview)
-- `node` (Node.js 22 or later) on your `PATH`. Claude Code runs the bundled server with `node`, and its native installer does not ship Node.js. Check with `node --version`.
+- `node` (Node.js 22 or later) on your `PATH`. The bundled `docs-librarian` command runs with `node`, and the native installer of Claude Code does not ship Node.js. Check with `node --version`.
 - About 11 MB of disk space for the WWDC data, downloaded once the first time a WWDC tool is used (see [WWDC Data](#wwdc-data)).
 
 ### From a Claude Code session
@@ -68,7 +68,7 @@ claude plugin marketplace add Emasoft/emasoft-plugins
 claude plugin install docs-librarian-agent@emasoft-plugins --scope user
 ```
 
-Restart Claude Code (or run `/reload-plugins`) to activate the plugin, then run `/mcp` to check that the `apple-docs` server of this plugin is connected.
+Restart Claude Code (or run `/reload-plugins`) to activate the plugin, then ask Claude to run `docs-librarian list`: it prints every tool of the plugin.
 
 ### Update and uninstall
 
@@ -77,7 +77,7 @@ claude plugin update docs-librarian-agent@emasoft-plugins
 claude plugin uninstall docs-librarian-agent
 ```
 
-**Upgrading from the previous plugin name.** The plugin was renamed to `docs-librarian-agent` (repository https://github.com/Emasoft/docs-librarian-agent). Its skills now start with `dla-` and its MCP tools are named `mcp__plugin_docs-librarian-agent_apple-docs__<tool>`. Install the plugin under the new name (see above), then uninstall the old one (`claude plugin list` shows its name). The WWDC data is downloaded once more, into the new cache folder (see [Upgrading from 5.x](#upgrading-from-5x)).
+**Upgrading from the previous plugin name.** The plugin was renamed to `docs-librarian-agent` (repository https://github.com/Emasoft/docs-librarian-agent). Its skills now start with `dla-` and its tools run as the `docs-librarian` command (see [Tools](#tools)). Install the plugin under the new name (see above), then uninstall the old one (`claude plugin list` shows its name). The WWDC data is downloaded once more, into the new cache folder (see [Upgrading from 5.x](#upgrading-from-5x)).
 
 ### Upgrading from 5.x
 
@@ -103,17 +103,17 @@ The plugin is now named `docs-librarian-agent`; install it as `docs-librarian-ag
 
 ### Troubleshooting
 
-- **The server fails to start, or `/mcp` shows it as failed?** Claude Code launches the server with the command `node`. GUI apps do not always inherit the `PATH` of your shell: run `which node` in a terminal, and make sure that directory is on the `PATH` of the process that starts Claude Code. The plugin needs Node.js 22 or later.
+- **`docs-librarian` fails to start?** The command runs with `node`. GUI apps do not always inherit the `PATH` of your shell: run `which node` in a terminal, and make sure that directory is on the `PATH` of the process that starts Claude Code. The plugin needs Node.js 22 or later.
 - **`search_apple_docs` returning nothing, or erroring?** It depends on an undocumented Apple search backend (`devintserv.msc.sbz.apple.com`) that the search page of developer.apple.com uses internally. If Apple changes its response shape, `search_apple_docs` can break until this plugin catches up. `get_apple_doc_content`, `search_framework_symbols` and the WWDC tools do not depend on that endpoint and keep working.
-- **`search_apple_docs` feels slow?** Apple streams the full result set, so a search typically takes 5 to 25 seconds (median about 10). Repeating the same query within 10 minutes is answered from a local cache.
+- **`search_apple_docs` feels slow?** Apple streams the full result set, so a search typically takes 5 to 25 seconds (median about 10).
 
 ## Features
 
 - **Smart Search**: Intelligent search across Apple Developer Documentation for SwiftUI, UIKit, Foundation, CoreData, ARKit, and more
 - **Complete Documentation Access**: Full access to the Apple JSON API for Swift, Objective-C, and framework documentation
 - **Apple Design and HIG Access**: Read Human Interface Guidelines JSON, Apple Design pages, and Design Resources catalog entries
-- **Design Resource Previews**: Return Apple-provided HIG images and resource thumbnails as MCP image content blocks
-- **Downloadable Design Resources**: Download direct Apple-hosted templates, fonts, tools, and archives into a local MCP resource cache
+- **Design Resource Previews**: Return Apple-provided HIG images and resource thumbnails; `docs-librarian` saves each image to a file and prints its path
+- **Downloadable Design Resources**: Download direct Apple-hosted templates, fonts, tools, and archives into a local cache; `docs-librarian` prints the path of each cached file
 - **Framework Index**: Browse hierarchical API structures for iOS, macOS, watchOS, tvOS, visionOS frameworks
 - **Technology Catalog**: Explore Apple technologies including SwiftUI, UIKit, Metal, Core ML, Vision, and ARKit
 - **Documentation Updates**: Track WWDC 2025/2026 announcements, iOS 27, macOS 27, and latest SDK releases
@@ -231,7 +231,7 @@ Ask Claude in plain language; it chooses the right tool. Examples:
 
 ## Skills
 
-The plugin ships 14 skills: 13 documentation skills and `dla-ask-the-librarian`. Invoke one as `/docs-librarian-agent:dla-<name>` (`dla` stands for Docs Librarian Agent). Every skill except `dla-the-skills-menu` (a catalog that agents load to pick a skill) and `dla-ask-the-librarian` (it hands the question to the librarian agent, see [Librarian agent](#librarian-agent)) reads documentation live through the bundled `apple-docs` MCP server and cites the pages it relies on instead of answering from memory.
+The plugin ships 14 skills: 13 documentation skills and `dla-ask-the-librarian`. Invoke one as `/docs-librarian-agent:dla-<name>` (`dla` stands for Docs Librarian Agent). Every skill except `dla-the-skills-menu` (a catalog that agents load to pick a skill) and `dla-ask-the-librarian` (it hands the question to the librarian agent, see [Librarian agent](#librarian-agent)) reads documentation live through the bundled `docs-librarian` command and cites the pages it relies on instead of answering from memory.
 
 | Skill | Invocation | What it does |
 |-------|------------|--------------|
@@ -264,9 +264,7 @@ To ask it yourself, run `/dla-ask-the-librarian <question>` (full form `/docs-li
 
 ## Tools
 
-The bundled MCP server is named `apple-docs` inside the plugin, so Claude Code shows each tool as `mcp__plugin_docs-librarian-agent_apple-docs__<tool>`: the tool `search_apple_docs` appears as `mcp__plugin_docs-librarian-agent_apple-docs__search_apple_docs`. You never have to type these names: describe what you need and Claude picks the tool.
-
-The same tools also run from a shell, without MCP. To search: `docs-librarian apple "NavigationStack"` for Apple developer docs, `docs-librarian claude "hooks"` for Claude Code docs. For everything else: `docs-librarian list`, `docs-librarian help <tool>`, then `docs-librarian <tool> --flag value`. The plugin's `bin/docs-librarian` is on PATH in Claude Code's Bash tool and needs Node 22 or later.
+The tools run as the `docs-librarian` command. To search: `docs-librarian apple "NavigationStack"` for Apple developer docs, `docs-librarian claude "hooks"` for Claude Code docs. For everything else: `docs-librarian list`, `docs-librarian help <tool>`, then `docs-librarian <tool> --flag value`. The plugin's `bin/docs-librarian` is on PATH in Claude Code's Bash tool and needs Node 22 or later. You never have to type these commands: describe what you need and Claude runs the tool.
 
 | Tool | Description | Key Features |
 |------|-------------|--------------|
@@ -275,8 +273,8 @@ The same tools also run from a shell, without MCP. To search: `docs-librarian ap
 | `search_apple_design_docs` | Search Apple Design and HIG content | HIG JSON references, Design pages, Design Resources catalog |
 | `get_apple_design_content` | Read Apple Design and HIG pages | HIG JSON rendering, HTML fallback for `/design/` pages |
 | `list_apple_design_resources` | List Apple Design Resources | Stable resource IDs, category/platform/format filters, previews and links |
-| `download_apple_design_resource` | Download direct Apple Design resources | Local cache, MCP `resource_link` blocks, `resources/read` blob access |
-| `get_apple_design_examples` | Return Apple Design visual examples | MCP `image` blocks with base64 data and MIME type |
+| `download_apple_design_resource` | Download direct Apple Design resources | Local cache; `docs-librarian` prints each resource link and, when the file is cached, its path |
+| `get_apple_design_examples` | Return Apple Design visual examples | Images saved to files; `docs-librarian` prints each path |
 | `list_technologies` | Browse all Apple technologies | Category filtering, language support, beta status |
 | `search_framework_symbols` | Search symbols in specific framework | Classes, structs, protocols, wildcard patterns, type filtering |
 | `get_related_apis` | Find related APIs | Inheritance, conformance, "See Also" relationships |
@@ -303,13 +301,14 @@ The same tools also run from a shell, without MCP. To search: `docs-librarian ap
 ```text
 docs-librarian-agent/
 ├── .claude-plugin/plugin.json        # Claude Code plugin manifest
-├── .mcp.json                         # Registers the bundled MCP server (apple-docs)
+├── bin/docs-librarian                # The command-line tool, on PATH in Claude Code's Bash tool
 ├── servers/apple-docs/
-│   ├── index.js                      # Committed esbuild bundle, the server users run
+│   ├── index.js                      # Committed esbuild bundle that docs-librarian runs
 │   └── THIRD_PARTY_LICENSES.txt      # Licenses of the bundled dependencies
 ├── src/                              # TypeScript sources of the server
-│   ├── index.ts                      # MCP server entry point with all tools
-│   ├── tools/                        # MCP tool implementations (docs, design, WWDC, ...)
+│   ├── index.ts                      # Entry point with all tools
+│   ├── cli.ts                        # Command-line front end (docs-librarian)
+│   ├── tools/                        # Tool implementations (docs, design, WWDC, ...)
 │   └── utils/                        # Cache, HTTP client, UserAgent pool, error handling
 ├── scripts/                          # build-bundle.mjs and publish.py
 ├── tests/                            # Jest test suites
@@ -318,10 +317,10 @@ docs-librarian-agent/
 
 ### Performance features
 
-- **Memory-Based Caching**: Custom cache implementation with automatic cleanup and TTL support
+- **Memory-Based Caching**: Custom cache implementation with automatic cleanup and TTL support; the in-memory caches last for one `docs-librarian` call, since each call is a new process
 - **Smart UserAgent Pool**: Rotation of 25 Safari-on-macOS User-Agent strings with automatic failure recovery and performance monitoring (see [Configuration](#configuration))
 - **Dynamic Headers**: Generated browser-style headers (Accept, Accept-Encoding, Accept-Language, DNT, Cache-Control) that go with the chosen User-Agent
-- **Lazy Warm-up**: No network traffic at startup; the Apple cache warm-up and its 30-minute refresh start on the first Apple tool call (see [Caching strategy](#caching-strategy))
+- **No Warm-up Traffic**: `docs-librarian` never runs the Apple cache warm-up, since each call exits right after its tool call (see [Caching strategy](#caching-strategy))
 - **Smart Search**: Official Apple search API with enhanced result formatting
 - **Enhanced Analysis**: Optional related APIs, platform compatibility, and similarity analysis
 - **Error Resilience**: Graceful degradation with comprehensive error handling
@@ -340,22 +339,24 @@ docs-librarian-agent/
 | Apple Design Content | 2 hours | 100 entries | HIG and Design pages are stable during a session |
 | Apple Design Resources | 2 hours | 20 entries | Catalog metadata changes less often than page reads |
 
+These durations and sizes are in-process limits that apply within one command: nothing is shared between `docs-librarian` calls except the files cached on disk (below).
+
 Every download and cache of the plugin lives under ONE folder, `~/.cache/docs-librarian-cache`, on every platform. Set `DOCS_LIBRARIAN_CACHE_DIR` (an absolute path) to move the whole folder. Its subfolders are:
 
 - `wwdc-data/<version>`: the WWDC data, downloaded on first use of a WWDC tool (see [WWDC data](#wwdc-data))
-- `design-docs`: the downloaded Apple Design files, exposed through MCP `resources/list` and `resources/read`
+- `design-docs`: the downloaded Apple Design files; `docs-librarian` prints the path of the cached file next to each resource link it returns
 - `cc-changelog`, `cc-changelog-extended` and `cc-docs-corpus`: the cached Claude Code changelogs and docs corpus
 - `reports/cc-docs-search`: the reports of `search_claude_code_docs` when no project folder is known (see [Claude Code docs search](#claude-code-docs-search))
 
 To clear every cache, run `rm -rf ~/.cache/docs-librarian-cache`; what you use again is downloaded again. Nothing is stored in the Claude Code plugin data folder.
 
-**Startup and warm-up.** The server sends no network request when it starts, and nothing is preloaded at startup. The Apple cache warm-up starts once per server process, in the background, on the first call of any tool except the four Claude Code docs tools (`search_claude_code_docs`, `get_claude_code_doc_content`, `get_claude_code_changelog`, `search_claude_code_changelog`) and the two statistics tools (`get_performance_report`, `get_cache_stats`); it never delays that call. It downloads these five files of developer.apple.com:
+**Startup and warm-up.** The `docs-librarian` command sends no network request when it starts and never runs the Apple cache warm-up: each call exits right after its tool call, so a warm-up would only be downloaded and thrown away. Only the long-running stdio server mode of the bundle (`pnpm start`, see [Development](#development)), which the plugin does not start, runs it: once per process, in the background, on the first call of any tool except the four Claude Code docs tools (`search_claude_code_docs`, `get_claude_code_doc_content`, `get_claude_code_changelog`, `search_claude_code_changelog`) and the two statistics tools (`get_performance_report`, `get_cache_stats`); it never delays that call. It downloads these five files of developer.apple.com:
 
 - `https://developer.apple.com/tutorials/data/documentation/technologies.json` (the technologies list)
 - `https://developer.apple.com/tutorials/data/documentation/Updates.json` and `https://developer.apple.com/tutorials/data/index/updates` (the documentation updates)
 - `https://developer.apple.com/tutorials/data/documentation/TechnologyOverviews.json` and `https://developer.apple.com/tutorials/data/index/technologyoverviews` (the technology overviews)
 
-It repeats every 30 minutes while the server runs. A session that only uses the Claude Code docs tools never sends this traffic.
+It repeats every 30 minutes while that server runs. A session that only uses the Claude Code docs tools never sends this traffic.
 
 ## WWDC data
 
@@ -415,7 +416,7 @@ The Claude Code docs and changelog reads, the Apple SDK release-notes reads, the
 
 If you exported one of these keys for another tool and do not want Jev, set `DOCS_LIBRARIAN_JEV_RERANK=0`.
 
-- **Ranking route:** both tools accept `ranking`: `classic` or `relevance`. The default is `relevance`; `DOCS_LIBRARIAN_RANKING` overrides it and the tool argument overrides both. `classic` is the original behaviour: the original search and grouping for `search_apple_docs`, the substring match for `search_wwdc_content`. `relevance` is wide-recall. For `search_apple_docs` with Jev selection off, it runs the same single search as `classic` and only changes the ordering and grouping of the results; the wide recall happens only with selection on: up to 6 sub-queries derived from your query plus pages from the same documentation hierarchy as the best hits, from which Jev chooses. For `search_wwdc_content` it uses relaxed matching (any query word, prefixes, one typo tolerated) ranked by how many query words a video covers. The latency figures below are for the first call after the server starts (each query ran in a fresh server process, so every figure includes starting the server and its first network connections); they are not per-search times. A running MCP server pays that start-up cost only once, and later calls in the same session are faster. `search_apple_docs` (real Apple requests): median of about 12 s on both routes with selection off and about 15 s on `relevance` with selection on (p90 about 25 s). `search_wwdc_content` runs on local data; on that first call `relevance` takes about 1.5-3x as long as `classic` (median about 8 s against 5 s with selection off). The worst case is the first read of the data files from disk: up to about 45 s for a broad one-word query such as "SwiftUI", where the same query took about 8-11 s once the files were cached. The 120 s deadline is the ceiling for `relevance` with selection on.
+- **Ranking route:** both tools accept `ranking`: `classic` or `relevance`. The default is `relevance`; `DOCS_LIBRARIAN_RANKING` overrides it and the tool argument overrides both. `classic` is the original behaviour: the original search and grouping for `search_apple_docs`, the substring match for `search_wwdc_content`. `relevance` is wide-recall. For `search_apple_docs` with Jev selection off, it runs the same single search as `classic` and only changes the ordering and grouping of the results; the wide recall happens only with selection on: up to 6 sub-queries derived from your query plus pages from the same documentation hierarchy as the best hits, from which Jev chooses. For `search_wwdc_content` it uses relaxed matching (any query word, prefixes, one typo tolerated) ranked by how many query words a video covers. The latency figures below are for the first call after the server starts (each query ran in a fresh server process, so every figure includes starting the server and its first network connections). Every `docs-librarian` command starts a fresh process, so it pays that start-up cost on each call. `search_apple_docs` (real Apple requests): median of about 12 s on both routes with selection off and about 15 s on `relevance` with selection on (p90 about 25 s). `search_wwdc_content` runs on local data; on that first call `relevance` takes about 1.5-3x as long as `classic` (median about 8 s against 5 s with selection off). The worst case is the first read of the data files from disk: up to about 45 s for a broad one-word query such as "SwiftUI", where the same query took about 8-11 s once the files were cached. The 120 s deadline is the ceiling for `relevance` with selection on.
 - **Top result and evaluation:** on the `relevance` route, `search_apple_docs` selection always keeps the direct top result of your original query first (marked as pinned) and lets Jev fill the remaining slots; pass `select: false` for the full list. With `ranking: 'classic'` and selection on, `search_apple_docs` prints the original unpinned, grouped output. In a 20-query evaluation, WWDC selection put the right session in the top 5 for 8 of 8 queries versus 5 of 8 without it, while for Apple documentation the direct top result was usually already right, which is why the `relevance` route always keeps it.
 - **Parameters:** both tools accept `select` (`true` or `false`; the default is on whenever Jev is on, see above) and `maxResults` (1-20, default 5, ignored when selection is off). For list-style requests ("all X", "list every Y") pass `maxResults: 20` or `select: false`. `select: true` while Jev is not enabled is an error.
 - **Weak and no-strong-match notices:** if the best score is below 0.50, the results carry the note "Weak match: the best score is ... These results are related to the query, not a confident answer; try shorter identifier-level queries." If no result scores above 0.30, only the best result (for `search_apple_docs` on the `relevance` route: the pinned top result plus Jev's best guess) is returned with a "No strong match" note. Only `search_apple_docs` on the `relevance` route states the 0.30 threshold and the best score in that note. The exact sentence differs by tool and route: the `classic` route of `search_apple_docs` says "no result scored above the relevance threshold" and ends "Treat the result below as a weak guess.", and `search_wwdc_content` prints "no video scored above the relevance threshold" on both routes.
@@ -433,8 +434,8 @@ The selection design is ported from [jgrep](https://github.com/kyu1204/jgrep) (M
 
 - `maxPages` (1 to 10, default 3) is the number of pages the Jev page pass keeps, scored by their headings. The 20 best sections of the whole docs by BM25 are added regardless. One Jev pass then scores the windows of all those sections. `maxResults` (1 to 20, default 5) is the number of sections listed. A value outside the range is an error. The query is limited to 2,000 characters after JSON encoding.
 - The short answer has the query line; `Best match: strong | weak | none (best score X)`; `Report: <absolute path>`; one line per listed section (`page > heading path | sectionId | score | report lines A-B (best window C-D)`); the changelog pointer line when the changelog matches; the best-scoring window of section #1, verbatim and labelled as a partial view; and the Jev usage line. `strong` means a best score of at least 0.5. `weak` (at least 0.3) and `none` are indeterminate: read the pointed report lines before concluding. A band is never a verdict that the docs do not cover the topic.
-- The report file is Markdown. It holds the full text of every reported section, code blocks intact and never truncated, grouped by page: every section scoring at least 0.3 (at least the best one, at most 4 times `maxResults`). The folder is the first of these: the optional `reportsDir` argument of the call (an absolute folder, for that one search); `DOCS_LIBRARIAN_REPORTS_DIR` (must be absolute); `$CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search/`; `~/.cache/docs-librarian-cache/reports/cc-docs-search/`. The name is `<YYYYMMDD_HHMMSS+HHMM>-<query-slug>.md`, with `-2`, `-3` on a clash. It reads `$CLAUDE_PROJECT_DIR` when it starts; MCP clients other than Claude Code do not set it and get the folder under `~/.cache/docs-librarian-cache`. The first time the server writes into the project default folder, it puts a `.gitignore` holding `*` there, so the reports stay untracked in any repository; reports committed there earlier need `git rm --cached`.
-- One report is written per search, and the server keeps only the newest 50 report files of the two default folders (`CC_DOCS_REPORTS_KEEP`): after each write it deletes the older files whose names match the report name above; any other file in the folder is never touched. A folder chosen with `reportsDir` or `DOCS_LIBRARIAN_REPORTS_DIR` is never pruned. Because every search writes a file, `search_claude_code_docs` is not a read-only tool (its MCP `readOnlyHint` is `false`).
+- The report file is Markdown. It holds the full text of every reported section, code blocks intact and never truncated, grouped by page: every section scoring at least 0.3 (at least the best one, at most 4 times `maxResults`). The folder is the first of these: the optional `reportsDir` argument of the call (an absolute folder, for that one search); `DOCS_LIBRARIAN_REPORTS_DIR` (must be absolute); `$CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search/`; `~/.cache/docs-librarian-cache/reports/cc-docs-search/`. The name is `<YYYYMMDD_HHMMSS+HHMM>-<query-slug>.md`, with `-2`, `-3` on a clash. It reads `$CLAUDE_PROJECT_DIR` when it starts; outside Claude Code that variable is not set, and the reports go to the folder under `~/.cache/docs-librarian-cache`. The first time the command writes into the project default folder, it puts a `.gitignore` holding `*` there, so the reports stay untracked in any repository; reports committed there earlier need `git rm --cached`.
+- One report is written per search, and the server keeps only the newest 50 report files of the two default folders (`CC_DOCS_REPORTS_KEEP`): after each write it deletes the older files whose names match the report name above; any other file in the folder is never touched. A folder chosen with `reportsDir` or `DOCS_LIBRARIAN_REPORTS_DIR` is never pruned. Because every search writes a file, `search_claude_code_docs` is not a read-only tool.
 - Read the `Best match` line and the #1 window first, then the listed report line ranges (or grep the report). Call `get_claude_code_doc_content` only for a section that is not in the report.
 - The search ranks with Jev, which is on by default when `OPENROUTER_API_KEY` or `TYPESAFE_API_KEY` (or `DOCS_LIBRARIAN_JEV_PROVIDER` and its key) is set (see the Jev section above). With `DOCS_LIBRARIAN_JEV_RERANK=0` or no key it uses the docs site's own search endpoint instead: free, ranks less well, returns results even when nothing matches, and saves excerpts rather than full sections. When Jev is on and a Jev call fails, the whole search fails.
 - Measured on 2026-11-29 (4 live queries, Jev-reported): 0.84 to 1.34 cents per search and 4.3 to 6.6 s per call. Two early runs took 22 s; their cause was not measured.

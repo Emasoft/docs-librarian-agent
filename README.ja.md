@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 <!--BADGES-END-->
 
-Claude Code 向けの Apple 開発者ドキュメント: iOS、macOS、watchOS、tvOS、visionOS のドキュメント、フレームワーク、API、SwiftUI、UIKit、WWDC ビデオを検索し、Swift/Objective-C のコード例、API リファレンス、技術ガイドを Claude Code のセッション内で直接取得できます。プラグインには MCP (モデルコンテキストプロトコル) サーバーが同梱されているため、プラグインをインストールするだけで使えます。
+Claude Code 向けの Apple 開発者ドキュメント: iOS、macOS、watchOS、tvOS、visionOS のドキュメント、フレームワーク、API、SwiftUI、UIKit、WWDC ビデオを検索し、Swift/Objective-C のコード例、API リファレンス、技術ガイドを Claude Code のセッション内で直接取得できます。プラグインにはコマンドラインツール `docs-librarian` が同梱されているため、プラグインをインストールするだけで使えます。
 
 このプラグインには 14 個のスキル (`/docs-librarian-agent:dla-<name>`) も付属します: Apple ドキュメント検索、プラットフォーム別の Apple SDK リリースノート、Claude Code ドキュメント検索と変更履歴、そして `/dla-ask-the-librarian` です ([スキル](#スキル)と[ライブラリアンエージェント](#ライブラリアンエージェント)を参照)。
 
@@ -51,7 +51,7 @@ Claude Code 向けの Apple 開発者ドキュメント: iOS、macOS、watchOS�
 ### 要件
 
 - [Claude Code](https://code.claude.com/docs/en/overview)
-- `PATH` 上の `node` (Node.js 22 以降)。Claude Code は同梱サーバーを `node` で起動しますが、ネイティブインストーラーは Node.js を同梱しません。`node --version` で確認してください。
+- `PATH` 上の `node` (Node.js 22 以降)。同梱の `docs-librarian` コマンドは `node` で実行されますが、Claude Code のネイティブインストーラーは Node.js を同梱しません。`node --version` で確認してください。
 - WWDC データ用に約 11 MB のディスク容量。WWDC ツールを初めて使うときに一度だけダウンロードされます ([WWDC データ](#wwdc-データ)を参照)。
 
 ### Claude Code セッションから
@@ -68,7 +68,7 @@ claude plugin marketplace add Emasoft/emasoft-plugins
 claude plugin install docs-librarian-agent@emasoft-plugins --scope user
 ```
 
-Claude Code を再起動 (または `/reload-plugins` を実行) してプラグインを有効化し、`/mcp` でこのプラグインの `apple-docs` サーバーが接続されていることを確認してください。
+Claude Code を再起動 (または `/reload-plugins` を実行) してプラグインを有効化し、Claude に `docs-librarian list` の実行を頼んでください。プラグインのすべてのツールが表示されます。
 
 ### 更新とアンインストール
 
@@ -77,7 +77,7 @@ claude plugin update docs-librarian-agent@emasoft-plugins
 claude plugin uninstall docs-librarian-agent
 ```
 
-**以前のプラグイン名からのアップグレード。** プラグインは `docs-librarian-agent` に改名されました (リポジトリ https://github.com/Emasoft/docs-librarian-agent)。スキルは `dla-` で始まるようになり、MCP ツールは `mcp__plugin_docs-librarian-agent_apple-docs__<tool>` という名前になります。新しい名前でプラグインをインストールし (上記を参照)、その後に古いものをアンインストールしてください (`claude plugin list` でその名前を確認できます)。WWDC データは新しいキャッシュフォルダーにもう一度ダウンロードされます ([5.x からのアップグレード](#5x-からのアップグレード)を参照)。
+**以前のプラグイン名からのアップグレード。** プラグインは `docs-librarian-agent` に改名されました (リポジトリ https://github.com/Emasoft/docs-librarian-agent)。スキルは `dla-` で始まるようになり、ツールは `docs-librarian` コマンドとして実行します ([ツール](#ツール)を参照)。新しい名前でプラグインをインストールし (上記を参照)、その後に古いものをアンインストールしてください (`claude plugin list` でその名前を確認できます)。WWDC データは新しいキャッシュフォルダーにもう一度ダウンロードされます ([5.x からのアップグレード](#5x-からのアップグレード)を参照)。
 
 ### 5.x からのアップグレード
 
@@ -103,17 +103,17 @@ claude plugin uninstall docs-librarian-agent
 
 ### トラブルシューティング
 
-- **サーバーが起動しない、または `/mcp` で失敗と表示される?** Claude Code はコマンド `node` でサーバーを起動します。GUI アプリはシェルの `PATH` を継承しないことがあります。ターミナルで `which node` を実行し、そのディレクトリが Claude Code を起動するプロセスの `PATH` に含まれていることを確認してください。プラグインには Node.js 22 以降が必要です。
+- **`docs-librarian` が起動しない?** このコマンドは `node` で実行されます。GUI アプリはシェルの `PATH` を継承しないことがあります。ターミナルで `which node` を実行し、そのディレクトリが Claude Code を起動するプロセスの `PATH` に含まれていることを確認してください。プラグインには Node.js 22 以降が必要です。
 - **`search_apple_docs` が何も返さない、またはエラーになる?** developer.apple.com の検索ページが内部で使用している、非公開の Apple 検索バックエンド (`devintserv.msc.sbz.apple.com`) に依存しています。Apple がレスポンス形式を変更すると、このプラグインが追従するまで `search_apple_docs` は動作しなくなることがあります。`get_apple_doc_content`、`search_framework_symbols`、WWDC ツールはこのエンドポイントに依存せず、引き続き動作します。
-- **`search_apple_docs` が遅い?** Apple は結果全体をストリーミングで返すため、検索には通常 5〜25 秒 (中央値は約 10 秒) かかります。10 分以内に同じクエリを繰り返すと、ローカルキャッシュから返されます。
+- **`search_apple_docs` が遅い?** Apple は結果全体をストリーミングで返すため、検索には通常 5〜25 秒 (中央値は約 10 秒) かかります。
 
 ## 機能
 
 - **スマート検索**: SwiftUI、UIKit、Foundation、CoreData、ARKit などの Apple 開発者ドキュメントのインテリジェント検索
 - **完全なドキュメントアクセス**: Swift、Objective-C、フレームワークドキュメントのための Apple JSON API への完全アクセス
 - **Apple Design と HIG へのアクセス**: Human Interface Guidelines の JSON、Apple Design ページ、Design Resources カタログ項目を読み取り
-- **デザインリソースのプレビュー**: Apple 提供の HIG 画像とリソースのサムネイルを MCP 画像コンテンツブロックとして返却
-- **ダウンロード可能なデザインリソース**: Apple が直接ホストするテンプレート、フォント、ツール、アーカイブをローカルの MCP リソースキャッシュにダウンロード
+- **デザインリソースのプレビュー**: Apple 提供の HIG 画像とリソースのサムネイルを返却。`docs-librarian` が各画像をファイルに保存し、そのパスを表示
+- **ダウンロード可能なデザインリソース**: Apple が直接ホストするテンプレート、フォント、ツール、アーカイブをローカルキャッシュにダウンロード。`docs-librarian` がキャッシュした各ファイルのパスを表示
 - **フレームワークインデックス**: iOS、macOS、watchOS、tvOS、visionOS フレームワークの階層 API 構造を閲覧
 - **テクノロジーカタログ**: SwiftUI、UIKit、Metal、Core ML、Vision、ARKit を含む Apple テクノロジーを探索
 - **ドキュメント更新**: WWDC 2025/2026 発表、iOS 27、macOS 27、最新 SDK リリースを追跡
@@ -231,7 +231,7 @@ claude plugin uninstall docs-librarian-agent
 
 ## スキル
 
-このプラグインには 14 個のスキルが付属します: 13 個のドキュメントスキルと `dla-ask-the-librarian` です。`/docs-librarian-agent:dla-<name>` の形式で呼び出します (`dla` は Docs Librarian Agent の略です)。`dla-the-skills-menu` (エージェントがスキルを選ぶために読み込むカタログ) と `dla-ask-the-librarian` (質問をライブラリアンエージェントに渡します。[ライブラリアンエージェント](#ライブラリアンエージェント)を参照) を除くすべてのスキルは、同梱の `apple-docs` MCP サーバーを通じてドキュメントをライブで読み取り、記憶から答えるのではなく、根拠にしたページを引用します。
+このプラグインには 14 個のスキルが付属します: 13 個のドキュメントスキルと `dla-ask-the-librarian` です。`/docs-librarian-agent:dla-<name>` の形式で呼び出します (`dla` は Docs Librarian Agent の略です)。`dla-the-skills-menu` (エージェントがスキルを選ぶために読み込むカタログ) と `dla-ask-the-librarian` (質問をライブラリアンエージェントに渡します。[ライブラリアンエージェント](#ライブラリアンエージェント)を参照) を除くすべてのスキルは、同梱の `docs-librarian` コマンドを通じてドキュメントをライブで読み取り、記憶から答えるのではなく、根拠にしたページを引用します。
 
 | スキル | 呼び出し | 内容 |
 |--------|----------|------|
@@ -264,7 +264,7 @@ claude plugin uninstall docs-librarian-agent
 
 ## ツール
 
-同梱の MCP サーバーはプラグイン内で `apple-docs` という名前なので、Claude Code は各ツールを `mcp__plugin_docs-librarian-agent_apple-docs__<tool>` として表示します。たとえばツール `search_apple_docs` は `mcp__plugin_docs-librarian-agent_apple-docs__search_apple_docs` として表示されます。これらの名前を入力する必要はありません。必要なことを伝えれば Claude が適切なツールを選びます。
+ツールは `docs-librarian` コマンドとして実行します。検索するには、Apple 開発者ドキュメントは `docs-librarian apple "NavigationStack"`、Claude Code ドキュメントは `docs-librarian claude "hooks"` を使います。それ以外は `docs-librarian list`、`docs-librarian help <tool>` の後に `docs-librarian <tool> --flag value` を実行します。プラグインの `bin/docs-librarian` は Claude Code の Bash ツールで PATH 上にあり、Node 22 以降が必要です。これらのコマンドを入力する必要はありません。必要なことを伝えれば Claude がツールを実行します。
 
 | ツール | 説明 | 主要機能 |
 |--------|------|----------|
@@ -273,8 +273,8 @@ claude plugin uninstall docs-librarian-agent
 | `search_apple_design_docs` | Apple Design と HIG のコンテンツ検索 | HIG JSON 参照、Design ページ、Design Resources カタログ |
 | `get_apple_design_content` | Apple Design と HIG ページの読み取り | HIG JSON レンダリング、`/design/` ページ用の HTML フォールバック |
 | `list_apple_design_resources` | Apple Design Resources の一覧 | 安定したリソース ID、カテゴリ/プラットフォーム/形式フィルター、プレビューとリンク |
-| `download_apple_design_resource` | Apple Design リソースの直接ダウンロード | ローカルキャッシュ、MCP `resource_link` ブロック、`resources/read` による Blob アクセス |
-| `get_apple_design_examples` | Apple Design のビジュアル例を返却 | base64 データと MIME タイプを含む MCP `image` ブロック |
+| `download_apple_design_resource` | Apple Design リソースの直接ダウンロード | ローカルキャッシュ。`docs-librarian` が各リソースリンクと、キャッシュ済みの場合はそのファイルのパスを表示 |
+| `get_apple_design_examples` | Apple Design のビジュアル例を返却 | 画像をファイルに保存し、`docs-librarian` が各パスを表示 |
 | `list_technologies` | すべての Apple テクノロジー閲覧 | カテゴリフィルタリング、言語サポート、ベータステータス |
 | `search_framework_symbols` | 特定フレームワーク内のシンボル検索 | クラス、構造体、プロトコル、ワイルドカードパターン、タイプフィルタリング |
 | `get_related_apis` | 関連 API 検索 | 継承、準拠、「参照」関係 |
@@ -301,13 +301,14 @@ claude plugin uninstall docs-librarian-agent
 ```text
 docs-librarian-agent/
 ├── .claude-plugin/plugin.json        # Claude Code プラグインマニフェスト
-├── .mcp.json                         # 同梱 MCP サーバー (apple-docs) を登録
+├── bin/docs-librarian                # コマンドラインツール。Claude Code の Bash ツールでは PATH 上にあります
 ├── servers/apple-docs/
-│   ├── index.js                      # コミット済みの esbuild バンドル、ユーザーが実行するサーバー
+│   ├── index.js                      # コミット済みの esbuild バンドル、docs-librarian が実行するもの
 │   └── THIRD_PARTY_LICENSES.txt      # 同梱依存関係のライセンス
 ├── src/                              # サーバーの TypeScript ソース
-│   ├── index.ts                      # MCP サーバーエントリーポイント、すべてのツールを含む
-│   ├── tools/                        # MCP ツール実装 (docs、design、WWDC など)
+│   ├── index.ts                      # エントリーポイント、すべてのツールを含む
+│   ├── cli.ts                        # コマンドラインのフロントエンド (docs-librarian)
+│   ├── tools/                        # ツール実装 (docs、design、WWDC など)
 │   └── utils/                        # キャッシュ、HTTP クライアント、UserAgent プール、エラー処理
 ├── scripts/                          # build-bundle.mjs と publish.py
 ├── tests/                            # Jest テストスイート
@@ -316,10 +317,10 @@ docs-librarian-agent/
 
 ### パフォーマンス機能
 
-- **メモリベースのキャッシュ**: 自動クリーンアップと TTL をサポートする独自のキャッシュ実装
+- **メモリベースのキャッシュ**: 自動クリーンアップと TTL をサポートする独自のキャッシュ実装。各呼び出しは新しいプロセスなので、メモリ上のキャッシュは `docs-librarian` の 1 回の呼び出しの間だけ保持されます
 - **スマート UserAgent プール**: 25 個の Safari-on-macOS User-Agent 文字列のローテーション。自動障害回復とパフォーマンス監視を備えています ([設定](#設定)を参照)
 - **動的ヘッダー**: 選ばれた User-Agent に合わせて生成されるブラウザー風ヘッダー (Accept、Accept-Encoding、Accept-Language、DNT、Cache-Control)
-- **遅延ウォームアップ**: 起動時のネットワークトラフィックなし。Apple キャッシュのウォームアップと 30 分ごとの更新は、最初の Apple ツール呼び出しで始まります ([キャッシュ戦略](#キャッシュ戦略)を参照)
+- **ウォームアップのトラフィックなし**: 各呼び出しはツール呼び出しの直後に終了するため、`docs-librarian` は Apple キャッシュのウォームアップを実行しません ([キャッシュ戦略](#キャッシュ戦略)を参照)
 - **スマート検索**: 結果フォーマットを強化した Apple 公式検索 API
 - **拡張分析**: オプションの関連 API、プラットフォーム互換性、類似性分析
 - **エラー回復力**: 包括的なエラー処理による優雅な劣化
@@ -338,22 +339,24 @@ docs-librarian-agent/
 | Apple Design コンテンツ | 2時間 | 100 エントリ | HIG と Design ページはセッション中は安定 |
 | Apple Design リソース | 2時間 | 20 エントリ | カタログのメタデータはページ読み取りより変更頻度が低い |
 
+これらの期間とサイズは 1 つのコマンドの中でのみ適用されるプロセス内の上限であり、`docs-librarian` の呼び出し間では、ディスクにキャッシュされたファイル (下記) 以外は何も共有されません。
+
 プラグインのすべてのダウンロードとキャッシュは、すべてのプラットフォームで 1 つのフォルダー `~/.cache/docs-librarian-cache` の下にあります。フォルダー全体を移動するには、`DOCS_LIBRARIAN_CACHE_DIR` (絶対パス) を設定します。サブフォルダーは次のとおりです:
 
 - `wwdc-data/<version>`: WWDC データ。WWDC ツールを最初に使うときにダウンロードされます ([WWDC データ](#wwdc-データ)を参照)
-- `design-docs`: ダウンロードした Apple Design ファイル。MCP の `resources/list` と `resources/read` を通じて公開されます
+- `design-docs`: ダウンロードした Apple Design ファイル。`docs-librarian` は返す各リソースリンクの横に、キャッシュ済みファイルのパスを表示します
 - `cc-changelog`、`cc-changelog-extended`、`cc-docs-corpus`: キャッシュされた Claude Code の変更履歴とドキュメントコーパス
 - `reports/cc-docs-search`: プロジェクトのフォルダーが分からないときの `search_claude_code_docs` のレポート ([Claude Code ドキュメント検索](#claude-code-ドキュメント検索-jev-が必要)を参照)
 
 すべてのキャッシュを消去するには `rm -rf ~/.cache/docs-librarian-cache` を実行します。再び使うものはもう一度ダウンロードされます。Claude Code のプラグインデータフォルダーには何も保存されません。
 
-**起動時とウォームアップ。** サーバーは起動時にネットワークリクエストを送らず、起動時に何もプリロードしません。Apple キャッシュのウォームアップは、サーバープロセスごとに 1 回、バックグラウンドで、4 つの Claude Code ドキュメントツール (`search_claude_code_docs`、`get_claude_code_doc_content`、`get_claude_code_changelog`、`search_claude_code_changelog`) と 2 つの統計ツール (`get_performance_report`、`get_cache_stats`) を除く、最初のツール呼び出しで始まります。その呼び出しが遅れることはありません。developer.apple.com の次の 5 つのファイルをダウンロードします。
+**起動時とウォームアップ。** `docs-librarian` コマンドは起動時にネットワークリクエストを送らず、Apple キャッシュのウォームアップも実行しません。各呼び出しはツール呼び出しの直後に終了するため、ウォームアップはダウンロードして捨てるだけになるからです。ウォームアップを実行するのは、プラグインが起動しないバンドルの常駐 stdio サーバーモード (`pnpm start`、[開発](#開発)を参照) だけです。そのモードでは、プロセスごとに 1 回、バックグラウンドで、4 つの Claude Code ドキュメントツール (`search_claude_code_docs`、`get_claude_code_doc_content`、`get_claude_code_changelog`、`search_claude_code_changelog`) と 2 つの統計ツール (`get_performance_report`、`get_cache_stats`) を除く、最初のツール呼び出しで始まります。その呼び出しが遅れることはありません。developer.apple.com の次の 5 つのファイルをダウンロードします。
 
 - `https://developer.apple.com/tutorials/data/documentation/technologies.json` (テクノロジー一覧)
 - `https://developer.apple.com/tutorials/data/documentation/Updates.json` と `https://developer.apple.com/tutorials/data/index/updates` (ドキュメントの更新)
 - `https://developer.apple.com/tutorials/data/documentation/TechnologyOverviews.json` と `https://developer.apple.com/tutorials/data/index/technologyoverviews` (テクノロジー概要)
 
-サーバーが動いている間、30 分ごとに繰り返します。Claude Code ドキュメントツールだけを使うセッションは、このトラフィックを一切送りません。
+そのサーバーが動いている間、30 分ごとに繰り返します。Claude Code ドキュメントツールだけを使うセッションは、このトラフィックを一切送りません。
 
 ## WWDC データ
 
@@ -413,7 +416,7 @@ Claude Code のドキュメントと変更履歴の読み取り、Apple SDK リ�
 
 他のツール用にこれらのキーのいずれかをエクスポートしていて、Jev を使いたくない場合は、`DOCS_LIBRARIAN_JEV_RERANK=0` を設定してください。
 
-- **ランキングルート:** 両ツールとも `ranking` (`classic` または `relevance`) を受け付けます。デフォルトは `relevance` で、`DOCS_LIBRARIAN_RANKING` で上書きでき、ツールの引数が両方より優先されます。`classic` は従来の動作で、`search_apple_docs` では従来の検索とグループ化、`search_wwdc_content` では部分文字列マッチです。`relevance` は広範リコールです。`search_apple_docs` で Jev 選択がオフのときは `classic` と同じ 1 回の検索を行い、結果の並び順とグループ化だけが変わります。広範リコールは選択がオンのときだけ行われ、クエリから派生した最大 6 個のサブクエリと、上位ヒットと同じドキュメント階層のページから Jev が選びます。`search_wwdc_content` では緩やかなマッチ (クエリの単語のいずれか、前方一致、1 文字までの誤字を許容) を使い、ビデオがカバーするクエリ単語の数で順位付けします。以下のレイテンシの数値は、サーバー起動後の最初の呼び出しのものです (各クエリを新しいサーバープロセスで実行したため、どの数値にもサーバーの起動と最初のネットワーク接続の時間が含まれます)。1 回の検索ごとの所要時間ではありません。稼働中の MCP サーバーがこの起動コストを支払うのは 1 回だけで、同じセッションの後続の呼び出しはより速くなります。`search_apple_docs` (実際の Apple へのリクエストを行います) の中央値は、選択オフでは両ルートとも約 12 秒、選択オンの `relevance` では約 15 秒 (p90 は約 25 秒) です。`search_wwdc_content` はローカルデータで動作し、その最初の呼び出しでは `relevance` は `classic` の約 1.5〜3 倍の時間がかかります (選択オフの中央値は約 8 秒、`classic` は約 5 秒)。最悪のケースはデータファイルをディスクから初めて読み込むときで、「SwiftUI」のような広い単語 1 語のクエリで最大約 45 秒かかりますが、ファイルがキャッシュされた後は同じクエリが約 8〜11 秒でした。選択オンの `relevance` では、120 秒の期限が上限です。
+- **ランキングルート:** 両ツールとも `ranking` (`classic` または `relevance`) を受け付けます。デフォルトは `relevance` で、`DOCS_LIBRARIAN_RANKING` で上書きでき、ツールの引数が両方より優先されます。`classic` は従来の動作で、`search_apple_docs` では従来の検索とグループ化、`search_wwdc_content` では部分文字列マッチです。`relevance` は広範リコールです。`search_apple_docs` で Jev 選択がオフのときは `classic` と同じ 1 回の検索を行い、結果の並び順とグループ化だけが変わります。広範リコールは選択がオンのときだけ行われ、クエリから派生した最大 6 個のサブクエリと、上位ヒットと同じドキュメント階層のページから Jev が選びます。`search_wwdc_content` では緩やかなマッチ (クエリの単語のいずれか、前方一致、1 文字までの誤字を許容) を使い、ビデオがカバーするクエリ単語の数で順位付けします。以下のレイテンシの数値は、サーバー起動後の最初の呼び出しのものです (各クエリを新しいサーバープロセスで実行したため、どの数値にもサーバーの起動と最初のネットワーク接続の時間が含まれます)。`docs-librarian` コマンドは呼び出しのたびに新しいプロセスを起動するため、この起動コストを毎回支払います。`search_apple_docs` (実際の Apple へのリクエストを行います) の中央値は、選択オフでは両ルートとも約 12 秒、選択オンの `relevance` では約 15 秒 (p90 は約 25 秒) です。`search_wwdc_content` はローカルデータで動作し、その最初の呼び出しでは `relevance` は `classic` の約 1.5〜3 倍の時間がかかります (選択オフの中央値は約 8 秒、`classic` は約 5 秒)。最悪のケースはデータファイルをディスクから初めて読み込むときで、「SwiftUI」のような広い単語 1 語のクエリで最大約 45 秒かかりますが、ファイルがキャッシュされた後は同じクエリが約 8〜11 秒でした。選択オンの `relevance` では、120 秒の期限が上限です。
 - **先頭結果と評価:** `relevance` ルートでは、`search_apple_docs` の選択は常に元のクエリの検索の先頭結果を (固定として表示して) 最初に残し、残りの枠を Jev が埋めます。完全な一覧は `select: false` で確認できます。`ranking: 'classic'` で選択がオンの場合、`search_apple_docs` は従来の固定なし・グループ化された出力を表示します。20 クエリの評価では、WWDC の選択により正しいセッションが上位 5 件に入ったのは 8/8 件 (選択なしでは 5/8 件) で、Apple ドキュメントでは通常の検索の先頭結果がたいてい正解だったため、`relevance` ルートでは常に残します。
 - **パラメーター:** 両ツールとも `select` (`true` または `false`。デフォルトは Jev がオンであれば常にオンです。上記参照) と `maxResults` (1〜20、デフォルト 5、選択がオフのときは無視されます) を受け付けます。一覧形式のリクエスト (「すべての X」「すべての Y を列挙」) では `maxResults: 20` か `select: false` を指定してください。Jev が有効でないときの `select: true` はエラーです。
 - **弱い一致と強い一致なしの通知:** 最高スコアが 0.50 未満の場合、結果に「Weak match: the best score is ... These results are related to the query, not a confident answer; try shorter identifier-level queries.」という注記が付きます。0.30 を超えるスコアの結果がない場合は、最も良い結果のみ (`relevance` ルートの `search_apple_docs` では、固定された先頭結果と Jev の最善の推測) が「No strong match」という注記付きで返されます。この注記に 0.30 のしきい値と最高スコアが示されるのは、`relevance` ルートの `search_apple_docs` だけです。正確な文言はツールとルートによって異なり、`search_apple_docs` の `classic` ルートは「no result scored above the relevance threshold」と表示し「Treat the result below as a weak guess.」で終わり、`search_wwdc_content` は両方のルートで「no video scored above the relevance threshold」と表示します。
@@ -431,8 +434,8 @@ Claude Code のドキュメントと変更履歴の読み取り、Apple SDK リ�
 
 - `maxPages` (1〜10、デフォルト 3) は、見出しでスコアリングする Jev のページ選別が残すページ数です。ドキュメント全体から BM25 で上位 20 セクションが、これとは別に追加されます。その後、Jev が 1 回、これらすべてのセクションのウィンドウをスコアリングします。`maxResults` (1〜20、デフォルト 5) は一覧に出すセクション数です。範囲外の値はエラーになります。クエリは JSON エンコード後 2,000 文字までです。
 - 短い回答には、クエリ行、`Best match: strong | weak | none (best score X)`、`Report: <absolute path>`、一覧の各セクションの 1 行 (`page > heading path | sectionId | score | report lines A-B (best window C-D)`)、変更履歴に一致した場合の変更履歴ポインタ行、セクション #1 の最高スコアのウィンドウ (原文のまま、部分表示と明記)、Jev 使用量の行が含まれます。`strong` は最高スコアが 0.5 以上であることを意味します。`weak` (0.3 以上) と `none` は判断できない帯域です。結論を出す前に、指されたレポートの行を読んでください。この帯域は、ドキュメントがそのトピックを扱っていないという判定ではありません。
-- レポートファイルは Markdown です。報告したすべてのセクションの全文を、コードブロックを保ったまま、省略せずに、ページごとにまとめて収めます。対象は、スコアが 0.3 以上のすべてのセクションです (最低でも最高スコアの 1 つ、最大で `maxResults` の 4 倍)。フォルダーは次のうち最初に該当するものです: 呼び出しの任意引数 `reportsDir` (絶対パスのフォルダー、その 1 回の検索のみ)、`DOCS_LIBRARIAN_REPORTS_DIR` (絶対パスが必須)、`$CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search/`、`~/.cache/docs-librarian-cache/reports/cc-docs-search/`。ファイル名は `<YYYYMMDD_HHMMSS+HHMM>-<query-slug>.md` で、重複する場合は `-2`、`-3` が付きます。`$CLAUDE_PROJECT_DIR` はサーバーの起動時に読み取られます。Claude Code 以外の MCP クライアントはこれを設定しないため、`~/.cache/docs-librarian-cache` 配下のフォルダーが使われます。サーバーがプロジェクトのデフォルトフォルダーに初めて書き込むとき、`*` だけを含む `.gitignore` をそこに置くため、どのリポジトリでもレポートは追跡されません。以前そこにコミットされたレポートには `git rm --cached` が必要です。
-- 検索ごとにレポートが 1 つ書き込まれ、サーバーは 2 つのデフォルトフォルダーについて、それぞれ最新 50 件のレポートファイルだけを保持します (`CC_DOCS_REPORTS_KEEP`)。書き込みのたびに、上記のレポート名に一致する古いファイルを削除し、それ以外のファイルには一切触れません。`reportsDir` または `DOCS_LIBRARIAN_REPORTS_DIR` で選んだフォルダーは削除対象になりません。検索のたびにファイルを書き込むため、`search_claude_code_docs` は読み取り専用のツールではありません (MCP の `readOnlyHint` は `false`)。
+- レポートファイルは Markdown です。報告したすべてのセクションの全文を、コードブロックを保ったまま、省略せずに、ページごとにまとめて収めます。対象は、スコアが 0.3 以上のすべてのセクションです (最低でも最高スコアの 1 つ、最大で `maxResults` の 4 倍)。フォルダーは次のうち最初に該当するものです: 呼び出しの任意引数 `reportsDir` (絶対パスのフォルダー、その 1 回の検索のみ)、`DOCS_LIBRARIAN_REPORTS_DIR` (絶対パスが必須)、`$CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search/`、`~/.cache/docs-librarian-cache/reports/cc-docs-search/`。ファイル名は `<YYYYMMDD_HHMMSS+HHMM>-<query-slug>.md` で、重複する場合は `-2`、`-3` が付きます。`$CLAUDE_PROJECT_DIR` は起動時に読み取られます。Claude Code の外ではこの変数は設定されないため、`~/.cache/docs-librarian-cache` 配下のフォルダーが使われます。コマンドがプロジェクトのデフォルトフォルダーに初めて書き込むとき、`*` だけを含む `.gitignore` をそこに置くため、どのリポジトリでもレポートは追跡されません。以前そこにコミットされたレポートには `git rm --cached` が必要です。
+- 検索ごとにレポートが 1 つ書き込まれ、サーバーは 2 つのデフォルトフォルダーについて、それぞれ最新 50 件のレポートファイルだけを保持します (`CC_DOCS_REPORTS_KEEP`)。書き込みのたびに、上記のレポート名に一致する古いファイルを削除し、それ以外のファイルには一切触れません。`reportsDir` または `DOCS_LIBRARIAN_REPORTS_DIR` で選んだフォルダーは削除対象になりません。検索のたびにファイルを書き込むため、`search_claude_code_docs` は読み取り専用のツールではありません。
 - まず `Best match` 行とセクション #1 のウィンドウを読み、次に一覧のレポート行範囲を読んでください (またはレポートを grep してください)。レポートにないセクションに限り、`get_claude_code_doc_content` を呼びます。
 - この検索には Jev が必要です。`OPENROUTER_API_KEY` または `TYPESAFE_API_KEY` (または `DOCS_LIBRARIAN_JEV_PROVIDER` とそのキー) が設定されていれば Jev はデフォルトで有効です (上の Jev セクション参照)。`DOCS_LIBRARIAN_JEV_RERANK=0` を設定した場合、またはキーがない場合、検索はリクエストの前に直ちに失敗します。Jev なしのフォールバックはありません。エラーにもそのことが書かれ、対処として、プロバイダーキーの設定、または Apple ドキュメントについては Jev なしで動作する `search_apple_docs` と `select: false` が示されます。
 - 2026-11-29 の実測 (4 件のライブクエリ、Jev 報告): 1 回の検索あたり 0.84〜1.34 セント、1 回の呼び出しあたり 4.3〜6.6 秒です。初期の 2 回の実行は 22 秒かかりましたが、原因は測定していません。

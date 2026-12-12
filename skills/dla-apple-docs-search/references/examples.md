@@ -1,6 +1,6 @@
 # Worked examples and measured behavior
 
-Measured live against the bundled server (2026-10-01). Latencies are indicative.
+Measured live against the docs-librarian CLI (2026-10-01). Latencies are indicative.
 
 ## Contents
 

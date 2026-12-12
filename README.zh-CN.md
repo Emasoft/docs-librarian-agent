@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 <!--BADGES-END-->
 
-面向 Claude Code 的 Apple 开发者文档：搜索 iOS、macOS、watchOS、tvOS 和 visionOS 文档、框架、API、SwiftUI、UIKit 和 WWDC 视频，并直接在 Claude Code 会话中获取 Swift/Objective-C 代码示例、API 参考和技术指南。插件内置了 MCP（模型上下文协议）服务器，因此只需安装插件即可使用。
+面向 Claude Code 的 Apple 开发者文档：搜索 iOS、macOS、watchOS、tvOS 和 visionOS 文档、框架、API、SwiftUI、UIKit 和 WWDC 视频，并直接在 Claude Code 会话中获取 Swift/Objective-C 代码示例、API 参考和技术指南。插件内置了命令行工具 `docs-librarian`，因此只需安装插件即可使用。
 
 插件还附带 14 个技能（`/docs-librarian-agent:dla-<name>`）：Apple 文档搜索、按平台划分的 Apple SDK 发行说明、Claude Code 文档搜索和更新日志，以及 `/dla-ask-the-librarian`（见[技能](#技能)和[图书管理员智能体](#图书管理员智能体)）。
 
@@ -51,7 +51,7 @@
 ### 要求
 
 - [Claude Code](https://code.claude.com/docs/en/overview)
-- `PATH` 中的 `node`（Node.js 22 或更高版本）。Claude Code 使用 `node` 运行内置服务器，而其原生安装程序不附带 Node.js。可用 `node --version` 检查。
+- `PATH` 中的 `node`（Node.js 22 或更高版本）。内置的 `docs-librarian` 命令使用 `node` 运行，而 Claude Code 的原生安装程序不附带 Node.js。可用 `node --version` 检查。
 - WWDC 数据约占 11 MB 磁盘空间，在首次使用 WWDC 工具时下载一次（见 [WWDC 数据](#wwdc-数据)）。
 
 ### 在 Claude Code 会话中
@@ -68,7 +68,7 @@ claude plugin marketplace add Emasoft/emasoft-plugins
 claude plugin install docs-librarian-agent@emasoft-plugins --scope user
 ```
 
-重启 Claude Code（或运行 `/reload-plugins`）以激活插件，然后运行 `/mcp`，检查本插件的 `apple-docs` 服务器是否已连接。
+重启 Claude Code（或运行 `/reload-plugins`）以激活插件，然后请 Claude 运行 `docs-librarian list`：它会列出本插件的所有工具。
 
 ### 更新和卸载
 
@@ -77,7 +77,7 @@ claude plugin update docs-librarian-agent@emasoft-plugins
 claude plugin uninstall docs-librarian-agent
 ```
 
-**从旧插件名升级。** 插件已更名为 `docs-librarian-agent`（仓库 https://github.com/Emasoft/docs-librarian-agent）。其技能现在以 `dla-` 开头，MCP 工具名称为 `mcp__plugin_docs-librarian-agent_apple-docs__<tool>`。请以新名称安装插件（见上文），然后卸载旧插件（`claude plugin list` 会显示它的名称）。WWDC 数据会再下载一次，存入新的缓存文件夹（见[从 5.x 升级](#从-5x-升级)）。
+**从旧插件名升级。** 插件已更名为 `docs-librarian-agent`（仓库 https://github.com/Emasoft/docs-librarian-agent）。其技能现在以 `dla-` 开头，工具以 `docs-librarian` 命令运行（见[工具](#工具)）。请以新名称安装插件（见上文），然后卸载旧插件（`claude plugin list` 会显示它的名称）。WWDC 数据会再下载一次，存入新的缓存文件夹（见[从 5.x 升级](#从-5x-升级)）。
 
 ### 从 5.x 升级
 
@@ -103,17 +103,17 @@ claude plugin uninstall docs-librarian-agent
 
 ### 故障排除
 
-- **服务器无法启动，或 `/mcp` 显示失败？** Claude Code 使用命令 `node` 启动服务器。GUI 应用不一定会继承 shell 的 `PATH`：请在终端运行 `which node`，并确认该目录在启动 Claude Code 的进程的 `PATH` 中。插件需要 Node.js 22 或更高版本。
+- **`docs-librarian` 无法启动？** 该命令使用 `node` 运行。GUI 应用不一定会继承 shell 的 `PATH`：请在终端运行 `which node`，并确认该目录在启动 Claude Code 的进程的 `PATH` 中。插件需要 Node.js 22 或更高版本。
 - **`search_apple_docs` 没有返回结果或报错？** 它依赖 developer.apple.com 搜索页面内部使用的未公开 Apple 搜索后端（`devintserv.msc.sbz.apple.com`）。如果 Apple 更改了响应格式，在本插件跟进之前 `search_apple_docs` 可能无法工作。`get_apple_doc_content`、`search_framework_symbols` 和 WWDC 工具不依赖该端点，仍可正常使用。
-- **`search_apple_docs` 很慢？** Apple 以流式方式返回完整结果集，因此一次搜索通常需要 5 到 25 秒（中位数约 10 秒）。10 分钟内重复相同查询会直接使用本地缓存。
+- **`search_apple_docs` 很慢？** Apple 以流式方式返回完整结果集，因此一次搜索通常需要 5 到 25 秒（中位数约 10 秒）。
 
 ## 功能特性
 
 - **智能搜索**: 智能搜索 SwiftUI、UIKit、Foundation、CoreData、ARKit 等 Apple 开发者文档
 - **完整文档访问**: 完全访问 Apple JSON API，获取 Swift、Objective-C 和框架文档
 - **Apple Design 和 HIG 访问**: 读取 Human Interface Guidelines JSON、Apple Design 页面和 Design Resources 目录条目
-- **设计资源预览**: 以 MCP 图像内容块的形式返回 Apple 提供的 HIG 图片和资源缩略图
-- **可下载的设计资源**: 将 Apple 直接托管的模板、字体、工具和压缩包下载到本地 MCP 资源缓存
+- **设计资源预览**: 返回 Apple 提供的 HIG 图片和资源缩略图；`docs-librarian` 将每张图片保存为文件并打印其路径
+- **可下载的设计资源**: 将 Apple 直接托管的模板、字体、工具和压缩包下载到本地缓存；`docs-librarian` 打印每个缓存文件的路径
 - **框架索引**: 浏览 iOS、macOS、watchOS、tvOS、visionOS 框架的分层 API 结构
 - **技术目录**: 探索包括 SwiftUI、UIKit、Metal、Core ML、Vision 和 ARKit 在内的 Apple 技术
 - **文档更新**: 跟踪 WWDC 2025/2026 公告、iOS 27、macOS 27 和最新 SDK 发布
@@ -231,7 +231,7 @@ claude plugin uninstall docs-librarian-agent
 
 ## 技能
 
-插件内置 14 个技能：13 个文档技能和 `dla-ask-the-librarian`。以 `/docs-librarian-agent:dla-<name>` 的形式调用（`dla` 是 Docs Librarian Agent 的缩写）。除 `dla-the-skills-menu`（供智能体加载以挑选技能的目录）和 `dla-ask-the-librarian`（把问题交给图书管理员智能体，见[图书管理员智能体](#图书管理员智能体)）外，每个技能都通过内置的 `apple-docs` MCP 服务器实时读取文档，并引用所依据的页面，而不是凭记忆回答。
+插件内置 14 个技能：13 个文档技能和 `dla-ask-the-librarian`。以 `/docs-librarian-agent:dla-<name>` 的形式调用（`dla` 是 Docs Librarian Agent 的缩写）。除 `dla-the-skills-menu`（供智能体加载以挑选技能的目录）和 `dla-ask-the-librarian`（把问题交给图书管理员智能体，见[图书管理员智能体](#图书管理员智能体)）外，每个技能都通过内置的 `docs-librarian` 命令实时读取文档，并引用所依据的页面，而不是凭记忆回答。
 
 | 技能 | 调用方式 | 功能 |
 |------|----------|------|
@@ -264,7 +264,7 @@ claude plugin uninstall docs-librarian-agent
 
 ## 工具
 
-内置 MCP 服务器在插件中名为 `apple-docs`，因此 Claude Code 将每个工具显示为 `mcp__plugin_docs-librarian-agent_apple-docs__<tool>`：工具 `search_apple_docs` 显示为 `mcp__plugin_docs-librarian-agent_apple-docs__search_apple_docs`。您无需输入这些名称：描述您的需求，Claude 会选择合适的工具。
+这些工具以 `docs-librarian` 命令运行。搜索时，Apple 开发者文档用 `docs-librarian apple "NavigationStack"`，Claude Code 文档用 `docs-librarian claude "hooks"`。其他操作先运行 `docs-librarian list`、`docs-librarian help <tool>`，再运行 `docs-librarian <tool> --flag value`。插件的 `bin/docs-librarian` 在 Claude Code 的 Bash 工具中位于 PATH 上，需要 Node 22 或更高版本。您无需输入这些命令：描述您的需求，Claude 会运行相应工具。
 
 | 工具 | 描述 | 主要功能 |
 |------|------|----------|
@@ -273,8 +273,8 @@ claude plugin uninstall docs-librarian-agent
 | `search_apple_design_docs` | 搜索 Apple Design 和 HIG 内容 | HIG JSON 引用，Design 页面，Design Resources 目录 |
 | `get_apple_design_content` | 读取 Apple Design 和 HIG 页面 | HIG JSON 渲染，`/design/` 页面的 HTML 回退 |
 | `list_apple_design_resources` | 列出 Apple Design Resources | 稳定的资源 ID，类别/平台/格式过滤，预览和链接 |
-| `download_apple_design_resource` | 直接下载 Apple Design 资源 | 本地缓存，MCP `resource_link` 块，`resources/read` 二进制访问 |
-| `get_apple_design_examples` | 返回 Apple Design 视觉示例 | 带 base64 数据和 MIME 类型的 MCP `image` 块 |
+| `download_apple_design_resource` | 直接下载 Apple Design 资源 | 本地缓存，`docs-librarian` 打印每个资源链接，文件已缓存时同时打印其路径 |
+| `get_apple_design_examples` | 返回 Apple Design 视觉示例 | 图像保存为文件，`docs-librarian` 打印每个路径 |
 | `list_technologies` | 浏览所有 Apple 技术 | 类别过滤，语言支持，beta 状态 |
 | `search_framework_symbols` | 在特定框架中搜索符号 | 类、结构体、协议，通配符模式，类型过滤 |
 | `get_related_apis` | 查找相关 API | 继承、遵循、"参见"关系 |
@@ -301,13 +301,14 @@ claude plugin uninstall docs-librarian-agent
 ```text
 docs-librarian-agent/
 ├── .claude-plugin/plugin.json        # Claude Code 插件清单
-├── .mcp.json                         # 注册内置 MCP 服务器 (apple-docs)
+├── bin/docs-librarian                # 命令行工具，在 Claude Code 的 Bash 工具中位于 PATH 上
 ├── servers/apple-docs/
-│   ├── index.js                      # 已提交的 esbuild 打包文件，用户运行的服务器
+│   ├── index.js                      # 已提交的 esbuild 打包文件，由 docs-librarian 运行
 │   └── THIRD_PARTY_LICENSES.txt      # 已打包依赖的许可证
 ├── src/                              # 服务器的 TypeScript 源码
-│   ├── index.ts                      # MCP 服务器入口点，包含所有工具
-│   ├── tools/                        # MCP 工具实现 (docs、design、WWDC 等)
+│   ├── index.ts                      # 入口点，包含所有工具
+│   ├── cli.ts                        # 命令行前端 (docs-librarian)
+│   ├── tools/                        # 工具实现 (docs、design、WWDC 等)
 │   └── utils/                        # 缓存、HTTP 客户端、UserAgent 池、错误处理
 ├── scripts/                          # build-bundle.mjs 和 publish.py
 ├── tests/                            # Jest 测试套件
@@ -316,10 +317,10 @@ docs-librarian-agent/
 
 ### 性能特性
 
-- **基于内存的缓存**: 自定义缓存实现，具有自动清理和 TTL 支持
+- **基于内存的缓存**: 自定义缓存实现，具有自动清理和 TTL 支持；每次调用都是新进程，因此内存缓存只在一次 `docs-librarian` 调用期间有效
 - **智能 UserAgent 池**: 轮换 25 个 Safari-on-macOS User-Agent 字符串，具备自动故障恢复和性能监控（见[配置](#配置)）
 - **动态请求头**: 生成与所选 User-Agent 相匹配的浏览器风格请求头 (Accept、Accept-Encoding、Accept-Language、DNT、Cache-Control)
-- **延迟预热**: 启动时没有网络流量；Apple 缓存预热及其 30 分钟刷新在第一次 Apple 工具调用时启动（见[缓存策略](#缓存策略)）
+- **无预热流量**: 每次调用在工具调用结束后立即退出，因此 `docs-librarian` 从不运行 Apple 缓存预热（见[缓存策略](#缓存策略)）
 - **智能搜索**: 官方 Apple 搜索 API，具有增强的结果格式化
 - **增强分析**: 可选的相关 API、平台兼容性和相似性分析
 - **错误恢复**: 优雅降级，全面的错误处理
@@ -338,22 +339,24 @@ docs-librarian-agent/
 | Apple Design 内容 | 2 小时 | 100 项 | HIG 和 Design 页面在会话期间保持稳定 |
 | Apple Design 资源 | 2 小时 | 20 项 | 目录元数据的变化比页面读取少 |
 
+这些时长和大小是仅在一条命令内生效的进程内限制：除了磁盘上缓存的文件（见下文）之外，`docs-librarian` 的各次调用之间不共享任何内容。
+
 插件所有的下载内容和缓存都放在同一个文件夹 `~/.cache/docs-librarian-cache` 下，所有平台均如此。设置 `DOCS_LIBRARIAN_CACHE_DIR`（绝对路径）可移动整个文件夹。其子文件夹如下：
 
 - `wwdc-data/<version>`：WWDC 数据，首次使用 WWDC 工具时下载（见 [WWDC 数据](#wwdc-数据)）
-- `design-docs`：已下载的 Apple Design 文件，通过 MCP 的 `resources/list` 和 `resources/read` 提供
+- `design-docs`：已下载的 Apple Design 文件；`docs-librarian` 会在返回的每个资源链接旁打印缓存文件的路径
 - `cc-changelog`、`cc-changelog-extended` 和 `cc-docs-corpus`：缓存的 Claude Code 变更日志和文档语料
 - `reports/cc-docs-search`：未知项目文件夹时 `search_claude_code_docs` 的报告（见 [Claude Code 文档搜索](#claude-code-文档搜索需要-jev)）
 
 要清除所有缓存，请运行 `rm -rf ~/.cache/docs-librarian-cache`；再次用到的内容会重新下载。Claude Code 插件数据文件夹中不再存放任何内容。
 
-**启动与预热。** 服务器启动时不发送任何网络请求，也不预加载任何内容。Apple 缓存预热在每个服务器进程中只启动一次，在后台运行，由除 4 个 Claude Code 文档工具（`search_claude_code_docs`、`get_claude_code_doc_content`、`get_claude_code_changelog`、`search_claude_code_changelog`）和 2 个统计工具（`get_performance_report`、`get_cache_stats`）之外的第一次工具调用触发，不会拖慢该次调用。它会下载 developer.apple.com 的以下 5 个文件：
+**启动与预热。** `docs-librarian` 命令启动时不发送任何网络请求，也从不运行 Apple 缓存预热：每次调用在工具调用结束后立即退出，预热只会被下载后丢弃。只有打包文件的常驻 stdio 服务器模式（`pnpm start`，见[开发](#开发)）会运行预热，而插件不会启动该模式：在该模式下，预热在每个进程中只启动一次，在后台运行，由除 4 个 Claude Code 文档工具（`search_claude_code_docs`、`get_claude_code_doc_content`、`get_claude_code_changelog`、`search_claude_code_changelog`）和 2 个统计工具（`get_performance_report`、`get_cache_stats`）之外的第一次工具调用触发，不会拖慢该次调用。它会下载 developer.apple.com 的以下 5 个文件：
 
 - `https://developer.apple.com/tutorials/data/documentation/technologies.json`（技术列表）
 - `https://developer.apple.com/tutorials/data/documentation/Updates.json` 和 `https://developer.apple.com/tutorials/data/index/updates`（文档更新）
 - `https://developer.apple.com/tutorials/data/documentation/TechnologyOverviews.json` 和 `https://developer.apple.com/tutorials/data/index/technologyoverviews`（技术概览）
 
-服务器运行期间每 30 分钟重复一次。只使用 Claude Code 文档工具的会话从不发送这些流量。
+该服务器运行期间每 30 分钟重复一次。只使用 Claude Code 文档工具的会话从不发送这些流量。
 
 ## WWDC 数据
 
@@ -413,7 +416,7 @@ Claude Code 文档和更新日志的读取、Apple SDK 发行说明的读取、W
 
 如果你为其他工具导出了这些密钥之一，但不想使用 Jev，请设置 `DOCS_LIBRARIAN_JEV_RERANK=0`。
 
-- **排序路线：** 两个工具都接受 `ranking`：`classic` 或 `relevance`。默认是 `relevance`；`DOCS_LIBRARIAN_RANKING` 可覆盖默认值，工具参数优先于两者。`classic` 是原有行为：`search_apple_docs` 使用原有的搜索和分组，`search_wwdc_content` 使用子串匹配。`relevance` 是广召回。对 `search_apple_docs`，关闭 Jev 筛选时，它与 `classic` 执行同一次搜索，只改变结果的排序和分组；广召回仅在开启筛选时发生：最多 6 个由您的查询派生的子查询，加上与最佳命中位于同一文档层级的页面，再由 Jev 从中挑选。对 `search_wwdc_content`，它使用宽松匹配（任一查询词、前缀、容忍一处拼写错误），按视频覆盖的查询词数量排序。下面的延迟数字是服务器启动后第一次调用的耗时（每个查询都在全新的服务器进程中运行，因此每个数字都包含服务器启动和首批网络连接的时间），不是单次搜索的耗时。正在运行的 MCP 服务器只需付出一次这笔启动开销，同一会话中后续的调用更快。`search_apple_docs`（会发出真实的 Apple 请求）的中位数：关闭筛选时两条路线都约为 12 秒，开启筛选的 `relevance` 约为 15 秒（p90 约 25 秒）。`search_wwdc_content` 基于本地数据运行，在这第一次调用中 `relevance` 耗时约为 `classic` 的 1.5-3 倍（关闭筛选时中位数约 8 秒对 5 秒）。最坏的情况是首次从磁盘读取数据文件：像 “SwiftUI” 这样宽泛的单词查询最长可达约 45 秒，而文件缓存之后同一查询约需 8-11 秒。对开启筛选的 `relevance`，上限是 120 秒的截止时间。
+- **排序路线：** 两个工具都接受 `ranking`：`classic` 或 `relevance`。默认是 `relevance`；`DOCS_LIBRARIAN_RANKING` 可覆盖默认值，工具参数优先于两者。`classic` 是原有行为：`search_apple_docs` 使用原有的搜索和分组，`search_wwdc_content` 使用子串匹配。`relevance` 是广召回。对 `search_apple_docs`，关闭 Jev 筛选时，它与 `classic` 执行同一次搜索，只改变结果的排序和分组；广召回仅在开启筛选时发生：最多 6 个由您的查询派生的子查询，加上与最佳命中位于同一文档层级的页面，再由 Jev 从中挑选。对 `search_wwdc_content`，它使用宽松匹配（任一查询词、前缀、容忍一处拼写错误），按视频覆盖的查询词数量排序。下面的延迟数字是服务器启动后第一次调用的耗时（每个查询都在全新的服务器进程中运行，因此每个数字都包含服务器启动和首批网络连接的时间）。每条 `docs-librarian` 命令都会启动一个全新的进程，因此每次调用都要付出这笔启动开销。`search_apple_docs`（会发出真实的 Apple 请求）的中位数：关闭筛选时两条路线都约为 12 秒，开启筛选的 `relevance` 约为 15 秒（p90 约 25 秒）。`search_wwdc_content` 基于本地数据运行，在这第一次调用中 `relevance` 耗时约为 `classic` 的 1.5-3 倍（关闭筛选时中位数约 8 秒对 5 秒）。最坏的情况是首次从磁盘读取数据文件：像 “SwiftUI” 这样宽泛的单词查询最长可达约 45 秒，而文件缓存之后同一查询约需 8-11 秒。对开启筛选的 `relevance`，上限是 120 秒的截止时间。
 - **首条结果与评测：** 在 `relevance` 路线上，`search_apple_docs` 的筛选始终把原始查询的直接首条结果（标记为置顶）放在最前，其余名额由 Jev 填充；传 `select: false` 可查看完整列表。使用 `ranking: 'classic'` 且开启筛选时，`search_apple_docs` 输出原有的未置顶、分组的结果。在 20 个查询的评测中，WWDC 筛选使正确的会话在前 5 名中出现了 8/8 次，而未筛选时为 5/8；对于 Apple 文档，直接搜索的首条结果通常已经正确，因此 `relevance` 路线始终保留它。
 - **参数：** 两个工具都接受 `select`（`true` 或 `false`；默认只要 Jev 开启就开启，见上文）和 `maxResults`（1-20，默认 5，关闭筛选时忽略）。对于列表式请求（“所有 X”“列出每个 Y”），请传 `maxResults: 20` 或 `select: false`。Jev 未启用时传 `select: true` 会报错。
 - **弱匹配与无强匹配提示：** 如果最佳分数低于 0.50，结果会带有提示 “Weak match: the best score is ... These results are related to the query, not a confident answer; try shorter identifier-level queries.”。如果没有结果的分数超过 0.30，则只返回最佳结果（对 `relevance` 路线上的 `search_apple_docs`：置顶的首条结果加 Jev 的最佳猜测），并附带 “No strong match” 提示。只有 `relevance` 路线上的 `search_apple_docs` 会在该提示中写明 0.30 的阈值和最佳分数。具体句子因工具和路线而异：`search_apple_docs` 的 `classic` 路线写作 “no result scored above the relevance threshold” 并以 “Treat the result below as a weak guess.” 结尾，`search_wwdc_content` 则在两条路线上都写作 “no video scored above the relevance threshold”。
@@ -431,8 +434,8 @@ Claude Code 文档和更新日志的读取、Apple SDK 发行说明的读取、W
 
 - `maxPages`（1 到 10，默认值 3）是 Jev 页面筛选（按标题评分）保留的页面数。整个文档中 BM25 得分最高的 20 个章节会另外加入。随后 Jev 再用一次评分，为所有这些章节的窗口打分。`maxResults`（1 到 20，默认值 5）是列出的章节数。超出范围的值会报错。查询在 JSON 编码后限制为 2,000 个字符。
 - 简短回答包含：查询行；`Best match: strong | weak | none (best score X)`；`Report: <绝对路径>`；每个列出的章节一行（`page > heading path | sectionId | score | report lines A-B (best window C-D)`）；更新日志匹配时的更新日志指引行；章节 #1 得分最高的窗口（原文照录，并标明为部分视图）；以及 Jev 用量行。`strong` 表示最高得分至少为 0.5。`weak`（至少 0.3）和 `none` 是无法下结论的区间：下结论之前，请先阅读所指向的报告行。该区间绝不表示文档没有覆盖该主题。
-- 报告文件是 Markdown。它包含每个所报告章节的完整正文，代码块保持完整，绝不截断，并按页面分组。凡得分至少为 0.3 的章节都在其中（至少包含得分最高的一个，最多为 `maxResults` 的 4 倍）。文件夹取以下第一个可用者：本次调用的可选参数 `reportsDir`（绝对路径文件夹，仅对这一次搜索有效）；`DOCS_LIBRARIAN_REPORTS_DIR`（必须是绝对路径）；`$CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search/`；`~/.cache/docs-librarian-cache/reports/cc-docs-search/`。文件名为 `<YYYYMMDD_HHMMSS+HHMM>-<query-slug>.md`，重名时加 `-2`、`-3`。`$CLAUDE_PROJECT_DIR` 在服务器启动时读取；Claude Code 以外的 MCP 客户端不会设置它，因此使用 `~/.cache/docs-librarian-cache` 下的文件夹。服务器第一次写入项目默认文件夹时，会在其中放一个只含 `*` 的 `.gitignore`，因此在任何仓库中报告都不会被跟踪；之前已提交到那里的报告需要执行 `git rm --cached`。
-- 每次搜索写入一份报告，服务器只在两个默认文件夹中各保留最新的 50 个报告文件（`CC_DOCS_REPORTS_KEEP`）：每次写入之后，它会删除文件名符合上述报告名称格式的较旧文件，文件夹中的其他文件绝不会被触碰。用 `reportsDir` 或 `DOCS_LIBRARIAN_REPORTS_DIR` 指定的文件夹绝不会被清理。由于每次搜索都会写入文件，`search_claude_code_docs` 不是只读工具（其 MCP `readOnlyHint` 为 `false`）。
+- 报告文件是 Markdown。它包含每个所报告章节的完整正文，代码块保持完整，绝不截断，并按页面分组。凡得分至少为 0.3 的章节都在其中（至少包含得分最高的一个，最多为 `maxResults` 的 4 倍）。文件夹取以下第一个可用者：本次调用的可选参数 `reportsDir`（绝对路径文件夹，仅对这一次搜索有效）；`DOCS_LIBRARIAN_REPORTS_DIR`（必须是绝对路径）；`$CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search/`；`~/.cache/docs-librarian-cache/reports/cc-docs-search/`。文件名为 `<YYYYMMDD_HHMMSS+HHMM>-<query-slug>.md`，重名时加 `-2`、`-3`。`$CLAUDE_PROJECT_DIR` 在启动时读取；在 Claude Code 之外不会设置该变量，因此使用 `~/.cache/docs-librarian-cache` 下的文件夹。该命令第一次写入项目默认文件夹时，会在其中放一个只含 `*` 的 `.gitignore`，因此在任何仓库中报告都不会被跟踪；之前已提交到那里的报告需要执行 `git rm --cached`。
+- 每次搜索写入一份报告，服务器只在两个默认文件夹中各保留最新的 50 个报告文件（`CC_DOCS_REPORTS_KEEP`）：每次写入之后，它会删除文件名符合上述报告名称格式的较旧文件，文件夹中的其他文件绝不会被触碰。用 `reportsDir` 或 `DOCS_LIBRARIAN_REPORTS_DIR` 指定的文件夹绝不会被清理。由于每次搜索都会写入文件，`search_claude_code_docs` 不是只读工具。
 - 请先阅读 `Best match` 行和章节 #1 的窗口，再阅读所列的报告行范围（或在报告中 grep）。只有对不在报告中的章节，才调用 `get_claude_code_doc_content`。
 - 该搜索需要 Jev：只要设置了 `OPENROUTER_API_KEY` 或 `TYPESAFE_API_KEY`（或 `DOCS_LIBRARIAN_JEV_PROVIDER` 及其密钥），Jev 默认开启（见上方 Jev 部分）。设置 `DOCS_LIBRARIAN_JEV_RERANK=0` 或没有密钥时，搜索会在发出任何请求之前立即失败。没有 Jev 时没有回退方案：错误信息会这样说明，并建议设置提供商密钥，或者（针对 Apple 文档）使用无需 Jev 即可工作的 `search_apple_docs` 加 `select: false`。
 - 2026-11-29 实测（4 个实时查询，Jev 报告）：每次搜索 0.84 至 1.34 美分，每次调用 4.3 至 6.6 秒。早期有两次运行耗时 22 秒，其原因未经测量。

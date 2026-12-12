@@ -1,12 +1,12 @@
 ---
 name: dla-cc-changelog
-description: Reads the official Claude Code changelog for one version, a version interval, or the newest version, via the apple-docs MCP server. Invoke as /docs-librarian-agent:dla-cc-changelog with a semver version (2.1.300), an interval (2.1.300-2.1.310) or nothing for the newest. Use when the user asks what changed in a Claude Code release. Not for Apple docs (dla-apple-docs-search), Claude Code feature docs (dla-cc-docs-search), or topic search across versions (search_claude_code_changelog via dla-cc-docs-search).
+description: Reads the official Claude Code changelog for one version, a version interval, or the newest version, through the docs-librarian CLI. Invoke as /docs-librarian-agent:dla-cc-changelog with a semver version (2.1.300), an interval (2.1.300-2.1.310) or nothing for the newest. Use when the user asks what changed in a Claude Code release. Not for Apple docs (dla-apple-docs-search), Claude Code feature docs (dla-cc-docs-search), or topic search across versions (search_claude_code_changelog via dla-cc-docs-search).
 argument-hint: <semver version | from-to interval | latest N, empty = latest>
 ---
 
 # /docs-librarian-agent:dla-cc-changelog
 
-Companion of `dla-cc-docs-search`. Show the Claude Code changelog entries the user asked for, read live with `get_claude_code_changelog` (a deterministic read: no Jev, no cost). In Claude Code the tool is named `mcp__plugin_docs-librarian-agent_apple-docs__get_claude_code_changelog`. Never answer from memory: cite each version number and its date line exactly as returned.
+Companion of `dla-cc-docs-search`. Show the Claude Code changelog entries the user asked for, read live with `get_claude_code_changelog` (a deterministic read: no Jev, no cost). Never answer from memory: cite each version number and its date line exactly as returned.
 
 The argument is `$ARGUMENTS`. Normalize it, then map it to exactly one call. Normalizing: trim it and collapse inner whitespace to single spaces; treat `latest` or `newest` (any case) as empty; strip one leading `v` or `V` from each bound; read `A - B` (spaced hyphen) and an en dash `A–B` as `A-B`.
 
@@ -24,7 +24,7 @@ Each bound is `X.Y.Z` or `X.Y` (digits only; a partial `X.Y` covers every `X.Y.z
 
 ## How to run the call
 
-Where a shell is available, run `docs-librarian get_claude_code_changelog --json '<the object from the table>'` (the plugin's `bin/` is on PATH); `search_claude_code_changelog` runs the same way. Without a shell, call the MCP tool with the same object.
+Run `docs-librarian get_claude_code_changelog --json '<the object from the table>'` (the plugin's `bin/` is on PATH); `search_claude_code_changelog` runs the same way.
 
 ## Invalid argument
 
