@@ -496,6 +496,11 @@ async function getCachedResourceForRead(uri: string): Promise<CachedDesignResour
   throw new Error(`Unknown Apple Design resource URI: ${uri}`);
 }
 
+/** The local file behind an apple-design:// URI, for the command line: a shell cannot read MCP resources. */
+export async function getCachedDesignResourcePath(uri: string): Promise<string> {
+  return (await getCachedResourceForRead(uri)).filePath;
+}
+
 async function resolvePersistedCachedResource(uri: string): Promise<CachedDesignResource | undefined> {
   const parsedUri = parseCachedResourceUri(uri);
   if (!parsedUri) {
