@@ -1,20 +1,10 @@
 /**
- * TRDD-WXJTXCAY increment 2 — tool registration + schemas (test-first).
+ * Claude Code docs tool definitions, schemas, and registry dispatch.
  *
- * Contract under test (card Requirements, "Public surface" + "Wiring/docs"):
- * - exactly two new read-only tools: search_claude_code_docs { query,
- *   maxPages?, maxResults? } and get_claude_code_doc_content { url, sectionId? };
- * - definitions present in toolDefinitions with correct names, descriptions,
- *   and JSON schemas;
- * - both handlers registered in the toolHandlers map and dispatching through
- *   handleToolCall;
- * - thin orchestration only: search handler calls the increment-1 live-index
- *   fetch (which parses the live index) and returns the parsed entries; content
- *   handler calls fetchClaudeCodeDocPage and returns the page text.
- *   NO Jev, NO section trees, NO scoring in this increment (later ones).
- *
- * Automated tests make no public-network calls: the increment-1 module is
- * mocked.
+ * The search success case goes through handleToolCall without explicit limits
+ * so it exercises schema defaults and the actual search stages. It substitutes
+ * global fetch for the docs and Jev responses instead of mocking those stages.
+ * Other cases mock the live-index boundary for targeted dispatch checks.
  */
 
 import { describe, it, expect, beforeEach } from '@jest/globals';
@@ -83,6 +73,14 @@ function findDefinition(name: string) {
   return toolDefinitions.find(t => t.name === name);
 }
 
+function requireDefinition(name: string) {
+  const def = findDefinition(name);
+  if (!def) {
+    throw new Error(`no tool definition named ${name}`);
+  }
+  return def;
+}
+
 describe('cc-docs tool definitions (TRDD-WXJTXCAY increment 2)', () => {
   it('registers exactly the four cc-docs tools in toolDefinitions', () => {
     const names = toolDefinitions.map(t => t.name);
@@ -98,17 +96,17 @@ describe('cc-docs tool definitions (TRDD-WXJTXCAY increment 2)', () => {
   });
 
   it('defines search_claude_code_docs with a search-oriented description and a non-read-only annotation', () => {
-    const def = findDefinition(SEARCH_TOOL);
+    const def = requireDefinition(SEARCH_TOOL);
     expect(def).toBeDefined();
-    expect(def!.description).toContain('Claude Code');
-    expect(def!.description).toContain('code.claude.com/docs');
-    expect(def!.description).toContain('Returns a SHORT answer and writes the full text to a Markdown report file');
-    expect(def!.annotations?.readOnlyHint).toBe(false); // it writes a report file (TRDD-A7SPO2N1)
-    expect(def!.annotations?.title).toBe('Search Claude Code Docs');
+    expect(def.description).toContain('Claude Code');
+    expect(def.description).toContain('code.claude.com/docs');
+    expect(def.description).toContain('Returns a SHORT answer and writes the full text to a Markdown report file');
+    expect(def.annotations?.readOnlyHint).toBe(false); // it writes a report file (TRDD-A7SPO2N1)
+    expect(def.annotations?.title).toBe('Search Claude Code Docs');
   });
 
   it('defines the search_claude_code_docs JSON schema (query required; maxPages/maxResults optional numbers; reportsDir optional string)', () => {
-    const def = findDefinition(SEARCH_TOOL)!;
+    const def = requireDefinition(SEARCH_TOOL);
     expect(def.inputSchema.type).toBe('object');
     expect(def.inputSchema.required).toEqual(['query']);
     const props = def.inputSchema.properties as Record<string, { type: string; description: string }>;
@@ -121,21 +119,21 @@ describe('cc-docs tool definitions (TRDD-WXJTXCAY increment 2)', () => {
   });
 
   it('def-query-states-limit: the query text states the JSON-encoded limit and is the one string the zod schema also uses', () => {
-    const props = findDefinition(SEARCH_TOOL)!.inputSchema.properties as Record<string, { description: string }>;
+    const props = requireDefinition(SEARCH_TOOL).inputSchema.properties as Record<string, { description: string }>;
     expect(props.query.description).toContain(`Limit: ${CC_DOCS_MAX_ENCODED_QUERY_CHARS.toLocaleString('en-US')} characters of JSON-encoded length`);
     expect(searchClaudeCodeDocsSchema.shape.query.description).toBe(props.query.description);
   });
   it('defines get_claude_code_doc_content with a fetch-oriented description and readOnly annotation', () => {
-    const def = findDefinition(CONTENT_TOOL);
+    const def = requireDefinition(CONTENT_TOOL);
     expect(def).toBeDefined();
-    expect(def!.description).toContain('Claude Code');
-    expect(def!.description).toContain('code.claude.com/docs');
-    expect(def!.annotations?.readOnlyHint).toBe(true);
-    expect(def!.annotations?.title).toBe('Get Claude Code Doc Content');
+    expect(def.description).toContain('Claude Code');
+    expect(def.description).toContain('code.claude.com/docs');
+    expect(def.annotations?.readOnlyHint).toBe(true);
+    expect(def.annotations?.title).toBe('Get Claude Code Doc Content');
   });
 
   it('defines the get_claude_code_doc_content JSON schema (url required; sectionId optional)', () => {
-    const def = findDefinition(CONTENT_TOOL)!;
+    const def = requireDefinition(CONTENT_TOOL);
     expect(def.inputSchema.type).toBe('object');
     expect(def.inputSchema.required).toEqual(['url']);
     const props = def.inputSchema.properties as Record<string, { type: string; description: string }>;
@@ -146,7 +144,7 @@ describe('cc-docs tool definitions (TRDD-WXJTXCAY increment 2)', () => {
   });
 
   it('defines get_claude_code_changelog (latest/version/fromVersion/toVersion/dates/tags/categories/source/badges/page, none required) with a readOnly annotation and a registered handler', () => {
-    const def = findDefinition(CHANGELOG_TOOL)!;
+    const def = requireDefinition(CHANGELOG_TOOL);
     expect(def).toBeDefined();
     expect(def.annotations?.readOnlyHint).toBe(true);
     expect(def.inputSchema.required).toBeUndefined();
@@ -167,7 +165,7 @@ describe('cc-docs tool definitions (TRDD-WXJTXCAY increment 2)', () => {
   });
 
   it('defines search_claude_code_changelog (query required; scope modes, maxResults counts versions) with a readOnly annotation and a registered handler', () => {
-    const def = findDefinition(CHANGELOG_SEARCH_TOOL)!;
+    const def = requireDefinition(CHANGELOG_SEARCH_TOOL);
     expect(def).toBeDefined();
     expect(def.annotations?.readOnlyHint).toBe(true);
     expect(def.inputSchema.required).toEqual(['query']);
@@ -197,7 +195,7 @@ describe('cc-docs tool definitions (TRDD-WXJTXCAY increment 2)', () => {
 
   // Increment 9a public-contract text gates (TRDD-WXJTXCAY).
   const searchProps = () =>
-    findDefinition(SEARCH_TOOL)!.inputSchema.properties as Record<string, { type: string; description: string }>;
+    requireDefinition(SEARCH_TOOL).inputSchema.properties as Record<string, { type: string; description: string }>;
 
   it('def-maxresults-says-units: maxResults describes sections/units, not the old "results returned"', () => {
     const text = searchProps().maxResults.description;
@@ -213,17 +211,17 @@ describe('cc-docs tool definitions (TRDD-WXJTXCAY increment 2)', () => {
     expect(text).toMatch(/not sections/i);
   });
 
-  it('def-cost-measured: the search description states the Jev requirement and quotes the 2026-11-29 measurement, not the old flow\'s cost', () => {
-    const text = findDefinition(SEARCH_TOOL)!.description!;
-    expect(text).toContain('Requires Jev');
+  it('def-cost-measured: the search description states what happens without Jev and quotes the 2026-11-29 measurement, not the old flow\'s cost', () => {
+    const text = requireDefinition(SEARCH_TOOL).description!;
+    expect(text).toContain('the search uses the docs site\'s own search endpoint instead');
     expect(text).not.toContain('median 0.6 to 0.8 cents');
     expect(text).toContain('measured on 2026-11-29 with 4 live queries');
     expect(text).toContain('on by default when OPENROUTER_API_KEY or TYPESAFE_API_KEY');
-    expect(text).toContain('DOCS_LIBRARIAN_JEV_RERANK=0 turns it off');
+    expect(text).toContain('no key, or DOCS_LIBRARIAN_JEV_RERANK=0');
   });
 
   it('def-band-text: the description defines the Best match bands with the JEV_CONFIG thresholds and says the band is not a claim that the docs answer', () => {
-    const text = findDefinition(SEARCH_TOOL)!.description!;
+    const text = requireDefinition(SEARCH_TOOL).description!;
     expect(text).toContain('Best match: strong | weak | none');
     expect(text).toContain(`strong is a best-section score of at least ${JEV_CONFIG.WEAK_MATCH}, weak at least ${JEV_CONFIG.NO_STRONG_MATCH}`);
     expect(text).toContain('not a claim that the docs answer the query');
@@ -256,7 +254,7 @@ describe('cc-docs tool definitions (TRDD-WXJTXCAY increment 2)', () => {
   });
 
   it('def-no-stale-latency: the search description derives its latency numbers from the constants and names the report file and the corpus fetch', () => {
-    const text = findDefinition(SEARCH_TOOL)!.description!;
+    const text = requireDefinition(SEARCH_TOOL).description!;
     expect(text).not.toContain('one fresh index fetch per call');
     expect(text).not.toContain('in flight');
     expect(text).toContain('Jev');
@@ -273,7 +271,7 @@ describe('cc-docs handler registration and dispatch (TRDD-WXJTXCAY increment 2)'
   beforeEach(() => {
     jest.clearAllMocks();
     mockServer = {};
-    // Jev is on by default once a key is found; the handler is mocked below it, so a placeholder key is enough.
+    // Jev is on by default once a key is found, so a placeholder key is enough; the search success test below fakes global.fetch.
     process.env.OPENROUTER_API_KEY = 'test-key';
   });
 
@@ -286,7 +284,7 @@ describe('cc-docs handler registration and dispatch (TRDD-WXJTXCAY increment 2)'
     expect(typeof toolHandlers[CONTENT_TOOL]).toBe('function');
   });
 
-  // The success dispatch of search_claude_code_docs (index, corpus, recall, report, inline answer) runs against a fake network in search-handler.test.ts; here the handler would need the real llms-full.txt fetch.
+  // The search success dispatch is tested below with a fake global.fetch; search-handler.test.ts covers the search stages in detail.
   it('dispatches get_claude_code_doc_content through handleToolCall and returns the fetched page text', async () => {
     mockedFetchLiveIndex.mockResolvedValue({
       pages: [{ url: 'https://code.claude.com/docs/en/hooks.md', title: 'Hooks', topic: 'Hooks', topicPaths: ['Hooks'] }],
@@ -321,7 +319,8 @@ describe('cc-docs handler registration and dispatch (TRDD-WXJTXCAY increment 2)'
 
   // The success dispatch through the registry, with no mocked search stage: handleToolCall -> schema defaults -> handler -> a fake network behind global.fetch.
   // WHY global.fetch and not fetchImpl: handleToolCall gives the handler no fetchImpl, and fetchLiveIndex, loadDocsCorpus and selectWithJev all resolve globalThis.fetch per call.
-  it('dispatches search_claude_code_docs through handleToolCall with the schema defaults: a Best match line, an existing report, at most maxPages 3 pages kept and maxResults 5 sections listed', async () => {
+  // The fake below is a reduced copy of makeWorld in search-handler.test.ts (stage detection, Jev answers, index and full-text bodies): when the request shapes change, change both.
+  it('dispatches search_claude_code_docs through handleToolCall with the schema defaults: a Best match line, an existing report, exactly 3 pages kept and exactly 5 sections listed', async () => {
     const base = 'https://code.claude.com/docs/en/';
     const slugs = ['a', 'b', 'c', 'd', 'e'];
     const pageScores: Record<string, number> = { a: 0.9, b: 0.8, c: 0.7, d: 0.6, e: 0.5 };
@@ -342,7 +341,13 @@ describe('cc-docs handler registration and dispatch (TRDD-WXJTXCAY increment 2)'
     const fakeFetch = (input: string, init: RequestInit = {}): Promise<Response> => {
       const url = String(input);
       if (url.startsWith('https://openrouter.ai/api/v1/systemone')) {
-        const rows = (JSON.parse(init.body as string) as { state: { rows: Array<{ id: string; title: string; evidence?: string }> } }).state.rows;
+        let rows: Array<{ id: string; title: string; evidence?: string }>;
+        try {
+          rows = (JSON.parse(init.body as string) as { state: { rows: typeof rows } }).state.rows;
+        } catch (error) {
+          // A request the fake cannot read must fail the test, never score as a normal answer.
+          return Promise.reject(new Error(`unreadable Jev request body: ${String(error)}`));
+        }
         const sectionPass = !(rows[0]?.evidence ?? 'Sections: ').startsWith('Sections: ');
         const answers: Record<string, unknown> = {};
         for (const row of rows) {

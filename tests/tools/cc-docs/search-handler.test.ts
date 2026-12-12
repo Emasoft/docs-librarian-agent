@@ -20,7 +20,6 @@ import { AppError, ErrorType } from '../../../src/types/error.js';
 import { handleSearchClaudeCodeDocs } from '../../../src/tools/cc-docs/cc-docs-handlers.js';
 import { readClaudeCodeDoc } from '../../../src/tools/cc-docs/cc-docs-direct-read.js';
 import { jevScoreCache } from '../../../src/utils/cache.js';
-import { JEV_OFF_REASON } from '../../../src/utils/jev-select.js';
 import {
   CC_DOCS_CHANGELOG_URL,
   CC_DOCS_CORPUS_CACHE_DIR_ENV,
@@ -443,16 +442,73 @@ describe('handler failures', () => {
     expect((err as AppError).suggestions?.join(' ')).toContain(CC_DOCS_REPORTS_DIR_ENV);
   });
 
-  it('requires Jev: with Jev off (no key, or RERANK=0 beside a key) the search is INVALID_INPUT and makes zero requests', async () => {
+  it('with Jev off (no key, or RERANK=0 beside a key) answers from the docs site search endpoint and makes no Jev call', async () => {
+    const answer = [
+      '# Search results for "hooks"',
+      '',
+      '## Alpha',
+      '',
+      'Source: https://code.claude.com/docs/en/alpha#alpha',
+      'Path: /en/alpha',
+      'Score: 0.91',
+      '',
+      '## Alpha',
+      '',
+      'HIT alpha text.',
+      '',
+    ].join('\n');
     for (const env of [{}, { ...ENV, DOCS_LIBRARIAN_JEV_RERANK: '0' }]) {
       const world = makeWorld({ slugs: ['alpha'], pages: { alpha: HIT_PAGE('Alpha') } });
-      const err = await failure(handleSearchClaudeCodeDocs('hooks', 3, 5, { env, fetchImpl: world.fetchImpl, sleep: noSleep }));
-      expect(err).toBeInstanceOf(AppError);
-      expect((err as AppError).type).toBe(ErrorType.INVALID_INPUT);
-      expect((err as AppError).message).toBe(`Claude Code docs search requires Jev, which is off: ${JEV_OFF_REASON}.`);
-      expect((err as AppError).suggestions?.some((s) => s.includes('select: false'))).toBe(true);
-      expect(world.calls).toHaveLength(0);
+      const endpointCalls: string[] = [];
+      const fetchImpl = ((url: string, init: RequestInit) => {
+        if (!url.includes('/.well-known/search')) {
+          return world.fetchImpl(url, init);
+        }
+        endpointCalls.push(url);
+        return Promise.resolve(new Response(answer, { headers: { 'Content-Type': 'text/markdown' } }));
+      }) as unknown as typeof fetch;
+      const out = await handleSearchClaudeCodeDocs('hooks', 3, 5, { env, fetchImpl, sleep: noSleep });
+      expect(endpointCalls).toEqual(['https://code.claude.com/docs/.well-known/search?q=hooks']);
+      expect(listingLines(out)).toEqual(['1. Alpha | alpha--alpha | 0.91 | https://code.claude.com/docs/en/alpha.md#alpha']);
+      expect(out).toContain('because Jev is off');
+      const report = /^Report: (\S+)/m.exec(out)?.[1] ?? '';
+      expect(readFileSync(report, 'utf8')).toContain('HIT alpha text.');
+      expect([...world.stageCalls('pageJev'), ...world.stageCalls('sectionJev')]).toHaveLength(0);
     }
+  });
+
+  /** A search with Jev off whose endpoint answers with the given body and status. */
+  const withoutJev = (world: ReturnType<typeof makeWorld>, body: string, status = 200): Promise<string> => {
+    const fetchImpl = ((url: string, init: RequestInit) =>
+      url.includes('/.well-known/search')
+        ? Promise.resolve(new Response(body, { status, headers: { 'Content-Type': 'text/markdown' } }))
+        : world.fetchImpl(url, init)) as unknown as typeof fetch;
+    return handleSearchClaudeCodeDocs('hooks', 3, 5, { env: {}, fetchImpl, sleep: noSleep });
+  };
+  const oneHit = (source: string): string => `# Search results for "hooks"\n\n## Alpha\n\nSource: ${source}\nPath: /en/x\nScore: 0.9\n\ntext\n`;
+
+  it('with Jev off, an endpoint HTTP error fails the search', async () => {
+    const err = await failure(withoutJev(makeWorld({ slugs: ['alpha'] }), 'boom', 500));
+    expect((err as AppError).type).toBe(ErrorType.NETWORK_ERROR);
+  });
+
+  it('with Jev off, no endpoint result is said plainly and downloads nothing else', async () => {
+    const world = makeWorld({ slugs: ['alpha'] });
+    expect(await withoutJev(world, '# Search results for "hooks"\n')).toContain('No results.');
+    expect(world.calls).toHaveLength(0);
+  });
+
+  it('with Jev off, a docs text download failure still lists the results and says why there is no sectionId', async () => {
+    const world = makeWorld({ slugs: ['alpha'], pages: { alpha: HIT_PAGE('Alpha') }, fullStatus: 500 });
+    const out = await withoutJev(world, oneHit(`${BASE}alpha#alpha`));
+    expect(out).toContain('No sectionIds: the docs text could not be loaded');
+    expect(listingLines(out)).toEqual([`1. Alpha | no sectionId | 0.9 | ${BASE}alpha.md#alpha`]);
+  });
+
+  it('with Jev off, a changelog result points at the changelog tool, even when it matches a section', async () => {
+    const world = makeWorld({ slugs: ['alpha', 'changelog'], pages: { changelog: pageBody('Changelog', [['2.1.15', 'fixed a thing.']]) } });
+    const out = await withoutJev(world, oneHit(`${BASE}changelog#2-1-15`));
+    expect(listingLines(out)).toEqual([`1. Alpha | read with get_claude_code_changelog | 0.9 | ${CC_DOCS_CHANGELOG_URL}#2-1-15`]);
   });
 
   it('a blank query is INVALID_INPUT naming a blank query, with Jev on or off, and the fetch stub is never called', async () => {

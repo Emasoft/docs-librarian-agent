@@ -20,6 +20,7 @@ import { readExtendedChangelog } from './cc-changelog-extended.js';
 import { searchClaudeCodeChangelog, validateSearchRequest, type ChangelogSearchRequest } from './cc-docs-changelog-search.js';
 import { loadDocsCorpus } from './docs-corpus.js';
 import { recallSections } from './cc-docs-recall.js';
+import { searchViaEndpoint } from './cc-docs-endpoint.js';
 import { resolveReportsDir, writeSearchReport } from './cc-docs-report.js';
 import { assembleInlineOutput, assertCcDocsQueryFits, bestMatchLine, ccDocsChangelogPointer } from './cc-docs-assemble.js';
 
@@ -107,7 +108,12 @@ export async function handleSearchClaudeCodeDocs(
   assertCcDocsQueryFits(query);
   // WHY here: a relative reportsDir is rejected before any request is made, not after the Jev passes were paid for.
   resolveReportsDir({}, opts.reportsDir);
-  assertJevOn(opts.env, 'Claude Code docs search');
+  // WHY no failure without Jev: the docs site's own search needs no key, so a machine without one still gets results.
+  if (resolveJevBackend(opts.env) === undefined) {
+    return runUnderDeadline(opts, 'Claude Code docs search', signal =>
+      searchViaEndpoint(query, maxResults, { fetchImpl: opts.fetchImpl, signal, reportsDir: opts.reportsDir }),
+    );
+  }
   const run = async (signal: AbortSignal): Promise<string> => {
     const index = await fetchLiveIndex({ fetchImpl: opts.fetchImpl, signal });
     const corpus = await loadDocsCorpus({ index, fetchImpl: opts.fetchImpl, signal });

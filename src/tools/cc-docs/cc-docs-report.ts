@@ -116,7 +116,12 @@ export type ReportsDirSource = 'call' | 'env' | 'project-default' | 'tmp-default
  * $CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search, else <cache root>/reports/cc-docs-search (cache root: DOCS_LIBRARIAN_CACHE_DIR, else ~/.cache/docs-librarian-cache). An empty value counts as unset.
  * WHY the source is returned: only the project default sits inside the user's repository, so only it gets the self-ignoring .gitignore.
  */
-export function resolveReportsDir(env: NodeJS.ProcessEnv = process.env, dir?: string): { dir: string; source: ReportsDirSource } {
+export function resolveReportsDir(
+  env: NodeJS.ProcessEnv = process.env,
+  dir?: string,
+  // The two default folders end in this name; the command line saves images under its own.
+  subdir: string = CC_DOCS_REPORTS_SUBDIR,
+): { dir: string; source: ReportsDirSource } {
   if (dir !== undefined && dir !== '') {
     if (!path.isAbsolute(dir)) {
       throw new AppError({
@@ -142,10 +147,10 @@ export function resolveReportsDir(env: NodeJS.ProcessEnv = process.env, dir?: st
   if (project !== undefined && project !== '') {
     // WHY reports_dev, not reports: a search report is raw tool output, and reports/ is git-tracked and holds final reports
     // only (user decision 2026-11-29, TRDD-H3VP70MY).
-    return { dir: path.join(project, 'reports_dev', CC_DOCS_REPORTS_SUBDIR), source: 'project-default' };
+    return { dir: path.join(project, 'reports_dev', subdir), source: 'project-default' };
   }
   // WHY not process.cwd(): an MCP server's working directory may be a plugin cache that an update wipes.
-  return { dir: path.join(resolveCacheRoot(env), REPORTS_CACHE_DIR_NAME, CC_DOCS_REPORTS_SUBDIR), source: 'tmp-default' };
+  return { dir: path.join(resolveCacheRoot(env), REPORTS_CACHE_DIR_NAME, subdir), source: 'tmp-default' };
 }
 
 /** The query lowercased, every run of characters outside [a-z0-9] one `-`, trimmed, at most CC_DOCS_REPORT_SLUG_MAX_CHARS; empty becomes `query`. */
@@ -267,7 +272,7 @@ export async function pruneReports(dir: string, keepFile: string, removeFile: (f
  * the env var) is left trackable on purpose, and the tmp default is outside any project. Exclusive create (wx), so a concurrent
  * search or an existing file is never overwritten. pruneReports cannot delete it: REPORT_NAME needs a timestamp and the .md suffix.
  */
-async function ensureSelfIgnoring(dir: string): Promise<void> {
+export async function ensureSelfIgnoring(dir: string): Promise<void> {
   let handle;
   try {
     handle = await open(path.join(dir, '.gitignore'), 'wx');
@@ -287,20 +292,25 @@ async function ensureSelfIgnoring(dir: string): Promise<void> {
 /** Render and write the report; returns its absolute path and the section line ranges. Any failure throws (no inline answer without a readable report). */
 export async function writeSearchReport(input: ReportInput, opts: WriteReportOptions = {}): Promise<{ path: string; ranges: Map<string, SectionRanges> }> {
   const rendered = renderReport(input);
+  return { path: await writeReportText(input.query, rendered.text, opts), ranges: rendered.ranges };
+}
+
+/** Write one report of a search to its folder (see resolveReportsDir) and return its absolute path. */
+export async function writeReportText(query: string, text: string, opts: WriteReportOptions = {}): Promise<string> {
   const { dir, source } = resolveReportsDir(opts.env, opts.dir);
-  const stem = `${reportTimestamp(opts.now ?? new Date())}-${reportSlug(input.query)}`;
+  const stem = `${reportTimestamp(opts.now ?? new Date())}-${reportSlug(query)}`;
   try {
     await mkdir(dir, { recursive: true });
     if (source === 'project-default') {
       await ensureSelfIgnoring(dir);
     }
-    const file = await writeNewFile(dir, stem, rendered.text);
+    const file = await writeNewFile(dir, stem, text);
     // WHY only the two default folders are pruned: an explicit folder (the reportsDir argument or the env var, for example a tracked
     // reports/ folder) can hold development reports whose names match REPORT_NAME, and pruning would delete them. Never prune it.
     if (source === 'project-default' || source === 'tmp-default') {
       await pruneReports(dir, file, opts.removeFile);
     }
-    return { path: file, ranges: rendered.ranges };
+    return file;
   } catch (error) {
     throw new AppError({
       type: ErrorType.CACHE_ERROR,
