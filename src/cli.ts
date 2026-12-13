@@ -10,6 +10,7 @@ import { ensureSelfIgnoring, resolveReportsDir } from './tools/cc-docs/cc-docs-r
 import { toolDefinitions } from './tools/definitions.js';
 import { getCachedDesignResourcePath } from './tools/design-docs.js';
 import { handleToolCall } from './tools/handlers.js';
+import { sweepExpiredCache } from './utils/cache-sweep.js';
 
 export interface CliIo {
   stdout: (text: string) => void | Promise<void>;
@@ -314,6 +315,11 @@ async function runTool(command: string, argv: string[], server: unknown, io: Cli
 
 /** Runs one command and returns the exit code: 0 ok, 1 tool error, 2 usage error. */
 export async function runCli(argv: string[], server: unknown, io: CliIo): Promise<number> {
+  // Downloaded data older than the max age is deleted before the command runs (TRDD-3RYA5WEJ; never throws, see cache-sweep.ts).
+  // WHY process.env for the cache root: the cache modules resolve it from process.env, so the sweep must see the same root.
+  // WHY CLAUDE_PROJECT_DIR from io.env: the project folder is chosen like the one of a saved image (io.env, default process.env), so
+  // a caller that passes its own env (tests/cli.test.ts passes a temp project) never has the real project's reports swept.
+  await sweepExpiredCache({ env: { ...process.env, CLAUDE_PROJECT_DIR: (io.env ?? process.env).CLAUDE_PROJECT_DIR } });
   const [command, ...rest] = argv;
   try {
     if (command === undefined) {

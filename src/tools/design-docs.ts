@@ -929,7 +929,7 @@ async function downloadDesignResourceToCache(
 
   const mimeType = detectMimeType(response.headers.get('content-type'), finalUrl);
   const hash = hashBuffer(data);
-  const filename = sanitizeFilename(getFilenameFromUrl(finalUrl));
+  const filename = withSafeCacheExtension(sanitizeFilename(getFilenameFromUrl(finalUrl)));
   const cacheDirectory = getDesignCacheDirectory();
   const {
     cacheFilename,
@@ -2344,6 +2344,19 @@ function getFilenameFromUrl(url: string): string {
 function sanitizeFilename(filename: string): string {
   const sanitizedFilename = filename.replace(/[^a-zA-Z0-9._-]/g, '-');
   return sanitizedFilename || 'apple-design-resource';
+}
+
+// The extensions a downloaded file may keep (TRDD-3RYA5WEJ), compared lowercased; any other extension, or none, becomes .bin.
+// WHY: the file name comes from the remote URL; a name like x.js or x.py would make the downloaded bytes a file that code scanners,
+// linters and editors treat as source code. Owner rule 2026-12-12: downloaded data must "not be tracked or scanned".
+const SAFE_CACHE_EXTENSIONS = new Set(['pdf', 'zip', 'dmg', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'json', 'txt', 'md', 'fig', 'sketch', 'html']);
+
+function withSafeCacheExtension(filename: string): string {
+  const extension = path.extname(filename);
+  if (SAFE_CACHE_EXTENSIONS.has(extension.slice(1).toLowerCase())) {
+    return filename;
+  }
+  return `${extension === '' ? filename : filename.slice(0, -extension.length)}.bin`;
 }
 
 function slugify(value: string): string {

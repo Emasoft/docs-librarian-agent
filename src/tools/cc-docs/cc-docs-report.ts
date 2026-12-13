@@ -221,8 +221,8 @@ export interface WriteReportOptions {
  */
 export const CC_DOCS_REPORTS_KEEP = 50;
 
-/** The exact name this tool writes: <YYYYMMDD_HHMMSS±HHMM>-<slug>[-<n>].md (slug from reportSlug: [a-z0-9-], never empty). */
-const REPORT_NAME = /^(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})([+-])(\d{2})(\d{2})-[a-z0-9][a-z0-9-]*\.md$/;
+/** The exact name this tool writes: <YYYYMMDD_HHMMSS±HHMM>-<slug>[-<n>].md (slug from reportSlug: [a-z0-9-], never empty). Exported for the age sweep (src/utils/cache-sweep.ts), which deletes only files with this name in the project default folder. */
+export const REPORT_NAME = /^(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})([+-])(\d{2})(\d{2})-[a-z0-9][a-z0-9-]*\.md$/;
 
 /** The instant (UTC ms) the name's local timestamp + offset denotes, or null when the name is not a report name. */
 function reportNameInstant(name: string): number | null {

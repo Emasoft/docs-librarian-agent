@@ -348,7 +348,7 @@ Every download and cache of the plugin lives under ONE folder, `~/.cache/docs-li
 - `cc-changelog`, `cc-changelog-extended` and `cc-docs-corpus`: the cached Claude Code changelogs and docs corpus
 - `reports/cc-docs-search`: the reports of `search_claude_code_docs` when no project folder is known (see [Claude Code docs search](#claude-code-docs-search))
 
-To clear every cache, run `rm -rf ~/.cache/docs-librarian-cache`; what you use again is downloaded again. Nothing is stored in the Claude Code plugin data folder.
+To clear every cache, run `rm -rf ~/.cache/docs-librarian-cache`; what you use again is downloaded again. Nothing is stored in the Claude Code plugin data folder. What is downloaded at runtime into this folder (docs, changelogs, WWDC data, design files, reports), and the reports in `$CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search/`, is deleted after 1 hour: every `docs-librarian` command first deletes what is older (set `DOCS_LIBRARIAN_CACHE_MAX_AGE_S` to a number of seconds to change it; a larger number keeps the data longer), so the WWDC data (about 36 MB once extracted, an 11 MB download) is downloaded again after an hour.
 
 **Startup and warm-up.** The `docs-librarian` command sends no network request when it starts and never runs the Apple cache warm-up: each call exits right after its tool call, so a warm-up would only be downloaded and thrown away.
 

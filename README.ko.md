@@ -348,7 +348,7 @@ docs-librarian-agent/
 - `cc-changelog`, `cc-changelog-extended`, `cc-docs-corpus`: 캐시된 Claude Code 변경 로그와 문서 코퍼스
 - `reports/cc-docs-search`: 프로젝트 폴더를 알 수 없을 때 `search_claude_code_docs`의 보고서([Claude Code 문서 검색](#claude-code-문서-검색-jev-필요) 참조)
 
-모든 캐시를 지우려면 `rm -rf ~/.cache/docs-librarian-cache`를 실행하세요. 다시 사용하는 것은 다시 다운로드됩니다. Claude Code 플러그인 데이터 폴더에는 아무것도 저장되지 않습니다.
+모든 캐시를 지우려면 `rm -rf ~/.cache/docs-librarian-cache`를 실행하세요. 다시 사용하는 것은 다시 다운로드됩니다. Claude Code 플러그인 데이터 폴더에는 아무것도 저장되지 않습니다. 실행 중에 이 폴더로 다운로드한 것(문서, 변경 기록, WWDC 데이터, 디자인 파일, 보고서)과 `$CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search/`의 보고서는 1시간 뒤에 삭제됩니다. 모든 `docs-librarian` 명령이 먼저 그보다 오래된 것을 삭제하므로(바꾸려면 `DOCS_LIBRARIAN_CACHE_MAX_AGE_S`에 초 단위 숫자를 설정하세요. 숫자가 클수록 더 오래 보관합니다), WWDC 데이터(압축을 풀면 약 36 MB, 다운로드는 11 MB)는 1시간 뒤에 다시 다운로드됩니다.
 
 **시작과 예열.** `docs-librarian` 명령은 시작할 때 네트워크 요청을 보내지 않으며 Apple 캐시 예열도 실행하지 않습니다. 각 호출은 도구 호출 직후 종료되므로 예열은 다운로드한 뒤 버려질 뿐이기 때문입니다.
 

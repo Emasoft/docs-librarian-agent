@@ -232,6 +232,16 @@ export const WWDC_DATA_CACHE_DIR_NAME = 'wwdc-data';
 export const REPORTS_CACHE_DIR_NAME = 'reports';
 /** Marker file in the cache root: the legacy-cache cleanup has run (legacy-cache-cleanup.ts). */
 export const LEGACY_CLEANUP_MARKER_FILE = '.legacy-cleanup-done';
+/**
+ * How long downloaded data may stay on disk (TRDD-3RYA5WEJ). Owner rule 2026-12-12 (verbatim): "verify that everything that is data
+ * and docs that is downloadable for the web at runtime is not stored on disk for more than 1 hour and that it is not tracked or
+ * scanned." The sweep (src/utils/cache-sweep.ts) runs at the start of every command and deletes what is older. The env var takes
+ * whole seconds; a larger number keeps the data longer. 0, a negative, a fraction or any other text is ignored (default used).
+ */
+export const DOCS_LIBRARIAN_CACHE_MAX_AGE_ENV = 'DOCS_LIBRARIAN_CACHE_MAX_AGE_S';
+export const DOCS_LIBRARIAN_CACHE_MAX_AGE_DEFAULT_S = 3600;
+/** The file in the cache root that makes it ignore itself in git (and in scanners that honour .gitignore). */
+export const CACHE_ROOT_GITIGNORE_FILE = '.gitignore';
 
 // WHY 4 (user directive 3, TRDD-WVPL9C17): the newest 4 changelog versions are often edited in the days after a release, so
 // they are never written to the cache and are always parsed from a page downloaded in the same call.
@@ -252,7 +262,7 @@ export const CC_EXTENDED_CHANGELOG_CACHE_DIR_ENV = 'DOCS_LIBRARIAN_CC_EXTENDED_C
 export const CC_CHANGELOG_SEARCH_DEFAULT_LATEST = 50;
 
 // Claude Code docs corpus for the fuzzy page pre-filter (src/tools/cc-docs/docs-corpus.ts, TRDD-FG8GXGEF). llms-full.txt is the
-// whole documentation in one file (11.1 MB on 2026-11-29); only its extracted heading map is cached on disk.
+// whole documentation in one file (11.1 MB on 2026-11-29); the whole file (llms-full.txt) and its meta.json are cached on disk.
 export const CC_DOCS_FULL_URL = 'https://code.claude.com/docs/llms-full.txt';
 // WHY 32 MiB: about 3x the size on 2026-11-29, so growth never trips the cap, while a runaway response still stops.
 export const CC_DOCS_FULL_MAX_BYTES = 32 * 1024 * 1024;
@@ -293,7 +303,10 @@ export const CC_DOCS_RECALL_CONFIG = {
 
 // Claude Code docs search report files (cc-docs-report.ts, TRDD-FG8GXGEF Part 3c). Directory order: the reportsDir call argument, this env var,
 // $CLAUDE_PROJECT_DIR/reports_dev/<subdir>, then <cache root>/reports/<subdir> (never process.cwd(): an MCP server's cwd can be
-// a plugin cache that an update wipes; never the plugin data folder, see DOCS_LIBRARIAN_CACHE_DIR_NAME). The slug is cut to the max length; nothing is ever deleted by the server.
+// a plugin cache that an update wipes; never the plugin data folder, see DOCS_LIBRARIAN_CACHE_DIR_NAME). The slug is cut to the max length.
+// Reports are deleted in two ways: pruneReports keeps the newest CC_DOCS_REPORTS_KEEP of the two default folders, and the age sweep
+// (src/utils/cache-sweep.ts) deletes the report files of both default folders older than DOCS_LIBRARIAN_CACHE_MAX_AGE_S. A folder
+// given by the reportsDir argument or this env var is never pruned or swept.
 export const CC_DOCS_REPORTS_DIR_ENV = 'DOCS_LIBRARIAN_REPORTS_DIR';
 export const CC_DOCS_REPORTS_SUBDIR = 'cc-docs-search';
 export const CC_DOCS_REPORT_SLUG_MAX_CHARS = 60;

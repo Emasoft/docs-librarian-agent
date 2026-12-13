@@ -348,7 +348,7 @@ docs-librarian-agent/
 - `cc-changelog`、`cc-changelog-extended`、`cc-docs-corpus`: キャッシュされた Claude Code の変更履歴とドキュメントコーパス
 - `reports/cc-docs-search`: プロジェクトのフォルダーが分からないときの `search_claude_code_docs` のレポート ([Claude Code ドキュメント検索](#claude-code-ドキュメント検索-jev-が必要)を参照)
 
-すべてのキャッシュを消去するには `rm -rf ~/.cache/docs-librarian-cache` を実行します。再び使うものはもう一度ダウンロードされます。Claude Code のプラグインデータフォルダーには何も保存されません。
+すべてのキャッシュを消去するには `rm -rf ~/.cache/docs-librarian-cache` を実行します。再び使うものはもう一度ダウンロードされます。Claude Code のプラグインデータフォルダーには何も保存されません。実行時にこのフォルダーへダウンロードされたもの (ドキュメント、変更履歴、WWDC データ、デザインファイル、レポート) と `$CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search/` のレポートは 1 時間後に削除されます: `docs-librarian` の各コマンドは最初にそれより古いものを削除するため (変更するには `DOCS_LIBRARIAN_CACHE_MAX_AGE_S` に秒数を設定します。大きいほど長く保持されます)、WWDC データ (展開後に約 36 MB、ダウンロードは 11 MB) は 1 時間後にもう一度ダウンロードされます。
 
 **起動時とウォームアップ。** `docs-librarian` コマンドは起動時にネットワークリクエストを送らず、Apple キャッシュのウォームアップも実行しません。各呼び出しはツール呼び出しの直後に終了するため、ウォームアップはダウンロードして捨てるだけになるからです。
 

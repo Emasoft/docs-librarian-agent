@@ -348,7 +348,7 @@ docs-librarian-agent/
 - `cc-changelog`、`cc-changelog-extended` 和 `cc-docs-corpus`：缓存的 Claude Code 变更日志和文档语料
 - `reports/cc-docs-search`：未知项目文件夹时 `search_claude_code_docs` 的报告（见 [Claude Code 文档搜索](#claude-code-文档搜索需要-jev)）
 
-要清除所有缓存，请运行 `rm -rf ~/.cache/docs-librarian-cache`；再次用到的内容会重新下载。Claude Code 插件数据文件夹中不再存放任何内容。
+要清除所有缓存，请运行 `rm -rf ~/.cache/docs-librarian-cache`；再次用到的内容会重新下载。Claude Code 插件数据文件夹中不再存放任何内容。运行时下载到此文件夹的内容（文档、更新日志、WWDC 数据、设计文件、报告）以及 `$CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search/` 中的报告都会在 1 小时后删除：每个 `docs-librarian` 命令都会先删除更旧的内容（设置 `DOCS_LIBRARIAN_CACHE_MAX_AGE_S` 为秒数即可更改；数字越大，保留越久），因此 WWDC 数据（解压后约 36 MB，下载约 11 MB）在一小时后会重新下载。
 
 **启动与预热。** `docs-librarian` 命令启动时不发送任何网络请求，也从不运行 Apple 缓存预热：每次调用在工具调用结束后立即退出，预热只会被下载后丢弃。
 
