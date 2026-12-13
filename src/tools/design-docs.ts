@@ -2,11 +2,8 @@ import type {
   CallToolResult,
   ContentBlock,
   ImageContent,
-  ListResourcesResult,
-  ReadResourceResult,
-  Resource,
   ResourceLink,
-} from '@modelcontextprotocol/sdk/types.js';
+} from '../types/tool-types.js';
 import * as cheerio from 'cheerio';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Dirent } from 'node:fs';
@@ -439,44 +436,6 @@ export async function handleGetAppleDesignExamples(
     content: [
       createTextContent(`Apple Design Examples\n\nFound ${imageContentBlocks.length} image example${imageContentBlocks.length === 1 ? '' : 's'}.`),
       ...imageContentBlocks,
-    ],
-  };
-}
-
-/**
- * List cached downloaded resources for MCP resources/list.
- * @returns MCP resources/list result.
- */
-export async function listCachedDesignResources(): Promise<ListResourcesResult> {
-  const resources: Resource[] = [];
-  for (const cachedResource of cachedResourcesByUri.values()) {
-    resources.push({
-      uri: cachedResource.uri,
-      name: cachedResource.name,
-      title: cachedResource.title,
-      description: cachedResource.description,
-      mimeType: cachedResource.mimeType,
-    });
-  }
-
-  return { resources };
-}
-
-/**
- * Read cached downloaded resources for MCP resources/read.
- * @param uri Resource URI.
- * @returns MCP resources/read result.
- */
-export async function readCachedDesignResource(uri: string): Promise<ReadResourceResult> {
-  const cachedResource = await getCachedResourceForRead(uri);
-  const data = await readFile(cachedResource.filePath);
-  return {
-    contents: [
-      {
-        uri: cachedResource.uri,
-        mimeType: cachedResource.mimeType,
-        blob: data.toString('base64'),
-      },
     ],
   };
 }

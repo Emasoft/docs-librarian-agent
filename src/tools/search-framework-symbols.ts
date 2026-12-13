@@ -1,4 +1,4 @@
-import type { Tool } from '@modelcontextprotocol/sdk/types.js';
+import type { Tool } from '../types/tool-types.js';
 import { indexCache, generateUrlCacheKey } from '../utils/cache.js';
 import { APPLE_URLS, API_LIMITS, PROCESSING_LIMITS } from '../utils/constants.js';
 import { httpClient } from '../utils/http-client.js';

@@ -2,7 +2,7 @@
  * Tool handlers for Apple Developer Documentation MCP Server
  */
 
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import type { CallToolResult } from '../types/tool-types.js';
 import {
   searchAppleDocsSchema,
   getAppleDocContentSchema,

@@ -5,7 +5,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { CallToolResult, Tool } from '@modelcontextprotocol/sdk/types.js';
+import type { CallToolResult, Tool } from './types/tool-types.js';
 import { ensureSelfIgnoring, resolveReportsDir } from './tools/cc-docs/cc-docs-report.js';
 import { toolDefinitions } from './tools/definitions.js';
 import { getCachedDesignResourcePath } from './tools/design-docs.js';

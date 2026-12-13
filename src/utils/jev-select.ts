@@ -112,18 +112,6 @@ export const JEV_OFF_REASON =
   `${JEV_CONFIG.ENABLE_ENV}=0 turns it off, or no provider key was found ` +
   `(set ${JEV_CONFIG.PROVIDER_ENV} and its key, or ${JEV_CONFIG.PROVIDERS.openrouter.keyEnv} or ${JEV_CONFIG.PROVIDERS.typesafe.keyEnv})`;
 
-
-/**
- * One-line startup notice (key values are never printed), or undefined when Jev is off.
- * Built from the resolver so the notice cannot disagree with what a search will actually do; throws what the resolver throws.
- */
-export function jevStartupLine(env: NodeJS.ProcessEnv = process.env): string | undefined {
-  const backend = resolveJevBackend(env);
-  return backend === undefined
-    ? undefined
-    : `Jev selection on: provider ${backend.name} (${backend.from}); searches spend Jev credit; set ${JEV_CONFIG.ENABLE_ENV}=0 to turn it off.`;
-}
-
 /**
  * THE one Jev resolver, used by every caller (resolveSelect, selectWithJev, Claude Code docs search).
  * Returns the backend to use, or undefined when Jev is off; throws on a misconfiguration.

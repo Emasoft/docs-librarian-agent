@@ -2,7 +2,7 @@
  * Tool definitions for Apple Developer Documentation MCP Server
  */
 
-import type { Tool } from '@modelcontextprotocol/sdk/types.js';
+import type { Tool } from '../types/tool-types.js';
 import { searchFrameworkSymbolsTool } from './search-framework-symbols.js';
 import {
   CC_DOCS_CHANGELOG_FROM_DATE_TEXT,
