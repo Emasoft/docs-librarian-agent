@@ -1,20 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
   clearDesignResourceCacheForTesting,
+  getCachedDesignResourcePath,
   getDesignCacheDirectory,
   formatAppleDesignDocument,
   handleDownloadAppleDesignResource,
   handleGetAppleDesignContent,
   handleGetAppleDesignExamples,
   handleSearchAppleDesignDocs,
-  listCachedDesignResources,
   parseAppleDesignHtmlPage,
   parseDesignResourcesHtml,
-  readCachedDesignResource,
 } from '../../src/tools/design-docs.js';
 import { httpClient } from '../../src/utils/http-client.js';
 import { mockedObject } from '../helpers/test-helpers.js';
@@ -648,7 +647,7 @@ describe('Apple Design Resources parser', () => {
 });
 
 describe('Apple Design downloads and resources', () => {
-  it('should download direct images, return image content, and expose BlobResourceContents', async () => {
+  it('should download direct images, return image content, and link the cached file', async () => {
     const imageBytes = Buffer.from('image-bytes');
     mockedObject(httpClient).get.mockResolvedValue(
       createResponse(imageBytes, 'image/png'),
@@ -675,15 +674,8 @@ describe('Apple Design downloads and resources', () => {
     expect(resourceLink?.uri).toContain(`apple-design://cache/${imageHash}/${imageHash}-`);
     expect(resourceLink?.uri).not.toBe(`apple-design://cache/${imageHash}/example.png`);
 
-    const resources = await listCachedDesignResources();
-    expect(resources.resources).toHaveLength(1);
-
-    const resource = await readCachedDesignResource(resourceLink?.uri ?? '');
-    expect(resource.contents[0]).toMatchObject({
-      uri: resourceLink?.uri,
-      mimeType: 'image/png',
-      blob: imageBytes.toString('base64'),
-    });
+    const cachedFile = await getCachedDesignResourcePath(resourceLink?.uri ?? '');
+    expect(await readFile(cachedFile)).toEqual(imageBytes);
   });
 
   it('should read persisted resource URIs after process-local cache state is cleared', async () => {
@@ -700,21 +692,7 @@ describe('Apple Design downloads and resources', () => {
 
     clearDesignResourceCacheForTesting();
 
-    const resource = await readCachedDesignResource(uri);
-    expect(resource.contents[0]).toMatchObject({
-      uri,
-      mimeType: 'image/png',
-      blob: imageBytes.toString('base64'),
-    });
-
-    const resources = await listCachedDesignResources();
-    expect(resources.resources).toEqual([
-      expect.objectContaining({
-        uri,
-        mimeType: 'image/png',
-        name: 'persisted.png',
-      }),
-    ]);
+    expect(await readFile(await getCachedDesignResourcePath(uri))).toEqual(imageBytes);
   });
 
   it('should avoid inlining large downloaded images', async () => {

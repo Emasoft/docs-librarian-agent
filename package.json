@@ -2,7 +2,7 @@
   "name": "docs-librarian-agent",
   "version": "6.0.1",
   "private": true,
-  "description": "Documentation librarian for Claude Code: searches Apple developer docs (APIs, HIG, WWDC videos, SDK release notes) and the Claude Code docs and changelog through a bundled MCP server, and answers through a librarian agent that returns only the answer and its sources",
+  "description": "Documentation librarian for Claude Code: searches Apple developer docs (APIs, HIG, WWDC videos, SDK release notes) and the Claude Code docs and changelog through a bundled command line, and answers through a librarian agent that returns only the answer and its sources",
   "type": "module",
   "packageManager": "pnpm@12.8.1",
   "engines": {
@@ -18,7 +18,6 @@
   "homepage": "https://github.com/Emasoft/docs-librarian-agent#readme",
   "scripts": {
     "build": "node scripts/build-bundle.mjs",
-    "start": "node servers/apple-docs/index.js",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "typecheck": "node scripts/typecheck.mjs",
@@ -30,7 +29,6 @@
   "keywords": [
     "claude-code",
     "claude-code-plugin",
-    "mcp",
     "apple",
     "developer-documentation",
     "ios",
@@ -49,7 +47,6 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.2",
     "cheerio": "^1.2.0",
     "zod": "^4.6.5"
   },

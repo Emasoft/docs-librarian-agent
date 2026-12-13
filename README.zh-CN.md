@@ -85,7 +85,7 @@ claude plugin uninstall docs-librarian-agent
 
 **缓存。** 升级后第一次调用工具时，`docs-librarian` 命令会一次性删除早期版本的缓存文件夹：`~/Library/Caches/apple-docs-mcp`、`~/.cache/apple-docs-mcp`、`$XDG_CACHE_HOME/apple-docs-mcp`、系统临时文件夹中的 `apple-docs-mcp` 和 `apple-docs-mcp-design-*`，以及旧插件数据文件夹中的 `wwdc-data` 文件夹。它们只是缓存：其内容会重新下载到新文件夹 `~/.cache/docs-librarian-cache`（见[缓存策略](#缓存策略)）。如果某个文件夹无法删除，会在下次启动时重试。
 
-**环境变量。** 以下变量已更名。旧名称不再被读取；如果仍设置了旧名称，启动时的警告会指出新变量。`APPLE_DOCS_MCP_CACHE_DIR` 已移除：请使用 `DOCS_LIBRARIAN_CACHE_DIR`。
+**环境变量。** 以下变量已更名。旧名称不再被读取。`APPLE_DOCS_MCP_CACHE_DIR` 已移除：请使用 `DOCS_LIBRARIAN_CACHE_DIR`。
 
 | 旧名称 | 新名称 |
 |--------|--------|
@@ -350,13 +350,7 @@ docs-librarian-agent/
 
 要清除所有缓存，请运行 `rm -rf ~/.cache/docs-librarian-cache`；再次用到的内容会重新下载。Claude Code 插件数据文件夹中不再存放任何内容。
 
-**启动与预热。** `docs-librarian` 命令启动时不发送任何网络请求，也从不运行 Apple 缓存预热：每次调用在工具调用结束后立即退出，预热只会被下载后丢弃。只有打包文件的常驻 stdio 服务器模式（`pnpm start`，见[开发](#开发)）会运行预热，而插件不会启动该模式：在该模式下，预热在每个进程中只启动一次，在后台运行，由除 4 个 Claude Code 文档工具（`search_claude_code_docs`、`get_claude_code_doc_content`、`get_claude_code_changelog`、`search_claude_code_changelog`）和 2 个统计工具（`get_performance_report`、`get_cache_stats`）之外的第一次工具调用触发，不会拖慢该次调用。它会下载 developer.apple.com 的以下 5 个文件：
-
-- `https://developer.apple.com/tutorials/data/documentation/technologies.json`（技术列表）
-- `https://developer.apple.com/tutorials/data/documentation/Updates.json` 和 `https://developer.apple.com/tutorials/data/index/updates`（文档更新）
-- `https://developer.apple.com/tutorials/data/documentation/TechnologyOverviews.json` 和 `https://developer.apple.com/tutorials/data/index/technologyoverviews`（技术概览）
-
-该服务器运行期间每 30 分钟重复一次。只使用 Claude Code 文档工具的会话从不发送这些流量。
+**启动与预热。** `docs-librarian` 命令启动时不发送任何网络请求，也从不运行 Apple 缓存预热：每次调用在工具调用结束后立即退出，预热只会被下载后丢弃。
 
 ## WWDC 数据
 
@@ -452,7 +446,6 @@ pnpm build                       # 重新生成 servers/apple-docs/index.js 和 
 pnpm typecheck                   # tsc --noEmit
 pnpm lint                        # eslint src
 pnpm test                        # Jest 测试套件
-pnpm start                       # 运行已构建的 stdio 服务器 (node servers/apple-docs/index.js)
 ```
 
 - **打包文件会被提交。** `servers/apple-docs/index.js` 是 Claude Code 运行的文件，用户机器上无需安装依赖。修改 `src/` 或任何已打包的依赖后，请运行 `pnpm build` 并提交结果：当已提交的打包文件与全新构建不同时，新鲜度测试（`tests/bundle-freshness.test.ts`）会失败。

@@ -85,7 +85,7 @@ claude plugin uninstall docs-librarian-agent
 
 **캐시.** 업그레이드 후 첫 번째 도구 호출에서 `docs-librarian` 명령은 이전 버전의 캐시 폴더를 한 번 삭제합니다. `~/Library/Caches/apple-docs-mcp`, `~/.cache/apple-docs-mcp`, `$XDG_CACHE_HOME/apple-docs-mcp`, 시스템 임시 폴더의 `apple-docs-mcp`와 `apple-docs-mcp-design-*`, 그리고 이전 플러그인의 데이터 폴더에 있는 `wwdc-data` 폴더입니다. 이것들은 캐시이므로 내용은 새 폴더 `~/.cache/docs-librarian-cache`에 다시 다운로드됩니다([캐싱 전략](#캐싱-전략) 참조). 폴더를 삭제하지 못하면 다음 시작 때 다시 시도합니다.
 
-**환경 변수.** 다음 변수의 이름이 바뀌었습니다. 이전 이름은 더 이상 읽지 않으며, 이전 이름이 아직 설정되어 있으면 시작 시 경고가 새 변수 이름을 알려 줍니다. `APPLE_DOCS_MCP_CACHE_DIR`은 제거되었습니다. `DOCS_LIBRARIAN_CACHE_DIR`을 사용하세요.
+**환경 변수.** 다음 변수의 이름이 바뀌었습니다. 이전 이름은 더 이상 읽지 않습니다. `APPLE_DOCS_MCP_CACHE_DIR`은 제거되었습니다. `DOCS_LIBRARIAN_CACHE_DIR`을 사용하세요.
 
 | 이전 이름 | 새 이름 |
 |-----------|---------|
@@ -350,13 +350,7 @@ docs-librarian-agent/
 
 모든 캐시를 지우려면 `rm -rf ~/.cache/docs-librarian-cache`를 실행하세요. 다시 사용하는 것은 다시 다운로드됩니다. Claude Code 플러그인 데이터 폴더에는 아무것도 저장되지 않습니다.
 
-**시작과 예열.** `docs-librarian` 명령은 시작할 때 네트워크 요청을 보내지 않으며 Apple 캐시 예열도 실행하지 않습니다. 각 호출은 도구 호출 직후 종료되므로 예열은 다운로드한 뒤 버려질 뿐이기 때문입니다. 예열은 플러그인이 시작하지 않는 번들의 상주 stdio 서버 모드(`pnpm start`, [개발](#개발) 참조)에서만 실행됩니다. 그 모드에서는 프로세스마다 한 번, 백그라운드에서, Claude Code 문서 도구 4개(`search_claude_code_docs`, `get_claude_code_doc_content`, `get_claude_code_changelog`, `search_claude_code_changelog`)와 통계 도구 2개(`get_performance_report`, `get_cache_stats`)를 제외한 첫 도구 호출에서 시작되며, 그 호출을 지연시키지 않습니다. developer.apple.com의 다음 파일 5개를 다운로드합니다.
-
-- `https://developer.apple.com/tutorials/data/documentation/technologies.json` (기술 목록)
-- `https://developer.apple.com/tutorials/data/documentation/Updates.json`과 `https://developer.apple.com/tutorials/data/index/updates` (문서 업데이트)
-- `https://developer.apple.com/tutorials/data/documentation/TechnologyOverviews.json`과 `https://developer.apple.com/tutorials/data/index/technologyoverviews` (기술 개요)
-
-그 서버가 실행되는 동안 30분마다 반복합니다. Claude Code 문서 도구만 사용하는 세션은 이 트래픽을 전혀 보내지 않습니다.
+**시작과 예열.** `docs-librarian` 명령은 시작할 때 네트워크 요청을 보내지 않으며 Apple 캐시 예열도 실행하지 않습니다. 각 호출은 도구 호출 직후 종료되므로 예열은 다운로드한 뒤 버려질 뿐이기 때문입니다.
 
 ## WWDC 데이터
 
@@ -452,7 +446,6 @@ pnpm build                       # servers/apple-docs/index.js 와 THIRD_PARTY_L
 pnpm typecheck                   # tsc --noEmit
 pnpm lint                        # eslint src
 pnpm test                        # Jest 테스트 스위트
-pnpm start                       # 빌드된 stdio 서버 실행 (node servers/apple-docs/index.js)
 ```
 
 - **번들은 커밋됩니다.** `servers/apple-docs/index.js`는 Claude Code가 실행하는 파일이며, 사용자 컴퓨터에서 의존성 설치가 필요하지 않습니다. `src/` 또는 번들된 의존성을 변경한 후에는 `pnpm build`를 실행하고 결과를 커밋하세요. 커밋된 번들이 새 빌드와 다르면 최신성 테스트(`tests/bundle-freshness.test.ts`)가 실패합니다.

@@ -85,7 +85,7 @@ The plugin is now named `docs-librarian-agent`; install it as `docs-librarian-ag
 
 **Caches.** On the first tool call after the upgrade, the `docs-librarian` command removes, once, the cache folders of earlier versions: `~/Library/Caches/apple-docs-mcp`, `~/.cache/apple-docs-mcp`, `$XDG_CACHE_HOME/apple-docs-mcp`, `apple-docs-mcp` and `apple-docs-mcp-design-*` in the system temporary folder, and the `wwdc-data` folder in the data folder of the old plugin. They are caches: their content is downloaded again into the new folder, `~/.cache/docs-librarian-cache` (see [Caching strategy](#caching-strategy)). If a folder cannot be removed, the removal is retried at the next start.
 
-**Environment variables.** These variables were renamed. The old names are no longer read; if one is still set, a startup warning names the new variable. `APPLE_DOCS_MCP_CACHE_DIR` is removed: use `DOCS_LIBRARIAN_CACHE_DIR`.
+**Environment variables.** These variables were renamed. The old names are no longer read. `APPLE_DOCS_MCP_CACHE_DIR` is removed: use `DOCS_LIBRARIAN_CACHE_DIR`.
 
 | Old name | New name |
 |----------|----------|
@@ -350,13 +350,7 @@ Every download and cache of the plugin lives under ONE folder, `~/.cache/docs-li
 
 To clear every cache, run `rm -rf ~/.cache/docs-librarian-cache`; what you use again is downloaded again. Nothing is stored in the Claude Code plugin data folder.
 
-**Startup and warm-up.** The `docs-librarian` command sends no network request when it starts and never runs the Apple cache warm-up: each call exits right after its tool call, so a warm-up would only be downloaded and thrown away. Only the long-running stdio server mode of the bundle (`pnpm start`, see [Development](#development)), which the plugin does not start, runs it: once per process, in the background, on the first call of any tool except the four Claude Code docs tools (`search_claude_code_docs`, `get_claude_code_doc_content`, `get_claude_code_changelog`, `search_claude_code_changelog`) and the two statistics tools (`get_performance_report`, `get_cache_stats`); it never delays that call. It downloads these five files of developer.apple.com:
-
-- `https://developer.apple.com/tutorials/data/documentation/technologies.json` (the technologies list)
-- `https://developer.apple.com/tutorials/data/documentation/Updates.json` and `https://developer.apple.com/tutorials/data/index/updates` (the documentation updates)
-- `https://developer.apple.com/tutorials/data/documentation/TechnologyOverviews.json` and `https://developer.apple.com/tutorials/data/index/technologyoverviews` (the technology overviews)
-
-It repeats every 30 minutes while that server runs. A session that only uses the Claude Code docs tools never sends this traffic.
+**Startup and warm-up.** The `docs-librarian` command sends no network request when it starts and never runs the Apple cache warm-up: each call exits right after its tool call, so a warm-up would only be downloaded and thrown away.
 
 ## WWDC data
 
@@ -452,7 +446,6 @@ pnpm build                       # regenerate servers/apple-docs/index.js and TH
 pnpm typecheck                   # tsc --noEmit
 pnpm lint                        # eslint src
 pnpm test                        # Jest test suites
-pnpm start                       # run the built stdio server (node servers/apple-docs/index.js)
 ```
 
 - **The bundle is committed.** `servers/apple-docs/index.js` is what the `docs-librarian` command runs, with no dependency installation step on the user machine. After changing anything under `src/` or a bundled dependency, run `pnpm build` and commit the result: a freshness test (`tests/bundle-freshness.test.ts`) fails when the committed bundle differs from a fresh build.

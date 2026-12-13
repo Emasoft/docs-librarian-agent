@@ -85,7 +85,7 @@ claude plugin uninstall docs-librarian-agent
 
 **キャッシュ。** アップグレード後の最初のツール呼び出しで、`docs-librarian` コマンドは以前のバージョンのキャッシュフォルダーを 1 回だけ削除します: `~/Library/Caches/apple-docs-mcp`、`~/.cache/apple-docs-mcp`、`$XDG_CACHE_HOME/apple-docs-mcp`、システムの一時フォルダーにある `apple-docs-mcp` と `apple-docs-mcp-design-*`、および旧プラグインのデータフォルダーにある `wwdc-data` フォルダーです。これらはキャッシュなので、内容は新しいフォルダー `~/.cache/docs-librarian-cache` にもう一度ダウンロードされます ([キャッシュ戦略](#キャッシュ戦略)を参照)。フォルダーを削除できなかった場合は、次の起動時に再試行されます。
 
-**環境変数。** 次の変数は名前が変わりました。古い名前はもう読み込まれません。古い名前がまだ設定されている場合、起動時の警告が新しい変数名を示します。`APPLE_DOCS_MCP_CACHE_DIR` は廃止されました。`DOCS_LIBRARIAN_CACHE_DIR` を使ってください。
+**環境変数。** 次の変数は名前が変わりました。古い名前はもう読み込まれません。`APPLE_DOCS_MCP_CACHE_DIR` は廃止されました。`DOCS_LIBRARIAN_CACHE_DIR` を使ってください。
 
 | 旧名 | 新名 |
 |------|------|
@@ -350,13 +350,7 @@ docs-librarian-agent/
 
 すべてのキャッシュを消去するには `rm -rf ~/.cache/docs-librarian-cache` を実行します。再び使うものはもう一度ダウンロードされます。Claude Code のプラグインデータフォルダーには何も保存されません。
 
-**起動時とウォームアップ。** `docs-librarian` コマンドは起動時にネットワークリクエストを送らず、Apple キャッシュのウォームアップも実行しません。各呼び出しはツール呼び出しの直後に終了するため、ウォームアップはダウンロードして捨てるだけになるからです。ウォームアップを実行するのは、プラグインが起動しないバンドルの常駐 stdio サーバーモード (`pnpm start`、[開発](#開発)を参照) だけです。そのモードでは、プロセスごとに 1 回、バックグラウンドで、4 つの Claude Code ドキュメントツール (`search_claude_code_docs`、`get_claude_code_doc_content`、`get_claude_code_changelog`、`search_claude_code_changelog`) と 2 つの統計ツール (`get_performance_report`、`get_cache_stats`) を除く、最初のツール呼び出しで始まります。その呼び出しが遅れることはありません。developer.apple.com の次の 5 つのファイルをダウンロードします。
-
-- `https://developer.apple.com/tutorials/data/documentation/technologies.json` (テクノロジー一覧)
-- `https://developer.apple.com/tutorials/data/documentation/Updates.json` と `https://developer.apple.com/tutorials/data/index/updates` (ドキュメントの更新)
-- `https://developer.apple.com/tutorials/data/documentation/TechnologyOverviews.json` と `https://developer.apple.com/tutorials/data/index/technologyoverviews` (テクノロジー概要)
-
-そのサーバーが動いている間、30 分ごとに繰り返します。Claude Code ドキュメントツールだけを使うセッションは、このトラフィックを一切送りません。
+**起動時とウォームアップ。** `docs-librarian` コマンドは起動時にネットワークリクエストを送らず、Apple キャッシュのウォームアップも実行しません。各呼び出しはツール呼び出しの直後に終了するため、ウォームアップはダウンロードして捨てるだけになるからです。
 
 ## WWDC データ
 
@@ -452,7 +446,6 @@ pnpm build                       # servers/apple-docs/index.js と THIRD_PARTY_L
 pnpm typecheck                   # tsc --noEmit
 pnpm lint                        # eslint src
 pnpm test                        # Jest テストスイート
-pnpm start                       # ビルド済みの stdio サーバーを実行 (node servers/apple-docs/index.js)
 ```
 
 - **バンドルはコミットされます。** `servers/apple-docs/index.js` は Claude Code が実行するファイルで、ユーザーのマシンで依存関係のインストールは不要です。`src/` や同梱依存関係を変更したら `pnpm build` を実行して結果をコミットしてください。コミット済みのバンドルが新規ビルドと異なると、鮮度テスト (`tests/bundle-freshness.test.ts`) が失敗します。

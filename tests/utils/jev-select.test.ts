@@ -1,5 +1,5 @@
 import https from 'node:https';
-import { selectWithJev, pickTop, resolveJevBackend, resolveSelect, formatJevUsage, jevStartupLine, type JevRow } from '../../src/utils/jev-select';
+import { selectWithJev, pickTop, resolveJevBackend, resolveSelect, formatJevUsage, type JevRow } from '../../src/utils/jev-select';
 import { jevScoreCache } from '../../src/utils/cache';
 import { AppError, ErrorType } from '../../src/types/error';
 import { JEV_CONFIG } from '../../src/utils/constants';
@@ -426,22 +426,6 @@ describe('resolveSelect', () => {
     expect(resolveSelect(false, { DOCS_LIBRARIAN_JEV_RERANK: 'true' })).toBe(false);
     expect(resolveSelect(false, { DOCS_LIBRARIAN_JEV_PROVIDER: 'openrouter' })).toBe(false);
     expect(() => resolveSelect(undefined, { DOCS_LIBRARIAN_JEV_PROVIDER: 'openrouter' })).toThrow(/OPENROUTER_API_KEY/);
-  });
-
-  it('the startup line names the provider and where it came from, never a key value', () => {
-    const detected = jevStartupLine({ OPENROUTER_API_KEY: 'secret-or-key' }); // ubs:ignore -- fake test fixture, not a real secret
-    expect(detected).toBe('Jev selection on: provider openrouter (detected from OPENROUTER_API_KEY); searches spend Jev credit; set DOCS_LIBRARIAN_JEV_RERANK=0 to turn it off.');
-    expect(jevStartupLine({ TYPESAFE_API_KEY: 'secret-ts-key' })).toContain('provider typesafe (detected from TYPESAFE_API_KEY)'); // ubs:ignore -- fake test fixture, not a real secret
-    const explicit = jevStartupLine({ DOCS_LIBRARIAN_JEV_PROVIDER: 'typesafe', TYPESAFE_API_KEY: 'secret-ts-key' }); // ubs:ignore -- fake test fixture, not a real secret
-    expect(explicit).toContain('provider typesafe (set by DOCS_LIBRARIAN_JEV_PROVIDER)');
-    expect(explicit).not.toContain('secret');
-    expect(detected).not.toContain('secret');
-  });
-
-  it('the startup line is absent when Jev is off and throws the resolver error when misconfigured', () => {
-    expect(jevStartupLine({})).toBeUndefined();
-    expect(jevStartupLine({ OPENROUTER_API_KEY: 'k', DOCS_LIBRARIAN_JEV_RERANK: '0' })).toBeUndefined();
-    expect(() => jevStartupLine({ DOCS_LIBRARIAN_JEV_RERANK: 'true' })).toThrow(/must be 0 or 1/);
   });
 });
 

@@ -146,12 +146,6 @@ jest.mock('../src/tools/design-docs.js', () => ({
       },
     ],
   }),
-  listCachedDesignResources: jest.fn().mockResolvedValue({
-    resources: [],
-  }),
-  readCachedDesignResource: jest.fn().mockResolvedValue({
-    contents: [],
-  }),
 }));
 
 describe('Response Format Validation', () => {
