@@ -268,6 +268,68 @@ interface Manifest {
 
 type RawFetch = { notModified: true } | { notModified: false; text: string; validators: Validators };
 
+/**
+ * TRDD-91Q7YALF: the delays before the 2nd and 3rd attempt of a request whose connection failed. WHY: a cold
+ * connection to raw.githubusercontent.com sometimes fails once (connect timeout, reset) and then succeeds; one
+ * failure used to fail the whole call with NETWORK_ERROR. Two retries keep the worst case well inside the deadline.
+ */
+const CONNECT_RETRY_DELAYS_MS: readonly number[] = [200, 600];
+const CONNECT_ERROR_CODES: ReadonlySet<string> = new Set(['UND_ERR_CONNECT_TIMEOUT', 'ECONNRESET', 'ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN']);
+
+function errorCodeOf(value: unknown): unknown {
+  return typeof value === 'object' && value !== null ? (value as { code?: unknown }).code : undefined;
+}
+
+/** A connect-class failure: undici's TypeError "fetch failed", or a connect error code on the error or its cause. */
+function isConnectFailure(error: unknown): boolean {
+  if (error instanceof TypeError && error.message === 'fetch failed') {
+    return true;
+  }
+  const cause = error instanceof Error ? error.cause : undefined;
+  return [errorCodeOf(error), errorCodeOf(cause)].some(code => typeof code === 'string' && CONNECT_ERROR_CODES.has(code));
+}
+
+/** Resolves true after ms, or false as soon as the signal aborts (never rejects). */
+function waitUnlessAborted(ms: number, signal: AbortSignal): Promise<boolean> {
+  return new Promise(resolve => {
+    if (signal.aborted) {
+      resolve(false);
+      return;
+    }
+    const onAbort = (): void => {
+      clearTimeout(timer);
+      resolve(false);
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve(true);
+    }, ms);
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+/**
+ * TRDD-91Q7YALF: one fetchImpl call, retried (same URL, same init) only on a thrown connect-class failure while the
+ * signal is not aborted. WHY never on an HTTP status: a status is an answer from the server, and retrying it would
+ * hide a real 404/5xx; WHY not after an abort: the deadline or the caller ended the call. The last error is rethrown
+ * unchanged, so the caller's NETWORK_ERROR message is the same as before.
+ */
+async function fetchWithConnectRetry(url: string, init: RequestInit, fetchImpl: typeof fetch, signal: AbortSignal): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fetchImpl(url, init);
+    } catch (error) {
+      if (signal.aborted || attempt >= CONNECT_RETRY_DELAYS_MS.length || !isConnectFailure(error)) {
+        throw error;
+      }
+      logger.debug(`extended changelog fetch: connection failed for ${url} (${describe(error)}); retry ${attempt + 1} of ${CONNECT_RETRY_DELAYS_MS.length}.`);
+      if (!(await waitUnlessAborted(CONNECT_RETRY_DELAYS_MS[attempt], signal))) {
+        throw error;
+      }
+    }
+  }
+}
+
 async function fetchRaw(url: string, validators: Validators | null, fetchImpl: typeof fetch, signal: AbortSignal): Promise<RawFetch> {
   const parsed = new URL(url);
   // WHY: the only hosts this module may talk to is the raw-content host of the one repository; the URLs come from constants plus validated versions, and this guards a future caller.
@@ -286,7 +348,7 @@ async function fetchRaw(url: string, validators: Validators | null, fetchImpl: t
   }
   let response: Response;
   try {
-    response = await fetchImpl(url, { headers, redirect: 'follow', signal });
+    response = await fetchWithConnectRetry(url, { headers, redirect: 'follow', signal }, fetchImpl, signal);
   } catch (error) {
     throw new AppError({
       type: ErrorType.NETWORK_ERROR,

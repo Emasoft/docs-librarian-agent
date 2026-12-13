@@ -689,3 +689,49 @@ describe('TRDD-JCCVRHSP increment 2 — items, source/badges/page validation, ba
     });
   });
 });
+
+describe('TRDD-91Q7YALF — a connect-class fetch failure is retried; an HTTP status and an aborted signal are not', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = mkdtempSync(path.join(os.tmpdir(), 'apple-docs-cc-extended-retry-'));
+  });
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  /** Wraps the fake server: logs every requested URL and lets one test decide what each attempt does. */
+  function countingFetch(attempt: (n: number, input: string, init?: RequestInit) => Promise<Response>): { fetchImpl: typeof fetch; urls: string[] } {
+    const urls: string[] = [];
+    const fetchImpl = ((input: string, init?: RequestInit): Promise<Response> => {
+      urls.push(String(input));
+      return attempt(urls.length, String(input), init);
+    }) as unknown as typeof fetch;
+    return { fetchImpl, urls };
+  }
+
+  it('TypeError "fetch failed" once, then a 200: the load succeeds with 2 calls to the same URL', async () => {
+    const world = makeWorld();
+    const { fetchImpl, urls } = countingFetch((n, input, init) => (n === 1 ? Promise.reject(new TypeError('fetch failed')) : world.fetchImpl(input, init)));
+    const blocks = await loadExtendedChangelog({ expandVersions: [], fetchImpl, cacheDir: dir });
+    expect(blocks).toHaveLength(109);
+    expect(urls).toEqual([CC_EXTENDED_CHANGELOG_README_URL, CC_EXTENDED_CHANGELOG_README_URL]);
+  });
+
+  it('an HTTP 500 is never retried: NETWORK_ERROR after 1 call', async () => {
+    const { fetchImpl, urls } = countingFetch(() => Promise.resolve(new Response('boom', { status: 500 })));
+    const error = await failure(loadExtendedChangelog({ expandVersions: [], fetchImpl, cacheDir: dir }));
+    expect(error.type).toBe(ErrorType.NETWORK_ERROR);
+    expect(error.message).toContain('HTTP 500');
+    expect(urls).toHaveLength(1);
+  });
+
+  it('an aborted signal is never retried, even on a connect-class failure: NETWORK_ERROR after 1 call', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const { fetchImpl, urls } = countingFetch(() => Promise.reject(new TypeError('fetch failed')));
+    const error = await failure(loadExtendedChangelog({ expandVersions: [], fetchImpl, cacheDir: dir, signal: controller.signal }));
+    expect(error.type).toBe(ErrorType.NETWORK_ERROR);
+    expect(urls).toHaveLength(1);
+  });
+});
