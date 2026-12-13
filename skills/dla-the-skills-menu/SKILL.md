@@ -50,7 +50,7 @@ No standalone skills were discovered for this plugin.
 
 ### docs-librarian-agent:dla-apple-docs-search
 
-**Use when:** questions about a Swift, SwiftUI, UIKit, AppKit or Objective-C API, symbol or framework; OS availability ("is X available on iOS N"); the replacement of a deprecated API; Human Interface Guidelines, design resources, sample code, technology overviews; WWDC sessions, transcripts or code.
+**Use when:** questions about Apple platforms only: a Swift, SwiftUI, UIKit, AppKit or Objective-C API, symbol or framework; OS availability ("is X available on iOS N"); the replacement of a deprecated API; Human Interface Guidelines, design resources, sample code, technology overviews; WWDC sessions, transcripts or code. Never for questions about Claude Code itself: those go to dla-cc-docs-search.
 
 **Do not use when:** general programming questions, third-party libraries, App Store Connect or account tasks, Claude Code documentation (use dla-cc-docs-search).
 
@@ -190,7 +190,7 @@ No standalone skills were discovered for this plugin.
 
 ### docs-librarian-agent:dla-cc-docs-search
 
-**Use when:** the user asks how a Claude Code feature, setting, hook, plugin, skill, subagent, MCP server configuration, CLI flag, slash command or environment variable works, or what the docs at code.claude.com say about it.
+**Use when:** the user asks ANYTHING about Claude Code itself (Anthropic coding CLI): how a feature, setting, permission, hook, plugin, skill, subagent, MCP server configuration, model, IDE integration, CLI flag, slash command or environment variable works, or what the docs at code.claude.com say about it, even if the question also mentions Swift, Xcode or Apple.
 
 **Do not use when:** Apple, Swift or Xcode documentation (dla-apple-docs-search), general programming questions, anything outside code.claude.com.
 

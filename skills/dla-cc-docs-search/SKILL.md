@@ -1,6 +1,6 @@
 ---
 name: dla-cc-docs-search
-description: Looks up the official Claude Code documentation (https://code.claude.com/docs/llms.txt) through the docs-librarian CLI instead of answering from memory. Use when the user asks how a Claude Code feature, setting, hook, plugin, skill, subagent, MCP server configuration, CLI flag, slash command or environment variable works, or what the docs say about it. Do not use for Apple, Swift or Xcode documentation (use dla-apple-docs-search), for general programming questions, or for anything outside code.claude.com.
+description: Looks up the official CLAUDE CODE documentation (Anthropic coding CLI, https://code.claude.com/docs/llms.txt) through the docs-librarian CLI instead of answering from memory. Use for ANY question about Claude Code itself: its hooks, plugins, skills, subagents, MCP server configuration, settings, permissions, slash commands, CLI flags, environment variables, models, IDE integrations, or what the docs say about it, even when the question also mentions Swift, Xcode or Apple. Not for Apple, Swift or Xcode documentation (use dla-apple-docs-search), general programming questions, or anything outside code.claude.com.
 ---
 
 # Claude Code documentation search

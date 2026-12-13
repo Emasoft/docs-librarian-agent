@@ -1,6 +1,6 @@
 ---
 name: dla-apple-docs-search
-description: Looks up official Apple documentation through the docs-librarian CLI instead of answering from memory. Use when the user asks about a Swift, SwiftUI, UIKit, AppKit or Objective-C API, symbol or framework; asks "is X available on iOS N" or which OS version introduced something; asks "what replaced X" for a deprecated API; wants Human Interface Guidelines, design resources, sample code or technology overviews; or asks about WWDC sessions, transcripts or code. Do not use for general programming questions, third-party libraries, or App Store Connect and account tasks.
+description: Looks up official APPLE developer documentation (developer.apple.com) through the docs-librarian CLI instead of answering from memory. Use for Swift, SwiftUI, UIKit, AppKit or Objective-C APIs, symbols and frameworks; "is X available on iOS N" or which OS version introduced something; what replaced a deprecated API; Human Interface Guidelines, design resources, sample code, technology overviews; WWDC sessions, transcripts and code. NOT for Claude Code: any question about Claude Code itself (its hooks, plugins, skills, subagents, MCP, settings, permissions, slash commands, CLI flags, environment variables, models or changelog) goes to dla-cc-docs-search. Not for general programming questions, third-party libraries, or App Store Connect and account tasks.
 ---
 
 # Apple documentation search
