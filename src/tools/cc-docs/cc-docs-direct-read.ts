@@ -3,7 +3,8 @@
  *
  * Contract (card, "Direct read"): re-fetch the CURRENT index and page,
  * require canonical current-index membership, accept only an EXACT sectionId
- * returned by search, and return a whole page or one whole unit.
+ * returned by search, and return a whole page or one whole unit. A whole page above the response limit is cut
+ * after its last leading whole unit that fits, with a trailer listing the remaining sectionIds (TRDD-6HV5WTBP).
  *
  * Order is load-bearing: index, then membership, then page. A page that is not
  * in the current index is never fetched. The text returned is the STRIPPED
@@ -24,7 +25,7 @@
  */
 
 import { AppError, ErrorType } from '../../types/error.js';
-import { CC_DOCS_CHANGELOG_URL, WIDE_RECALL_CONFIG } from '../../utils/constants.js';
+import { CC_DOCS_CHANGELOG_URL, CC_DOCS_RESPONSE_CHAR_LIMIT, WIDE_RECALL_CONFIG } from '../../utils/constants.js';
 import {
   fetchClaudeCodeDocPage,
   fetchLiveIndex,
@@ -113,6 +114,50 @@ export function fetchChangelogPage(canonical: string, options: CcDocsReadOptions
   return fetchWithinDeadline(canonical, options, options.ifModifiedSince);
 }
 
+/**
+ * TRDD-6HV5WTBP: a whole-page read (no sectionId) of a page above CC_DOCS_RESPONSE_CHAR_LIMIT returns the LEADING
+ * WHOLE UNITS that fit (the page text from offset 0 through the end of the last unit that fits), then a trailer that
+ * lists the remaining sectionIds and gives the command that reads the next one. A page at or under the limit is
+ * returned byte-identical.
+ * WHY whole units and never a cut inside one: half a code block or half a table reads as complete text.
+ * WHY a first unit above the limit is returned whole, with a one-line note: an empty answer would read as an empty
+ * page, and the same unit read by its sectionId is returned whole anyway, so nothing smaller exists to give.
+ * WHY the trailer starts after a blank line: a "---" right under a text line is a setext heading in Markdown.
+ */
+function capWholePageRead(canonical: string, resolved: ResolvedPageSections): string {
+  const limit = CC_DOCS_RESPONSE_CHAR_LIMIT;
+  const { text, units, ids } = resolved;
+  if (text.length <= limit) {
+    return text;
+  }
+  // Units are in document order, so their range ends rise: count the leading units whose end fits.
+  let fit = 0;
+  while (fit < units.length && units[fit].byteRange.end <= limit) {
+    fit++;
+  }
+  const firstUnitOver = fit === 0;
+  const kept = firstUnitOver ? 1 : fit;
+  const note = firstUnitOver
+    ? `Note: the first section (${ids[0]}) alone is ${units[0].byteRange.end} characters, above the ${limit}-character response limit; it is returned whole, never cut.`
+    : undefined;
+  if (kept >= units.length) {
+    // Nothing left to list: every unit is in the answer, so the page goes out whole (with the note when it is one unit over the limit).
+    return note === undefined ? text : `${text}${text.endsWith('\n') ? '' : '\n'}\n${note}\n`;
+  }
+  const body = text.slice(0, units[kept - 1].byteRange.end);
+  const remaining = ids.slice(kept);
+  const lines = [
+    '---',
+    ...(note === undefined ? [] : [note]),
+    `Truncated: this page is ${text.length} characters, above the ${limit}-character response limit; returned the first ${kept} of ${units.length} sections whole. The remaining ${remaining.length} sectionIds:`,
+    // Every remaining id, uncapped: a section read carries no trailer, so this list is the reader's only way to them all.
+    ...remaining.map(id => `- ${id}`),
+    `Read the next one: docs-librarian get_claude_code_doc_content --url ${canonical} --sectionId ${remaining[0]}`,
+  ];
+  const separator = body.endsWith('\n\n') ? '' : body.endsWith('\n') ? '\n' : '\n\n';
+  return `${body}${separator}${lines.join('\n')}\n`;
+}
+
 export async function readClaudeCodeDoc(
   url: string,
   sectionId: string | undefined,
@@ -136,7 +181,7 @@ export async function readClaudeCodeDoc(
   }
   const resolved = await fetchResolvedCcDocPage(canonical, options);
   if (sectionId === undefined) {
-    return resolved.text;
+    return capWholePageRead(canonical, resolved);
   }
   // Strict equality, no normalization: only an id returned by search is accepted.
   const i = resolved.ids.findIndex(id => id === sectionId);

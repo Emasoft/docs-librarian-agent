@@ -3,7 +3,9 @@
  *
  * Contract under test: re-fetch the live index, require current-index
  * membership BEFORE fetching the page, strip the page text, accept only an
- * exact sectionId, return a whole page or one whole unit, and fail the whole
+ * exact sectionId, return a whole page or one whole unit (a whole page above
+ * the response limit is cut after its last leading whole unit that fits, with
+ * a trailer, TRDD-6HV5WTBP), and fail the whole
  * call at one deadline. The only seam is a Response-level fetchImpl routed by
  * URL; nothing is mocked above it.
  */
@@ -13,6 +15,7 @@ import path from 'node:path';
 import { AppError, ErrorType } from '../../../src/types/error.js';
 import { readClaudeCodeDoc } from '../../../src/tools/cc-docs/cc-docs-direct-read.js';
 import { resolvePageSections } from '../../../src/tools/cc-docs/page-sections.js';
+import { CC_DOCS_RESPONSE_CHAR_LIMIT } from '../../../src/utils/constants.js';
 
 const INDEX_FIXTURE = readFileSync(
   path.join(__dirname, '../../fixtures/cc-docs-index-llms-20261019.txt'),
@@ -22,7 +25,7 @@ const HOOKS_PAGE = readFileSync(path.join(__dirname, '../../fixtures/cc-docs-pag
 const BASE = 'https://code.claude.com/docs/en/';
 const INDEX_URL = 'https://code.claude.com/docs/llms.txt';
 
-const MEMBER_PAGES = ['hooks', 'unicode', 'anchor', 'other', 'empty', 'moved', 'blankintro', 'agent-sdk/typescript'];
+const MEMBER_PAGES = ['hooks', 'unicode', 'anchor', 'other', 'empty', 'moved', 'blankintro', 'agent-sdk/typescript', 'big', 'bigone', 'bigsolo'];
 const INDEX_TEXT =
   INDEX_FIXTURE +
   '\n## Direct read test pages\n\n' +
@@ -47,6 +50,12 @@ const PAGE_BODIES: Record<string, string> = {
   typescript: '\n\n## Setup\n\nSetup body.\n',
   // Not in the index, but its fetch WOULD succeed.
   notmember: '# Not member\n\n## Secret\n\nShould never be fetched.\n',
+  // TRDD-6HV5WTBP: about 90,000 characters in 30 sections of about 3,000 each: over the response limit, no unit over it.
+  big: '# Big\n\nIntro.\n\n' + Array.from({ length: 30 }, (_, i) => `## Section ${i}\n\n${'x'.repeat(2990)}\n\n`).join(''),
+  // TRDD-6HV5WTBP: an intro of 60,000 characters (over the limit on its own), then one small section.
+  bigone: '# Big one\n\n' + 'y'.repeat(60000) + '\n\n## After\n\nAfter body.\n',
+  // TRDD-6HV5WTBP: no heading at all, so the intro is the only unit, and it is over the limit.
+  bigsolo: '# Big solo\n\n' + 'z'.repeat(60000) + '\n',
 };
 
 function makeResponse(url: string, body: string): Response {
@@ -275,5 +284,64 @@ describe('TRDD-WXJTXCAY increment 6 — direct read', () => {
     expect(error.message).toContain('must be on code.claude.com, got claude.com');
     // The target is never requested.
     expect(calls.some(c => c.url.startsWith('https://claude.com/'))).toBe(false);
+  });
+});
+
+describe('TRDD-6HV5WTBP — a whole-page read is capped at CC_DOCS_RESPONSE_CHAR_LIMIT on a unit boundary', () => {
+  it('a page under the limit is returned byte-identical to its stripped text', async () => {
+    const { fetchImpl } = makeFetch();
+    const text = await readClaudeCodeDoc(`${BASE}hooks.md`, undefined, { fetchImpl });
+    const stripped = resolvePageSections(`${BASE}hooks.md`, HOOKS_PAGE).text;
+    expect(stripped.length).toBeLessThanOrEqual(CC_DOCS_RESPONSE_CHAR_LIMIT);
+    expect(text).toBe(stripped);
+  });
+
+  it('a page over the limit returns the leading whole units that fit, then lists the rest and the command for the next one', async () => {
+    const { fetchImpl } = makeFetch();
+    const out = await readClaudeCodeDoc(`${BASE}big.md`, undefined, { fetchImpl });
+    const { text, units, ids } = resolvePageSections(`${BASE}big.md`, PAGE_BODIES.big);
+    // Premise: the page is over the limit and no single unit is.
+    expect(text.length).toBeGreaterThan(CC_DOCS_RESPONSE_CHAR_LIMIT);
+    expect(units.every(u => u.byteRange.end - u.byteRange.start <= CC_DOCS_RESPONSE_CHAR_LIMIT)).toBe(true);
+    const kept = units.filter(u => u.byteRange.end <= CC_DOCS_RESPONSE_CHAR_LIMIT).length;
+    expect(kept).toBeGreaterThan(0);
+    expect(kept).toBeLessThan(units.length);
+    const body = text.slice(0, units[kept - 1].byteRange.end);
+    expect(out.startsWith(body)).toBe(true);
+    expect(body.length).toBeLessThanOrEqual(CC_DOCS_RESPONSE_CHAR_LIMIT);
+    // The body ends at a unit boundary: the next unit is not in it.
+    expect(text.startsWith(body + text.slice(units[kept].byteRange.start, units[kept].byteRange.end))).toBe(true);
+    const trailer = out.slice(body.length);
+    expect(trailer.length).toBeLessThan(2000);
+    expect(trailer).not.toContain('x'.repeat(10));
+    for (const id of ids.slice(kept)) {
+      expect(trailer).toContain(`- ${id}\n`);
+    }
+    for (const id of ids.slice(0, kept)) {
+      expect(trailer).not.toContain(`- ${id}\n`);
+    }
+    expect(trailer).toContain(`docs-librarian get_claude_code_doc_content --url ${BASE}big.md --sectionId ${ids[kept]}`);
+  });
+
+  it('a first unit alone over the limit is returned whole with a one-line note, never empty, and the rest is listed', async () => {
+    const { fetchImpl } = makeFetch();
+    const out = await readClaudeCodeDoc(`${BASE}bigone.md`, undefined, { fetchImpl });
+    const { text, units, ids } = resolvePageSections(`${BASE}bigone.md`, PAGE_BODIES.bigone);
+    expect(units[0].byteRange.end).toBeGreaterThan(CC_DOCS_RESPONSE_CHAR_LIMIT);
+    expect(out.startsWith(text.slice(0, units[0].byteRange.end))).toBe(true);
+    expect(out).toContain(`Note: the first section (${ids[0]}) alone is`);
+    expect(out).toContain(`- ${ids[1]}\n`);
+    expect(out).toContain(`docs-librarian get_claude_code_doc_content --url ${BASE}bigone.md --sectionId ${ids[1]}`);
+    expect(out).not.toContain('After body.');
+  });
+
+  it('a page that is one single unit over the limit is returned whole with the note and no list', async () => {
+    const { fetchImpl } = makeFetch();
+    const out = await readClaudeCodeDoc(`${BASE}bigsolo.md`, undefined, { fetchImpl });
+    const { text, units, ids } = resolvePageSections(`${BASE}bigsolo.md`, PAGE_BODIES.bigsolo);
+    expect(units).toHaveLength(1);
+    expect(text.length).toBeGreaterThan(CC_DOCS_RESPONSE_CHAR_LIMIT);
+    expect(out.startsWith(text)).toBe(true);
+    expect(out.slice(text.length)).toBe(`\nNote: the first section (${ids[0]}) alone is ${units[0].byteRange.end} characters, above the ${CC_DOCS_RESPONSE_CHAR_LIMIT}-character response limit; it is returned whole, never cut.\n`);
   });
 });
