@@ -25,7 +25,7 @@ const HOOKS_PAGE = readFileSync(path.join(__dirname, '../../fixtures/cc-docs-pag
 const BASE = 'https://code.claude.com/docs/en/';
 const INDEX_URL = 'https://code.claude.com/docs/llms.txt';
 
-const MEMBER_PAGES = ['hooks', 'unicode', 'anchor', 'other', 'empty', 'moved', 'blankintro', 'agent-sdk/typescript', 'big', 'bigone', 'bigsolo'];
+const MEMBER_PAGES = ['hooks', 'unicode', 'anchor', 'other', 'empty', 'moved', 'blankintro', 'agent-sdk/typescript', 'big', 'bigone', 'bigsolo', 'bigmany'];
 const INDEX_TEXT =
   INDEX_FIXTURE +
   '\n## Direct read test pages\n\n' +
@@ -56,6 +56,8 @@ const PAGE_BODIES: Record<string, string> = {
   bigone: '# Big one\n\n' + 'y'.repeat(60000) + '\n\n## After\n\nAfter body.\n',
   // TRDD-6HV5WTBP: no heading at all, so the intro is the only unit, and it is over the limit.
   bigsolo: '# Big solo\n\n' + 'z'.repeat(60000) + '\n',
+  // TRDD-6HV5WTBP: about 100,000 characters in 120 sections of about 830 each: about 60 sections are left after the cut.
+  bigmany: '# Big many\n\nIntro.\n\n' + Array.from({ length: 120 }, (_, i) => `## Part ${i}\n\n${'w'.repeat(810)}\n\n`).join(''),
 };
 
 function makeResponse(url: string, body: string): Response {
@@ -343,5 +345,27 @@ describe('TRDD-6HV5WTBP — a whole-page read is capped at CC_DOCS_RESPONSE_CHAR
     expect(text.length).toBeGreaterThan(CC_DOCS_RESPONSE_CHAR_LIMIT);
     expect(out.startsWith(text)).toBe(true);
     expect(out.slice(text.length)).toBe(`\nNote: the first section (${ids[0]}) alone is ${units[0].byteRange.end} characters, above the ${CC_DOCS_RESPONSE_CHAR_LIMIT}-character response limit; it is returned whole, never cut.\n`);
+  });
+
+  it('a page with many remaining sections lists only the first 40 remaining ids, then how many more and where to get them', async () => {
+    const { fetchImpl } = makeFetch();
+    const out = await readClaudeCodeDoc(`${BASE}bigmany.md`, undefined, { fetchImpl });
+    const { text, units, ids } = resolvePageSections(`${BASE}bigmany.md`, PAGE_BODIES.bigmany);
+    const kept = units.filter(u => u.byteRange.end <= CC_DOCS_RESPONSE_CHAR_LIMIT).length;
+    const remaining = ids.slice(kept);
+    // Premise: more than 40 sections are left after the cut.
+    expect(remaining.length).toBeGreaterThan(40);
+    const body = text.slice(0, units[kept - 1].byteRange.end);
+    expect(out.startsWith(body)).toBe(true);
+    const trailer = out.slice(body.length);
+    expect(trailer.length).toBeLessThan(4000);
+    for (const id of remaining.slice(0, 40)) {
+      expect(trailer).toContain(`- ${id}\n`);
+    }
+    for (const id of remaining.slice(40)) {
+      expect(trailer).not.toContain(`- ${id}\n`);
+    }
+    expect(trailer).toContain(`- ... and ${remaining.length - 40} more; search_claude_code_docs returns their sectionIds.\n`);
+    expect(trailer).toContain(`docs-librarian get_claude_code_doc_content --url ${BASE}bigmany.md --sectionId ${remaining[0]}`);
   });
 });

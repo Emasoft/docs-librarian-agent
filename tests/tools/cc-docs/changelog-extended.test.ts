@@ -734,4 +734,24 @@ describe('TRDD-91Q7YALF — a connect-class fetch failure is retried; an HTTP st
     expect(error.type).toBe(ErrorType.NETWORK_ERROR);
     expect(urls).toHaveLength(1);
   });
+
+  it('three connect-class failures in a row: NETWORK_ERROR with the original cause after exactly 3 calls', async () => {
+    const { fetchImpl, urls } = countingFetch(() => Promise.reject(new TypeError('fetch failed')));
+    const error = await failure(loadExtendedChangelog({ expandVersions: [], fetchImpl, cacheDir: dir }));
+    expect(error.type).toBe(ErrorType.NETWORK_ERROR);
+    expect(error.message).toContain('fetch failed');
+    expect(urls).toEqual([CC_EXTENDED_CHANGELOG_README_URL, CC_EXTENDED_CHANGELOG_README_URL, CC_EXTENDED_CHANGELOG_README_URL]);
+  });
+
+  it('an abort during the retry delay stops the retries: NETWORK_ERROR after 1 call', async () => {
+    const controller = new AbortController();
+    const { fetchImpl, urls } = countingFetch(() => {
+      // The first attempt fails with a connect-class error; the caller aborts while the 200 ms delay runs.
+      setTimeout(() => controller.abort(), 20);
+      return Promise.reject(new TypeError('fetch failed'));
+    });
+    const error = await failure(loadExtendedChangelog({ expandVersions: [], fetchImpl, cacheDir: dir, signal: controller.signal }));
+    expect(error.type).toBe(ErrorType.NETWORK_ERROR);
+    expect(urls).toHaveLength(1);
+  });
 });
