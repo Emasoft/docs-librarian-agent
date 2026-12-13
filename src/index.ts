@@ -10,7 +10,6 @@ import { fetchAppleDocJson } from './tools/doc-fetcher.js';
 import { handleListTechnologies } from './tools/list-technologies.js';
 import { searchFrameworkSymbols } from './tools/search-framework-symbols.js';
 import { handleGetRelatedApis } from './tools/get-related-apis.js';
-import { disableLazyWarmUp } from './tools/handlers.js';
 import { runCli } from './cli.js';
 import { handleResolveReferencesBatch } from './tools/resolve-references-batch.js';
 import { handleGetPlatformCompatibility } from './tools/get-platform-compatibility.js';
@@ -362,7 +361,6 @@ if (process.argv[2] === 'cli') {
   // The command line (bin/docs-librarian), the only way to run the plugin. Not gated on NODE_ENV: a user's shell may
   // export NODE_ENV=test, and the command must not then exit silently without doing anything.
   const server = new DocsLibrarian();
-  disableLazyWarmUp();
   // An interrupted command must not look successful (128 + signal number).
   process.on('SIGINT', () => process.exit(130));
   process.on('SIGTERM', () => process.exit(143));

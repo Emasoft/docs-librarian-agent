@@ -1,23 +1,9 @@
 /**
  * Wiring of the legacy cache cleanup in handleToolCall (src/tools/handlers.ts): the first tool call of any kind starts it once,
  * later calls do not, and a failing cleanup never fails the tool call. The cleanup itself is replaced by a fake through
- * setLegacyCleanupForTests, so no test here can delete a folder in the real home. The warm-up module is mocked as in
- * lazy-warmup.test.ts, so no request is sent.
+ * setLegacyCleanupForTests, so no test here can delete a folder in the real home.
  */
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
-
-jest.mock('../../src/utils/cache-warmer.js', () => ({
-  warmUpCaches: jest.fn().mockResolvedValue(undefined),
-  schedulePeriodicCacheRefresh: jest.fn(),
-  getCacheWarmUpStatus: jest.fn().mockReturnValue({
-    technologiesCacheSize: 0,
-    updatesCacheSize: 0,
-    overviewsCacheSize: 0,
-    apiCacheSize: 0,
-    totalCacheEntries: 0,
-  }),
-  abortWarmUp: jest.fn(),
-}));
 
 // WHY mocked: the discriminating check of the last test is that the REAL cleanup is never called
 // under Jest without an installed fake.
@@ -25,7 +11,7 @@ jest.mock('../../src/utils/legacy-cache-cleanup.js', () => ({
   cleanupLegacyCaches: jest.fn().mockResolvedValue([]),
 }));
 
-import { handleToolCall, resetLazyWarmUpForTests, setLegacyCleanupForTests } from '../../src/tools/handlers.js';
+import { handleToolCall, setLegacyCleanupForTests } from '../../src/tools/handlers.js';
 import { cleanupLegacyCaches } from '../../src/utils/legacy-cache-cleanup.js';
 
 /** Lets the fire-and-forget cleanup promise settle (including its catch handler). */
@@ -34,7 +20,6 @@ const settle = (): Promise<void> => new Promise((resolve) => setImmediate(resolv
 describe('legacy cache cleanup wiring', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    resetLazyWarmUpForTests();
   });
   afterEach(() => {
     setLegacyCleanupForTests(null);

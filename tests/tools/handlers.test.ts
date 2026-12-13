@@ -1,12 +1,4 @@
 import { describe, it, expect, beforeEach } from '@jest/globals';
-// The first Apple tool call starts the real cache warm-up (network calls). Under load it can log after Jest finishes, and Jest
-// then exits 1 although every test passed. That is the cause observed on the first 6.0.0 publish run (seen once); the next full-suite
-// run with this stub had no such line, so treat it as the likely cause, not a settled one. Stub only the warm-up; keep the real status helpers.
-jest.mock('../../src/utils/cache-warmer.js', () => ({
-  ...jest.requireActual<object>('../../src/utils/cache-warmer.js'),
-  warmUpCaches: jest.fn(() => Promise.resolve()),
-  schedulePeriodicCacheRefresh: jest.fn(),
-}));
 import { handleToolCall, toolHandlers } from '../../src/tools/handlers.js';
 import * as schemas from '../../src/schemas/index.js';
 import { contentText } from '../helpers/test-helpers.js';
@@ -282,6 +274,17 @@ describe('Tool Handlers', () => {
       const result = await handleToolCall('search_apple_docs', {}, mockServer);
       expect(result.isError).toBe(true);
       expect(contentText(result.content[0])).toContain('Validation failed: query is required');
+    });
+
+    // Moved from the deleted tests/utils/lazy-warmup.test.ts (the warm-up was removed with the stdio server, TRDD-OTFCMOYK): the only
+    // check of the performance report text.
+    it('get_performance_report answers without the removed Framework Preload section', async () => {
+      const result = await handleToolCall('get_performance_report', {}, mockServer);
+      const text = contentText(result.content[0]);
+
+      expect(result.isError).not.toBe(true);
+      expect(text).toContain('Cache Warm-up Status');
+      expect(text).not.toContain('Framework Preload Status');
     });
   });
 

@@ -26,14 +26,6 @@ import { handleToolCall } from '../../src/tools/handlers';
 
 const BAD = ['..', '../x', '/etc', '2024/../..'];
 
-
-// handleToolCall starts the Apple cache warm-up and a refresh timer on the first Apple tool call
-// (TRDD-ENI8BEI9); keep the dispatch cases off the network and free of open timers.
-jest.mock('../../src/utils/cache-warmer', () => ({
-  warmUpCaches: jest.fn().mockResolvedValue(undefined),
-  schedulePeriodicCacheRefresh: jest.fn(),
-}));
-
 describe('WWDC id traversal (TRDD-3TQ6K93M)', () => {
   let root: string;
   let dataDir: string;

@@ -18,7 +18,9 @@ function bash(command: string, agentType?: string) {
     tool_name: 'Bash',
     tool_input: { command, description: 'x' },
   };
-  if (agentType !== undefined) input.agent_type = agentType;
+  if (agentType !== undefined) {
+    input.agent_type = agentType;
+  }
   return hook(JSON.stringify(input));
 }
 

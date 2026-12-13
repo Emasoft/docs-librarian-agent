@@ -2,7 +2,7 @@
  * Jest test setup file
  */
 
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -61,14 +61,6 @@ for (const name of JEV_ENV_NAMES) {
 
 // Mock console.error to avoid noise in tests
 const originalConsoleError = console.error;
-
-// plugin-version.ts reads the plugin version through import.meta, which ts-jest (CommonJS) cannot parse.
-// The mock returns the REAL package.json version (the one source of truth), never a
-// literal that could go stale; tests/index.test.ts asserts the same value and
-// tests/standalone-bundle.test.ts exercises the real read against the real bundle.
-jest.mock('../src/utils/plugin-version.js', () => ({
-  getPluginVersion: () => (JSON.parse(readFileSync(path.resolve(__dirname, '../package.json'), 'utf8')) as { version: string }).version,
-}));
 
 beforeEach(() => {
   console.error = jest.fn();

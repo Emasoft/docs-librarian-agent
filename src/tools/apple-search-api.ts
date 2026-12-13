@@ -28,7 +28,7 @@ import { parseSearchResult } from './search-result-parser.js';
 // see the "none parseable" guard in fetchAppleDocsSearch below, which turns a
 // silent 0-results into a thrown error the moment the shape drifts.
 // The host is deliberately hardcoded (no runtime discovery of SEARCH_CONFIG.api):
-// discovery would add a network fetch per server process, and falling back to this
+// discovery would add a network fetch to every command run (one process each), and falling back to this
 // host when discovery fails would be a silent fallback. If Apple moves the backend,
 // the request fails loudly with a clear error instead.
 const SEARCH_API_URL = 'https://devintserv.msc.sbz.apple.com/api/v1/query';
@@ -153,14 +153,14 @@ async function readJsonlBody(response: Response): Promise<string> {
  * The POST goes through httpClient (queue, rate limit, User-Agent rotation, retry
  * with backoff on network/5xx errors; it throws on any non-2xx). Results are cached
  * in searchCache. One AbortController bounds the WHOLE call — retries, backoff
- * sleeps and the streamed body read — to REQUEST_CONFIG.TIMEOUT, which keeps it
- * under STDIN_EOF_BACKSTOP_MS (2 x TIMEOUT).
+ * sleeps and the streamed body read — to REQUEST_CONFIG.TIMEOUT, so one search can never
+ * hold the one-shot command open past that limit.
  *
  * DECISION (streaming partial results): not implemented. The stream is a diff over
  * ONE growing JSON document (removeLast/append rewrite earlier text), so the results
  * array is only valid JSON once the final diff is applied — an earlier snapshot can
- * be rewritten or cut mid-item. And an MCP tools/call returns a single response, so
- * a partial snapshot could not reach the client sooner anyway.
+ * be rewritten or cut mid-item. And the command prints one answer when its single call ends, so
+ * a partial snapshot could not reach the caller sooner anyway.
  */
 export async function fetchAppleDocsSearch(
   query: string,

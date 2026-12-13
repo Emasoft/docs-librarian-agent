@@ -16,7 +16,7 @@ export class MemoryCache {
     this.defaultTTL = defaultTTL;
 
     // Clean up expired entries every 5 minutes.
-    // unref() so this timer never keeps the stdio server alive after the client closes stdin.
+    // unref() so this timer never keeps the one-shot command's process alive after its single tool call has answered.
     setInterval(() => this.cleanup(), 5 * 60 * 1000).unref();
   }
 
