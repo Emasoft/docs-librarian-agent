@@ -114,6 +114,9 @@ export function fetchChangelogPage(canonical: string, options: CcDocsReadOptions
   return fetchWithinDeadline(canonical, options, options.ifModifiedSince);
 }
 
+/** TRDD-6HV5WTBP: the most remaining sectionIds a capped whole-page read lists by name (keeps the trailer short). */
+const CAPPED_READ_MAX_LISTED_IDS = 40;
+
 /**
  * TRDD-6HV5WTBP: a whole-page read (no sectionId) of a page above CC_DOCS_RESPONSE_CHAR_LIMIT returns the LEADING
  * WHOLE UNITS that fit (the page text from offset 0 through the end of the last unit that fits), then a trailer that
@@ -146,12 +149,14 @@ function capWholePageRead(canonical: string, resolved: ResolvedPageSections): st
   }
   const body = text.slice(0, units[kept - 1].byteRange.end);
   const remaining = ids.slice(kept);
+  const listed = remaining.slice(0, CAPPED_READ_MAX_LISTED_IDS);
   const lines = [
     '---',
     ...(note === undefined ? [] : [note]),
     `Truncated: this page is ${text.length} characters, above the ${limit}-character response limit; returned the first ${kept} of ${units.length} sections whole. The remaining ${remaining.length} sectionIds:`,
-    // Every remaining id, uncapped: a section read carries no trailer, so this list is the reader's only way to them all.
-    ...remaining.map(id => `- ${id}`),
+    ...listed.map(id => `- ${id}`),
+    // WHY a pointer and not the full list: the spec asks for a short list, and an uncapped list on a page with hundreds of sections could itself pass the limit.
+    ...(remaining.length > listed.length ? [`- ... and ${remaining.length - listed.length} more; search_claude_code_docs returns their sectionIds.`] : []),
     `Read the next one: docs-librarian get_claude_code_doc_content --url ${canonical} --sectionId ${remaining[0]}`,
   ];
   const separator = body.endsWith('\n\n') ? '' : body.endsWith('\n') ? '\n' : '\n\n';
