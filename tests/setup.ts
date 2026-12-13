@@ -2,7 +2,7 @@
  * Jest test setup file
  */
 
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -12,17 +12,22 @@ process.env.NODE_ENV = 'test';
 // Hermetic changelog cache (TRDD-WVPL9C17 increment 4): without this, any test that reads the changelog through the default
 // directory would write the developer's real cache folder (~/.cache/docs-librarian-cache/cc-changelog). One temp dir per test file,
 // removed after it; tests that assert on cache files pass their own cacheDir option, which wins over this variable.
-const ccChangelogCacheDir = mkdtempSync(path.join(os.tmpdir(), 'apple-docs-cc-changelog-setup-'));
+// WHY inside DLA_TEST_RUN_DIR (TRDD-09IQYO4G, GitHub issue 26): a killed or crashed run never reaches afterAll, and these dirs
+// piled up in the user temp folder. Inside the run parent made by tests/global-setup.ts, globalTeardown removes them in one call
+// and the next run's sweep removes a crashed run's parent. Fallback os.tmpdir() when unset (or gone), so a file still runs
+// outside jest globalSetup.
+const tempParent = process.env.DLA_TEST_RUN_DIR && existsSync(process.env.DLA_TEST_RUN_DIR) ? process.env.DLA_TEST_RUN_DIR : os.tmpdir();
+const ccChangelogCacheDir = mkdtempSync(path.join(tempParent, 'apple-docs-cc-changelog-setup-'));
 process.env.DOCS_LIBRARIAN_CC_CHANGELOG_CACHE_DIR = ccChangelogCacheDir;
 // Same for the extended changelog cache (TRDD-JCCVRHSP): its own directory, never shared with the official one.
-const ccExtendedChangelogCacheDir = mkdtempSync(path.join(os.tmpdir(), 'apple-docs-cc-extended-setup-'));
+const ccExtendedChangelogCacheDir = mkdtempSync(path.join(tempParent, 'apple-docs-cc-extended-setup-'));
 process.env.DOCS_LIBRARIAN_CC_EXTENDED_CHANGELOG_CACHE_DIR = ccExtendedChangelogCacheDir;
 // Same for the docs corpus heading-map cache (TRDD-FG8GXGEF): its own directory, never the developer's real cache.
-const ccDocsCorpusCacheDir = mkdtempSync(path.join(os.tmpdir(), 'apple-docs-cc-corpus-setup-'));
+const ccDocsCorpusCacheDir = mkdtempSync(path.join(tempParent, 'apple-docs-cc-corpus-setup-'));
 process.env.DOCS_LIBRARIAN_CC_DOCS_CORPUS_CACHE_DIR = ccDocsCorpusCacheDir;
 // The cache root every other cache falls back to (src/utils/cache-root.ts): without this a test would write the developer's real
 // ~/.cache/docs-librarian-cache (WWDC data, design downloads, default-location search reports).
-const docsLibrarianCacheRoot = mkdtempSync(path.join(os.tmpdir(), 'docs-librarian-cache-setup-'));
+const docsLibrarianCacheRoot = mkdtempSync(path.join(tempParent, 'docs-librarian-cache-setup-'));
 process.env.DOCS_LIBRARIAN_CACHE_DIR = docsLibrarianCacheRoot;
 afterAll(() => {
   rmSync(ccChangelogCacheDir, { recursive: true, force: true });

@@ -34,6 +34,11 @@ module.exports = {
   coverageDirectory: 'coverage',
   coverageReporters: ['text', 'lcov'],
   setupFilesAfterEnv: ['<rootDir>/tests/setup.ts'],
+  // WHY (TRDD-09IQYO4G, GitHub issue 26): globalSetup makes ONE run parent folder (DLA_TEST_RUN_DIR) that holds every
+  // temp folder tests/setup.ts makes, and sweeps leftovers of crashed runs older than one hour; globalTeardown removes the
+  // run parent. Both are TypeScript, run through the same ts-jest transform as the tests.
+  globalSetup: '<rootDir>/tests/global-setup.ts',
+  globalTeardown: '<rootDir>/tests/global-teardown.ts',
   moduleNameMapper: {
     '^(\\.{1,2}/.*)\\.js$': '$1',
   },
