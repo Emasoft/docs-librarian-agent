@@ -50,7 +50,7 @@ No standalone skills were discovered for this plugin.
 
 ### docs-librarian-agent:dla-apple-docs-search
 
-**Use when:** questions about Apple platforms only: a Swift, SwiftUI, UIKit, AppKit or Objective-C API, symbol or framework; OS availability ("is X available on iOS N"); the replacement of a deprecated API; Human Interface Guidelines, design resources, sample code, technology overviews; WWDC sessions, transcripts or code. Never for questions about Claude Code itself: those go to dla-cc-docs-search.
+**Use when:** questions about Apple platforms only: a Swift, SwiftUI, UIKit, AppKit or Objective-C API, symbol or framework; OS availability ("is X available on iOS N"); the replacement of a deprecated API; Human Interface Guidelines, design resources, sample code, technology overviews; WWDC sessions, transcripts or code. Never for questions about Claude Code itself: those go to dla-cc-docs-search, and Claude Code release notes go to dla-cc-changelog.
 
 **Do not use when:** general programming questions, third-party libraries, App Store Connect or account tasks, Claude Code documentation (use dla-cc-docs-search).
 
