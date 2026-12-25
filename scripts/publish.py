@@ -1526,9 +1526,7 @@ def _require_pnpm() -> str | None:
     """Path of the pnpm binary, or None after printing how to get it.
 
     No corepack/npx fallback: package.json "packageManager" pins the exact pnpm
-    version, and the committed bundle servers/apple-docs/index.js embeds pnpm
-    virtual-store folder names in its path comments, so a different package
-    manager would produce a different bundle.
+    version, and only pnpm reads this repository's lockfile.
     """
     pnpm = shutil.which("pnpm")
     if pnpm is None:
@@ -1539,12 +1537,12 @@ def _require_pnpm() -> str | None:
 
 
 def lint_all(root: Path) -> int:
-    """Lint + type-check: eslint and tsc (Node) plus ruff on scripts/*.py. 0 = ok, 1 = BLOCK.
+    """Lint + type-check: eslint and tsc (Node) plus ruff on every Python file. 0 = ok, 1 = BLOCK.
 
     Shared by gate G2 and `stage_lint`. Dependencies are installed first with
     `--frozen-lockfile` (idempotent, never rewrites pnpm-lock.yaml) so a fresh
     clone lints the same tree CI does. ruff runs through uvx because the plugin
-    has no Python project of its own; its rules live in ruff.toml. mypy on
+    has no Python project of its own; its rules live in .ruff.toml. mypy on
     scripts/ is gate G2d (degrades to a warning when unavailable, like CI parity).
     """
     pnpm = _require_pnpm()
