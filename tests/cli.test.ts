@@ -229,7 +229,7 @@ describe('command line', () => {
     const { code, stdout } = await run('get_apple_design_examples');
 
     expect(code).toBe(1);
-    expect(stdout).toMatch(/^Found 1 image example\.\n\[image not saved: .+\]\n$/);
+    expect(stdout).toMatch(/\n\nFound 1 image example\.\n\[image not saved: .+\]\n$/);
   });
 
   it('takes a value that starts with "--" unless it is a flag of the tool', async () => {
