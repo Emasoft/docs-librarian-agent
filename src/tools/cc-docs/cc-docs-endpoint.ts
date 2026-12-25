@@ -94,17 +94,19 @@ export function sectionIdOf(hit: EndpointHit, corpus: DocsCorpus): string | unde
 }
 
 /**
- * search_claude_code_docs when Jev is off (no API key): the endpoint's own ranking, every excerpt in a report file, and a
+ * search_claude_code_docs when Jev is off (no API key) or gives no answer: the endpoint's own ranking, every excerpt in a report file, and a
  * short inline list. WHY only then: on the 20 labelled queries of 2026-12-11 the Jev search had the expected section in its
  * top 5 for 18 and the endpoint for 11, and the endpoint found none the Jev search missed.
  */
 export async function searchViaEndpoint(
   query: string,
   maxResults: number,
-  opts: { fetchImpl?: typeof fetch; signal?: AbortSignal; reportsDir?: string } = {},
+  opts: { fetchImpl?: typeof fetch; signal?: AbortSignal; reportsDir?: string; jevFailure?: string } = {},
 ): Promise<string> {
   const hits = await fetchSearchResults(query, opts);
-  const notice = 'Searched with the docs site search because Jev is off. Setting a Jev provider key gives better ranking.';
+  const notice = opts.jevFailure === undefined
+    ? 'Searched with the docs site search because Jev is off. Setting a Jev provider key gives better ranking.'
+    : `Searched with the docs site search, which ranks less well, because Jev gave no answer. ${opts.jevFailure}`;
   if (hits.length === 0) {
     return [ccDocsSearchHeader(query), notice, 'No results.'].join('\n');
   }

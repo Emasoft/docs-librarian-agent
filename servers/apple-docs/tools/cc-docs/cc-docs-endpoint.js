@@ -57,7 +57,7 @@ function sectionIdOf(hit, corpus) {
 }
 async function searchViaEndpoint(query, maxResults, opts = {}) {
   const hits = await fetchSearchResults(query, opts);
-  const notice = "Searched with the docs site search because Jev is off. Setting a Jev provider key gives better ranking.";
+  const notice = opts.jevFailure === void 0 ? "Searched with the docs site search because Jev is off. Setting a Jev provider key gives better ranking." : `Searched with the docs site search, which ranks less well, because Jev gave no answer. ${opts.jevFailure}`;
   if (hits.length === 0) {
     return [ccDocsSearchHeader(query), notice, "No results."].join("\n");
   }

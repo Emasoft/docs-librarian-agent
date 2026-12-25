@@ -20,8 +20,11 @@ function resolveSelect(select, env = process.env) {
   }
   return select ?? enabled;
 }
+class JevError extends AppError {
+}
+const isJevOutage = (error) => error instanceof JevError && error.type !== ErrorType.INVALID_INPUT;
 function jevError(type, message, suggestions = [NO_ESCAPE]) {
-  return new AppError({ type, message: `Jev selection failed: ${message}`, suggestions });
+  return new JevError({ type, message: `Jev selection failed: ${message}`, suggestions });
 }
 const JEV_OFF_REASON = `${JEV_CONFIG.ENABLE_ENV}=0 turns it off, or no provider key was found (set ${JEV_CONFIG.PROVIDER_ENV} and its key, or ${JEV_CONFIG.PROVIDERS.openrouter.keyEnv} or ${JEV_CONFIG.PROVIDERS.typesafe.keyEnv})`;
 function resolveJevBackend(env = process.env) {
@@ -274,7 +277,7 @@ async function selectWithJev(query, candidates, opts = {}) {
   } catch (error) {
     throwIfCallerAborted(opts.signal);
     const rank = opts.rankFallback ?? (isLlmExtAllowed() ? rankWithLlmExt : void 0);
-    if (rank === void 0 || !(error instanceof AppError) || error.type === ErrorType.INVALID_INPUT) {
+    if (rank === void 0 || !isJevOutage(error)) {
       throw error;
     }
     return await scoreWithLlmExt(query, candidates, opts, rank, error);
@@ -296,7 +299,7 @@ async function scoreWithLlmExt(query, candidates, opts, rank, jevFailure) {
       throw jevFailure;
     }
     const reason = error instanceof Error ? error.message : String(error);
-    throw new AppError({ type: jevFailure.type, message: `${jevFailure.message} The llm-ext fallback failed too: ${reason}.`, suggestions: jevFailure.suggestions });
+    throw new JevError({ type: jevFailure.type, message: `${jevFailure.message} The llm-ext fallback failed too: ${reason}.`, suggestions: jevFailure.suggestions });
   }
   return {
     ...selectionOf(scores, opts.maxResults),
@@ -386,6 +389,7 @@ function formatJevUsage(jev) {
 export {
   JEV_OFF_REASON,
   formatJevUsage,
+  isJevOutage,
   matchStatement,
   pickTop,
   pinDirectTop,

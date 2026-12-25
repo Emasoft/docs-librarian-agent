@@ -1,6 +1,6 @@
 import { AppError, ErrorType } from "../../types/error.js";
 import { CC_DOCS_CHANGELOG_URL, JEV_CONFIG, WIDE_RECALL_CONFIG } from "../../utils/constants.js";
-import { formatJevUsage, JEV_OFF_REASON, resolveJevBackend } from "../../utils/jev-select.js";
+import { formatJevUsage, isJevOutage, JEV_OFF_REASON, resolveJevBackend } from "../../utils/jev-select.js";
 import { fetchLiveIndex } from "./live-index.js";
 import { readClaudeCodeDoc } from "./cc-docs-direct-read.js";
 import { readClaudeCodeChangelog } from "./cc-docs-changelog.js";
@@ -50,12 +50,9 @@ const REPORTED_PER_LISTED = 4;
 async function handleSearchClaudeCodeDocs(query, maxPages, maxResults, opts = {}) {
   assertCcDocsQueryFits(query);
   resolveReportsDir({}, opts.reportsDir);
+  const searchSite = (signal, jevFailure) => searchViaEndpoint(query, maxResults, { fetchImpl: opts.fetchImpl, signal, reportsDir: opts.reportsDir, jevFailure });
   if (resolveJevBackend(opts.env) === void 0) {
-    return runUnderDeadline(
-      opts,
-      "Claude Code docs search",
-      (signal) => searchViaEndpoint(query, maxResults, { fetchImpl: opts.fetchImpl, signal, reportsDir: opts.reportsDir })
-    );
+    return runUnderDeadline(opts, "Claude Code docs search", (signal) => searchSite(signal));
   }
   const run = async (signal) => {
     const index = await fetchLiveIndex({ fetchImpl: opts.fetchImpl, signal });
@@ -91,7 +88,16 @@ async function handleSearchClaudeCodeDocs(query, maxPages, maxResults, opts = {}
     });
     return assembleInlineOutput({ query, bestScore, reportPath: report.path, listed, changelogPointer, usage });
   };
-  return runUnderDeadline(opts, "Claude Code docs search", run);
+  return runUnderDeadline(opts, "Claude Code docs search", async (signal) => {
+    try {
+      return await run(signal);
+    } catch (error) {
+      if (!isJevOutage(error)) {
+        throw error;
+      }
+      return await searchSite(signal, error.message);
+    }
+  });
 }
 async function handleSearchClaudeCodeChangelog(query, request, opts = {}) {
   assertCcDocsQueryFits(query);

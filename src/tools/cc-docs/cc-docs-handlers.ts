@@ -12,7 +12,7 @@
 
 import { AppError, ErrorType } from '../../types/error.js';
 import { CC_DOCS_CHANGELOG_URL, JEV_CONFIG, WIDE_RECALL_CONFIG } from '../../utils/constants.js';
-import { formatJevUsage, JEV_OFF_REASON, resolveJevBackend } from '../../utils/jev-select.js';
+import { formatJevUsage, isJevOutage, JEV_OFF_REASON, resolveJevBackend } from '../../utils/jev-select.js';
 import { fetchLiveIndex } from './live-index.js';
 import { readClaudeCodeDoc } from './cc-docs-direct-read.js';
 import { readClaudeCodeChangelog, type ChangelogRequest } from './cc-docs-changelog.js';
@@ -94,7 +94,8 @@ const REPORTED_PER_LISTED = 4;
  * then the short inline answer. The changelog page is scored by the page pass but never searched by section.
  *
  * Error contract: the whole-tool deadline fails the call with TIMEOUT; a caller abort fails it with the caller's own
- * reason; every other stage error (preflight, corpus fetch, Jev failure, report write failure) passes through unwrapped.
+ * reason; when Jev gives no answer, and llm-ext neither, the docs site's own search answers and says so; every other stage
+ * error (preflight, corpus fetch, report write failure) passes through unwrapped.
  * There is never a partial result and never a stale-cache fallback.
  */
 export async function handleSearchClaudeCodeDocs(
@@ -109,10 +110,10 @@ export async function handleSearchClaudeCodeDocs(
   // WHY here: a relative reportsDir is rejected before any request is made, not after the Jev passes were paid for.
   resolveReportsDir({}, opts.reportsDir);
   // WHY no failure without Jev: the docs site's own search needs no key, so a machine without one still gets results.
+  const searchSite = (signal: AbortSignal, jevFailure?: string): Promise<string> =>
+    searchViaEndpoint(query, maxResults, { fetchImpl: opts.fetchImpl, signal, reportsDir: opts.reportsDir, jevFailure });
   if (resolveJevBackend(opts.env) === undefined) {
-    return runUnderDeadline(opts, 'Claude Code docs search', signal =>
-      searchViaEndpoint(query, maxResults, { fetchImpl: opts.fetchImpl, signal, reportsDir: opts.reportsDir }),
-    );
+    return runUnderDeadline(opts, 'Claude Code docs search', signal => searchSite(signal));
   }
   const run = async (signal: AbortSignal): Promise<string> => {
     const index = await fetchLiveIndex({ fetchImpl: opts.fetchImpl, signal });
@@ -157,7 +158,16 @@ export async function handleSearchClaudeCodeDocs(
     return assembleInlineOutput({ query, bestScore, reportPath: report.path, listed, changelogPointer, usage });
   };
 
-  return runUnderDeadline(opts, 'Claude Code docs search', run);
+  return runUnderDeadline(opts, 'Claude Code docs search', async (signal) => {
+    try {
+      return await run(signal);
+    } catch (error) {
+      if (!isJevOutage(error)) {
+        throw error;
+      }
+      return await searchSite(signal, error.message);
+    }
+  });
 }
 
 

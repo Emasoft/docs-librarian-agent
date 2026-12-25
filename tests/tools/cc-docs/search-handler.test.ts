@@ -338,6 +338,19 @@ describe('handler failures', () => {
   };
   const oneHit = (source: string): string => `# Search results for "hooks"\n\n## Alpha\n\nSource: ${source}\nPath: /en/x\nScore: 0.9\n\ntext\n`;
 
+  it('when Jev gives no answer, the docs site search answers and names the Jev error', async () => {
+    const world = makeWorld({ slugs: ['alpha'], pages: { alpha: HIT_PAGE('Alpha') } });
+    const fetchImpl = ((url: string, init: RequestInit) => {
+      if (url.includes('/.well-known/search')) {
+        return Promise.resolve(new Response(oneHit(`${BASE}alpha#alpha`), { headers: { 'Content-Type': 'text/markdown' } }));
+      }
+      return init?.method === 'POST' ? Promise.resolve(new Response('Insufficient credits', { status: 402 })) : world.fetchImpl(url, init);
+    }) as unknown as typeof fetch;
+    const out = await handleSearchClaudeCodeDocs('hooks', 3, 5, { env: ENV, fetchImpl, sleep: noSleep });
+    expect(out.split('\n')[1]).toMatch(/^Searched with the docs site search, .* because Jev gave no answer\. .*HTTP 402: Insufficient credits/);
+    expect(listingLines(out)).toEqual([`1. Alpha | alpha--alpha | 0.9 | ${BASE}alpha.md#alpha`]);
+  });
+
   it('with Jev off, an endpoint HTTP error fails the search', async () => {
     const err = await failure(withoutJev(makeWorld({ slugs: ['alpha'] }), 'boom', 500));
     expect((err as AppError).type).toBe(ErrorType.NETWORK_ERROR);

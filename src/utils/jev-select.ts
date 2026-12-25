@@ -109,8 +109,13 @@ export function resolveSelect(select: boolean | undefined, env: NodeJS.ProcessEn
   return select ?? enabled;
 }
 
+class JevError extends AppError {}
+
+/** True when the ranking service gave no answer; false for a wrong configuration, a caller's abort and every other error. */
+export const isJevOutage = (error: unknown): error is AppError => error instanceof JevError && error.type !== ErrorType.INVALID_INPUT;
+
 function jevError(type: ErrorType, message: string, suggestions: string[] = [NO_ESCAPE]): AppError {
-  return new AppError({ type, message: `Jev selection failed: ${message}`, suggestions });
+  return new JevError({ type, message: `Jev selection failed: ${message}`, suggestions });
 }
 
 // Why the resolver says "off": shared by every error that reports it, so each message stays true for the paths that raise it.
@@ -443,7 +448,7 @@ export async function selectWithJev(query: string, candidates: JevRow[], opts: J
   } catch (error) {
     throwIfCallerAborted(opts.signal);
     const rank = opts.rankFallback ?? (isLlmExtAllowed() ? rankWithLlmExt : undefined);
-    if (rank === undefined || !(error instanceof AppError) || error.type === ErrorType.INVALID_INPUT) {
+    if (rank === undefined || !isJevOutage(error)) {
       throw error;
     }
     return await scoreWithLlmExt(query, candidates, opts, rank, error);
@@ -467,7 +472,7 @@ async function scoreWithLlmExt(query: string, candidates: JevRow[], opts: JevOpt
       throw jevFailure; // llm-ext is not installed
     }
     const reason = error instanceof Error ? error.message : String(error);
-    throw new AppError({ type: jevFailure.type, message: `${jevFailure.message} The llm-ext fallback failed too: ${reason}.`, suggestions: jevFailure.suggestions });
+    throw new JevError({ type: jevFailure.type, message: `${jevFailure.message} The llm-ext fallback failed too: ${reason}.`, suggestions: jevFailure.suggestions });
   }
   return {
     ...selectionOf(scores, opts.maxResults),
