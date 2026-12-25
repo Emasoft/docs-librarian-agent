@@ -17,6 +17,7 @@ import {
 } from '../../src/tools/design-docs.js';
 import { httpClient } from '../../src/utils/http-client.js';
 import { mockedObject } from '../helpers/test-helpers.js';
+import { expectTextAndPngImage } from '../helpers/design-docs-assertions.js';
 
 jest.mock('../../src/utils/http-client.js', () => ({
   httpClient: {
@@ -987,17 +988,7 @@ describe('Apple Design examples', () => {
       limit: 1,
     });
 
-    expect(result.content).toEqual([
-      expect.objectContaining({
-        type: 'text',
-        text: expect.stringContaining('Apple Design Examples'),
-      }),
-      expect.objectContaining({
-        type: 'image',
-        data: imageBytes.toString('base64'),
-        mimeType: 'image/png',
-      }),
-    ]);
+    expectTextAndPngImage(result.content, 'Apple Design Examples', imageBytes);
   });
 
   it('should return direct Apple CDN images without path extensions', async () => {
@@ -1011,17 +1002,7 @@ describe('Apple Design examples', () => {
       limit: 1,
     });
 
-    expect(result.content).toEqual([
-      expect.objectContaining({
-        type: 'text',
-        text: expect.stringContaining('Apple Design Examples'),
-      }),
-      expect.objectContaining({
-        type: 'image',
-        data: imageBytes.toString('base64'),
-        mimeType: 'image/png',
-      }),
-    ]);
+    expectTextAndPngImage(result.content, 'Apple Design Examples', imageBytes);
   });
 
   it('should reject Apple Design example page redirects outside the content allowlist', async () => {
@@ -1053,17 +1034,7 @@ describe('Apple Design examples', () => {
       limit: 1,
     });
 
-    expect(result.content).toEqual([
-      expect.objectContaining({
-        type: 'text',
-        text: expect.stringContaining('Found 1 image example.'),
-      }),
-      expect.objectContaining({
-        type: 'image',
-        data: imageBytes.toString('base64'),
-        mimeType: 'image/png',
-      }),
-    ]);
+    expectTextAndPngImage(result.content, 'Found 1 image example.', imageBytes);
     expect(mockedObject(httpClient).get).toHaveBeenCalledTimes(3);
   });
 
@@ -1096,17 +1067,7 @@ describe('Apple Design examples', () => {
       limit: 1,
     });
 
-    expect(result.content).toEqual([
-      expect.objectContaining({
-        type: 'text',
-        text: expect.stringContaining('Found 1 image example.'),
-      }),
-      expect.objectContaining({
-        type: 'image',
-        data: imageBytes.toString('base64'),
-        mimeType: 'image/png',
-      }),
-    ]);
+    expectTextAndPngImage(result.content, 'Found 1 image example.', imageBytes);
     expect(mockedObject(httpClient).get).toHaveBeenCalledTimes(2);
   });
 
@@ -1128,17 +1089,7 @@ describe('Apple Design examples', () => {
       limit: 1,
     });
 
-    expect(result.content).toEqual([
-      expect.objectContaining({
-        type: 'text',
-        text: expect.stringContaining('Found 1 image example.'),
-      }),
-      expect.objectContaining({
-        type: 'image',
-        data: imageBytes.toString('base64'),
-        mimeType: 'image/png',
-      }),
-    ]);
+    expectTextAndPngImage(result.content, 'Found 1 image example.', imageBytes);
     expect(mockedObject(httpClient).get).toHaveBeenCalledTimes(3);
   });
 
@@ -1179,17 +1130,7 @@ describe('Apple Design examples', () => {
       limit: 1,
     });
 
-    expect(result.content).toEqual([
-      expect.objectContaining({
-        type: 'text',
-        text: expect.stringContaining('Apple Design Examples'),
-      }),
-      expect.objectContaining({
-        type: 'image',
-        data: imageBytes.toString('base64'),
-        mimeType: 'image/png',
-      }),
-    ]);
+    expectTextAndPngImage(result.content, 'Apple Design Examples', imageBytes);
   });
 
   it('should return direct Apple image URLs as MCP image content blocks', async () => {
@@ -1203,17 +1144,7 @@ describe('Apple Design examples', () => {
       limit: 1,
     });
 
-    expect(result.content).toEqual([
-      expect.objectContaining({
-        type: 'text',
-        text: expect.stringContaining('Apple Design Examples'),
-      }),
-      expect.objectContaining({
-        type: 'image',
-        data: imageBytes.toString('base64'),
-        mimeType: 'image/png',
-      }),
-    ]);
+    expectTextAndPngImage(result.content, 'Apple Design Examples', imageBytes);
     expect(mockedObject(httpClient).get).toHaveBeenCalledWith(
       'https://developer.apple.com/design/images/example.png',
       expect.any(Object),
@@ -1231,17 +1162,7 @@ describe('Apple Design examples', () => {
       limit: 1,
     });
 
-    expect(result.content).toEqual([
-      expect.objectContaining({
-        type: 'text',
-        text: expect.stringContaining('Apple Design Examples'),
-      }),
-      expect.objectContaining({
-        type: 'image',
-        data: imageBytes.toString('base64'),
-        mimeType: 'image/png',
-      }),
-    ]);
+    expectTextAndPngImage(result.content, 'Apple Design Examples', imageBytes);
     expect(mockedObject(httpClient).get).toHaveBeenNthCalledWith(
       1,
       'https://developer.apple.com/design/images/example.png',

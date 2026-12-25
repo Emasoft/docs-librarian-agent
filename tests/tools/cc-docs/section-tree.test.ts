@@ -21,6 +21,7 @@ import {
   type SectionTreeDiagnostics,
   type SectionUnit,
 } from '../../../src/tools/cc-docs/section-tree.js';
+import { GUIDE_WITH_STEPS_TEXT } from '../../helpers/section-tree-fixtures.js';
 
 describe('TRDD-WXJTXCAY increment 5 slice 2 — section tree', () => {
   it('treats an H2 with no H3 children as one whole leaf unit', () => {
@@ -76,23 +77,7 @@ describe('TRDD-WXJTXCAY increment 5 slice 2 — section tree', () => {
   });
 
   it('gives an H2 with H3 children only its lead, and each H3 is a whole leaf', () => {
-    const text = [
-      '## Guide',
-      '',
-      'Lead text of guide.',
-      '',
-      '### First step',
-      '',
-      'Body of first step.',
-      '',
-      '### Second step',
-      '',
-      'Body of second step.',
-      '',
-      '## Next',
-      '',
-      'Body of next.',
-    ].join('\n');
+    const text = GUIDE_WITH_STEPS_TEXT;
 
     const units = buildSectionTree(text);
 
@@ -491,23 +476,7 @@ describe('TRDD-WXJTXCAY increment 5 slice 2 — section tree', () => {
   });
 
   it('lists the units in document order with their full heading paths', () => {
-    const text = [
-      '## Guide',
-      '',
-      'Lead text of guide.',
-      '',
-      '### First step',
-      '',
-      'Body of first step.',
-      '',
-      '### Second step',
-      '',
-      'Body of second step.',
-      '',
-      '## Next',
-      '',
-      'Body of next.',
-    ].join('\n');
+    const text = GUIDE_WITH_STEPS_TEXT;
 
     const units = buildSectionTree(text);
 
