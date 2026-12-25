@@ -79,3 +79,8 @@ wwdc-data*.zip
 *.webp
 *.heic
 *.pdf
+
+# Added by CPV standardize
+build/
+.coverage
+.pytest_cache/

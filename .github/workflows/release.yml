@@ -32,6 +32,11 @@ jobs:
           persist-credentials: false
 
       - name: Install uv
+        # enable-cache: false (zizmor cache-poisoning, HIGH): a tag-triggered
+        # release workflow must never restore a cache that an earlier, less
+        # trusted run (PR, branch push) could have written, because the
+        # restored files would then execute inside the release job that
+        # publishes artifacts. The uv build costs a few seconds without it.
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           # No caches in a tag-triggered release workflow (zizmor cache-poisoning): a
@@ -56,6 +61,25 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Issue #366: CPV ships no TypeScript parser, so --strict reports MAJOR
+      # "oxlint is not on PATH" for a plugin with TypeScript files unless oxlint
+      # is installed. Pinned to 1.51.0 (the version CPV's oxlint config was
+      # measured on), its registry integrity checked against the value below
+      # (fails closed if it changed), install scripts off, installed outside the
+      # checkout. Skipped when the plugin has no TypeScript file.
+      - name: Install oxlint (pinned, TypeScript plugins only)
+        if: hashFiles('**/*.ts', '**/*.tsx', '**/*.mts', '**/*.cts') != ''
+        run: |
+          set -euo pipefail
+          want='sha512-g6DNPaV9/WI9MoX2XllafxQuxwY1TV++j7hP8fTJByVBuCoVtm3dy9f/2vtH/HU40JztcgWF4G7ua+gkainklQ=='
+          got="$(npm view oxlint@1.51.0 dist.integrity)"
+          if [ "$got" != "$want" ]; then
+            echo "::error::oxlint 1.51.0 registry integrity changed; refusing to install"
+            exit 1
+          fi
+          npm install --ignore-scripts --no-fund --prefix "$RUNNER_TEMP/oxlint" oxlint@1.51.0
+          echo "$RUNNER_TEMP/oxlint/node_modules/.bin" >> "$GITHUB_PATH"
+
       - name: Run full plugin validation (remote CPV, --strict)
         # CPV is pinned to the same tag ci.yml and publish.py use. Any exit code
         # outside 1-4 means the validator failed to run, which must fail the
@@ -65,10 +89,15 @@ jobs:
           PLUGIN_REPO_LINT_PHASE_TIMEOUT: "600"
         run: |
           set +e
-          PYTHONUNBUFFERED=1 uvx --from git+https://github.com/Emasoft/claude-plugins-validation@v5.32.0 \
+          PYTHONUNBUFFERED=1 uvx --from git+https://github.com/Emasoft/claude-plugins-validation@v5.39.7 \
               --with pyyaml \
               cpv-remote-validate plugin . --strict \
-              2>&1 | tee "validation-report.txt"
+              2>&1 | tee "$RUNNER_TEMP/validation-report.txt"
+          # Quoted on every use: with `exit_code=$?` shellcheck could infer the
+          # value is numeric and stayed silent, but it cannot infer that through
+          # ${PIPESTATUS[0]}, so an unquoted expansion trips SC2086 — and the
+          # generated Lint job runs actionlint, which would turn every scaffolded
+          # plugin's CI red.
           exit_code=${PIPESTATUS[0]}
           set -e
           if [ "$exit_code" -eq 0 ]; then
@@ -76,7 +105,7 @@ jobs:
             exit 0
           fi
           if [ "$exit_code" -ge 1 ] && [ "$exit_code" -le 4 ] \
-             && grep -q "SUMMARY: CRITICAL=" "validation-report.txt"; then
+             && grep -q "SUMMARY: CRITICAL=" "$RUNNER_TEMP/validation-report.txt"; then
             echo "::error::Validation failed (exit $exit_code: CRITICAL/MAJOR/MINOR/NIT found)"
             exit "$exit_code"
           fi
@@ -87,7 +116,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: validation-report
-          path: validation-report.txt
+          path: ${{ runner.temp }}/validation-report.txt
           if-no-files-found: error
           retention-days: 7
 

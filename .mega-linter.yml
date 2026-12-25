@@ -38,8 +38,17 @@ FILTER_REGEX_EXCLUDE: '(tests_dev/|docs_dev/|scripts_dev/|samples_dev/|examples_
 # Also excluded: data/ (1437 WWDC JSON files, machine-generated), servers/ (the
 # committed esbuild bundle, generated) and pnpm-lock.yaml (generated).
 
-# Python settings
-PYTHON_RUFF_ARGUMENTS: "--select=E,F,W,I --ignore=E501"
+# #254: PYTHON_RUFF and PYTHON_BANDIT read CPV-authored config files that sit at the
+# repo root (.ruff.toml, .bandit.yml) and are byte-compared by the canonical-pipeline
+# drift check, so a plugin cannot weaken them. Without these keys Mega-Linter used its
+# OWN defaults (ruff line-length 88, bandit with no test-assert rule), which disagreed
+# with the local publish gate and failed CI on the canon files themselves.
+# PYTHON_RUFF_ARGUMENTS is deliberately absent: the rule selection lives in .ruff.toml
+# so CI and the local gate read ONE source.
+PYTHON_RUFF_CONFIG_FILE: .ruff.toml
+PYTHON_RUFF_RULES_PATH: .
+PYTHON_BANDIT_CONFIG_FILE: .bandit.yml
+PYTHON_BANDIT_RULES_PATH: .
 PYTHON_MYPY_ARGUMENTS: "--ignore-missing-imports"
 
 # Copy-paste detection — allow up to 5% duplication (0% is too strict for plugins)
