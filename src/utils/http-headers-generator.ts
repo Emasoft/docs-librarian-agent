@@ -344,42 +344,6 @@ export class HttpHeadersGenerator {
   getLanguageRotationIndex(): number {
     return this.languageRotationIndex;
   }
-
-  /**
-   * Validate generated headers for consistency
-   *
-   * @param headers - Headers to validate
-   * @param userAgent - Original UserAgent object
-   * @returns Validation result with any warnings
-   */
-  validateHeaders(
-    headers: Record<string, string>,
-    userAgent: UserAgent,
-  ): { valid: boolean; warnings: string[] } {
-    const warnings: string[] = [];
-
-    // Check User-Agent consistency
-    if (headers['User-Agent'] !== userAgent.userAgent) {
-      warnings.push('User-Agent header does not match provided UserAgent object');
-    }
-
-    // Check Accept-Language format
-    const acceptLanguage = headers['Accept-Language'];
-    if (acceptLanguage && !/^[\w-]+(;q=\d\.\d)?(,[\w-]+(;q=\d\.\d)?)*$/.test(acceptLanguage)) {
-      warnings.push('Accept-Language header format may be invalid');
-    }
-
-    // Check Sec-Fetch headers consistency
-    const hasSecFetch = Object.keys(headers).some(key => key.startsWith('Sec-Fetch-'));
-    if (hasSecFetch && !this.supportsBrowserSecFetch(userAgent.browserType)) {
-      warnings.push(`Sec-Fetch headers present for ${userAgent.browserType} which has limited support`);
-    }
-
-    return {
-      valid: warnings.length === 0,
-      warnings,
-    };
-  }
 }
 
 /**

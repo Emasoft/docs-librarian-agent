@@ -276,60 +276,6 @@ describe('HttpHeadersGenerator', () => {
       expect(headers2['Accept-Language']).toBeDefined();
     });
   });
-
-  describe('validateHeaders', () => {
-    test('should validate consistent headers', () => {
-      const userAgent: UserAgent = {
-        userAgent: 'test-agent',
-        browserType: 'chrome',
-        version: '121.0.0.0',
-        os: 'macOS',
-        osVersion: '10.15.7',
-      };
-
-      const headers = generator.generateHeaders(userAgent);
-      const validation = generator.validateHeaders(headers, userAgent);
-
-      expect(validation.valid).toBe(true);
-      expect(validation.warnings).toHaveLength(0);
-    });
-
-    test('should detect User-Agent mismatch', () => {
-      const userAgent: UserAgent = {
-        userAgent: 'test-agent',
-        browserType: 'chrome',
-        version: '121.0.0.0',
-        os: 'macOS',
-        osVersion: '10.15.7',
-      };
-
-      const headers = { 'User-Agent': 'different-agent' };
-      const validation = generator.validateHeaders(headers, userAgent);
-
-      expect(validation.valid).toBe(false);
-      expect(validation.warnings).toContain('User-Agent header does not match provided UserAgent object');
-    });
-
-    test('should detect Sec-Fetch headers on unsupported browser', () => {
-      const userAgent: UserAgent = {
-        userAgent: 'firefox-agent',
-        browserType: 'firefox',
-        version: '122.0',
-        os: 'macOS',
-        osVersion: '10.15',
-      };
-
-      const headers = {
-        'User-Agent': 'firefox-agent',
-        'Sec-Fetch-Dest': 'document',
-      };
-
-      const validation = generator.validateHeaders(headers, userAgent);
-
-      expect(validation.valid).toBe(false);
-      expect(validation.warnings).toContain('Sec-Fetch headers present for firefox which has limited support');
-    });
-  });
 });
 
 describe('parseUserAgent', () => {
