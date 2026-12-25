@@ -93,6 +93,19 @@ describe('command line', () => {
     expect((await run('claude', 'PreToolUse hook')).stdout).toBe('No results.\n');
   });
 
+  it('covers every tool that takes a search text, apart from the Claude Code ones', async () => {
+    for (const tool of toolDefinitions) {
+      const params = Object.keys(tool.inputSchema.properties ?? {});
+      const name = params.find((param) => ['query', 'searchQuery', 'namePattern'].includes(param));
+      if (name === undefined) {
+        continue;
+      }
+      const required = (tool.inputSchema.required ?? []).filter((param) => param !== name).flatMap((param) => [`--${param}`, 'x']);
+      const { stdout } = await run(tool.name, `--${name}`, 'x', ...required);
+      expect([tool.name, stdout.startsWith('This searched Apple')]).toEqual([tool.name, !tool.name.includes('claude_code')]);
+    }
+  });
+
   it('does not search when a shortcut gets no text or asks for help', async () => {
     expect((await run('claude')).code).toBe(2);
     expect((await run('claude', '--maxResults=3')).code).toBe(2);
