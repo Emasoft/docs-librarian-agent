@@ -4,7 +4,7 @@ title: Upgrade the CPV publish canon from 5.22.0 to the latest
 column: testing
 status: tasked
 created: 2026-11-29T07:31:13+0100
-updated: 2026-12-25T09:06:40+0100
+updated: 2026-12-25T09:22:56+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: infra
@@ -31,6 +31,7 @@ publish.py --canon-version on 2026-11-29 reports installed canon 5.22.0, latest 
 ## Notes and lessons learned
 
 - 2026-11-29: CPV says the pipeline files are at or ahead of canon: never run --force-templates (it would downgrade them). Keep the customizations: the cliff.toml BREAKING marker (098aa23), the .cspell.json words and the dependancies override (a0e5028). Add the missing canonical .ruff.toml (ci-preflight warning). After the upgrade, re-check CPV #300 (gate skips ci-preflight) and #303.
+2026-12-25 correction: criterion 1 was ticked when only 5 of the 11 differing functions had been read; the other 6, lint_all, run_test_suite and the pre-push hook lines 185 to 560 (its last lines were not printed) were read afterwards and are Node variants. One gap found and fixed: lint_all ran ruff without the canonical config and only on scripts/. The new hook has never been run.
 
 ## Acceptance criteria
 
