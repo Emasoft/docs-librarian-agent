@@ -1,18 +1,21 @@
 /**
- * The bundle servers/apple-docs/index.js is what users run, and it is
- * committed. This test rebuilds it into a temp dir and compares bytes with the
- * committed files, so a src change whose bundle was not rebuilt fails here
- * instead of shipping stale code. It never writes to servers/ itself.
- *
- * The temp outfile is also named index.js so the LEGAL file name matches.
+ * The files under servers/apple-docs/ (index.js, the chunks it loads and the license text) are what users run, and
+ * they are committed. This test rebuilds them into a temp dir and compares the whole file set byte for byte, so a src
+ * change whose bundle was not rebuilt fails here instead of shipping stale code. It never writes to servers/ itself.
  */
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const repoRoot = path.resolve(__dirname, '..');
-const bundledFiles = ['index.js', 'THIRD_PARTY_LICENSES.txt'];
+
+/** Every file under dir, as sorted relative paths. */
+const filesUnder = (dir: string): string[] =>
+  readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name !== '.DS_Store')
+    .map((entry) => path.relative(dir, path.join(entry.parentPath, entry.name)))
+    .sort();
 
 describe('committed plugin bundle', () => {
   it('is byte-identical to a fresh build of src/', () => {
@@ -27,11 +30,16 @@ describe('committed plugin bundle', () => {
         throw new Error(`bundle build failed (exit ${build.status}): ${build.stderr}`);
       }
 
-      const stale = bundledFiles.filter((name) => {
-        const fresh = readFileSync(path.join(tmp, name));
-        const committed = readFileSync(path.join(repoRoot, 'servers', 'apple-docs', name));
-        return !fresh.equals(committed);
-      });
+      const committedDir = path.join(repoRoot, 'servers', 'apple-docs');
+      const fresh = filesUnder(tmp);
+      const committed = filesUnder(committedDir);
+      // Both directions: a changed or missing file, and a leftover chunk of an older build.
+      const stale = [...new Set([...fresh, ...committed])].filter(
+        (name) =>
+          !fresh.includes(name) ||
+          !committed.includes(name) ||
+          !readFileSync(path.join(tmp, name)).equals(readFileSync(path.join(committedDir, name))),
+      );
       if (stale.length > 0) {
         throw new Error(
           `servers/apple-docs/${stale.join(', ')} differ from a fresh build: run \`pnpm build\` and commit the bundle`,

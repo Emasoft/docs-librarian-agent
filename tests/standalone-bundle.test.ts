@@ -1,7 +1,7 @@
 /**
- * Proves the committed plugin bundle (servers/apple-docs/index.js) is
- * self-contained: it is copied into a temp dir laid out like an installed
- * plugin (servers/apple-docs/index.js + package.json), with NO node_modules
+ * Proves the committed plugin bundle (servers/apple-docs/: index.js and the
+ * chunks it loads) is self-contained: the files git ships are copied into a
+ * temp dir laid out like an installed plugin, with NO node_modules
  * anywhere up the tree, and run as the command line (`index.js cli ...`),
  * including a data-backed tool call that needs no network.
  *
@@ -10,19 +10,32 @@
  * DOCS_LIBRARIAN_WWDC_DATA_DIR and the call stays offline. The child is
  * spawned with an explicit minimal env, never one inherited from jest.
  */
-import { spawn } from 'node:child_process';
-import { existsSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const repoRoot = path.resolve(__dirname, '..');
-const committedBundle = path.join(repoRoot, 'servers', 'apple-docs', 'index.js');
+const bundleDir = path.join(repoRoot, 'servers', 'apple-docs');
 const fixtureDataDir = path.join(repoRoot, 'tests', 'fixtures', 'wwdc-data');
 
 interface CommandResult {
   code: number | null;
   stdout: string;
   stderr: string;
+}
+
+/**
+ * The files of servers/apple-docs/ that git holds or would add, relative to it. WHY git and not the folder listing: a
+ * file that .gitignore matches sits in the working tree but never reaches a user.
+ */
+function shippedFiles(): string[] {
+  const listed = spawnSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', '.'], { cwd: bundleDir, encoding: 'utf8' });
+  if (listed.status !== 0) {
+    throw new Error(`git ls-files failed: ${listed.stderr}`);
+  }
+  return [...new Set(listed.stdout.split('\0'))].filter((name) => name !== '' && existsSync(path.join(bundleDir, name)));
 }
 
 describe('standalone plugin bundle', () => {
@@ -32,9 +45,11 @@ describe('standalone plugin bundle', () => {
   let cwd: string;
 
   // WHY 90s (was 20s in the server days): a CPU peak can stall the child for many seconds; still fails on a hung command.
-  function runCommand(args: string[]): Promise<CommandResult> {
+  const runCommand = (args: string[]): Promise<CommandResult> => runNode([bundle, ...args]);
+
+  function runNode(args: string[]): Promise<CommandResult> {
     return new Promise((resolve, reject) => {
-      const child = spawn(process.execPath, [bundle, ...args], {
+      const child = spawn(process.execPath, args, {
         cwd,
         env: {
           PATH: process.env.PATH,
@@ -69,7 +84,7 @@ describe('standalone plugin bundle', () => {
   }
 
   beforeAll(() => {
-    expect(existsSync(committedBundle)).toBe(true);
+    expect(shippedFiles()).toContain('index.js');
 
     pluginDir = mkdtempSync(path.join(tmpdir(), 'apple-docs-plugin-'));
     // A node_modules anywhere above the plugin dir would let the bundle lean
@@ -81,9 +96,12 @@ describe('standalone plugin bundle', () => {
       }
     }
 
-    mkdirSync(path.join(pluginDir, 'servers', 'apple-docs'), { recursive: true });
-    bundle = path.join(pluginDir, 'servers', 'apple-docs', 'index.js');
-    copyFileSync(committedBundle, bundle);
+    const targetDir = path.join(pluginDir, 'servers', 'apple-docs');
+    bundle = path.join(targetDir, 'index.js');
+    for (const name of shippedFiles()) {
+      mkdirSync(path.dirname(path.join(targetDir, name)), { recursive: true });
+      copyFileSync(path.join(bundleDir, name), path.join(targetDir, name));
+    }
     copyFileSync(path.join(repoRoot, 'package.json'), path.join(pluginDir, 'package.json'));
     cwd = path.join(pluginDir, 'cwd');
     mkdirSync(cwd);
@@ -121,11 +139,30 @@ describe('standalone plugin bundle', () => {
     expect(result.stderr).toContain('docs-librarian is a command-line tool');
   }, 120_000);
 
+  it('ships every file it can load: every import points at a shipped file, and each file imports with no node_modules', async () => {
+    const files = shippedFiles().filter((name) => name.endsWith('.js'));
+    // A missing file behind a dynamic import() would otherwise fail only when a user reaches that tool.
+    const missing = files.flatMap((name) =>
+      [...readFileSync(path.join(bundleDir, name), 'utf8').matchAll(/(?:from|import)\s*\(?\s*"(\.{1,2}\/[^"]+)"/g)]
+        .map((match) => path.join(path.dirname(name), match[1]))
+        .filter((target) => !files.includes(target)),
+    );
+    expect(missing).toEqual([]);
+    const loadable = files.filter((name) => name !== 'index.js');
+    expect(loadable.length).toBeGreaterThan(0);
+    const urls = loadable.map((name) => pathToFileURL(path.join(path.dirname(bundle), name)).href);
+    const script = path.join(cwd, 'load-all.mjs');
+    writeFileSync(script, `for (const url of ${JSON.stringify(urls)}) { await import(url); }\nconsole.log('loaded');\n`);
+    const result = await runNode([script]);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toBe('loaded\n');
+  }, 120_000);
+
   it('does not bundle jsdom (removed from the project; guards against it creeping back into the shipped bundle)', () => {
-    expect(readFileSync(committedBundle, 'utf8')).not.toContain('jsdom');
+    expect(shippedFiles().filter((name) => readFileSync(path.join(bundleDir, name), 'utf8').includes('jsdom'))).toEqual([]);
   });
 
   it('does not resolve WWDC data relative to the plugin tree (the data is downloaded, never shipped)', () => {
-    expect(readFileSync(committedBundle, 'utf8')).not.toContain('data/wwdc');
+    expect(shippedFiles().filter((name) => readFileSync(path.join(bundleDir, name), 'utf8').includes('data/wwdc'))).toEqual([]);
   });
 });
