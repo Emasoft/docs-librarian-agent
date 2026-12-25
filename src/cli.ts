@@ -320,6 +320,11 @@ export async function runCli(argv: string[], server: unknown, io: CliIo): Promis
   // WHY CLAUDE_PROJECT_DIR from io.env: the project folder is chosen like the one of a saved image (io.env, default process.env), so
   // a caller that passes its own env (tests/cli.test.ts passes a temp project) never has the real project's reports swept.
   await sweepExpiredCache({ env: { ...process.env, CLAUDE_PROJECT_DIR: (io.env ?? process.env).CLAUDE_PROJECT_DIR } });
+  // WHY: the old names are not read (owner decision 2026-12-03); without a word, a stale export would look like a setting that
+  // stopped working. Only the name is printed: a value can be a key or a private path.
+  for (const name of Object.keys(io.env ?? process.env).filter((key) => key.startsWith('APPLE_DOCS_MCP_'))) {
+    await io.stderr(`${name} is no longer read; use ${name.replace('APPLE_DOCS_MCP_', 'DOCS_LIBRARIAN_')}.\n`);
+  }
   const [command, ...rest] = argv;
   try {
     if (command === undefined) {
