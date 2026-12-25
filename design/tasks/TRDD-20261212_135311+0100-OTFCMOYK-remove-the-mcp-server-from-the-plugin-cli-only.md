@@ -4,7 +4,7 @@ title: Remove the MCP server from the plugin, CLI only
 column: todo
 status: tasked
 created: 2026-12-12T13:53:11+0100
-updated: 2026-12-25T07:55:06+0100
+updated: 2026-12-25T08:57:23+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: refactor
@@ -38,6 +38,7 @@ Plan: A remove the stdio server (src, tests, package.json, README); B agent file
 2026-12-25 owner asked again why agents seem to use the Apple search for Claude Code docs. Measured over all saved sessions: 160 Claude Code docs searches used the right tool, 0 of 1,067 Apple searches matched Claude Code keywords (keyword match only). The visible cause is the MCP server name apple-docs in every tool label, which disappears with the server; the reworded descriptions (d785ab2, c22c619) are still unreleased, installed is 6.0.1. Janitor 3.13.4 added git config janitor.precommitUbsTimeout (60 to 3600) but no file exclusion (438 still open). Trying the bundle commit with that limit at 3600 and UBS_MODULE_TIMEOUT raised, nothing skipped.
 2026-12-25 bundle commit: NOT a time problem only. (1) The 32 min attempt was stopped: an auto-commit moved HEAD, and git refuses a commit whose HEAD moved while its hook ran (tested in a scratch repo, exit 128). (2) UBS refuses the bundle anyway: 4 critical findings, all false positives by reading: src/utils/http-headers-generator.ts validateHeaders (User-Agent compare; the method is used by tests only), src/tools/apple-sdk/apple-sdk-fetch.ts (url.password === ''), zod mergeDefs (deletes __proto__), css-select aliases.js (a selector). Its secret-compare rule taints variable names file-wide, so false positives grow with file size. (3) UBS is slow on one big file: 16,000 lines not done in 150 s, all 20 module-aligned slices of about 3,000 lines done in 3 min. (4) import * as z from 'zod' instead of { z } cuts the bundle from 52,559 to 38,690 lines (scratch build; the zod locales drop out). DO NOT commit the bundle from a linked worktree: the hook skips UBS there, which would pass an unscanned file.
 2026-12-25 later: the 4 critical findings above are the ones seen in slices, not a total: no whole-file scan has finished. Done: validateHeaders deleted (85090b9); zod imported as a namespace (378ff1b), a fresh build is 38,664 lines instead of 52,558 and prints the same bytes as the old bundle for 10 commands, 6 of them error messages. The committed and the staged bundle are now stale; the new one is in builds_dev/bundle-new. A split build was not made: a separate zod file cannot be tree-shaken. Running: one full UBS scan of the new bundle outside any commit, to learn its real time and full list of criticals. The owner has not approved ubs:ignore markers nor precommit_ubs_mode=advisory.
+2026-12-25 08:53 RESULT: the full UBS scan of the new 38,664-line bundle hit its 3500 s module limit: exit 2, Files 0. So neither ubs:ignore markers nor advisory mode can pass a single-file bundle (the hook refuses a scan that did not complete). Left: a janitor exclusion for a generated file (issue 438 request 1), or a build made of several smaller files. The marker works on the three flagged slices (scratch test); no owner approval to use it yet.
 
 ## Approval log
 

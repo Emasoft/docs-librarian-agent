@@ -19,7 +19,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'cpv-release-stage/**']
   pull_request:
     branches: [main]
   merge_group:
@@ -86,9 +86,11 @@ jobs:
     name: Commitlint
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # PRs only: push events on main do not need conventional-commit enforcement
-    # (the commits are already merged).
-    if: github.event_name == 'pull_request'
+    # Pull requests and the release staging branch. A push to main does not need the
+    # conventional-commit gate (those commits are already merged), but the staging push
+    # (cpv-release-stage/<version>, issue 363) must report this required context before
+    # the default branch may move: the publisher waits for every required check there.
+    if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/cpv-release-stage/')
     permissions:
       contents: read
     steps:
@@ -153,6 +155,25 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Issue #366: CPV ships no TypeScript parser, so --strict reports MAJOR
+      # "oxlint is not on PATH" for a plugin with TypeScript files unless oxlint
+      # is installed. Pinned to 1.51.0 (the version CPV's oxlint config was
+      # measured on), its registry integrity checked against the value below
+      # (fails closed if it changed), install scripts off, installed outside the
+      # checkout. Skipped when the plugin has no TypeScript file.
+      - name: Install oxlint (pinned, TypeScript plugins only)
+        if: hashFiles('**/*.ts', '**/*.tsx', '**/*.mts', '**/*.cts') != ''
+        run: |
+          set -euo pipefail
+          want='sha512-g6DNPaV9/WI9MoX2XllafxQuxwY1TV++j7hP8fTJByVBuCoVtm3dy9f/2vtH/HU40JztcgWF4G7ua+gkainklQ=='
+          got="$(npm view oxlint@1.51.0 dist.integrity)"
+          if [ "$got" != "$want" ]; then
+            echo "::error::oxlint 1.51.0 registry integrity changed; refusing to install"
+            exit 1
+          fi
+          npm install --ignore-scripts --no-fund --prefix "$RUNNER_TEMP/oxlint" oxlint@1.51.0
+          echo "$RUNNER_TEMP/oxlint/node_modules/.bin" >> "$GITHUB_PATH"
+
       # Cross-run CPV scan-cache; the key changes whenever the validator's own
       # source hashes change, restore-keys still hits a same-OS warm cache.
       - name: Restore CPV scan-cache
@@ -175,7 +196,7 @@ jobs:
           PLUGIN_REPO_LINT_PHASE_TIMEOUT: "600"
         run: |
           set +e
-          PYTHONUNBUFFERED=1 uvx --from git+https://github.com/Emasoft/claude-plugins-validation@v5.32.0 \
+          PYTHONUNBUFFERED=1 uvx --from git+https://github.com/Emasoft/claude-plugins-validation@v5.39.7 \
               --with pyyaml \
               cpv-remote-validate plugin . --strict \
               2>&1 | tee "$RUNNER_TEMP/cpv-validation-report.txt"
