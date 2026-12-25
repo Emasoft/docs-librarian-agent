@@ -79,6 +79,12 @@ claude plugin uninstall docs-librarian-agent
 
 **이전 플러그인 이름에서 업그레이드.** 플러그인 이름이 `docs-librarian-agent`로 바뀌었습니다(저장소 https://github.com/Emasoft/docs-librarian-agent). 스킬은 이제 `dla-`로 시작하고 도구는 `docs-librarian` 명령으로 실행합니다([도구](#도구) 참조). 새 이름으로 플러그인을 설치한 다음(위 참조) 이전 플러그인을 제거하세요(`claude plugin list`에 그 이름이 표시됩니다). WWDC 데이터는 새 캐시 폴더에 한 번 더 다운로드됩니다([5.x에서 업그레이드](#5x에서-업그레이드) 참조).
 
+### 6.x에서 업그레이드
+
+- **MCP 서버가 없어졌습니다.** 같은 도구와 매개변수를 가진 `docs-librarian` 명령으로 대체되었습니다. `mcp__plugin_docs-librarian-agent_apple-docs__search_apple_docs`는 이제 `docs-librarian search_apple_docs --query "..."`입니다. 권한 규칙과 에이전트의 `tools:` 목록에서 이전 도구 이름을 제거하세요. 확인 없이 실행하려면 `Bash(docs-librarian:*)`를 허용하세요.
+- **셸이 필요합니다.** 명령을 실행할 수 없는 호스트에서는 이 플러그인을 사용할 수 없습니다.
+- **다운로드한 데이터는 1시간 후에 삭제됩니다**(WWDC 데이터 포함). `DOCS_LIBRARIAN_CACHE_MAX_AGE_S`로 시간을 바꿀 수 있습니다.
+
 ### 5.x에서 업그레이드
 
 플러그인 이름은 이제 `docs-librarian-agent`입니다. `docs-librarian-agent@emasoft-plugins`로 설치하세요.

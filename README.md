@@ -79,6 +79,12 @@ claude plugin uninstall docs-librarian-agent
 
 **Upgrading from the previous plugin name.** The plugin was renamed to `docs-librarian-agent` (repository https://github.com/Emasoft/docs-librarian-agent). Its skills now start with `dla-` and its tools run as the `docs-librarian` command (see [Tools](#tools)). Install the plugin under the new name (see above), then uninstall the old one (`claude plugin list` shows its name). The WWDC data is downloaded once more, into the new cache folder (see [Upgrading from 5.x](#upgrading-from-5x)).
 
+### Upgrading from 6.x
+
+- **The MCP server is gone.** The `docs-librarian` command replaces it, with the same tools and parameters: `mcp__plugin_docs-librarian-agent_apple-docs__search_apple_docs` is now `docs-librarian search_apple_docs --query "..."`. Remove the old tool names from permission rules and from the `tools:` lists of your agents. To run the command without a prompt, allow `Bash(docs-librarian:*)`.
+- **A shell is required.** Hosts that cannot run commands cannot use the plugin.
+- **Downloaded data is deleted after one hour**, the WWDC data included. `DOCS_LIBRARIAN_CACHE_MAX_AGE_S` changes the limit.
+
 ### Upgrading from 5.x
 
 The plugin is now named `docs-librarian-agent`; install it as `docs-librarian-agent@emasoft-plugins`.

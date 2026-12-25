@@ -79,6 +79,12 @@ claude plugin uninstall docs-librarian-agent
 
 **从旧插件名升级。** 插件已更名为 `docs-librarian-agent`（仓库 https://github.com/Emasoft/docs-librarian-agent）。其技能现在以 `dla-` 开头，工具以 `docs-librarian` 命令运行（见[工具](#工具)）。请以新名称安装插件（见上文），然后卸载旧插件（`claude plugin list` 会显示它的名称）。WWDC 数据会再下载一次，存入新的缓存文件夹（见[从 5.x 升级](#从-5x-升级)）。
 
+### 从 6.x 升级
+
+- **MCP 服务器已移除。** 由 `docs-librarian` 命令取代，工具和参数相同：`mcp__plugin_docs-librarian-agent_apple-docs__search_apple_docs` 现在是 `docs-librarian search_apple_docs --query "..."`。请从权限规则和代理的 `tools:` 列表中删除旧的工具名称。若要免确认运行该命令，请允许 `Bash(docs-librarian:*)`。
+- **需要 shell。** 无法运行命令的宿主不能使用本插件。
+- **下载的数据会在一小时后删除**，包括 WWDC 数据。可用 `DOCS_LIBRARIAN_CACHE_MAX_AGE_S` 更改时限。
+
 ### 从 5.x 升级
 
 插件现在名为 `docs-librarian-agent`；请以 `docs-librarian-agent@emasoft-plugins` 安装。
