@@ -85,6 +85,14 @@ describe('command line', () => {
     ]);
   });
 
+  it('says on an Apple search, even an empty one, that Claude Code is not covered, and only there', async () => {
+    call.mockResolvedValue({ content: [{ type: 'text', text: 'No results.' }] });
+    const apple = await run('apple', 'PreToolUse hook');
+    expect(apple.stdout).toMatch(/^This searched Apple developer documentation only\..*docs-librarian claude/);
+    expect(apple.stdout).toContain('No results.');
+    expect((await run('claude', 'PreToolUse hook')).stdout).toBe('No results.\n');
+  });
+
   it('does not search when a shortcut gets no text or asks for help', async () => {
     expect((await run('claude')).code).toBe(2);
     expect((await run('claude', '--maxResults=3')).code).toBe(2);
