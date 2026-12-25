@@ -19,6 +19,7 @@ import { searchClaudeCodeChangelogSchema } from '../../../src/schemas/cc-docs.sc
 import { jevScoreCache } from '../../../src/utils/cache.js';
 import { matchStatement, JEV_OFF_REASON } from '../../../src/utils/jev-select.js';
 import { CC_CHANGELOG_SEARCH_DEFAULT_LATEST, CC_DOCS_CHANGELOG_URL, CC_DOCS_RESPONSE_CHAR_LIMIT } from '../../../src/utils/constants.js';
+import { JEV_TEST_ENV } from '../../helpers/jev-env.js';
 
 const INDEX_FIXTURE = readFileSync(path.join(__dirname, '../../fixtures/cc-docs-index-llms-20261019.txt'), 'utf8');
 const SAMPLE = readFileSync(path.join(__dirname, '../../fixtures/cc-docs-changelog-sample.md'), 'utf8');
@@ -27,7 +28,7 @@ const BIG_BLOCK = readFileSync(path.join(__dirname, '../../fixtures/cc-docs-chan
 const PAGE = `${SAMPLE.trimEnd()}\n\n${BIG_BLOCK.trimEnd()}\n`;
 const INDEX_URL = 'https://code.claude.com/docs/llms.txt';
 const JEV_URL = 'https://openrouter.ai/api/v1/systemone';
-const ENV = { DOCS_LIBRARIAN_JEV_PROVIDER: 'openrouter', OPENROUTER_API_KEY: 'test-key' }; // ubs:ignore fake test key, not a secret
+const ENV = JEV_TEST_ENV;
 const INDEX_TEXT = `${INDEX_FIXTURE}\n## Changelog test\n\n- [Changelog](${CC_DOCS_CHANGELOG_URL}): release notes\n`;
 const noSleep = (): Promise<void> => Promise.resolve();
 

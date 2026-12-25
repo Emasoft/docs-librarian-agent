@@ -16,9 +16,10 @@ import { scoreExtendedChangelog, type ExtendedSearchOptions } from '../../../src
 import type { ChangelogSearchRequest } from '../../../src/tools/cc-docs/cc-docs-changelog-search.js';
 import { CC_DOCS_RESPONSE_CHAR_LIMIT, CC_EXTENDED_CHANGELOG_README_URL, CC_EXTENDED_CHANGELOG_RELEASES_BASE_URL } from '../../../src/utils/constants.js';
 import { jevScoreCache } from '../../../src/utils/cache.js';
+import { JEV_TEST_ENV } from '../../helpers/jev-env.js';
 
 const JEV_URL = 'https://openrouter.ai/api/v1/systemone';
-const ENV = { DOCS_LIBRARIAN_JEV_PROVIDER: 'openrouter', OPENROUTER_API_KEY: 'test-key' }; // ubs:ignore -- fake test fixture, not a real secret
+const ENV = JEV_TEST_ENV;
 const BACK = '[Back to the changelog](../README.md#changelog)';
 const noSleep = (): Promise<void> => Promise.resolve();
 const TARGET = 'TARGET-ITEM';

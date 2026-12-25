@@ -4,8 +4,9 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig(
-  // servers/ is the committed bundle, data/ is scraped content; neither is source; *_dev/ are gitignored scratch dirs.
-  globalIgnores(['dist/', 'servers/', 'data/', 'node_modules/', '*_dev/']),
+  // servers/ is the committed bundle, data/ is scraped content; neither is source; *_dev/ and the dot folders are gitignored
+  // scratch and tool state (.trashcan/ can hold whole copies of this repository).
+  globalIgnores(['dist/', 'servers/', 'data/', 'node_modules/', '*_dev/', '.trashcan/', '.janitor/', '.claude/']),
   {
     files: ['scripts/**/*.mjs', 'eslint.config.mjs'],
     extends: [js.configs.recommended],
@@ -40,7 +41,6 @@ export default defineConfig(
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/require-await': 'off',
       'no-console': ['warn', { allow: ['error', 'warn'] }],
-      'no-debugger': 'error',
       'prefer-const': 'error',
       'no-var': 'error',
       eqeqeq: ['error', 'always'],

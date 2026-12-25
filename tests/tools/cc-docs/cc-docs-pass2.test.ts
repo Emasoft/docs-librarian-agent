@@ -27,13 +27,14 @@ import * as jevSelect from '../../../src/utils/jev-select.js';
 import { jevScoreCache } from '../../../src/utils/cache.js';
 import { JEV_CONFIG, WIDE_RECALL_CONFIG } from '../../../src/utils/constants.js';
 import { AppError, ErrorType } from '../../../src/types/error.js';
+import { JEV_TEST_ENV } from '../../helpers/jev-env.js';
 
 interface Sent {
   state: { rows: Array<Record<string, unknown>> };
   questions: Record<string, { instructions: string }>;
 }
 
-const ENV = { DOCS_LIBRARIAN_JEV_PROVIDER: 'openrouter', OPENROUTER_API_KEY: 'test-key' }; // ubs:ignore -- fake test fixture, not a real secret
+const ENV = JEV_TEST_ENV;
 const noSleep = (): Promise<void> => Promise.resolve();
 
 /** Fake System One endpoint: records every request body and answers each row with score(row). */

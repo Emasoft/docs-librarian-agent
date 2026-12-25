@@ -22,6 +22,7 @@ import { DEFAULT_ROW_CAP_BYTES } from '../../../src/tools/cc-docs/scoring-window
 import { jevScoreCache } from '../../../src/utils/cache.js';
 import { CC_DOCS_RECALL_CONFIG, WIDE_RECALL_CONFIG } from '../../../src/utils/constants.js';
 import { AppError, ErrorType } from '../../../src/types/error.js';
+import { JEV_TEST_ENV } from '../../helpers/jev-env.js';
 
 interface Sent {
   state: { rows: Array<Record<string, unknown>> };
@@ -29,7 +30,7 @@ interface Sent {
 
 type Row = Record<string, unknown>;
 
-const ENV = { DOCS_LIBRARIAN_JEV_PROVIDER: 'openrouter', OPENROUTER_API_KEY: 'test-key' }; // ubs:ignore -- fake test fixture, not a real secret
+const ENV = JEV_TEST_ENV;
 const noSleep = (): Promise<void> => Promise.resolve();
 
 /** Fake System One endpoint: records every request body and answers each row with score(row); every request costs 0.0001 USD and 10 input tokens. */

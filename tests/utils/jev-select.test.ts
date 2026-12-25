@@ -4,6 +4,7 @@ import { jevScoreCache } from '../../src/utils/cache';
 import { AppError, ErrorType } from '../../src/types/error';
 import { JEV_CONFIG } from '../../src/utils/constants';
 import fixture from '../fixtures/jev-apple-navigationstack.json';
+import { JEV_TEST_ENV } from '../helpers/jev-env.js';
 
 interface Sent {
   model: string;
@@ -12,7 +13,7 @@ interface Sent {
 }
 type Handler = (body: Sent, call: number) => Response;
 
-const OPENROUTER_ENV = { DOCS_LIBRARIAN_JEV_PROVIDER: 'openrouter', OPENROUTER_API_KEY: 'test-key' }; // ubs:ignore -- fake test fixture, not a real secret
+const OPENROUTER_ENV = JEV_TEST_ENV;
 const noSleep = async (): Promise<void> => undefined;
 
 /** Fake System One endpoint: records every request, answers via `handler`. */
@@ -229,7 +230,7 @@ describe('selectWithJev batching', () => {
     const [url, init] = fetchImpl.mock.calls[0] as [string, RequestInit];
     const body = JSON.parse(init.body as string) as Sent;
     expect(url).toBe('https://openrouter.ai/api/v1/systemone');
-    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer test-key');
+    expect((init.headers as Record<string, string>).Authorization).toBe(`Bearer ${JEV_TEST_ENV.OPENROUTER_API_KEY}`);
     expect(body.model).toBe('~typesafe/jev-latest');
     expect(Object.keys(body.questions)).toEqual(['r0.match']);
     expect(body.questions['r0.match'].type).toBe('noul');

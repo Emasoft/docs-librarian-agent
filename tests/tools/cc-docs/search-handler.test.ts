@@ -28,8 +28,9 @@ import {
   CC_DOCS_REPORTS_DIR_ENV,
   JEV_CONFIG,
 } from '../../../src/utils/constants.js';
+import { JEV_TEST_ENV } from '../../helpers/jev-env.js';
 
-const ENV = { DOCS_LIBRARIAN_JEV_PROVIDER: 'openrouter', OPENROUTER_API_KEY: 'test-key' }; // ubs:ignore fake test key, not a secret
+const ENV = JEV_TEST_ENV;
 const noSleep = (): Promise<void> => Promise.resolve();
 
 const run = (
