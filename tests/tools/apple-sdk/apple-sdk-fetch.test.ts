@@ -115,6 +115,8 @@ describe('fetchAppleSdkJson', () => {
 
   it('never calls fetch for a URL outside developer.apple.com data documentation', async () => {
     const { impl, calls } = fake(200, '{}');
+    const withPassword = new URL(URL_OK);
+    withPassword.password = 'x';
     for (const bad of [
       'http://developer.apple.com/tutorials/data/documentation/x.json',
       'https://evil.example/tutorials/data/documentation/x.json',
@@ -123,6 +125,8 @@ describe('fetchAppleSdkJson', () => {
       'https://developer.apple.com/tutorials/data/documentation/x.json?cb=1',
       'https://developer.apple.com/tutorials/data/documentation/../secret.json',
       'https://user@developer.apple.com/tutorials/data/documentation/x.json',
+      withPassword.toString(),
+      'https://developer.apple.com/tutorials/data/documentation/x.json#part',
       'https://developer.apple.com:8443/tutorials/data/documentation/x.json',
       'https://developer.apple.com/tutorials/data/documentation/x.html',
       'not a url',

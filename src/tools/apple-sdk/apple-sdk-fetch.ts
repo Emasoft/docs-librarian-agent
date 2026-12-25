@@ -36,14 +36,9 @@ export function validateAppleSdkUrl(rawUrl: string): string {
   } catch {
     throw new AppError({ type: ErrorType.INVALID_INPUT, message: `Not a valid URL: ${rawUrl}` });
   }
+  // The whole normalized URL must be the origin plus the path: no user info, port, query or fragment can hide in it.
   const ok =
-    url.protocol === 'https:' &&
-    url.hostname === 'developer.apple.com' &&
-    url.port === '' &&
-    url.username === '' &&
-    url.password === '' &&
-    url.search === '' &&
-    url.hash === '' &&
+    url.toString() === `https://developer.apple.com${url.pathname}` &&
     url.pathname.startsWith('/tutorials/data/documentation/') &&
     url.pathname.endsWith('.json') &&
     !url.pathname.includes('..');
