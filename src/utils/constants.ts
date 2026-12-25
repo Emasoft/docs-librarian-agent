@@ -98,7 +98,7 @@ export const JEV_CONFIG = {
   MAX_RESULTS: 20, // upper bound of maxResults (list-style queries: members, methods)
   RELATIVE_CUTOFF: 0.5, // drop rows scoring below this fraction of the top score
   MAX_GAP: 0.25, // stop at a gap this large between consecutive sorted scores
-  NO_STRONG_MATCH: 0.3, // top score below this: return only the best row, labelled
+  NO_STRONG_MATCH: 0.3, // top score below this: return only the best row, labelled; no other row below it is ever returned
   WEAK_MATCH: 0.5, // best score below this (but not NO_STRONG_MATCH): results are labelled weak (eval: Apple noise 0.28-0.41, lowest kept target 0.55)
   DEFAULT_PRICE_PER_MTOK: 0.042, // USD per million input tokens (jgrep default); used only when the provider reports no cost
 } as const;

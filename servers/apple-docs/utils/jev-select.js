@@ -252,11 +252,11 @@ function pickTop(scores, maxResults) {
     return { selected: [best], noStrongMatch: true };
   }
   const selected = [best];
+  const lowest = Math.max(best.score * JEV_CONFIG.RELATIVE_CUTOFF, JEV_CONFIG.NO_STRONG_MATCH);
   for (const cand of sorted.slice(1, maxResults)) {
     const prev = selected[selected.length - 1];
-    const tooLow = cand.score < best.score * JEV_CONFIG.RELATIVE_CUTOFF;
     const bigGap = prev !== void 0 && prev.score - cand.score > JEV_CONFIG.MAX_GAP;
-    if (tooLow || bigGap) {
+    if (cand.score < lowest || bigGap) {
       break;
     }
     selected.push(cand);

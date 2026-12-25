@@ -100,7 +100,7 @@ const JEV_CONFIG = {
   MAX_GAP: 0.25,
   // stop at a gap this large between consecutive sorted scores
   NO_STRONG_MATCH: 0.3,
-  // top score below this: return only the best row, labelled
+  // top score below this: return only the best row, labelled; no other row below it is ever returned
   WEAK_MATCH: 0.5,
   // best score below this (but not NO_STRONG_MATCH): results are labelled weak (eval: Apple noise 0.28-0.41, lowest kept target 0.55)
   DEFAULT_PRICE_PER_MTOK: 0.042

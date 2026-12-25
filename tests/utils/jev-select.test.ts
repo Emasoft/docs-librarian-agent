@@ -283,6 +283,11 @@ describe('pickTop selection rules', () => {
   it('honours maxResults', () => {
     expect(pickTop([0.9, 0.89, 0.88, 0.87], 2).selected).toHaveLength(2);
   });
+
+  // Real scores of the WWDC query "custom hit testing in SwiftUI", 2026-12-25: the rows at 0.27 and 0.25 were off topic.
+  it('never lets a row below the no-strong-match line in behind a weak best row', () => {
+    expect(pickTop([0.5, 0.5, 0.27, 0.25], 5).selected.map(s => s.score)).toEqual([0.5, 0.5]);
+  });
 });
 
 describe('selectWithJev failures', () => {

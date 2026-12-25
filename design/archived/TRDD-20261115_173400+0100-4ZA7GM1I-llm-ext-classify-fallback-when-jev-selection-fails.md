@@ -1,10 +1,10 @@
 ---
 trdd-id: 4ZA7GM1I
 title: llm-ext classify fallback when Jev selection fails
-column: backburner
-status: tasked
+column: complete
+status: archived
 created: 2026-11-15T17:34:00+0100
-updated: 2026-12-25T13:13:39+0100
+updated: 2026-12-25T13:29:05+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -76,3 +76,10 @@ User, 2026-11-15, verbatim: "use the llm-ext as classifier model fallback if jev
 - 2026-11-15T17:34:00+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
 - 2026-11-15T23:14:02+0100 — column → todo by main-agent@apple-docs-mcp. llm-ext 14.3.0 installed and or-jev profile restored, both checked 2026-11-15 Cleared blocked-by (--clear-blocker override).
 - 2026-11-29T09:42:35+0100 — column → backburner by main-agent@apple-docs-mcp. measured 2026-11-29: the remote llm-ext leg shares the Jev key; the local leg scored 1 of 8 in 170 s against a 120 s deadline
+- 2026-12-25T13:29:05+0100 — COMPLETE by main-agent@apple-docs-mcp. built, tested, and run with a bad provider key.
+
+## Acceptance criteria
+
+- [x] When a Jev call fails, llm-ext answers or the error names both failures; tests in tests/utils/llm-ext-rank.test.ts
+- [x] Both searches run with a bad provider key and give the right page first (22 s and 25 s, 2026-12-25)
+- [x] The variable that turns it off is in the four READMEs

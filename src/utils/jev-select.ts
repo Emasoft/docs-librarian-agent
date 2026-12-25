@@ -407,11 +407,12 @@ export function pickTop(scores: number[], maxResults: number): { selected: JevSe
     return { selected: [best], noStrongMatch: true };
   }
   const selected = [best];
+  // NO_STRONG_MATCH is a floor for every row: with a best score of 0.50, half of it would let 0.27 through (TRDD-BMP1UIS8).
+  const lowest = Math.max(best.score * JEV_CONFIG.RELATIVE_CUTOFF, JEV_CONFIG.NO_STRONG_MATCH);
   for (const cand of sorted.slice(1, maxResults)) {
     const prev = selected[selected.length - 1];
-    const tooLow = cand.score < best.score * JEV_CONFIG.RELATIVE_CUTOFF;
     const bigGap = prev !== undefined && prev.score - cand.score > JEV_CONFIG.MAX_GAP;
-    if (tooLow || bigGap) {
+    if (cand.score < lowest || bigGap) {
       break;
     }
     selected.push(cand);
