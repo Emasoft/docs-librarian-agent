@@ -1557,7 +1557,8 @@ def lint_all(root: Path) -> int:
         ("pnpm install --frozen-lockfile", [pnpm, "install", "--frozen-lockfile"]),
         ("eslint (pnpm run lint)", [pnpm, "run", "lint"]),
         ("tsc (pnpm run typecheck)", [pnpm, "run", "typecheck"]),
-        ("ruff check scripts/", ["uvx", "ruff", "check", "scripts/"]),
+        # --config: the same canonical file CI Mega-Linter reads, so this gate cannot be laxer than CI.
+        ("ruff check --config .ruff.toml .", ["uvx", "ruff", "check", "--config", ".ruff.toml", "."]),
     ]
     for label, cmd in steps:
         cprint(f"  {BLUE}{label}{NC}")
