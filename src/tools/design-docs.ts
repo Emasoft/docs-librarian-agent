@@ -4,7 +4,6 @@ import type {
   ImageContent,
   ResourceLink,
 } from '../types/tool-types.js';
-import * as cheerio from 'cheerio';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Dirent } from 'node:fs';
 import { mkdir, open, readFile, readdir, rm, stat } from 'node:fs/promises';
@@ -12,6 +11,17 @@ import path from 'node:path';
 import { designContentCache, designResourcesCache } from '../utils/cache.js';
 import { resolveCacheRoot } from '../utils/cache-root.js';
 import { APPLE_URLS, DESIGN_DOCS_CACHE_DIR_NAME, REQUEST_CONFIG } from '../utils/constants.js';
+import {
+  childElements,
+  closest,
+  findAll,
+  findFirst,
+  hasClass,
+  type HtmlElement,
+  parseHtml,
+  previousSibling,
+  textOf,
+} from '../utils/html.js';
 import { httpClient } from '../utils/http-client.js';
 import { convertToDesignJsonApiUrl } from '../utils/url-converter.js';
 
@@ -195,48 +205,44 @@ export function formatAppleDesignDocument(jsonData: unknown, originalUrl: string
  * @returns Markdown content.
  */
 export function parseAppleDesignHtmlPage(html: string, sourceUrl: string): string {
-  const $ = cheerio.load(html);
-  const mainElement = $('main').first();
-  const rootElement = mainElement.length > 0 ? mainElement : $('body').first();
-  const title = normalizeWhitespace(rootElement.find('h1').first().text())
-    || normalizeWhitespace($('title').first().text())
+  const page = parseHtml(html);
+  const rootElement = findFirst(page, 'main') ?? findFirst(page, 'body') ?? page;
+  const title = normalizeWhitespace(textOf(findFirst(rootElement, 'h1')))
+    || normalizeWhitespace(textOf(findFirst(page, 'title')))
     || 'Apple Design';
   let content = `# ${title}\n\n`;
 
-  rootElement.find('p').each((_index, element) => {
-    const paragraph = normalizeWhitespace($(element).text());
+  for (const element of findAll(rootElement, 'p')) {
+    const paragraph = normalizeWhitespace(textOf(element));
     if (paragraph) {
       content += `${paragraph}\n\n`;
     }
-  });
+  }
 
   const links = new Map<string, { title: string; description?: string }>();
-  rootElement.find('a[href]').each((_index, element) => {
-    const linkElement = $(element);
-    const href = linkElement.attr('href');
-    const normalizedUrl = normalizeUrl(href, sourceUrl);
+  for (const linkElement of findAll(rootElement, 'a')) {
+    const normalizedUrl = normalizeUrl(linkElement.attributes.get('href'), sourceUrl);
     if (!normalizedUrl) {
-      return;
+      continue;
     }
 
     const parsedUrl = safeUrl(normalizedUrl);
     if (!parsedUrl || parsedUrl.hostname !== 'developer.apple.com' || !parsedUrl.pathname.startsWith('/design/')) {
-      return;
+      continue;
     }
 
-    const linkTitle = normalizeWhitespace(
-      linkElement.find('h2, h3, h4, h5').first().text(),
-    ) || normalizeWhitespace(linkElement.text());
+    const linkTitle = normalizeWhitespace(textOf(findFirst(linkElement, 'h2', 'h3', 'h4', 'h5')))
+      || normalizeWhitespace(textOf(linkElement));
     if (!linkTitle) {
-      return;
+      continue;
     }
 
-    const description = normalizeWhitespace(linkElement.find('p').first().text());
+    const description = normalizeWhitespace(textOf(findFirst(linkElement, 'p')));
     links.set(normalizedUrl, {
       title: linkTitle,
       description: description || undefined,
     });
-  });
+  }
 
   if (links.size > 0) {
     content += '## Links\n\n';
@@ -264,39 +270,27 @@ export function parseDesignResourcesHtml(
   html: string,
   sourceUrl: string,
 ): DesignResourceCatalogEntry[] {
-  const $ = cheerio.load(html);
   const entries: DesignResourceCatalogEntry[] = [];
   const seenResourceIds = new Map<string, number>();
-  const sections = $('section.section-download');
-  const sectionElements = sections.length > 0 ? sections : $('section');
+  const allSections = findAll(parseHtml(html), 'section');
+  const downloadSections = allSections.filter((section) => hasClass(section, 'section-download'));
 
-  sectionElements.each((_sectionIndex, sectionElement) => {
-    const section = $(sectionElement);
-    const category = normalizeWhitespace(section.find('h2').first().text()) || 'Design Resources';
+  for (const section of downloadSections.length > 0 ? downloadSections : allSections) {
+    const category = normalizeWhitespace(textOf(findFirst(section, 'h2'))) || 'Design Resources';
     let currentPlatform = '';
 
-    section.children().each((_childIndex, childElement) => {
-      const child = $(childElement);
-      if (child.is('h3, h4')) {
-        currentPlatform = normalizeWhitespace(child.text());
+    for (const child of childElements(section)) {
+      if (child.name === 'h3' || child.name === 'h4') {
+        currentPlatform = normalizeWhitespace(textOf(child));
       }
 
-      const itemElements = child.hasClass('grid-item') ? child : child.find('.grid-item');
-      itemElements.each((_itemIndex, itemElement) => {
-        const item = $(itemElement);
-        const platform = currentPlatform || findNearestHeadingText($, item);
-        const itemEntries = parseDesignResourceItem(
-          $,
-          item,
-          category,
-          platform,
-          sourceUrl,
-          seenResourceIds,
-        );
-        entries.push(...itemEntries);
-      });
-    });
-  });
+      const items = hasClass(child, 'grid-item') ? [child] : findAll(child).filter((element) => hasClass(element, 'grid-item'));
+      for (const item of items) {
+        const platform = currentPlatform || findNearestHeadingText(item);
+        entries.push(...parseDesignResourceItem(item, category, platform, sourceUrl, seenResourceIds));
+      }
+    }
+  }
 
   return entries;
 }
@@ -1151,19 +1145,13 @@ function collectImageCandidatesFromContent(
 }
 
 function extractImageCandidatesFromHtml(html: string, sourceUrl: string): DesignImageCandidate[] {
-  const $ = cheerio.load(html);
   const candidates: DesignImageCandidate[] = [];
-  $('main img, body img').each((_index, element) => {
-    const image = $(element);
-    const imageUrl = normalizeUrl(image.attr('src') ?? image.attr('data-src'), sourceUrl);
-    if (!imageUrl) {
-      return;
+  for (const { attributes } of findAll(parseHtml(html), 'img')) {
+    const imageUrl = normalizeUrl(attributes.get('src') ?? attributes.get('data-src'), sourceUrl);
+    if (imageUrl) {
+      candidates.push({ url: imageUrl, alt: attributes.get('alt') });
     }
-    candidates.push({
-      url: imageUrl,
-      alt: image.attr('alt') ?? undefined,
-    });
-  });
+  }
   return candidates;
 }
 
@@ -1181,45 +1169,46 @@ function dedupeImageCandidates(candidates: DesignImageCandidate[]): DesignImageC
 }
 
 function parseDesignResourceItem(
-  $: cheerio.CheerioAPI,
-  item: cheerio.Cheerio<any>,
+  item: HtmlElement,
   category: string,
   platform: string | undefined,
   sourceUrl: string,
   seenResourceIds: Map<string, number>,
 ): DesignResourceCatalogEntry[] {
-  const title = normalizeWhitespace(item.find('h5, h4, h3').first().text()) || category;
+  const title = normalizeWhitespace(textOf(findFirst(item, 'h5', 'h4', 'h3'))) || category;
   const previewImageUrl = normalizeUrl(
-    item.find('img.download-image, img').first().attr('src'),
+    findFirst(item, 'img')?.attributes.get('src'),
     sourceUrl,
   );
-  const noteParts = item.find('.download-text-description').map((_index, element) => {
-    return normalizeWhitespace($(element).text());
-  }).get().filter(Boolean);
+  const noteParts = findAll(item)
+    .filter((element) => hasClass(element, 'download-text-description'))
+    .map((element) => normalizeWhitespace(textOf(element)))
+    .filter(Boolean);
   const note = noteParts.join(' ') || undefined;
-  const relatedGuidelineLinks = item.find('a[href*="/design/human-interface-guidelines"]').map((_index, element) => {
-    return normalizeUrl($(element).attr('href'), sourceUrl);
-  }).get().filter((link): link is string => Boolean(link));
-  const links = item.find('a[href]');
+  const links = findAll(item, 'a').filter((link) => link.attributes.has('href'));
+  const relatedGuidelineLinks = links
+    .map((link) => link.attributes.get('href') ?? '')
+    .filter((href) => href.includes('/design/human-interface-guidelines'))
+    .map((href) => normalizeUrl(href, sourceUrl))
+    .filter((link): link is string => Boolean(link));
   const entries: DesignResourceCatalogEntry[] = [];
   const seenLinks = new Set<string>();
 
-  links.each((_index, element) => {
-    const link = $(element);
-    const href = link.attr('href');
-    const label = normalizeWhitespace(link.text()) || 'Download';
+  for (const link of links) {
+    const href = link.attributes.get('href');
+    const label = normalizeWhitespace(textOf(link)) || 'Download';
     if (!href || !isResourceCatalogLink(link, href, label)) {
-      return;
+      continue;
     }
 
     const downloadUrl = normalizeUrl(href, sourceUrl);
     if (!downloadUrl) {
-      return;
+      continue;
     }
 
     const linkKey = `${label}:${downloadUrl}`;
     if (seenLinks.has(linkKey)) {
-      return;
+      continue;
     }
     seenLinks.add(linkKey);
 
@@ -1237,7 +1226,7 @@ function parseDesignResourceItem(
       previewImageUrl,
       relatedGuidelineLinks: [...new Set(relatedGuidelineLinks)],
     });
-  });
+  }
 
   return entries;
 }
@@ -1726,11 +1715,11 @@ function updateResourceCatalogIndex(resources: DesignResourceCatalogEntry[]): vo
 }
 
 function isResourceCatalogLink(
-  link: cheerio.Cheerio<any>,
+  link: HtmlElement,
   href: string,
   label: string,
 ): boolean {
-  if (link.hasClass('download-text-link')) {
+  if (hasClass(link, 'download-text-link')) {
     return true;
   }
 
@@ -1775,23 +1764,16 @@ function createResourceId(
   return `${baseId}:${seenCount + 1}`;
 }
 
-function findNearestHeadingText(
-  $: cheerio.CheerioAPI,
-  item: cheerio.Cheerio<any>,
-): string | undefined {
-  const previousHeading = item.prevAll('h4, h3').first();
-  if (previousHeading.length > 0) {
-    return normalizeWhitespace(previousHeading.text());
+function findNearestHeadingText(item: HtmlElement): string | undefined {
+  const previousHeading = previousSibling(item, 'h4', 'h3')
+    ?? (item.parent ? previousSibling(item.parent, 'h4', 'h3') : undefined);
+  if (previousHeading) {
+    return normalizeWhitespace(textOf(previousHeading));
   }
 
-  const parentPreviousHeading = item.parent().prevAll('h4, h3').first();
-  if (parentPreviousHeading.length > 0) {
-    return normalizeWhitespace(parentPreviousHeading.text());
-  }
-
-  const sectionHeading = item.closest('section').find('h4, h3').first();
-  const headingText = normalizeWhitespace($(sectionHeading).text());
-  return headingText || undefined;
+  const section = closest(item, 'section');
+  const sectionHeading = section && findFirst(section, 'h4', 'h3');
+  return normalizeWhitespace(textOf(sectionHeading)) || undefined;
 }
 
 function normalizeUrl(url: string | undefined, sourceUrl: string): string | undefined {

@@ -12,7 +12,7 @@
 import { AppError, ErrorType } from '../../types/error.js';
 import { CC_DOCS_RESPONSE_CHAR_LIMIT, JEV_CONFIG } from '../../utils/constants.js';
 import { assertSelectedHaveText, loadChangelogBlocks } from './cc-docs-changelog-cache.js';
-import { type CcDocsReadOptions } from './cc-docs-direct-read.js';
+import type { CcDocsReadOptions } from './cc-docs-direct-read.js';
 
 export interface ChangelogBlock {
   version: string;
