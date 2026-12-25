@@ -4,7 +4,7 @@ title: Remove the MCP server from the plugin, CLI only
 column: todo
 status: tasked
 created: 2026-12-12T13:53:11+0100
-updated: 2026-12-25T09:22:58+0100
+updated: 2026-12-25T09:45:37+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: refactor
@@ -41,6 +41,7 @@ Plan: A remove the stdio server (src, tests, package.json, README); B agent file
 2026-12-25 08:53 RESULT: the full UBS scan of the new 38,664-line bundle hit its 3500 s module limit: exit 2, Files 0. So neither ubs:ignore markers nor advisory mode can pass a single-file bundle (the hook refuses a scan that did not complete). Left: a janitor exclusion for a generated file (issue 438 request 1), or a build made of several smaller files. The marker works on the three flagged slices (scratch test); no owner approval to use it yet.
 2026-12-25 split build PROTOTYPE (scripts_dev/split-proto2.mjs, output builds_dev/split2, nothing shipped): esbuild splitting with every source module and every non-zod library module as an entry gives 372 files, 47,836 lines, largest 5,815 lines, 2.7 MB; same bytes as the single bundle on 4 commands, one of them through the HTML parser. UBS on all 372 files did not end in 200 s; a run with the hook's 900 s limit is in progress. If adopted: publish.py, tests/bundle-freshness, standalone-bundle, cli tests, dependabot workflow and the license file need the new layout.
 2026-12-25 09:18 RESULT: UBS finished on the split prototype in 255 s: 372 files scanned, 3 critical, all known: the Apple URL check (fixed in ffa998d after that build), zod mergeDefs and css-select aliases (third-party, need the owner to accept a ubs:ignore marker or advisory mode). Restored: an old APPLE_DOCS_MCP_ variable is named on stderr (4477c6e). The hook scans only the staged files, so the build can also be committed in groups.
+2026-12-25 split build DONE in scripts/build-bundle.mjs with its tests (174 files, largest 5,814 lines, 1.6 MB; same output as a single-file build on 14 of 16 live commands, the other two differ by a timestamp and by Apple's own varying search results). UBS on exactly this output: complete, 174 files, 288 s, 2 critical, both false: zod mergeDefs (delete __proto__) and css-select aliases (password selector). The output is in builds_dev/real, NOT in servers/ (an auto-commit could take index.js without its chunks). NEXT, needs the owner: accept a ubs:ignore marker on those two lines, added by the build and failing it if the line text changes; then pnpm build, commit servers/, full suite, CPV strict, major release, install.
 
 ## Approval log
 
