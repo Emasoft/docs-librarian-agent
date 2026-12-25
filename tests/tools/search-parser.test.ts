@@ -1,5 +1,6 @@
 import { formatSearchResultsResponse } from '../../src/tools/search-parser.js';
 import type { SearchResult } from '../../src/tools/search-result-parser.js';
+import type { generateUrlCacheKey } from '../../src/utils/cache.js';
 
 // WHY this file changed shape (issues #51, #43): developer.apple.com/search/ is
 // now client-rendered, so there is no more `.search-result` HTML to scrape —
@@ -14,7 +15,7 @@ jest.mock('../../src/utils/cache.js', () => ({
     get: jest.fn().mockReturnValue(null),
     set: jest.fn(),
   },
-  generateUrlCacheKey: jest.fn((url, params) => `${url}-${params.query}`),
+  generateUrlCacheKey: jest.fn<ReturnType<typeof generateUrlCacheKey>, Parameters<typeof generateUrlCacheKey>>((url, params) => `${url}-${String(params?.query)}`),
 }));
 
 describe('formatSearchResultsResponse', () => {

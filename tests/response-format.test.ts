@@ -20,12 +20,25 @@ jest.mock('../src/utils/wwdc-data-source.js', () => ({
 import AppleDeveloperDocsMCPServer from '../src/index.js';
 import { handleDownloadAppleDesignResource } from '../src/tools/design-docs.js';
 import { contentText, toolIsError } from './helpers/test-helpers.js';
+import type { fetchAppleDocsSearch } from '../src/tools/apple-search-api.js';
+import type { handleGetAppleDesignContent, handleGetAppleDesignExamples, handleListAppleDesignResources, handleSearchAppleDesignDocs } from '../src/tools/design-docs.js';
+import type { fetchAppleDocJson } from '../src/tools/doc-fetcher.js';
+import type { handleFindSimilarApis } from '../src/tools/find-similar-apis.js';
+import type { handleGetDocumentationUpdates } from '../src/tools/get-documentation-updates.js';
+import type { handleGetPlatformCompatibility } from '../src/tools/get-platform-compatibility.js';
+import type { handleGetRelatedApis } from '../src/tools/get-related-apis.js';
+import type { handleGetSampleCode } from '../src/tools/get-sample-code.js';
+import type { handleGetTechnologyOverviews } from '../src/tools/get-technology-overviews.js';
+import type { handleListTechnologies } from '../src/tools/list-technologies.js';
+import type { handleResolveReferencesBatch } from '../src/tools/resolve-references-batch.js';
+import type { searchFrameworkSymbols } from '../src/tools/search-framework-symbols.js';
+import type { generateUrlCacheKey } from '../src/utils/cache.js';
 
 // Mock external dependencies
 // The search backend is Apple's internal JSON API (src/tools/apple-search-api.ts),
 // fetched via a raw POST -- not httpClient.getText -- since commit e424410 (issue #51, #43).
 jest.mock('../src/tools/apple-search-api.js', () => ({
-  fetchAppleDocsSearch: jest.fn().mockResolvedValue([
+  fetchAppleDocsSearch: jest.fn<ReturnType<typeof fetchAppleDocsSearch>, Parameters<typeof fetchAppleDocsSearch>>().mockResolvedValue([
     {
       title: 'NavigationStack',
       url: 'https://developer.apple.com/documentation/swiftui/navigationstack',
@@ -49,50 +62,50 @@ jest.mock('../src/utils/cache.js', () => ({
   apiCache: {
     get: jest.fn().mockReturnValue(null),
     set: jest.fn(),
-    has: jest.fn().mockReturnValue(false),
+    has: jest.fn<boolean, [string]>().mockReturnValue(false),
   },
-  generateUrlCacheKey: jest.fn().mockReturnValue('test-cache-key'),
+  generateUrlCacheKey: jest.fn<ReturnType<typeof generateUrlCacheKey>, Parameters<typeof generateUrlCacheKey>>().mockReturnValue('test-cache-key'),
 }));
 
 // Mock all handler functions to return proper string responses
 jest.mock('../src/tools/list-technologies.js', () => ({
-  handleListTechnologies: jest.fn().mockResolvedValue('Mock technologies list'),
+  handleListTechnologies: jest.fn<ReturnType<typeof handleListTechnologies>, Parameters<typeof handleListTechnologies>>().mockResolvedValue('Mock technologies list'),
 }));
 
 jest.mock('../src/tools/search-framework-symbols.js', () => ({
-  searchFrameworkSymbols: jest.fn().mockResolvedValue('Mock framework symbols'),
+  searchFrameworkSymbols: jest.fn<ReturnType<typeof searchFrameworkSymbols>, Parameters<typeof searchFrameworkSymbols>>().mockResolvedValue('Mock framework symbols'),
 }));
 
 jest.mock('../src/tools/get-related-apis.js', () => ({
-  handleGetRelatedApis: jest.fn().mockResolvedValue('Mock related APIs'),
+  handleGetRelatedApis: jest.fn<ReturnType<typeof handleGetRelatedApis>, Parameters<typeof handleGetRelatedApis>>().mockResolvedValue('Mock related APIs'),
 }));
 
 jest.mock('../src/tools/resolve-references-batch.js', () => ({
-  handleResolveReferencesBatch: jest.fn().mockResolvedValue('Mock references'),
+  handleResolveReferencesBatch: jest.fn<ReturnType<typeof handleResolveReferencesBatch>, Parameters<typeof handleResolveReferencesBatch>>().mockResolvedValue('Mock references'),
 }));
 
 jest.mock('../src/tools/get-platform-compatibility.js', () => ({
-  handleGetPlatformCompatibility: jest.fn().mockResolvedValue('Mock platform compatibility'),
+  handleGetPlatformCompatibility: jest.fn<ReturnType<typeof handleGetPlatformCompatibility>, Parameters<typeof handleGetPlatformCompatibility>>().mockResolvedValue('Mock platform compatibility'),
 }));
 
 jest.mock('../src/tools/find-similar-apis.js', () => ({
-  handleFindSimilarApis: jest.fn().mockResolvedValue('Mock similar APIs'),
+  handleFindSimilarApis: jest.fn<ReturnType<typeof handleFindSimilarApis>, Parameters<typeof handleFindSimilarApis>>().mockResolvedValue('Mock similar APIs'),
 }));
 
 jest.mock('../src/tools/get-documentation-updates.js', () => ({
-  handleGetDocumentationUpdates: jest.fn().mockResolvedValue('Mock documentation updates'),
+  handleGetDocumentationUpdates: jest.fn<ReturnType<typeof handleGetDocumentationUpdates>, Parameters<typeof handleGetDocumentationUpdates>>().mockResolvedValue('Mock documentation updates'),
 }));
 
 jest.mock('../src/tools/get-technology-overviews.js', () => ({
-  handleGetTechnologyOverviews: jest.fn().mockResolvedValue('Mock technology overviews'),
+  handleGetTechnologyOverviews: jest.fn<ReturnType<typeof handleGetTechnologyOverviews>, Parameters<typeof handleGetTechnologyOverviews>>().mockResolvedValue('Mock technology overviews'),
 }));
 
 jest.mock('../src/tools/get-sample-code.js', () => ({
-  handleGetSampleCode: jest.fn().mockResolvedValue('Mock sample code'),
+  handleGetSampleCode: jest.fn<ReturnType<typeof handleGetSampleCode>, Parameters<typeof handleGetSampleCode>>().mockResolvedValue('Mock sample code'),
 }));
 
 jest.mock('../src/tools/doc-fetcher.js', () => ({
-  fetchAppleDocJson: jest.fn().mockResolvedValue({
+  fetchAppleDocJson: jest.fn<ReturnType<typeof fetchAppleDocJson>, Parameters<typeof fetchAppleDocJson>>().mockResolvedValue({
     content: [{
       type: 'text',
       text: 'Mock doc content',
@@ -101,25 +114,25 @@ jest.mock('../src/tools/doc-fetcher.js', () => ({
 }));
 
 jest.mock('../src/tools/design-docs.js', () => ({
-  handleSearchAppleDesignDocs: jest.fn().mockResolvedValue({
+  handleSearchAppleDesignDocs: jest.fn<ReturnType<typeof handleSearchAppleDesignDocs>, Parameters<typeof handleSearchAppleDesignDocs>>().mockResolvedValue({
     content: [{
       type: 'text',
       text: 'Mock Apple Design search results',
     }],
   }),
-  handleGetAppleDesignContent: jest.fn().mockResolvedValue({
+  handleGetAppleDesignContent: jest.fn<ReturnType<typeof handleGetAppleDesignContent>, Parameters<typeof handleGetAppleDesignContent>>().mockResolvedValue({
     content: [{
       type: 'text',
       text: 'Mock Apple Design content',
     }],
   }),
-  handleListAppleDesignResources: jest.fn().mockResolvedValue({
+  handleListAppleDesignResources: jest.fn<ReturnType<typeof handleListAppleDesignResources>, Parameters<typeof handleListAppleDesignResources>>().mockResolvedValue({
     content: [{
       type: 'text',
       text: 'Mock Apple Design resources',
     }],
   }),
-  handleDownloadAppleDesignResource: jest.fn().mockResolvedValue({
+  handleDownloadAppleDesignResource: jest.fn<ReturnType<typeof handleDownloadAppleDesignResource>, Parameters<typeof handleDownloadAppleDesignResource>>().mockResolvedValue({
     content: [
       {
         type: 'text',
@@ -133,7 +146,7 @@ jest.mock('../src/tools/design-docs.js', () => ({
       },
     ],
   }),
-  handleGetAppleDesignExamples: jest.fn().mockResolvedValue({
+  handleGetAppleDesignExamples: jest.fn<ReturnType<typeof handleGetAppleDesignExamples>, Parameters<typeof handleGetAppleDesignExamples>>().mockResolvedValue({
     content: [
       {
         type: 'text',
@@ -452,7 +465,7 @@ describe('Response Format Validation', () => {
       }));
 
       const { fetchAppleDocsSearch } = await import('../src/tools/apple-search-api.js');
-      (fetchAppleDocsSearch as jest.Mock).mockResolvedValueOnce(largeResults);
+      jest.mocked(fetchAppleDocsSearch).mockResolvedValueOnce(largeResults);
 
       const response = await server.searchAppleDocs('SwiftUI', 'all');
 

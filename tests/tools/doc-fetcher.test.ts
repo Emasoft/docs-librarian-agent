@@ -1,5 +1,6 @@
 import { fetchAppleDocJson } from '../../src/tools/doc-fetcher.js';
 import { mockData, mockedObject } from '../helpers/test-helpers.js';
+import type { generateEnhancedCacheKey } from '../../src/utils/cache.js';
 
 // Mock dependencies
 jest.mock('../../src/utils/cache.js', () => ({
@@ -11,7 +12,7 @@ jest.mock('../../src/utils/cache.js', () => ({
     get: jest.fn(),
     set: jest.fn(),
   },
-  generateEnhancedCacheKey: jest.fn((url) => `cache-key-${String(url)}`),
+  generateEnhancedCacheKey: jest.fn<ReturnType<typeof generateEnhancedCacheKey>, Parameters<typeof generateEnhancedCacheKey>>((url) => `cache-key-${String(url)}`),
 }));
 
 jest.mock('../../src/utils/http-client.js', () => ({

@@ -3,6 +3,7 @@ import { handleGetTechnologyOverviews } from '../../src/tools/get-technology-ove
 import { httpClient } from '../../src/utils/http-client.js';
 import { technologyOverviewsCache } from '../../src/utils/cache.js';
 import { mockedObject } from '../helpers/test-helpers.js';
+import type { generateUrlCacheKey } from '../../src/utils/cache.js';
 
 // Mock dependencies
 jest.mock('../../src/utils/http-client.js');
@@ -11,7 +12,7 @@ jest.mock('../../src/utils/cache.js', () => ({
     get: jest.fn(),
     set: jest.fn(),
   },
-  generateUrlCacheKey: jest.fn((key, params) => `${String(key)}-${JSON.stringify(params)}`),
+  generateUrlCacheKey: jest.fn<ReturnType<typeof generateUrlCacheKey>, Parameters<typeof generateUrlCacheKey>>((key, params) => `${String(key)}-${JSON.stringify(params)}`),
 }));
 
 describe('get-technology-overviews', () => {
@@ -133,9 +134,8 @@ describe('get-technology-overviews', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    (technologyOverviewsCache.get as jest.Mock).mockReturnValue(null);
-    (httpClient.getJson as jest.Mock).mockImplementation((url: unknown) => {
-      const urlStr = url as string;
+    mockedObject(technologyOverviewsCache).get.mockReturnValue(null);
+    mockedObject(httpClient).getJson.mockImplementation((urlStr: string) => {
       if (urlStr.includes('TechnologyOverviews.json')) {
         return Promise.resolve(mockOverviewsData);
       }
@@ -176,8 +176,7 @@ describe('get-technology-overviews', () => {
       type: 'article',
     });
 
-    (httpClient.getJson as jest.Mock).mockImplementation((url: unknown) => {
-      const urlStr = url as string;
+    mockedObject(httpClient).getJson.mockImplementation((urlStr: string) => {
       if (urlStr.includes('TechnologyOverviews.json')) {
         return Promise.resolve(mockOverviewsData);
       }
@@ -220,7 +219,7 @@ describe('get-technology-overviews', () => {
 
   it('should use cache when available', async () => {
     const cachedResult = '# Cached Technology Overviews\n\nThis is cached content.';
-    (technologyOverviewsCache.get as jest.Mock).mockReturnValue(cachedResult);
+    mockedObject(technologyOverviewsCache).get.mockReturnValue(cachedResult);
 
     const result = await handleGetTechnologyOverviews();
 
@@ -239,8 +238,7 @@ describe('get-technology-overviews', () => {
 
   it('should handle empty results', async () => {
     // Mock empty data
-    (httpClient.getJson as jest.Mock).mockImplementation((url: unknown) => {
-      const urlStr = url as string;
+    mockedObject(httpClient).getJson.mockImplementation((urlStr: string) => {
       if (urlStr.includes('TechnologyOverviews.json')) {
         return Promise.resolve({ topicSections: [], references: {} });
       }

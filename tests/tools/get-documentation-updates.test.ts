@@ -3,6 +3,7 @@ import { handleGetDocumentationUpdates } from '../../src/tools/get-documentation
 import { httpClient } from '../../src/utils/http-client.js';
 import { updatesCache } from '../../src/utils/cache.js';
 import { mockedObject } from '../helpers/test-helpers.js';
+import type { generateUrlCacheKey } from '../../src/utils/cache.js';
 
 // Mock dependencies
 jest.mock('../../src/utils/http-client.js');
@@ -11,7 +12,7 @@ jest.mock('../../src/utils/cache.js', () => ({
     get: jest.fn(),
     set: jest.fn(),
   },
-  generateUrlCacheKey: jest.fn((key, params) => `${String(key)}-${JSON.stringify(params)}`),
+  generateUrlCacheKey: jest.fn<ReturnType<typeof generateUrlCacheKey>, Parameters<typeof generateUrlCacheKey>>((key, params) => `${String(key)}-${JSON.stringify(params)}`),
 }));
 
 describe('get-documentation-updates', () => {
@@ -134,9 +135,8 @@ describe('get-documentation-updates', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    (updatesCache.get as jest.Mock).mockReturnValue(null);
-    (httpClient.getJson as jest.Mock).mockImplementation((url: unknown) => {
-      const urlStr = url as string;
+    mockedObject(updatesCache).get.mockReturnValue(null);
+    mockedObject(httpClient).getJson.mockImplementation((urlStr: string) => {
       if (urlStr.includes('Updates.json')) {
         return Promise.resolve(mockUpdatesData);
       }
@@ -229,7 +229,7 @@ describe('get-documentation-updates', () => {
 
   it('should use cache when available', async () => {
     const cachedResult = '# Cached Updates\n\nThis is cached content.';
-    (updatesCache.get as jest.Mock).mockReturnValue(cachedResult);
+    mockedObject(updatesCache).get.mockReturnValue(cachedResult);
 
     const result = await handleGetDocumentationUpdates();
 
@@ -248,8 +248,7 @@ describe('get-documentation-updates', () => {
 
   it('should handle empty results', async () => {
     // Mock empty data
-    (httpClient.getJson as jest.Mock).mockImplementation((url: unknown) => {
-      const urlStr = url as string;
+    mockedObject(httpClient).getJson.mockImplementation((urlStr: string) => {
       if (urlStr.includes('Updates.json')) {
         return Promise.resolve({ topicSections: [], references: {} });
       }
@@ -275,8 +274,7 @@ describe('get-documentation-updates', () => {
 
   it('should handle partial data correctly', async () => {
     // Mock data with missing references
-    (httpClient.getJson as jest.Mock).mockImplementation((url: unknown) => {
-      const urlStr = url as string;
+    mockedObject(httpClient).getJson.mockImplementation((urlStr: string) => {
       if (urlStr.includes('Updates.json')) {
         return Promise.resolve({
           topicSections: [

@@ -133,8 +133,13 @@ describe('WWDC Tools Integration', () => {
         title: 'Test Video',
         year: '2025',
         topics: ['SwiftUI'],
+        url: 'https://example.com/10001',
+        duration: '20 min',
+        hasTranscript: true,
+        hasCode: true,
+        resources: {},
       },
-    ] as any);
+    ]);
   });
 
   describe('list_wwdc_videos', () => {

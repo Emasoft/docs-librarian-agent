@@ -28,6 +28,7 @@ import {
   loadYearIndex,
   loadVideoData,
 } from '../../../src/utils/wwdc-data-source.js';
+import type { TopicIndex } from '../../../src/types/wwdc.js';
 
 const mockLoadGlobalMetadata = loadGlobalMetadata as jest.MockedFunction<typeof loadGlobalMetadata>;
 const mockLoadTopicIndex = loadTopicIndex as jest.MockedFunction<typeof loadTopicIndex>;
@@ -469,7 +470,7 @@ describe('WWDC Handlers', () => {
       mockLoadVideoData.mockImplementation((_year: string, videoId: string) => {
         const video = mockVideosWithCode.find(v => v.id === videoId);
         if (video) {
-          return Promise.resolve(video as any);
+          return Promise.resolve(video);
         }
         return Promise.reject(new Error('Video not found'));
       });
@@ -506,7 +507,7 @@ describe('WWDC Handlers', () => {
       mockLoadVideoData.mockImplementation((_year: string, videoId: string) => {
         const video = videosWithoutCode.find(v => v.id === videoId);
         if (video) {
-          return Promise.resolve(video as any);
+          return Promise.resolve(video);
         }
         return Promise.reject(new Error('Video not found'));
       });
@@ -518,9 +519,10 @@ describe('WWDC Handlers', () => {
   });
 
   describe('handleBrowseWWDCTopics', () => {
-    const mockTopics = [
+    const mockTopics: TopicIndex[] = [
       {
-        topicId: 'swiftui-ui-frameworks',
+        id: 'swiftui-ui-frameworks',
+        years: ['2025'],
         name: 'SwiftUI & UI Frameworks',
         videoCount: 50,
         videos: [
@@ -538,7 +540,8 @@ describe('WWDC Handlers', () => {
         ],
       },
       {
-        topicId: 'machine-learning-ai',
+        id: 'machine-learning-ai',
+        years: [],
         name: 'Machine Learning & AI',
         videoCount: 30,
         videos: [],
@@ -551,9 +554,9 @@ describe('WWDC Handlers', () => {
         lastUpdated: '2025-01-01',
         totalVideos: 1266,
         topics: mockTopics.map(t => ({
-          id: t.topicId,
+          id: t.id,
           name: t.name,
-          url: `https://developer.apple.com/videos/topics/${t.topicId}`,
+          url: `https://developer.apple.com/videos/topics/${t.id}`,
         })),
         years: ['2025'],
         statistics: {
@@ -569,8 +572,8 @@ describe('WWDC Handlers', () => {
       });
 
       mockLoadTopicIndex.mockImplementation((topicId) => {
-        const topic = mockTopics.find(t => t.topicId === topicId);
-        return Promise.resolve(topic as any);
+        const topic = mockTopics.find(t => t.id === topicId);
+        return topic ? Promise.resolve(topic) : Promise.reject(new Error('Topic not found'));
       });
 
       const mockTranscriptVideo = {
@@ -673,11 +676,11 @@ describe('WWDC Handlers', () => {
     beforeEach(() => {
       mockLoadVideoData.mockImplementation((_year: string, videoId: string) => {
         if (videoId === '10188') {
-          return Promise.resolve(mockSourceVideo as any);
+          return Promise.resolve(mockSourceVideo);
         }
         const video = mockRelatedVideos.find(v => v.id === videoId);
         if (video) {
-          return Promise.resolve(video as any);
+          return Promise.resolve(video);
         }
         return Promise.reject(new Error('Video not found'));
       });

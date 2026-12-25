@@ -12,8 +12,12 @@
  */
 
 
+import type { fetchAppleDocJson } from '../../src/tools/doc-fetcher.js';
+import type { generateEnhancedCacheKey, generateUrlCacheKey } from '../../src/utils/cache.js';
+import type { httpClient } from '../../src/utils/http-client.js';
+
 // Create a mock function first
-const mockFetchAppleDocJson = jest.fn();
+const mockFetchAppleDocJson = jest.fn<ReturnType<typeof fetchAppleDocJson>, Parameters<typeof fetchAppleDocJson>>();
 
 // Mock wwdc-data-source before importing anything that uses it
 jest.mock('../../src/utils/wwdc-data-source.js', () => ({
@@ -34,12 +38,9 @@ jest.mock('../../src/tools/doc-fetcher.js', () => ({
 // Mock external dependencies
 jest.mock('../../src/utils/http-client.js', () => ({
   httpClient: {
-    getText: jest.fn().mockResolvedValue('<html><body><ul class="search-results"></ul></body></html>'),
+    getText: jest.fn<ReturnType<typeof httpClient.getText>, Parameters<typeof httpClient.getText>>().mockResolvedValue('<html><body><ul class="search-results"></ul></body></html>'),
     getJson: jest.fn().mockResolvedValue({}),
-    get: jest.fn().mockResolvedValue({
-      ok: true,
-      json: jest.fn().mockResolvedValue({}),
-    }),
+    get: jest.fn<ReturnType<typeof httpClient.get>, Parameters<typeof httpClient.get>>().mockResolvedValue(new Response('{}')),
   },
 }));
 
@@ -56,10 +57,10 @@ jest.mock('../../src/utils/cache.js', () => ({
   apiCache: {
     get: jest.fn().mockReturnValue(null),
     set: jest.fn(),
-    has: jest.fn().mockReturnValue(false),
+    has: jest.fn<boolean, [string]>().mockReturnValue(false),
   },
-  generateUrlCacheKey: jest.fn().mockReturnValue('test-cache-key'),
-  generateEnhancedCacheKey: jest.fn().mockReturnValue('test-enhanced-cache-key'),
+  generateUrlCacheKey: jest.fn<ReturnType<typeof generateUrlCacheKey>, Parameters<typeof generateUrlCacheKey>>().mockReturnValue('test-cache-key'),
+  generateEnhancedCacheKey: jest.fn<ReturnType<typeof generateEnhancedCacheKey>, Parameters<typeof generateEnhancedCacheKey>>().mockReturnValue('test-enhanced-cache-key'),
 }));
 
 // Import the server after mocks are set up
