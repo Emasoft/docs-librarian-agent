@@ -1,10 +1,10 @@
 ---
 trdd-id: HXFYU1PA
 title: Tighten the search dispatch test and refresh the tool-registration header
-column: dev
-status: tasked
+column: complete
+status: archived
 created: 2026-11-29T07:37:24+0100
-updated: 2026-12-12T11:07:31+0100
+updated: 2026-12-25T07:39:33+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: bugfix
@@ -33,8 +33,15 @@ Found by the 2026-11-29 review of TRDD-FG8GXGEF Part 3f. (1) The restored dispat
 ## Approval log
 
 - 2026-11-29T07:37:24+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-12-25T07:39:33+0100 — COMPLETE by main-agent@apple-docs-mcp. all three items done and re-verified 2026-12-25; the bundle commit it waited for is tracked on OTFCMOYK and touches none of its files.
 
 ## Notes and lessons learned
 
 - 2026-11-29 review additions: also assert the maxResults default (5) in the skill against JEV_CONFIG.DEFAULT_MAX_RESULTS; compare the full-suite skip count (14 on 2026-11-29) against v3.0.0 and list any new skips.
 - 2026-12-10: a fifth mutation (M5) changes the maxResults default on line 29 of skills/dla-cc-docs-search/SKILL.md. If a mutation run is interrupted, restore src/schemas/cc-docs.schema.ts and that SKILL.md from the .orig copies in reports_dev/cheap-worker/ and verify with cmp.
+
+## Acceptance criteria
+
+- [x] the dispatch test asserts exactly 3 kept pages and exactly 5 listed sections, and wrong defaults fail it (mutations repeated 2026-12-25: maxPages 2 and 4, maxResults 4 and 6)
+- [x] the file header and comments describe the file as it is (re-read 2026-12-25)
+- [x] no duplicated fake network: shared helper tests/helpers/fake-docs-network.ts (TRDD-6DKGHQ5J, a71ff33)
