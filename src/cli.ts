@@ -284,10 +284,15 @@ async function renderContent(
   return { text: lines.join('\n'), failed };
 }
 
+const APPLE_SEARCHES = new Set(['search_apple_docs', 'search_wwdc_content', 'search_apple_design_docs', 'search_framework_symbols']);
+// WHY on every search: agents looked for Claude Code features here, found nothing, and took them for missing (owner, 2026-12-25).
+const APPLE_ONLY_NOTICE = 'This searched Apple developer documentation only. It says nothing about Claude Code (hooks, mods, plugins, '
+  + 'skills, agents, MCP, settings, CLI): for that, run docs-librarian claude "your question".';
+
 async function callTool(tool: Tool, argv: string[], server: unknown, io: CliIo): Promise<number> {
   const result = await handleToolCall(tool.name, parseArguments(tool, argv), server);
   const output = await renderContent(result.content, io.env ?? process.env);
-  await io.stdout(`${output.text}\n`);
+  await io.stdout(`${APPLE_SEARCHES.has(tool.name) ? `${APPLE_ONLY_NOTICE}\n\n` : ''}${output.text}\n`);
   return result.isError || output.failed ? 1 : 0;
 }
 
