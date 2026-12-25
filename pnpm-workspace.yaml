@@ -8,37 +8,14 @@ trustPolicy: no-downgrade
 blockExoticSubdeps: true
 strictDepBuilds: true
 
-# Transitive (express via the MCP SDK) versions with published CVEs; force the patched releases.
-# path-to-regexp 8.2.0: CVE-2026-4923, CVE-2026-4926 (fixed in 8.4.0).
-# qs 6.14.0: CVE-2025-15284, CVE-2026-82417, CVE-2026-8723, CVE-2026-2391 (fixed in 6.16.0).
-# qs 6.16.0: CVE-2026-110816 (fixed in 6.16.1).
-# Remove an entry once the MCP SDK / express resolve a patched version on their own.
+# Development only: no dependency reaches a user (scripts/build-bundle.mjs).
 overrides:
-  path-to-regexp: ^8.4.2
-  qs: ^6.16.1
-  # cross-spawn 7.0.6 (pulled in by @modelcontextprotocol/sdk and by eslint/jest; not in the shipped bundle): CVE-2026-137199,
-  # command injection on Windows when spawning batch files (fixed in 7.1.0). trivy in CI Mega-Linter blocks the publish on it.
-  cross-spawn: ^7.1.0
+  # cross-spawn (pulled in by eslint and jest): command injection on Windows when spawning batch files. CVE-2026-137199
+  # (fixed in 7.1.0), CVE-2026-137197 (fixed in 7.1.1). trivy in CI Mega-Linter blocks on it.
+  cross-spawn: ^7.1.1
 
-# Reviewed exceptions for the lockfile as of 2026-10-01 (pnpm install --frozen-lockfile verifies the
-# lockfile against the policy above). Each is a deliberate Dependabot-era upgrade that was published
-# less than 5 days before the first release; the age exceptions stop mattering after 2026-10-04 and
-# SHOULD be deleted then. The trust-downgrade entries are the only versions the lockfile resolves
-# for an old transitive dev dependency (semver 6.x via babel/jest, undici-types 6.x via @types/node 22).
-minimumReleaseAgeExclude:
-  - '@hono/node-server@2.1.3'
-  - 'hono@4.13.11'
-  - 'typescript-eslint@8.71.0'
-  - '@typescript-eslint/eslint-plugin@8.71.0'
-  - '@typescript-eslint/parser@8.71.0'
-  - '@typescript-eslint/project-service@8.71.0'
-  - '@typescript-eslint/scope-manager@8.71.0'
-  - '@typescript-eslint/tsconfig-utils@8.71.0'
-  - '@typescript-eslint/type-utils@8.71.0'
-  - '@typescript-eslint/types@8.71.0'
-  - '@typescript-eslint/typescript-estree@8.71.0'
-  - '@typescript-eslint/utils@8.71.0'
-  - '@typescript-eslint/visitor-keys@8.71.0'
+# The only versions the lockfile resolves for an old transitive development dependency (semver 6.x via babel/jest,
+# undici-types 6.x via @types/node 22).
 trustPolicyExclude:
   - 'semver@6.3.1'
   - 'undici-types@6.21.0'

@@ -37,7 +37,7 @@ jobs:
         # trusted run (PR, branch push) could have written, because the
         # restored files would then execute inside the release job that
         # publishes artifacts. The uv build costs a few seconds without it.
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
           # No caches in a tag-triggered release workflow (zizmor cache-poisoning): a
           # restorable cache must not feed the job that publishes release assets.
@@ -49,10 +49,10 @@ jobs:
       # The CPV run below also executes the plugin's eslint (a node tool), which
       # needs the dependencies installed: same pinned steps as the test job.
       - name: Install pnpm
-        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           # No caching in a tag-triggered release workflow (zizmor cache-poisoning).
@@ -134,10 +134,10 @@ jobs:
           persist-credentials: false
 
       - name: Install pnpm
-        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           # No caching in a tag-triggered release workflow (zizmor cache-poisoning).
