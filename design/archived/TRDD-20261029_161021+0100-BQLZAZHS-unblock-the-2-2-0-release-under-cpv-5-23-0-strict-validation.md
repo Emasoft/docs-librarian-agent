@@ -45,7 +45,8 @@ The user approved pushing main ("yes do it. all to Emasoft owner.") and then sai
 
 - CPV 5.22.0 (the pinned version) aborts on its own integrity check: CPV issues #243, #258, #261.
 - CPV 5.23.0 strict baseline: 1 CRITICAL, 8 MAJOR, 9 MINOR, 20 NIT, 10 WARNING. WARNINGs never block, even under --strict (cpv_validation_common.py exit_code_strict).
-- CPV false positives, filed as claude-plugins-validation#271: SUPPLY_CHAIN on TypeScript `Pass2Window[] = []` (cc-docs-assemble.ts:361, cc-docs-changelog-search.ts:306); INDIRECT_PROMPT_INJECT on "CORRECTED RULE:" in design/requirements/ (not in CPV's design exclusion list); RC-164 x3 on fenced commands in reports/workers/20260930_213500+0200-fastedit-jsdoc.md.
+- CPV false positives, filed as claude-plugins-validation#271: SUPPLY_CHAIN on TypeScript `Pass2Window[] = []` (cc-docs-assemble.ts:361, cc-docs-changelog-search.ts:306); INDIRECT_PROMPT_INJECT on "CORRECTED
+  RULE:" in design/requirements/ (not in CPV's design exclusion list); RC-164 x3 on fenced commands in reports/workers/20260930_213500+0200-fastedit-jsdoc.md.
 - CPV wants reports/ in .gitignore: claude-plugins-validation#270. The user's rule keeps reports/ tracked, so this finding stays until CPV changes.
 - CPV canon gaps, filed as claude-plugins-validation#272 (2026-10-29): the canonical .bandit.yml keeps B607 on while this plugin's Node/TypeScript publish.py has no _exe() resolver (26 B607), and the pre-flight trivy scans gitignored directories. Its ruff section was retracted in a correction comment.
 

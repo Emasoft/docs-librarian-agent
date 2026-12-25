@@ -28,7 +28,8 @@ src/tools/cc-docs/cc-docs-report.ts:160-184 creates a new report file on every s
 
 ## Fix
 
-Prune after each write (keep the newest N, or delete files older than D days); set readOnlyHint false; consider passing CLAUDE_PROJECT_DIR explicitly through the env block of .mcp.json (untested); tell users to gitignore the folder.
+Prune after each write (keep the newest N, or delete
+files older than D days); set readOnlyHint false; consider passing CLAUDE_PROJECT_DIR explicitly through the env block of .mcp.json (untested); tell users to gitignore the folder.
 
 ## Acceptance criteria
 

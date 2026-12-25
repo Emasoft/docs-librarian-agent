@@ -43,7 +43,8 @@ Acceptance:
 
 ## Design (from research 2026-09-30)
 
-Jev ships only as the jgrep CLI (npm jevgrep, no importable library). Integrate via a direct HTTP client (~40 lines, fetch) speaking the "System One" protocol: POST {model, state:{rows:[{id,...fields}]}, questions:{"<id>.match":{type:"noul"|"score"|"choice", instructions}}}, header Authorization: Bearer <key>; <=64 row x question pairs per request; response {answers, usage, cost?}.
+Jev ships only as the jgrep CLI (npm jevgrep, no importable library). Integrate via a direct HTTP client (~40 lines, fetch) speaking the "System One" protocol: POST {model, state:{rows:[{id,...fields}]}, questions:{"<id>.match":{type:"noul"|"score"|"choice", instructions}}}, header Authorization:
+Bearer <key>; <=64 row x question pairs per request; response {answers, usage, cost?}.
 Providers: typesafe (https://api.typesafe.ai/v1/systemone, TYPESAFE_API_KEY), openrouter (https://openrouter.ai/api/alpha/decisions, model ~typesafe/jev-latest, OPENROUTER_API_KEY), gateway (JEV_GATEWAY_URL + JEV_GATEWAY_API_KEY). All paid; measured ~1-2s and ~$0.0001-0.0002 for 20 rows x 1 question.
 Pipeline: after search_apple_docs (and WWDC / design search) fetch 20-30 candidates, score each {title, summary, url} row against the user's query, sort by probability, keep existing formatting/pagination; show the score per result. One shared helper for all three tools.
 Opt-in only: APPLE_DOCS_MCP_JEV_RERANK=1 (a key in the environment alone must not enable it). Enabled + no key -> clear error naming the env vars looked at. Enabled + Jev call fails -> surface the error; never silently return unranked order.
