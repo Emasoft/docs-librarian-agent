@@ -118,7 +118,7 @@ describe('cc-docs tool definitions (TRDD-WXJTXCAY increment 2)', () => {
     expect(Object.keys(props).sort()).toEqual(['maxPages', 'maxResults', 'query', 'reportsDir']);
   });
 
-  it('def-query-states-limit: the query text states the JSON-encoded limit and is the one string the zod schema also uses', () => {
+  it('def-query-states-limit: the query text states the JSON-encoded limit and is the one string the argument schema also uses', () => {
     const props = requireDefinition(SEARCH_TOOL).inputSchema.properties as Record<string, { description: string }>;
     expect(props.query.description).toContain(`Limit: ${CC_DOCS_MAX_ENCODED_QUERY_CHARS.toLocaleString('en-US')} characters of JSON-encoded length`);
     expect(searchClaudeCodeDocsSchema.shape.query.description).toBe(props.query.description);

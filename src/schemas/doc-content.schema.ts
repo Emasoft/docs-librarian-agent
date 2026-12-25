@@ -1,4 +1,4 @@
-import * as z from 'zod';
+import * as z from '../utils/schema.js';
 
 export const getAppleDocContentSchema = z.object({
   url: z.string().describe('URL of the Apple Developer Documentation page'),

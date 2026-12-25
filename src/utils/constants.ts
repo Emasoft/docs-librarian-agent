@@ -166,7 +166,7 @@ export const CC_DOCS_QUERY_RESPONSE_CEILING_CHARS =
 export const CC_DOCS_QUERY_COST_CAP_CHARS = 2_000;
 
 // The one number the preflight enforces and the query description prints: the smaller of the cost cap and the response
-// ceiling. WHY here and not in the assembler: the zod schema and the tool definition print it into the query description
+// ceiling. WHY here and not in the assembler: the argument schema and the tool definition print it into the query description
 // and must not import the assembler.
 export const CC_DOCS_MAX_ENCODED_QUERY_CHARS = Math.min(CC_DOCS_QUERY_COST_CAP_CHARS, CC_DOCS_QUERY_RESPONSE_CEILING_CHARS);
 

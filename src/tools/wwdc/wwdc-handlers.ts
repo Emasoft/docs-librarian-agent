@@ -185,7 +185,7 @@ async function searchWWDCClassic(
       });
     }
     // limit omitted: Jev scores every candidate (up to its cap); without Jev the plain default applies.
-    // Needs undefined to reach here, which is why the schema carries no zod default for limit.
+    // Needs undefined to reach here, which is why the schema carries no schema default for limit.
     const effectiveLimit = limit ?? (useJev ? JEV_CONFIG.MAX_CANDIDATES : API_LIMITS.WWDC_SEARCH_DEFAULT_LIMIT);
     const metadata = await loadGlobalMetadata();
     const queryLower = query.toLowerCase();
@@ -800,7 +800,7 @@ function formatVideoDetail(
 
       content += `\`\`\`${example.language}\n`;
       content += example.code;
-      content += '\n\`\`\`\n\n';
+      content += '\n```\n\n';
 
       if (example.context) {
         content += `*${example.context}*\n\n`;
@@ -883,7 +883,7 @@ function formatCodeExamples(
 
       content += `\`\`\`${example.language}\n`;
       content += example.code;
-      content += '\n\`\`\`\n\n';
+      content += '\n```\n\n';
     });
   });
 

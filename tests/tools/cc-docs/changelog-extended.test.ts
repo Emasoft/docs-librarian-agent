@@ -460,7 +460,7 @@ describe('TRDD-JCCVRHSP increment 2 — items, source/badges/page validation, ba
       expect((await failure(readExtendedChangelog({ latest: 1 }))).message).toContain('reads only source "extended"');
     });
 
-    it('the registered zod schema defaults source to official, and rejects an empty or oversized badges list, a bad badge, page 0 and a fractional page', () => {
+    it('the registered argument schema defaults source to official, and rejects an empty or oversized badges list, a bad badge, page 0 and a fractional page', () => {
       expect(getClaudeCodeChangelogSchema.parse({ latest: 1 }).source).toBe('official');
       expect(getClaudeCodeChangelogSchema.parse({ latest: 1, source: 'extended', badges: ['undocumented'], page: 2 })).toMatchObject({ source: 'extended', badges: ['undocumented'], page: 2 });
       expect(() => getClaudeCodeChangelogSchema.parse({ latest: 1, source: 'other' })).toThrow();

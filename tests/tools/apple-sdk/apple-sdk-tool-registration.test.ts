@@ -1,5 +1,5 @@
 /**
- * TRDD-U2RD1RG6 increment 3 - get_apple_sdk_changelog registration: the JSON schema in definitions.ts and the zod schema
+ * TRDD-U2RD1RG6 increment 3 - get_apple_sdk_changelog registration: the JSON schema in definitions.ts and the argument schema
  * agree (same description text, same limits), and the handler is registered.
  */
 
@@ -21,17 +21,17 @@ describe('get_apple_sdk_changelog registration', () => {
     expect(def?.inputSchema.required).toEqual(['platform']);
   });
 
-  it('the JSON schema and the zod schema have the same properties', () => {
+  it('the JSON schema and the argument schema have the same properties', () => {
     expect(Object.keys(props).sort()).toEqual(Object.keys(getAppleSdkChangelogSchema.shape).sort());
   });
 
-  it('every property description is the very text the zod schema describes', () => {
+  it('every property description is the very text the argument schema describes', () => {
     for (const [name, field] of Object.entries(getAppleSdkChangelogSchema.shape)) {
       expect(props[name].description).toBe(field.description);
     }
   });
 
-  it('the platform enum, the kind text and the latest limits match the zod schema and the constants', () => {
+  it('the platform enum, the kind text and the latest limits match the argument schema and the constants', () => {
     expect(props.platform.enum).toEqual([...APPLE_SDK_PLATFORMS]);
     expect(APPLE_SDK_PLATFORMS).toEqual(Object.keys(APPLE_SDK_PLATFORM_SOURCE));
     // kind is a free string (review m3): no enum, and the description lists the usual values and the no-heading kind.
@@ -41,7 +41,7 @@ describe('get_apple_sdk_changelog registration', () => {
       expect(props.kind.description).toContain(kind);
     }
     expect(props.latest).toMatchObject({ type: 'integer', minimum: 1, maximum: APPLE_SDK_MAX_PAGES });
-    // The upper limit is answered by validateRequest, not by zod (review m1); the lower limit and integers stay in zod.
+    // The upper limit is answered by validateRequest, not by the schema (review m1); the lower limit and integers stay in the schema.
     expect(getAppleSdkChangelogSchema.safeParse({ platform: 'ios', latest: APPLE_SDK_MAX_PAGES + 1 }).success).toBe(true);
     expect(getAppleSdkChangelogSchema.safeParse({ platform: 'ios', latest: 0 }).success).toBe(false);
     expect(getAppleSdkChangelogSchema.safeParse({ platform: 'ios', latest: 1.5 }).success).toBe(false);
@@ -61,8 +61,8 @@ describe('get_apple_sdk_changelog registration', () => {
     await expect(toolHandlers[TOOL]({ latest: 1 }, null)).rejects.toBeDefined();
   });
 
-  // WHY (TRDD-U2RD1RG6 review of acb1fdb, m1): zod's .max() answered first and MCP showed a raw zod JSON dump instead of this message.
-  it('through the MCP entry point, latest above the limit answers with the bespoke not-clamped text, not a zod dump', async () => {
+  // WHY (TRDD-U2RD1RG6 review of acb1fdb, m1): the schema's .max() answered first and MCP showed a raw validation error instead of this message.
+  it('through the MCP entry point, latest above the limit answers with the bespoke not-clamped text, not a raw validation error', async () => {
     const result = await handleToolCall(TOOL, { platform: 'ios', latest: APPLE_SDK_MAX_PAGES + 1 }, null);
     const text = (result.content[0] as { text: string }).text;
     expect(result.isError).toBe(true);

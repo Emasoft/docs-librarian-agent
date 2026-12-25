@@ -502,7 +502,7 @@ describe('fromDate / toDate (card decision R5)', () => {
     expect(calls).toEqual([]);
   });
 
-  it('the registered read schema keeps fromDate through the zod parse', () => {
+  it('the registered read schema keeps fromDate through the schema parse', () => {
     expect(getClaudeCodeChangelogSchema.parse({ fromDate: '2026-10-01' })).toMatchObject({ fromDate: '2026-10-01' });
   });
 

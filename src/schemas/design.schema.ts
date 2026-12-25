@@ -1,4 +1,4 @@
-import * as z from 'zod';
+import * as z from '../utils/schema.js';
 
 export const searchAppleDesignDocsSchema = z.object({
   query: z.string().describe('Search query for Apple Design and HIG documentation'),

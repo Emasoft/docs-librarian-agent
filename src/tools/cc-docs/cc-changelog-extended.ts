@@ -945,7 +945,7 @@ export async function readExtendedChangelog(request: ChangelogRequest, options: 
   const chosen = selectBlocks(blocks, scope);
   const layout = layoutExtended(chosen, blocks, readmeEtag, request.badges, charLimit);
   const page = request.page ?? 1;
-  // WHY the integer and lower-bound check here too: the zod schema enforces it at the tool, but readExtendedChangelog is exported
+  // WHY the integer and lower-bound check here too: the argument schema enforces it at the tool, but readExtendedChangelog is exported
   // and pages[page - 1] would be undefined for 0 or 1.5, turning a bad argument into a TypeError instead of an input error.
   if (!Number.isInteger(page) || page < 1) {
     throw new AppError({ type: ErrorType.INVALID_INPUT, message: `page must be an integer of at least 1, got ${page}.`, suggestions: ['Use a page from 1 upward.'] });

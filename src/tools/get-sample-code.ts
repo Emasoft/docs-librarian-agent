@@ -337,7 +337,7 @@ function processSampleCodeNodes(
  */
 function extractFrameworkFromPath(path: string): string | null {
   // Match pattern like /documentation/framework/...
-  const match = path.match(/^\/documentation\/([^\/]+)\//);
+  const match = path.match(/^\/documentation\/([^/]+)\//);
   if (match) {
     const framework = match[1];
     // Don't return generic paths like 'samplecode'

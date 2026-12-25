@@ -1,4 +1,4 @@
-import * as z from 'zod';
+import * as z from '../utils/schema.js';
 import { API_LIMITS } from '../utils/constants.js';
 
 export const searchFrameworkSymbolsSchema = z.object({

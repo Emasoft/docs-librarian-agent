@@ -269,7 +269,7 @@ function createSimilarApi(
   if (identifier.startsWith('doc://')) {
     const parts = identifier.split('/');
     const apiName = parts[parts.length - 1] || 'Unknown';
-    const pathPart = identifier.replace(/^doc:\/\/[^\/]+\/documentation\//, '');
+    const pathPart = identifier.replace(/^doc:\/\/[^/]+\/documentation\//, '');
 
     return {
       title: apiName,

@@ -3,10 +3,10 @@
  *
  * Only types are checked here; the mode rules (exactly one of latest, version, fromVersion/toVersion), the version
  * format and the page cap raise AppError with suggestions in apple-sdk-changelog.ts. The *_TEXT constants are imported
- * by definitions.ts so the JSON schema and the zod .describe cannot drift.
+ * by definitions.ts so the JSON schema and the schema .describe cannot drift.
  */
 
-import * as z from 'zod';
+import * as z from '../utils/schema.js';
 import { APPLE_SDK_PLATFORM_SOURCE, type AppleSdkPlatform } from '../tools/apple-sdk/apple-sdk-index.js';
 import { APPLE_SDK_MAX_PAGES } from '../utils/constants.js';
 
@@ -26,7 +26,7 @@ export const APPLE_SDK_KIND_TEXT = `Keep only one kind of entry, matched against
 
 export const getAppleSdkChangelogSchema = z.object({
   platform: z.enum(APPLE_SDK_PLATFORMS).describe(APPLE_SDK_PLATFORM_TEXT),
-  // WHY no .max() (TRDD-U2RD1RG6 review of acb1fdb, m1): zod would reject latest > the page limit first and MCP would show a raw zod JSON dump;
+  // WHY no .max() (TRDD-U2RD1RG6 review of acb1fdb, m1): the schema would reject latest > the page limit first and MCP would show a raw validation error;
   // validateRequest in apple-sdk-changelog.ts answers with the "not clamped" message and its suggestion instead.
   latest: z.number().int().min(1).optional().describe(APPLE_SDK_LATEST_TEXT),
   version: z.string().optional().describe(APPLE_SDK_VERSION_TEXT),
@@ -38,4 +38,4 @@ export const getAppleSdkChangelogSchema = z.object({
   kind: z.string().trim().min(1).optional().describe(APPLE_SDK_KIND_TEXT),
 });
 
-export type AppleSdkChangelogArgs = z.infer<typeof getAppleSdkChangelogSchema>;
+export type AppleSdkChangelogArgs = z.Infer<typeof getAppleSdkChangelogSchema>;

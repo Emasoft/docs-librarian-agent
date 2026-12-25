@@ -2,7 +2,7 @@
  * Zod schemas for WWDC tools
  */
 
-import * as z from 'zod';
+import * as z from '../utils/schema.js';
 import { API_LIMITS, JEV_CONFIG } from '../utils/constants.js';
 import { RANKINGS } from '../utils/ranking.js';
 
@@ -28,7 +28,7 @@ export const searchWWDCContentSchema = z.object({
   // TRDD-3TQ6K93M: no 'all' here, the handler does not treat it as no filter.
   year: z.string().regex(/^\d{4}$/, 'year must be four digits (for example 2025)').optional().describe('Filter by WWDC year'),
   language: z.string().optional().describe('Filter code by language'),
-  // No zod default: the handler must tell 'limit omitted' (Jev scores every candidate) from an explicit limit.
+  // No schema default: the handler must tell 'limit omitted' (Jev scores every candidate) from an explicit limit.
   // Max is the Jev cap; the handler rejects limit > WWDC_SEARCH_MAX_LIMIT when select is off (that cap is not knowable here).
   limit: z.number().min(1).max(JEV_CONFIG.MAX_CANDIDATES).optional().describe(
     `Maximum number of results (default ${API_LIMITS.WWDC_SEARCH_DEFAULT_LIMIT}, max ${API_LIMITS.WWDC_SEARCH_MAX_LIMIT}). With select on: the recall width scored by Jev (max ${JEV_CONFIG.MAX_CANDIDATES}); omitted = every candidate up to ${JEV_CONFIG.MAX_CANDIDATES}`,

@@ -38,7 +38,7 @@ export function ccDocsSearchHeader(query: string): string {
  * query.length.
  */
 export function assertCcDocsQueryFits(query: string): void {
-  // WHY first: a blank query (empty or whitespace only) has nothing to rank, yet the zod min(1) lets "   " through and it
+  // WHY first: a blank query (empty or whitespace only) has nothing to rank, yet the schema's min(1) lets "   " through and it
   // would otherwise spend a paid Jev pass on no content.
   if (query.trim() === '') {
     throw new AppError({

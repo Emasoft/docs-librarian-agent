@@ -228,7 +228,7 @@ describe('request errors are raised before any request', () => {
     expect(world.rows).toEqual([]);
   });
 
-  it('the zod schema accepts latest above 20 and rejects maxResults above 20', () => {
+  it('the argument schema accepts latest above 20 and rejects maxResults above 20', () => {
     expect(searchClaudeCodeChangelogSchema.parse({ query: 'q', latest: 300 }).latest).toBe(300);
     expect(searchClaudeCodeChangelogSchema.parse({ query: 'q' }).maxResults).toBe(5);
     expect(() => searchClaudeCodeChangelogSchema.parse({ query: 'q', maxResults: 21 })).toThrow();

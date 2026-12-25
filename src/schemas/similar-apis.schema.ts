@@ -1,4 +1,4 @@
-import * as z from 'zod';
+import * as z from '../utils/schema.js';
 
 export const findSimilarApisSchema = z.object({
   apiUrl: z.string().describe('The Apple Developer Documentation API URL to find similar APIs for'),
