@@ -2,6 +2,95 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.0.0] — 2026-12-25
+
+### Bug Fixes
+
+- **readme:** The command prints no Jev start-up line; drop .mcp.json (TRDD-OTFCMOYK) (738e4e9)
+- **skills:** Make the two reworded descriptions valid YAML and route Claude Code release notes (TRDD-OTFCMOYK) (c22c619)
+- **cc-docs:** Retry a connect-class failure of the extended changelog fetch, twice (TRDD-91Q7YALF) (d8a074c)
+- **cc-docs:** A whole-page Claude Code docs read respects the response limit (TRDD-6HV5WTBP) (38e54c5)
+- **cc-docs:** Cap the remaining-sections list of a capped whole-page read at 40 ids (TRDD-6HV5WTBP) (e9cba9c)
+- **cli:** Name old APPLE_DOCS_MCP_ variables on stderr (TRDD-OTFCMOYK) (4477c6e)
+- **search:** No off-topic rows behind a weak best result (TRDD-BMP1UIS8) (1f9d738)
+- **search:** Keep the cost line when Jev fails between two passes (TRDD-4ZA7GM1I) (463a4b1)
+
+### Documentation
+
+- **skills,readme:** Tell agents about the CLI and the keyless Claude Code docs search (TRDD-DUQFHSHE, TRDD-LW4HKTS8) (9596859)
+- **trdd:** Record the CLI and keyless docs search work and its evidence (TRDD-DUQFHSHE, TRDD-LW4HKTS8, TRDD-HXFYU1PA, TRDD-6DKGHQ5J) (0e4ee9e)
+- **trdd:** Add TRDD-6HV5WTBP and TRDD-09IQYO4G, two follow-ups found while building the CLI (8da634d)
+- **trdd:** Add TRDD-3RYA5WEJ, downloaded web data has no age limit on disk (a5dce92)
+- **trdd:** 3RYA5WEJ record first-hand checks and the gaps a review found (4826844)
+- **skills,readme:** Describe the plugin as command-line only (TRDD-OTFCMOYK) (5d08749)
+- **readme:** Drop the remaining 'the server' wording from the four READMEs (TRDD-OTFCMOYK) (214e9e6)
+- **trdd:** OTFCMOYK record that HEAD documents a CLI its committed bundle lacks (1272b20)
+- **skills:** Make the Apple and Claude Code search skills route by subject (TRDD-OTFCMOYK) (d785ab2)
+- **cc-docs:** The sectionId parameter text says a long page comes back capped (TRDD-6HV5WTBP) (71b2b5f)
+- **design:** Record the 2026-12-13 progress and the 2026-12-25 routing measurement (TRDD-OTFCMOYK, TRDD-3RYA5WEJ) (401eabd)
+- **readme:** Describe the 1-hour WWDC cache expiry and header intent (a71ff33)
+- **readme:** Note that DEFAULT_ACCEPT_LANGUAGE applies only with rotati (96935e7)
+- **design:** Close HXFYU1PA and 91Q7YALF, record why the bundle commit is refused (TRDD-OTFCMOYK) (392a47e)
+- **design:** Move CPV canon upgrade task to dev column (77971e6)
+- **design:** Split-build scan result and the corrected canon review (TRDD-OTFCMOYK, TRDD-3BEL6H8T) (29a8f42)
+- Describe the split bundle (TRDD-OTFCMOYK) (05d036b)
+- Describe the split bundle (TRDD-OTFCMOYK) (6e36826)
+- **build:** License header names every shipped file (TRDD-OTFCMOYK) (b82dded)
+- **design:** Gate findings and the symbol search measurements (TRDD-3BEL6H8T, TRDD-XVSVD8V3) (7af1d61)
+- **publish:** The lint and pnpm notes describe what runs today (TRDD-3BEL6H8T) (f7f9f12)
+- **design:** Close the TypeScript 7 and llm-ext cards, wrap six archived lines (TRDD-Q23MSNKP, TRDD-4ZA7GM1I) (385b4b4)
+- **design:** Close the one-hour, docs endpoint and command line cards (TRDD-3RYA5WEJ, TRDD-LW4HKTS8, TRDD-DUQFHSHE) (2419ef4)
+- **reports:** Typed mocks, final state (TRDD-EY76IXU3) (77b3be8)
+- **readme:** What changes when upgrading from 6.x (TRDD-OTFCMOYK) (b66be40)
+- **design:** The release gate passes (TRDD-3BEL6H8T) (c8c98d8)
+
+### Features
+
+- **cli:** Add docs-librarian command-line entry point (TRDD-DUQFHSHE) (45bcde7)
+- **cli:** Export getCachedDesignResourcePath for the command line (TRDD-DUQFHSHE) (789b65e)
+- **cc-docs:** Answer Claude Code docs search from the site endpoint when Jev is off (TRDD-LW4HKTS8, TRDD-HXFYU1PA) (4c0be41)
+- **agent:** The librarian runs the docs-librarian CLI through Bash behind a guard hook (TRDD-OTFCMOYK) (a810e4d)
+- **BREAKING** Remove the stdio MCP server mode; the command line is the only way in (TRDD-OTFCMOYK) (ca0d1f2)
+- Delete everything the tool downloaded at runtime after 1 hour (TRDD-3RYA5WEJ) (82022d4)
+- **search:** Llm-ext scores a shortlist when Jev fails (TRDD-4ZA7GM1I) (6061922)
+- **cc-docs:** The docs site search answers when Jev and llm-ext cannot (TRDD-LW4HKTS8) (a30d0fb)
+
+### Miscellaneous Tasks
+
+- Close TRDD-P0HNILDL, drop two unused test fixtures (d55db32)
+- Run commitlint on release staging and pin oxlint for CPV (5aa8ee6)
+- Upgrade CPV canon files to 5.39.7 (90fdbce)
+- Install the CPV 5.39.7 pre-push hook (TRDD-3BEL6H8T) (3008b87)
+- **publish:** Lint every Python file with the canonical ruff config (TRDD-3BEL6H8T) (e51637e)
+- Cancel the symbol search and clear the small release-check findings (TRDD-XVSVD8V3, TRDD-3BEL6H8T) (c2252cb)
+
+### Refactor
+
+- Delete the warm-up, legacy-env and plugin-version code nothing calls any more (TRDD-OTFCMOYK, TRDD-MXIYJEC7) (c8ba4c7)
+- **http:** Delete validateHeaders, which only its own tests called (TRDD-OTFCMOYK) (85090b9)
+- **schemas:** Import zod as a namespace so the bundle drops its unused parts (TRDD-OTFCMOYK) (378ff1b)
+- **env:** Delete the legacy variable names nothing reads any more (TRDD-P0HNILDL) (6368691)
+- **apple-sdk:** Check the whole normalized URL in one comparison (TRDD-OTFCMOYK) (ffa998d)
+- **schemas:** Validate tool arguments with our own small module (TRDD-OTFCMOYK) (1e92ebd)
+- **design:** Read Apple Design pages with our own small HTML reader (TRDD-OTFCMOYK) (dd1bf20)
+
+### Testing
+
+- One run folder per jest run, swept when stale (TRDD-09IQYO4G, GitHub issue 26) (a54e446)
+- Follow the stdio server removal (TRDD-OTFCMOYK) (926d2a4)
+- **cc-docs:** Cover retry exhaustion, abort during the retry delay and a 120-section page (TRDD-91Q7YALF, TRDD-6HV5WTBP) (5769375)
+- **cli:** An old APPLE_DOCS_MCP_ variable is named, its value is not (TRDD-OTFCMOYK) (8280f93)
+- **bundle:** Check the whole split file set, missing and leftover files included (TRDD-OTFCMOYK) (042c0cb)
+- **apple-sdk:** A bare trailing ? or # is refused (TRDD-OTFCMOYK) (e8c6122)
+- Share the repeated image assertion and guide fixture (49b4ddb)
+- **tools:** Type jest mocks instead of casting to jest.Mock (1664b92)
+- Type the mocks that carry a payload, fix a vacuous WWDC test (TRDD-EY76IXU3) (0fc182b)
+- One shared Jev test environment, no scanner marks on fake keys (TRDD-R62UZLLT) (3a76046)
+
+### Build
+
+- Split the bundle into many files so the pre-commit scan can finish (TRDD-OTFCMOYK) (5adc41a)
+- **BREAKING** Ship one JavaScript file for each module, with no third-party code (TRDD-OTFCMOYK) (51f4a2c)
 ## [6.0.1] — 2026-12-05
 
 ### Bug Fixes
@@ -108,7 +197,6 @@ All notable changes to this project will be documented in this file.
 - **gitignore:** Ignore WWDC data at any depth, plus images and PDFs (f8f3933)
 - **cspell:** Accept "referer", the HTTP header name (TRDD-NVCRSC0D) (c701f9b)
 - **cspell:** Accept the 9 remaining real words in tracked files (TRDD-NVCRSC0D) (2e2acb9)
-- Bump version to 6.0.0 (9e39cf9)
 
 ### Refactor
 
@@ -135,10 +223,6 @@ All notable changes to this project will be documented in this file.
 - TRDD-H3VP70MY box-6 line states only observations about CLAUDE_PROJECT_DIR (8f5cc18)
 - Add TRDD-S7NC2L4X, land the open Dependabot updates and release 5.1.1 (a926429)
 - TRDD-S7NC2L4X records the nine landed dependency updates (21dba82)
-
-### Miscellaneous Tasks
-
-- Bump version to 5.1.1 (7975cd4)
 ## [5.1.0] — 2026-11-29
 
 ### Documentation
@@ -163,10 +247,6 @@ All notable changes to this project will be documented in this file.
 ### Features
 
 - **cc-docs:** Write search reports under reports_dev, not reports (TRDD-H3VP70MY) (2282906)
-
-### Miscellaneous Tasks
-
-- Bump version to 5.1.0 (3f72530)
 ## [5.0.0] — 2026-11-29
 
 ### Bug Fixes
@@ -185,10 +265,6 @@ All notable changes to this project will be documented in this file.
 - **readme:** Correct README.ja.md against the English facts (TRDD-CE0N70EH) (b5a2764)
 - **readme:** Correct README.ko.md against the English facts (TRDD-CE0N70EH) (6ce3a6e)
 - TRDD-CE0N70EH to testing with STATE and implementation commits (abb6ada)
-
-### Miscellaneous Tasks
-
-- Bump version to 5.0.0 (f969ac1)
 
 ### Refactor
 
@@ -251,10 +327,6 @@ All notable changes to this project will be documented in this file.
 - **jev:** Cc-docs-page-headings match statement (TRDD-FG8GXGEF part 2) (afcfc66)
 - **cc-docs:** Recall module, union of Jev heading pages and BM25 sections (TRDD-FG8GXGEF part 3a) (b24431c)
 - **BREAKING** **cc-docs:** Search_claude_code_docs answers from recall + report file (TRDD-FG8GXGEF part 3c) (9c6f62a)
-
-### Miscellaneous Tasks
-
-- Bump version to 4.0.0 (1751aec)
 
 ### Refactor
 
@@ -322,7 +394,6 @@ All notable changes to this project will be documented in this file.
 ### Miscellaneous Tasks
 
 - **publish:** Adopt CPV 5.29.0 and its canon G2f selection (TRDD-IFC20FZB) (8854b8b)
-- Bump version to 3.0.0 (334147a)
 
 ### Refactor
 
@@ -677,8 +748,6 @@ All notable changes to this project will be documented in this file.
 
 ### Miscellaneous Tasks
 
-- Bump version to 2.2.0 (747ffbd)
-- Bump version to 2.2.0 (4906316)
 - **janitor:** Make the trashcan's .gitignore negations live, so its recovery markers are tracked (7ea0680)
 - Track reports/, private reports go to reports_dev (sanitized with sanitize-reports) (e69f7d5)
 - **cspell:** Clear the 93 unknown words of the CI pre-flight spelling gate (TRDD-BQLZAZHS) (b29da66)
@@ -688,8 +757,6 @@ All notable changes to this project will be documented in this file.
 - **publish:** Adopt the CPV 5.28.0 bandit canon — .bandit.yml and the _exe() helper (TRDD-MK1FVPR7) (3ccb105)
 - **cspell:** Accept 12 domain words found by the CPV CI pre-flight (TRDD-MK1FVPR7) (e5e74a4)
 - **hooks:** Take the CPV 5.28.0 canonical pre-push hook, shfmt-formatted (TRDD-MK1FVPR7) (91ed439)
-- Bump version to 2.2.0 (1af71b9)
-- Bump version to 2.2.0 (35b7f22)
 
 ### Refactor
 
@@ -717,19 +784,11 @@ All notable changes to this project will be documented in this file.
 ### Bug Fixes
 
 - Install node dependencies in the Release workflow's Validate job (9b43b75)
-
-### Miscellaneous Tasks
-
-- Bump version to 2.1.2 (1ae5891)
 ## [2.1.1] — 2026-10-01
 
 ### Bug Fixes
 
 - Make CI green on the release (notify checkout, validate deps, patched transitive deps) (bebf186)
-
-### Miscellaneous Tasks
-
-- Bump version to 2.1.1 (055641c)
 ## [2.1.0] — 2026-10-01
 
 ### Bug Fixes
@@ -796,7 +855,6 @@ All notable changes to this project will be documented in this file.
 - Update MCP SDK 1.31.0, zod 4.6.5, cheerio 1.2.0 (TRDD-2DDKQU67) (52351c7)
 - Update jest 30.5.2, ts-jest 29.4.14, tsx 4.23.15 (TRDD-YP2TDR2R) (f5c1fb6)
 - Adopt the CPV canonical publish pipeline, no npm (TRDD-4P6OWTBS step c) (c42c071)
-- Bump version to 2.1.0 (b14d230)
 
 ### Refactor
 
@@ -863,10 +921,6 @@ All notable changes to this project will be documented in this file.
 ### Features
 
 - Complete User-Agent pool implementation (cc24680)
-
-### Miscellaneous Tasks
-
-- Bump version to 1.0.23 (9600107)
 ## [1.0.22] — 2025-07-21
 
 ### Features
