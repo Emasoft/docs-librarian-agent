@@ -384,7 +384,7 @@ export DOCS_LIBRARIAN_WWDC_DATA_DIR=/path/to/wwdc-data
 | `DOCS_LIBRARIAN_CACHE_MAX_BYTES` | 下载缓存的大小上限（字节） | 1073741824 (1 GiB) |
 | `DOCS_LIBRARIAN_REPORTS_DIR` | `search_claude_code_docs` 报告所写入的绝对路径文件夹（见 [Claude Code 文档搜索](#claude-code-文档搜索需要-jev)） | 未设置：`$CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search/`，否则为 `~/.cache/docs-librarian-cache/reports/cc-docs-search/` |
 | `MCP_DEBUG` | 设为 `true` 以启用调试日志 | 关闭 |
-| `DEFAULT_ACCEPT_LANGUAGE` | 发送给 Apple 服务器的 Accept-Language 请求头 | `en-US,en;q=0.9` |
+| `DEFAULT_ACCEPT_LANGUAGE` | 发送给 Apple 服务器的 Accept-Language 请求头（仅在 `DISABLE_LANGUAGE_ROTATION=true` 时使用） | `en-US,en;q=0.9` |
 | `DISABLE_LANGUAGE_ROTATION` | 设为 `true` 以停止轮换 Accept-Language 请求头 | 关闭 |
 | `DISABLE_SEC_FETCH` | 设为 `true` 以去掉 Sec-Fetch-* 请求头 | 关闭 |
 | `DISABLE_DNT` | 设为 `true` 以去掉 DNT 请求头 | 关闭 |
@@ -398,7 +398,7 @@ export DOCS_LIBRARIAN_WWDC_DATA_DIR=/path/to/wwdc-data
 
 **User-Agent 与请求头。** `docs-librarian` 命令通过自身的 HTTP 客户端发出的请求（例如 Apple 文档和搜索请求）都携带一个 User-Agent，它是从 25 个 Safari-on-macOS 字符串（macOS 12 到 macOS 26 测试版，Safari 15 到 Safari 19 测试版；见 `src/utils/constants.ts` 中的 `SAFARI_USER_AGENTS`）组成的池中随机选出的，并带有自动故障恢复，另外还有生成的浏览器风格请求头（Accept、Accept-Encoding、Accept-Language、DNT、Cache-Control；Safari 的 User-Agent 不会附带 Sec-Fetch-* 请求头）。该池中没有 Chrome、Firefox、Edge、Windows 或 Linux 的字符串。如果无法创建该池，客户端会改为发送一个固定的 Safari 字符串。
 
-请求头为何模仿浏览器：代码注释给出的目的是让请求"看起来真实"（look authentic）并"降低被检测的风险"（reduce detection risk）（`src/constants/browser-headers.ts`、`src/utils/http-headers-generator.ts`），也就是降低 Apple 将其识别为自动请求的可能性。没有测试表明 Apple 会拒绝普通的 User-Agent。这些值并非来自您的电脑：Accept-Language 在 8 个预设值之间轮换（只有设置 `DISABLE_LANGUAGE_ROTATION=true` 时才会使用 `DEFAULT_ACCEPT_LANGUAGE`），DNT 随机发送 `1` 或 `0`（设置 `DISABLE_DNT=true` 可去掉）。连续失败 3 次的 User-Agent，或收到 403、429 的 User-Agent，会被停用 5 分钟，客户端改用另一个（`src/utils/user-agent-pool.ts`）。池中只有 Safari-on-macOS 字符串，是因为它只定义了这些字符串，并非有任何书面要求。
+请求头为何模仿浏览器：代码注释给出的目的是让请求"看起来真实"（look authentic）并"降低被检测的风险"（reduce detection risk）（`src/constants/browser-headers.ts`、`src/utils/http-headers-generator.ts`），也就是降低 Apple 将其识别为自动请求的可能性。至于为何轮换 User-Agent，代码中唯一的理由是"更好地分散请求"（better request distribution，`src/utils/http-client.ts`）。没有测试表明 Apple 会拒绝普通的 User-Agent。这些值并非来自您的电脑：Accept-Language 在 8 个预设值之间轮换（只有设置 `DISABLE_LANGUAGE_ROTATION=true` 时才会使用 `DEFAULT_ACCEPT_LANGUAGE`），DNT 随机发送 `1` 或 `0`（设置 `DISABLE_DNT=true` 可去掉）。连续失败 3 次的 User-Agent，或收到 403、429 的 User-Agent，会被停用 5 分钟，客户端改用另一个（`src/utils/user-agent-pool.ts`）。池中只有 Safari-on-macOS 字符串，是因为它只定义了这些字符串，并非有任何书面要求。
 
 `search_apple_docs` 的后端调用（向未公开文档的搜索端点发送的 POST）还会发送值为 `https://developer.apple.com` 的 `Origin` 请求头，以及指向您的查询在 developer.apple.com 搜索页面的 `Referer` 请求头。原因(推断，未经测试)：该端点正是 developer.apple.com 搜索页面自己的 JavaScript 所调用的端点，Apple 没有公布其约定，`docs-librarian` 命令以与该页面相同的方式调用它；没有测试表明该端点会拒绝不带这些头的请求。该端点不需要认证或 Cookie。
 
@@ -428,7 +428,7 @@ Claude Code 文档和更新日志的读取、Apple SDK 发行说明的读取、W
 
 - `maxPages`（1 到 10，默认值 3）是 Jev 页面筛选（按标题评分）保留的页面数。整个文档中 BM25 得分最高的 20 个章节会另外加入。随后 Jev 再用一次评分，为所有这些章节的窗口打分。`maxResults`（1 到 20，默认值 5）是列出的章节数。超出范围的值会报错。查询在 JSON 编码后限制为 2,000 个字符。
 - 简短回答包含：查询行；`Best match: strong | weak | none (best score X)`；`Report: <绝对路径>`；每个列出的章节一行（`page > heading path | sectionId | score | report lines A-B (best window C-D)`）；更新日志匹配时的更新日志指引行；章节 #1 得分最高的窗口（原文照录，并标明为部分视图）；以及 Jev 用量行。`strong` 表示最高得分至少为 0.5。`weak`（至少 0.3）和 `none` 是无法下结论的区间：下结论之前，请先阅读所指向的报告行。该区间绝不表示文档没有覆盖该主题。
-- 报告文件是 Markdown。它包含每个所报告章节的完整正文，代码块保持完整，绝不截断，并按页面分组。凡得分至少为 0.3 的章节都在其中（至少包含得分最高的一个，最多为 `maxResults` 的 4 倍）。文件夹取以下第一个可用者：本次调用的可选参数 `reportsDir`（绝对路径文件夹，仅对这一次搜索有效）；`DOCS_LIBRARIAN_REPORTS_DIR`（必须是绝对路径）；`$CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search/`；`~/.cache/docs-librarian-cache/reports/cc-docs-search/`。文件名为 `<YYYYMMDD_HHMMSS+HHMM>-<query-slug>.md`，重名时加 `-2`、`-3`。`$CLAUDE_PROJECT_DIR` 在启动时读取；在 Claude Code 之外不会设置该变量，因此使用 `~/.cache/docs-librarian-cache` 下的文件夹。该命令第一次写入项目默认文件夹时，会在其中放一个只含 `*` 的 `.gitignore`，因此在任何仓库中报告都不会被跟踪；之前已提交到那里的报告需要执行 `git rm --cached`。
+- 报告文件是 Markdown。它包含每个所报告章节的完整正文，代码块保持完整，绝不截断，并按页面分组。凡得分至少为 0.3 的章节都在其中（至少包含得分最高的一个，最多为 `maxResults` 的 4 倍）。文件夹取以下第一个可用者：本次调用的可选参数 `reportsDir`（绝对路径文件夹，仅对这一次搜索有效）；`DOCS_LIBRARIAN_REPORTS_DIR`（必须是绝对路径）；`$CLAUDE_PROJECT_DIR/reports_dev/cc-docs-search/`；`~/.cache/docs-librarian-cache/reports/cc-docs-search/`。文件名为 `<YYYYMMDD_HHMMSS+HHMM>-<query-slug>.md`，重名时加 `-2`、`-3`。两个默认文件夹中的报告在 1 小时后会被下一次 `docs-librarian` 命令永久删除（`DOCS_LIBRARIAN_CACHE_MAX_AGE_S`）；要保留请指定 `reportsDir`。`$CLAUDE_PROJECT_DIR` 在启动时读取；在 Claude Code 之外不会设置该变量，因此使用 `~/.cache/docs-librarian-cache` 下的文件夹。该命令第一次写入项目默认文件夹时，会在其中放一个只含 `*` 的 `.gitignore`，因此在任何仓库中报告都不会被跟踪；之前已提交到那里的报告需要执行 `git rm --cached`。
 - 每次搜索写入一份报告，`docs-librarian` 命令只在两个默认文件夹中各保留最新的 50 个报告文件（`CC_DOCS_REPORTS_KEEP`）：每次写入之后，它会删除文件名符合上述报告名称格式的较旧文件，文件夹中的其他文件绝不会被触碰。用 `reportsDir` 或 `DOCS_LIBRARIAN_REPORTS_DIR` 指定的文件夹绝不会被清理。由于每次搜索都会写入文件，`search_claude_code_docs` 不是只读工具。
 - 请先阅读 `Best match` 行和章节 #1 的窗口，再阅读所列的报告行范围（或在报告中 grep）。只有对不在报告中的章节，才调用 `get_claude_code_doc_content`。
 - 该搜索需要 Jev：只要设置了 `OPENROUTER_API_KEY` 或 `TYPESAFE_API_KEY`（或 `DOCS_LIBRARIAN_JEV_PROVIDER` 及其密钥），Jev 默认开启（见上方 Jev 部分）。设置 `DOCS_LIBRARIAN_JEV_RERANK=0` 或没有密钥时，搜索会在发出任何请求之前立即失败。没有 Jev 时没有回退方案：错误信息会这样说明，并建议设置提供商密钥，或者（针对 Apple 文档）使用无需 Jev 即可工作的 `search_apple_docs` 加 `select: false`。
