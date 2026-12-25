@@ -201,29 +201,6 @@ export const CC_EXTENDED_CHANGELOG_REPO_URL = 'https://github.com/Piebald-AI/rea
 export const DOCS_LIBRARIAN_CACHE_DIR_ENV = 'DOCS_LIBRARIAN_CACHE_DIR';
 /** Default cache root: <home>/.cache/docs-librarian-cache on every platform; this is the last folder name. */
 export const DOCS_LIBRARIAN_CACHE_DIR_NAME = 'docs-librarian-cache';
-/**
- * The env var names of the old APPLE_DOCS_MCP_ prefix. They are NOT read any more; the server only warns once at startup when
- * one of them is set (src/utils/legacy-env.ts). WHY: USER decision 2026-12-03, option "Rename all, no aliases (Recommended)":
- * every APPLE_DOCS_MCP_* variable became DOCS_LIBRARIAN_* with the same suffix and the old names are not read at all
- * (earlier order: "do not keep useless legacy env vars around, it is comfusing"). The warning exists because a silent
- * ignore would leave a user with a stale export wondering why their setting stopped working.
- */
-export const LEGACY_ENV_PREFIX = 'APPLE_DOCS_MCP_';
-/** The new prefix of the same variables (the suffix is unchanged). */
-export const CURRENT_ENV_PREFIX = 'DOCS_LIBRARIAN_';
-export const LEGACY_ENV_NAMES = [
-  'APPLE_DOCS_MCP_JEV_RERANK',
-  'APPLE_DOCS_MCP_JEV_PROVIDER',
-  'APPLE_DOCS_MCP_RANKING',
-  'APPLE_DOCS_MCP_WWDC_DATA_DIR',
-  'APPLE_DOCS_MCP_REPORTS_DIR',
-  'APPLE_DOCS_MCP_CACHE_MAX_BYTES',
-  'APPLE_DOCS_MCP_JEV_LIVE',
-  'APPLE_DOCS_MCP_CC_EXTENDED_CHANGELOG_CACHE_DIR',
-  'APPLE_DOCS_MCP_CC_DOCS_CORPUS_CACHE_DIR',
-  'APPLE_DOCS_MCP_CC_CHANGELOG_CACHE_DIR',
-  'APPLE_DOCS_MCP_CACHE_DIR',
-] as const;
 /** Subfolder of the cache root for the Apple Design downloads. */
 export const DESIGN_DOCS_CACHE_DIR_NAME = 'design-docs';
 /** Subfolder of the cache root for the WWDC data (<root>/wwdc-data/<version>). */
