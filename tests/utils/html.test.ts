@@ -38,7 +38,7 @@ describe('parseHtml', () => {
   });
 
   it('ends self-closed elements inside an SVG only', () => {
-    expect(texts('<a><svg><path d=""/><title>icon</title></svg>label</a><b>x</b>', 'path', 'a', 'b')).toEqual(['iconlabel', '', 'x']);
+    expect(texts('<a><svg><path d=""/><title>icon</title></svg> label</a><b>x</b>', 'path', 'a', 'b')).toEqual(['icon label', '', 'x']);
     expect(texts('<div/>inside', 'div')).toEqual(['inside']);
   });
 

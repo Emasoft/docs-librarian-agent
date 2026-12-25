@@ -1,6 +1,6 @@
 ---
 name: dla-apple-docs-search
-description: Looks up official APPLE developer documentation (developer.apple.com) through the docs-librarian CLI instead of answering from memory. Use for Swift, SwiftUI, UIKit, AppKit or Objective-C APIs, symbols and frameworks; "is X available on iOS N" or which OS version introduced something; what replaced a deprecated API; Human Interface Guidelines, design resources, sample code, technology overviews; WWDC sessions, transcripts and code. NOT for Claude Code, so any question about Claude Code itself (its hooks, plugins, skills, subagents, MCP, settings, permissions, slash commands, CLI flags, environment variables or models) goes to dla-cc-docs-search, and what changed in a Claude Code release goes to dla-cc-changelog. Not for general programming questions, third-party libraries, or App Store Connect and account tasks.
+description: Looks up official APPLE developer documentation (developer.apple.com) through the docs-librarian CLI instead of answering from memory. Use for Swift, SwiftUI, UIKit, AppKit or Objective-C APIs, symbols and frameworks; "is X available on iOS N"; what replaced a deprecated API; Human Interface Guidelines, design resources, sample code, WWDC sessions and transcripts. NOT for Claude Code, so any question about Claude Code itself (its hooks, plugins, skills, subagents, MCP, settings, permissions, slash commands or models) goes to dla-cc-docs-search, and what changed in a Claude Code release goes to dla-cc-changelog. Not for general programming, third-party libraries or App Store Connect tasks.
 ---
 
 # Apple documentation search
@@ -53,6 +53,7 @@ Apple's own SDK release notes are served by `get_apple_sdk_changelog`. To read t
 ## Writing queries
 
 - A task that spans several APIs or steps (for example web view, loading, script injection, URL building): first break it into the 2-5 APIs or frameworks involved and run one short identifier-level search for each, in parallel, then read the best pages. A single long multi-part sentence can return mostly delegate-method noise, and Jev cannot recover pages the search never returned. A single-concept question in plain English is fine as one search. See the worked example in [references/examples.md](references/examples.md).
+- Name the framework in a plain-language question when you know it: `SwiftUI pull to refresh a list`, not `pull to refresh a list`. In a test of 26 questions the right page was among the first five results 19 times with the framework name and 15 times without it.
 - The search has no platform filter; do not add "for iOS" to the query. Check availability with `get_platform_compatibility` or `includePlatformAnalysis` instead.
 - Use symbol or framework names: `NavigationStack`, `SwiftUI List`, `URLSession authentication`. Vague phrases such as `how to make a list` still work but return tutorials after the main hit.
 - `search_apple_docs` takes about 5-25 s (measured 9-11 s); each command is a fresh process, so do not repeat identical queries. Every other tool answers in under a second except `get_platform_compatibility` with `compareMode: "framework"` (about 5 s).

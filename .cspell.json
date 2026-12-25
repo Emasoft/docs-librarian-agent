@@ -51,8 +51,12 @@
     "autolinks","bigrams","blankintro","cand","canonicalises","characterised","commonmark","damerau","dblock","detectbarcodesrequest","detectdocumentsegmentationrequest","detecttextrectanglesrequest","docjson","evaluatejavascript","goldens","injective","injectivity","llms","markerless","maxpages","maxresults","mintlify","mispair","mispairing","mtok","multiplatform","navigationpath","neighbours","normalisation","normalised","normalises","notmember","noul","offhost","optimise","pkgpol","preflighted","preflights","recognise","recognised","recognises","recognising","rescan","safariservices","samehost","sdata","serialise","serialised","serialiser","serialises","setext","sfsafariviewcontroller","slugified","slugifies","smalla","smallb","systemone","testonly","tokenised","toolbarrole","tutorialjson","uitableviewdelegate","uiwindowscene","ultrathink","unauditable","unflushed","unproducible","unrecognised","unreviewed","unscored","unwindowable","urlless","whatsnew","wkuserscript","betamax","esimsetup","mtimes","normalise","regenerable","simctl","uicontrol","uilabel","uitextview","unwritable","xcrun","xlink"
     ,"rankable","frobnicate","frob","zzzzqqqq","notaurl","persistdir","eadp","dla","referer","subfolders","kiro","externalizer","webp","mkdirs","unstreamed","behavioural",
     "agent",
+    "bigmany",
+    "bigone",
+    "bigsolo",
     "callsites",
     "catchable",
+    "cdpath",
     "changelog",
     "dfrprzyd",
     "docs",
@@ -66,9 +70,13 @@
     "librarian",
     "macos",
     "main",
+    "misnested",
     "nfkq",
+    "outbase",
+    "pretooluse",
     "procps",
     "pushurl",
+    "readlink",
     "reparented",
     "retarget",
     "safari",
@@ -91,6 +99,10 @@
     {
       "filename": "tests/tools/cc-docs/docs-fuzzy-rank.test.ts",
       "words": ["dependancies"]
+    },
+    {
+      "filename": "**/{src,tests}/utils/html{,.test}.ts",
+      "dictionaries": ["html", "html-symbol-entities"]
     }
   ]
 }
