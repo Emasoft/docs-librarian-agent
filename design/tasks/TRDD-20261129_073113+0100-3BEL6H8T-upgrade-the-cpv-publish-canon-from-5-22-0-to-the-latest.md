@@ -1,10 +1,10 @@
 ---
 trdd-id: 3BEL6H8T
 title: Upgrade the CPV publish canon from 5.22.0 to the latest
-column: dev
+column: testing
 status: tasked
 created: 2026-11-29T07:31:13+0100
-updated: 2026-12-25T08:10:06+0100
+updated: 2026-12-25T09:06:40+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: infra
@@ -15,6 +15,7 @@ mandated-by: none
 approved: true
 approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-11-29T07:31:13+0100
+implementation-commits: [5aa8ee6, 90fdbce]
 ---
 
 # Upgrade the CPV publish canon from 5.22.0 to the latest
@@ -25,7 +26,15 @@ publish.py --canon-version on 2026-11-29 reports installed canon 5.22.0, latest 
 
 - 2026-11-29T07:31:13+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
 - 2026-12-25T08:10:06+0100 — column → dev by main-agent@apple-docs-mcp. started 2026-12-25: installed canon 5.22.0, latest 5.39.7
+- 2026-12-25T09:06:40+0100 — column → testing by main-agent@apple-docs-mcp. upgrade done and reviewed; gate and CI runs left
 
 ## Notes and lessons learned
 
 - 2026-11-29: CPV says the pipeline files are at or ahead of canon: never run --force-templates (it would downgrade them). Keep the customizations: the cliff.toml BREAKING marker (098aa23), the .cspell.json words and the dependancies override (a0e5028). Add the missing canonical .ruff.toml (ci-preflight warning). After the upgrade, re-check CPV #300 (gate skips ci-preflight) and #303.
+
+## Acceptance criteria
+
+- [x] publish.py reports canon 5.39.7; the 11 functions that differ from a fresh 5.39.7 render were read by the main agent 2026-12-25: Node variants of pytest and ruff steps, package.json, a stricter secret-listing error; no canon check dropped
+- [x] git-hooks/pre-push is byte-identical to a fresh 5.39.7 render (the old hook would refuse the new staged release push)
+- [ ] publish.py --gate passes (needs the bundle commit, TRDD-OTFCMOYK)
+- [ ] CI is green on the changed workflows (needs a push)
