@@ -303,8 +303,7 @@ docs-librarian-agent/
 ├── .claude-plugin/plugin.json        # Claude Code 插件清单
 ├── bin/docs-librarian                # 命令行工具，在 Claude Code 的 Bash 工具中位于 PATH 上
 ├── servers/apple-docs/
-│   ├── index.js                      # 已提交的 esbuild 打包文件，由 docs-librarian 运行
-│   └── THIRD_PARTY_LICENSES.txt      # 已打包依赖的许可证
+│   └── index.js                      # docs-librarian 运行的文件，它加载的模块也在同一位置（已提交的 src/ 构建结果）
 ├── src/                              # 打包文件的 TypeScript 源码
 │   ├── index.ts                      # 入口点，包含所有工具
 │   ├── cli.ts                        # 命令行前端 (docs-librarian)
@@ -325,7 +324,7 @@ docs-librarian-agent/
 - **增强分析**: 可选的相关 API、平台兼容性和相似性分析
 - **错误恢复**: 优雅降级，全面的错误处理
 - **类型安全**: 完整的 TypeScript，使用 Zod 进行运行时验证
-- **零运行时依赖**: `docs-librarian` 命令以单个打包文件发布，无需安装 node_modules
+- **零运行时依赖**: `docs-librarian` 命令以仅使用 Node 内置模块的 JavaScript 发布，无需安装 node_modules
 
 ### 缓存策略
 
@@ -442,15 +441,15 @@ Claude Code 文档和更新日志的读取、Apple SDK 发行说明的读取、W
 
 ```bash
 pnpm install --frozen-lockfile   # 安装开发依赖
-pnpm build                       # 重新生成 servers/apple-docs/index.js 和 THIRD_PARTY_LICENSES.txt
+pnpm build                       # 重新生成 servers/apple-docs/
 pnpm typecheck                   # tsc --noEmit
 pnpm lint                        # eslint src
 pnpm test                        # Jest 测试套件
 ```
 
-- **打包文件会被提交。** `servers/apple-docs/index.js` 是 Claude Code 运行的文件，用户机器上无需安装依赖。修改 `src/` 或任何已打包的依赖后，请运行 `pnpm build` 并提交结果：当已提交的打包文件与全新构建不同时，新鲜度测试（`tests/bundle-freshness.test.ts`）会失败。
+- **构建结果会被提交。** `servers/apple-docs/` 是 `docs-librarian` 命令运行的文件，`src/` 的每个模块对应一个 JavaScript 文件，用户机器上无需安装依赖。修改 `src/` 后，请运行 `pnpm build` 并提交结果：当已提交的文件与全新构建不同时，新鲜度测试（`tests/bundle-freshness.test.ts`）会失败。
 - **不要添加 npm 或 bun 锁文件。** 如果 `package.json` 旁边存在 `package-lock.json`、`npm-shrinkwrap.json`、`bun.lock` 或 `bun.lockb`，Claude Code 会在插件根目录运行 `npm ci`，把所有开发依赖安装到每个用户的机器上。本仓库使用 pnpm，Claude Code 会忽略其锁文件。守卫测试（`tests/plugin-lockfile-guard.test.ts`）会在这些文件出现时失败。
-- **依赖更新。** 升级 cheerio 后，必须重新验证 `scripts/build-bundle.mjs` 中指向其 `load-parse` 入口的重定向（运行 `pnpm build` 和独立打包文件测试）。
+- **没有运行时依赖。** 发布的文件只能导入彼此和 Node 内置模块；遇到其他导入时 `pnpm build` 会停止。`package.json` 中的依赖仅用于开发。
 - **发布。** 使用 CPV 标准流水线发布：`uv run python scripts/publish.py`（lint、验证、测试、在 `plugin.json`、`package.json` 和 `pyproject.toml` 中递增版本、changelog、标签、推送和 GitHub 发布）。不会向 npm 发布任何内容。
 
 ## 贡献
@@ -465,7 +464,7 @@ pnpm test                        # Jest 测试套件
 
 ## 许可证
 
-MIT 许可证 - 详见 [LICENSE](LICENSE)。原始版权归 kimsungwhee 所有，新增部分版权归 Emasoft 所有。打包文件中所含依赖的许可证列在 [servers/apple-docs/THIRD_PARTY_LICENSES.txt](servers/apple-docs/THIRD_PARTY_LICENSES.txt) 中。
+MIT 许可证 - 详见 [LICENSE](LICENSE)。原始版权归 kimsungwhee 所有，新增部分版权归 Emasoft 所有。
 
 ## 免责声明
 

@@ -1,6 +1,6 @@
 /**
  * Proves the committed plugin bundle (servers/apple-docs/: index.js and the
- * chunks it loads) is self-contained: the files git ships are copied into a
+ * modules it loads) is self-contained: the files git ships are copied into a
  * temp dir laid out like an installed plugin, with NO node_modules
  * anywhere up the tree, and run as the command line (`index.js cli ...`),
  * including a data-backed tool call that needs no network.
@@ -12,6 +12,7 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { isBuiltin } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -88,7 +89,7 @@ describe('standalone plugin bundle', () => {
 
     pluginDir = mkdtempSync(path.join(tmpdir(), 'apple-docs-plugin-'));
     // A node_modules anywhere above the plugin dir would let the bundle lean
-    // on installed packages and hide a missing inlined dependency.
+    // on installed packages and hide an import of one.
     for (let dir = pluginDir; ; dir = path.dirname(dir)) {
       expect(existsSync(path.join(dir, 'node_modules'))).toBe(false);
       if (dir === path.dirname(dir)) {
@@ -158,8 +159,13 @@ describe('standalone plugin bundle', () => {
     expect(result.stdout).toBe('loaded\n');
   }, 120_000);
 
-  it('does not bundle jsdom (removed from the project; guards against it creeping back into the shipped bundle)', () => {
-    expect(shippedFiles().filter((name) => readFileSync(path.join(bundleDir, name), 'utf8').includes('jsdom'))).toEqual([]);
+  it('imports nothing but its own files and Node builtins', () => {
+    const foreign = shippedFiles().flatMap((name) =>
+      [...readFileSync(path.join(bundleDir, name), 'utf8').matchAll(/^(?:import|export)\b[^"]*"([^"]+)"|\bimport\("([^"]+)"\)|\brequire\(/gm)]
+        .map((match) => match[1] ?? match[2] ?? 'require()')
+        .filter((target) => !target.startsWith('.') && !isBuiltin(target))
+        .map((target) => `${name}: ${target}`));
+    expect(foreign).toEqual([]);
   });
 
   it('does not resolve WWDC data relative to the plugin tree (the data is downloaded, never shipped)', () => {

@@ -1,18 +1,11 @@
 # Dependency updates. pnpm projects use the "npm" ecosystem (it reads pnpm-lock.yaml).
 #
 # MAINTAINER NOTES
-# * The plugin ships a committed esbuild bundle (servers/apple-docs/: index.js and the
-#   files it loads) that inlines cheerio and zod. A bump of any bundled
-#   dependency (or of esbuild) changes the bundle, so the PR fails
+# * No dependency reaches a user: servers/apple-docs/ holds only our own modules,
+#   compiled by esbuild, and scripts/build-bundle.mjs stops at any other import.
+#   An esbuild bump can change that output; then the PR fails
 #   tests/bundle-freshness.test.ts until `pnpm build` is run and the regenerated
 #   servers/apple-docs/ files are committed to the PR branch.
-# * A cheerio upgrade must re-verify the load-parse redirect (build + standalone
-#   test): scripts/build-bundle.mjs bundles cheerio's internal dist/esm/load-parse.js
-#   in place of its root entry, and tests/cheerio-usage-guard.test.ts pins src to
-#   cheerio.load only. The build fails loudly if that internal file moved.
-# * A bump of entities or esbuild that changes the control-character rewrite count
-#   fails the build: re-verify each occurrence's context, then update
-#   EXPECTED_CONTROL_REWRITES in scripts/build-bundle.mjs (never raise it blindly).
 # * Commit prefix chore(deps) is skipped by cliff.toml, so bumps stay out of the changelog.
 version: 2
 updates:

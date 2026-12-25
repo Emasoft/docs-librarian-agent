@@ -303,8 +303,7 @@ docs-librarian-agent/
 ├── .claude-plugin/plugin.json        # Claude Code プラグインマニフェスト
 ├── bin/docs-librarian                # コマンドラインツール。Claude Code の Bash ツールでは PATH 上にあります
 ├── servers/apple-docs/
-│   ├── index.js                      # コミット済みの esbuild バンドル、docs-librarian が実行するもの
-│   └── THIRD_PARTY_LICENSES.txt      # 同梱依存関係のライセンス
+│   └── index.js                      # docs-librarian が実行するファイル。読み込むモジュールも同じ場所にある (コミット済みの src/ のビルド)
 ├── src/                              # バンドルの TypeScript ソース
 │   ├── index.ts                      # エントリーポイント、すべてのツールを含む
 │   ├── cli.ts                        # コマンドラインのフロントエンド (docs-librarian)
@@ -325,7 +324,7 @@ docs-librarian-agent/
 - **拡張分析**: オプションの関連 API、プラットフォーム互換性、類似性分析
 - **エラー回復力**: 包括的なエラー処理による優雅な劣化
 - **型安全性**: Zod によるランタイム検証を備えた完全な TypeScript
-- **実行時依存関係ゼロ**: `docs-librarian` コマンドは単一のバンドルファイルとして配布され、インストールする node_modules はありません
+- **実行時依存関係ゼロ**: `docs-librarian` コマンドは Node の組み込みモジュールだけを使う JavaScript として配布され、インストールする node_modules はありません
 
 ### キャッシュ戦略
 
@@ -442,15 +441,15 @@ Claude Code のドキュメントと変更履歴の読み取り、Apple SDK リ�
 
 ```bash
 pnpm install --frozen-lockfile   # 開発用の依存関係をインストール
-pnpm build                       # servers/apple-docs/index.js と THIRD_PARTY_LICENSES.txt を再生成
+pnpm build                       # servers/apple-docs/ を再生成
 pnpm typecheck                   # tsc --noEmit
 pnpm lint                        # eslint src
 pnpm test                        # Jest テストスイート
 ```
 
-- **バンドルはコミットされます。** `servers/apple-docs/index.js` は Claude Code が実行するファイルで、ユーザーのマシンで依存関係のインストールは不要です。`src/` や同梱依存関係を変更したら `pnpm build` を実行して結果をコミットしてください。コミット済みのバンドルが新規ビルドと異なると、鮮度テスト (`tests/bundle-freshness.test.ts`) が失敗します。
+- **ビルド結果はコミットされます。** `servers/apple-docs/` は `docs-librarian` コマンドが実行するファイルで、`src/` のモジュールごとに 1 つの JavaScript ファイルがあります。ユーザーのマシンで依存関係のインストールは不要です。`src/` を変更したら `pnpm build` を実行して結果をコミットしてください。コミット済みのファイルが新規ビルドと異なると、鮮度テスト (`tests/bundle-freshness.test.ts`) が失敗します。
 - **npm / bun のロックファイルは置かないでください。** `package.json` の隣に `package-lock.json`、`npm-shrinkwrap.json`、`bun.lock`、`bun.lockb` があると、Claude Code はプラグインルートで `npm ci` を実行し、すべての開発用依存関係をユーザーのマシンにインストールしてしまいます。このリポジトリは pnpm を使用しており、Claude Code はそのロックファイルを無視します。ガードテスト (`tests/plugin-lockfile-guard.test.ts`) は、これらのファイルが現れると失敗します。
-- **依存関係の更新。** cheerio をアップグレードしたら、`scripts/build-bundle.mjs` にある `load-parse` エントリへのリダイレクトを再検証してください (`pnpm build` とスタンドアロンバンドルテストを実行)。
+- **実行時の依存関係はありません。** 配布されるファイルが読み込めるのは、互いのファイルと Node の組み込みモジュールだけです。それ以外があると `pnpm build` は停止します。`package.json` の依存関係は開発専用です。
 - **リリース。** リリースは CPV 標準パイプラインで行います: `uv run python scripts/publish.py` (lint、検証、テスト、`plugin.json`・`package.json`・`pyproject.toml` のバージョン更新、changelog、タグ、プッシュ、GitHub リリース)。npm には何も公開しません。
 
 ## コントリビューション
@@ -465,7 +464,7 @@ pnpm test                        # Jest テストスイート
 
 ## ライセンス
 
-MIT ライセンス - 詳細は [LICENSE](LICENSE) をご覧ください。オリジナルの著作権は kimsungwhee 氏、追加部分の著作権は Emasoft に帰属します。バンドルに含まれている依存関係のライセンスは [servers/apple-docs/THIRD_PARTY_LICENSES.txt](servers/apple-docs/THIRD_PARTY_LICENSES.txt) に記載されています。
+MIT ライセンス - 詳細は [LICENSE](LICENSE) をご覧ください。オリジナルの著作権は kimsungwhee 氏、追加部分の著作権は Emasoft に帰属します。
 
 ## 免責事項
 

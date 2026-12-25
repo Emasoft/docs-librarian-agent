@@ -303,8 +303,7 @@ docs-librarian-agent/
 ├── .claude-plugin/plugin.json        # Claude Code 플러그인 매니페스트
 ├── bin/docs-librarian                # 명령줄 도구, Claude Code의 Bash 도구에서 PATH에 있음
 ├── servers/apple-docs/
-│   ├── index.js                      # 커밋된 esbuild 번들, docs-librarian이 실행하는 파일
-│   └── THIRD_PARTY_LICENSES.txt      # 번들된 의존성의 라이선스
+│   └── index.js                      # docs-librarian이 실행하는 파일, 불러오는 모듈도 같은 위치에 있음 (커밋된 src/ 빌드)
 ├── src/                              # 번들의 TypeScript 소스
 │   ├── index.ts                      # 진입점, 모든 도구 포함
 │   ├── cli.ts                        # 명령줄 프런트엔드 (docs-librarian)
@@ -325,7 +324,7 @@ docs-librarian-agent/
 - **향상된 분석**: 선택적 관련 API, 플랫폼 호환성 및 유사성 분석
 - **오류 복원력**: 포괄적인 오류 처리를 통한 우아한 성능 저하
 - **타입 안전성**: Zod 런타임 검증을 갖춘 완전한 TypeScript
-- **런타임 의존성 없음**: `docs-librarian` 명령은 하나의 번들 파일로 배포되며 설치할 node_modules가 없습니다
+- **런타임 의존성 없음**: `docs-librarian` 명령은 Node 내장 모듈만 사용하는 JavaScript로 배포되며 설치할 node_modules가 없습니다
 
 ### 캐싱 전략
 
@@ -442,15 +441,15 @@ Claude Code 문서와 변경 내역 읽기, Apple SDK 릴리스 노트 읽기, W
 
 ```bash
 pnpm install --frozen-lockfile   # 개발 의존성 설치
-pnpm build                       # servers/apple-docs/index.js 와 THIRD_PARTY_LICENSES.txt 재생성
+pnpm build                       # servers/apple-docs/ 재생성
 pnpm typecheck                   # tsc --noEmit
 pnpm lint                        # eslint src
 pnpm test                        # Jest 테스트 스위트
 ```
 
-- **번들은 커밋됩니다.** `servers/apple-docs/index.js`는 Claude Code가 실행하는 파일이며, 사용자 컴퓨터에서 의존성 설치가 필요하지 않습니다. `src/` 또는 번들된 의존성을 변경한 후에는 `pnpm build`를 실행하고 결과를 커밋하세요. 커밋된 번들이 새 빌드와 다르면 최신성 테스트(`tests/bundle-freshness.test.ts`)가 실패합니다.
+- **빌드 결과는 커밋됩니다.** `servers/apple-docs/`는 `docs-librarian` 명령이 실행하는 파일이며, `src/`의 모듈마다 JavaScript 파일이 하나씩 있습니다. 사용자 컴퓨터에서 의존성 설치가 필요하지 않습니다. `src/`를 변경한 후에는 `pnpm build`를 실행하고 결과를 커밋하세요. 커밋된 파일이 새 빌드와 다르면 최신성 테스트(`tests/bundle-freshness.test.ts`)가 실패합니다.
 - **npm 또는 bun 잠금 파일을 두지 마세요.** `package.json` 옆에 `package-lock.json`, `npm-shrinkwrap.json`, `bun.lock`, `bun.lockb`가 있으면 Claude Code는 플러그인 루트에서 `npm ci`를 실행하여 모든 개발 의존성을 사용자 컴퓨터에 설치하게 됩니다. 이 저장소는 pnpm을 사용하며 Claude Code는 pnpm 잠금 파일을 무시합니다. 가드 테스트(`tests/plugin-lockfile-guard.test.ts`)는 이 파일들이 나타나면 실패합니다.
-- **의존성 업데이트.** cheerio를 업그레이드하면 `scripts/build-bundle.mjs`에 있는 `load-parse` 엔트리로의 리디렉션을 다시 검증하세요(`pnpm build`와 독립 실행형 번들 테스트 실행).
+- **런타임 의존성이 없습니다.** 배포되는 파일은 서로와 Node 내장 모듈만 가져올 수 있으며, 그 밖의 것이 있으면 `pnpm build`가 중단됩니다. `package.json`의 의존성은 개발용입니다.
 - **릴리스.** 릴리스는 CPV 표준 파이프라인으로 수행합니다: `uv run python scripts/publish.py` (lint, 검증, 테스트, `plugin.json`·`package.json`·`pyproject.toml`의 버전 증가, changelog, 태그, 푸시, GitHub 릴리스). npm에는 아무것도 게시하지 않습니다.
 
 ## 기여
@@ -465,7 +464,7 @@ pnpm test                        # Jest 테스트 스위트
 
 ## 라이선스
 
-MIT 라이선스 - 자세한 내용은 [LICENSE](LICENSE)를 참조하세요. 원본 저작권은 kimsungwhee에게, 추가된 부분의 저작권은 Emasoft에게 있습니다. 번들에 포함된 의존성의 라이선스는 [servers/apple-docs/THIRD_PARTY_LICENSES.txt](servers/apple-docs/THIRD_PARTY_LICENSES.txt)에 나열되어 있습니다.
+MIT 라이선스 - 자세한 내용은 [LICENSE](LICENSE)를 참조하세요. 원본 저작권은 kimsungwhee에게, 추가된 부분의 저작권은 Emasoft에게 있습니다.
 
 ## 면책조항
 

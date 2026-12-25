@@ -46,10 +46,6 @@
     "email": "713559+Emasoft@users.noreply.github.com"
   },
   "license": "MIT",
-  "dependencies": {
-    "cheerio": "^1.2.0",
-    "zod": "^4.6.5"
-  },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@jest/globals": "^30.5.2",

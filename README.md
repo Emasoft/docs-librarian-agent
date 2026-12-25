@@ -303,8 +303,7 @@ docs-librarian-agent/
 ├── .claude-plugin/plugin.json        # Claude Code plugin manifest
 ├── bin/docs-librarian                # The command-line tool, on PATH in Claude Code's Bash tool
 ├── servers/apple-docs/
-│   ├── index.js                      # Committed esbuild bundle that docs-librarian runs
-│   └── THIRD_PARTY_LICENSES.txt      # Licenses of the bundled dependencies
+│   └── index.js                      # What docs-librarian runs; the modules it loads are beside it (committed build of src/)
 ├── src/                              # TypeScript sources of the bundle
 │   ├── index.ts                      # Entry point with all tools
 │   ├── cli.ts                        # Command-line front end (docs-librarian)
@@ -325,7 +324,7 @@ docs-librarian-agent/
 - **Enhanced Analysis**: Optional related APIs, platform compatibility, and similarity analysis
 - **Error Resilience**: Graceful degradation with comprehensive error handling
 - **Type Safety**: Full TypeScript with Zod runtime validation
-- **Zero Runtime Dependencies**: The `docs-librarian` command ships as one bundled file, with no node_modules to install
+- **Zero Runtime Dependencies**: The `docs-librarian` command ships as plain JavaScript that uses only Node builtins, with no node_modules to install
 
 ### Caching strategy
 
@@ -442,15 +441,15 @@ This section is for maintainers; plugin users never need it. Requirements: Node.
 
 ```bash
 pnpm install --frozen-lockfile   # install the development dependencies
-pnpm build                       # regenerate servers/apple-docs/index.js and THIRD_PARTY_LICENSES.txt
+pnpm build                       # regenerate servers/apple-docs/
 pnpm typecheck                   # tsc --noEmit
 pnpm lint                        # eslint src
 pnpm test                        # Jest test suites
 ```
 
-- **The bundle is committed.** `servers/apple-docs/index.js` is what the `docs-librarian` command runs, with no dependency installation step on the user machine. After changing anything under `src/` or a bundled dependency, run `pnpm build` and commit the result: a freshness test (`tests/bundle-freshness.test.ts`) fails when the committed bundle differs from a fresh build.
+- **The build is committed.** `servers/apple-docs/` is what the `docs-librarian` command runs, with no dependency installation step on the user machine: one JavaScript file for each module of `src/`. After changing anything under `src/`, run `pnpm build` and commit the result: a freshness test (`tests/bundle-freshness.test.ts`) fails when the committed files differ from a fresh build.
 - **No npm or bun lockfile.** Claude Code runs `npm ci` in the plugin root when `package.json` sits next to a `package-lock.json`, `npm-shrinkwrap.json`, `bun.lock` or `bun.lockb`, which would install every development dependency on every user machine. This repository uses pnpm, whose lockfile Claude Code ignores. A guard test (`tests/plugin-lockfile-guard.test.ts`) fails if one of those files appears.
-- **Dependency updates.** A cheerio upgrade must re-verify the redirect to its `load-parse` entry in `scripts/build-bundle.mjs` (run `pnpm build` and the standalone bundle test).
+- **No runtime dependencies.** The shipped files may import only each other and Node builtins; `pnpm build` stops at anything else. Dependencies in `package.json` are for development only.
 - **Release.** Releases are cut with the CPV canonical pipeline: `uv run python scripts/publish.py` (lint, validation, tests, version bump in `plugin.json`, `package.json` and `pyproject.toml`, changelog, tag, push and GitHub release). Nothing is published to npm.
 
 ## Contributing
@@ -465,7 +464,7 @@ Contributions are welcome! Here is how to get started:
 
 ## License
 
-MIT License, see [LICENSE](LICENSE) for details. The original work is copyright kimsungwhee; additions are copyright Emasoft. The licenses of the dependencies included in the bundle are listed in [servers/apple-docs/THIRD_PARTY_LICENSES.txt](servers/apple-docs/THIRD_PARTY_LICENSES.txt).
+MIT License, see [LICENSE](LICENSE) for details. The original work is copyright kimsungwhee; additions are copyright Emasoft.
 
 ## Disclaimer
 

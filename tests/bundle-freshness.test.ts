@@ -1,5 +1,5 @@
 /**
- * The files under servers/apple-docs/ (index.js, the chunks it loads and the license text) are what users run, and
+ * The files under servers/apple-docs/ (index.js and the modules it loads) are what users run, and
  * they are committed. This test rebuilds them into a temp dir and compares the whole file set byte for byte, so a src
  * change whose bundle was not rebuilt fails here instead of shipping stale code. It never writes to servers/ itself.
  */
@@ -23,7 +23,7 @@ describe('committed plugin bundle', () => {
     try {
       const build = spawnSync(
         process.execPath,
-        [path.join(repoRoot, 'scripts', 'build-bundle.mjs'), '--outfile', path.join(tmp, 'index.js')],
+        [path.join(repoRoot, 'scripts', 'build-bundle.mjs'), '--outdir', tmp],
         { cwd: repoRoot, encoding: 'utf8' },
       );
       if (build.status !== 0) {
@@ -33,7 +33,7 @@ describe('committed plugin bundle', () => {
       const committedDir = path.join(repoRoot, 'servers', 'apple-docs');
       const fresh = filesUnder(tmp);
       const committed = filesUnder(committedDir);
-      // Both directions: a changed or missing file, and a leftover chunk of an older build.
+      // Both directions: a changed or missing file, and a leftover file of a deleted module.
       const stale = [...new Set([...fresh, ...committed])].filter(
         (name) =>
           !fresh.includes(name) ||
@@ -48,5 +48,5 @@ describe('committed plugin bundle', () => {
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
-  }, 240_000); // WHY 240s (was 60s): a full esbuild bundle build is CPU-bound and slows under load
+  }, 240_000); // WHY 240s (was 60s): esbuild is CPU-bound and slows under load
 });
