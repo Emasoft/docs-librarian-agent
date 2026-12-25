@@ -4,7 +4,7 @@ title: Upgrade the CPV publish canon from 5.22.0 to the latest
 column: testing
 status: tasked
 created: 2026-11-29T07:31:13+0100
-updated: 2026-12-25T13:53:05+0100
+updated: 2026-12-25T16:36:40+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: infra
@@ -34,10 +34,11 @@ publish.py --canon-version on 2026-11-29 reports installed canon 5.22.0, latest 
 2026-12-25 correction: criterion 1 was ticked when only 5 of the 11 differing functions had been read; the other 6, lint_all, run_test_suite and the pre-push hook lines 185 to 560 (its last lines were not printed) were read afterwards and are Node variants. One gap found and fixed: lint_all ran ruff without the canonical config and only on scripts/. The new hook has never been run.
 2026-12-25 gate run in a throwaway clone holding the new bundle (push url disabled, nothing committed there): G0, G1 and G2 pass; G2b BLOCKED: jscpd 5.05% against the limit of 5 (4,677 of 92,561 lines). design/archived card headers alone are 1,143 of those lines, so every archived card raises it. The threshold is not raised; a worker removes real duplication from tests and http-client.ts. G3, G3p, G3s and G4 run one by one in the clone (builds_dev/g3.log, g3ps.log, g4.log).
 2026-12-25 correction: the copy-paste share does not grow by archiving a card, but with every new card, whose header repeats the others. It is 4.57% after two repeated test blocks were shared (limit 5). The strict validator read words in seven archived cards as attacks (reported as claude-plugins-validation 404); a line break or plain words cleared them, no rule was turned off.
+2026-12-25 gate result on commit 3a76046: all gates passed (strict validation, CI parity, secret scan, 1,934 tests). Copy-paste share by the gate itself: 4.87% against the limit of 5. Two false stops first: the gate reads the words of its parent command lines, so a shell line naming the hook file looked like a push; and ESLint also linted two repository copies in .trashcan, which it now skips.
 
 ## Acceptance criteria
 
 - [x] publish.py reports canon 5.39.7; the 11 functions that differ from a fresh 5.39.7 render were read by the main agent 2026-12-25: Node variants of pytest and ruff steps, package.json, a stricter secret-listing error; no canon check dropped
 - [x] git-hooks/pre-push is byte-identical to a fresh 5.39.7 render (the old hook would refuse the new staged release push)
-- [ ] publish.py --gate passes (needs the bundle commit, TRDD-OTFCMOYK)
+- [x] publish.py --gate passes (needs the bundle commit, TRDD-OTFCMOYK)
 - [ ] CI is green on the changed workflows (needs a push)
