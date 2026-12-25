@@ -354,7 +354,7 @@ docs-librarian-agent/
 
 ## WWDC データ
 
-WWDC ビデオデータ (2014-2026) は**プラグインに同梱されていません**。WWDC ツールを最初に呼び出すと、プラグインのデータリリースからアーカイブ (約 11 MB: 1,400 以上のセッションと完全なトランスクリプト、19 のトピックカテゴリ) を 1 つダウンロードし、SHA-256 を検証して `~/.cache/docs-librarian-cache/wwdc-data/v2` に展開します (`DOCS_LIBRARIAN_CACHE_DIR` が設定されている場合は、その下の `wwdc-data/v2`)。以降の呼び出しは、どのセッションでもディスクから読み込みます。`docs-librarian` コマンドの起動と他のすべてのツールはダウンロードしません。ビデオ、スライド、サンプルプロジェクトはダウンロードされず、WWDC ツールはそのリンクを返すだけです。
+WWDC ビデオデータ (2014-2026) は**プラグインに同梱されていません**。WWDC ツールを最初に呼び出すと、プラグインのデータリリースからアーカイブ (約 11 MB: 1,400 以上のセッションと完全なトランスクリプト、19 のトピックカテゴリ) を 1 つダウンロードし、SHA-256 を検証して `~/.cache/docs-librarian-cache/wwdc-data/v2` に展開します (`DOCS_LIBRARIAN_CACHE_DIR` が設定されている場合は、その下の `wwdc-data/v2`)。その後 1 時間以内の呼び出しは、どのセッションでもディスクから読み込みます。1 時間を過ぎると、どの `docs-librarian` コマンドでもこのデータを削除し、次の WWDC 呼び出しで再びダウンロードします (時間は `DOCS_LIBRARIAN_CACHE_MAX_AGE_S` で変更できます)。`docs-librarian` コマンドの起動と他のすべてのツールはダウンロードしません。ビデオ、スライド、サンプルプロジェクトはダウンロードされず、WWDC ツールはそのリンクを返すだけです。
 
 **入力チェック。** WWDC ツールは、ファイルパスを組み立てる前に識別子を検証します。`year` はちょうど 4 桁の数字 (`list_wwdc_videos` と `browse_wwdc_topics` は `all` も受け付けます)、`videoId` は数字のみ、`topicId` は小文字の英字、数字、ハイフンでなければなりません。それ以外はエラーになります。
 
@@ -398,7 +398,7 @@ export DOCS_LIBRARIAN_WWDC_DATA_DIR=/path/to/wwdc-data
 
 **User-Agent とリクエストヘッダー。** `docs-librarian` コマンド自身の HTTP クライアントを通して送るリクエスト (たとえば Apple のドキュメントと検索のリクエスト) は、25 個の Safari-on-macOS 文字列 (macOS 12 から macOS 26 ベータ、Safari 15 から Safari 19 ベータ。`src/utils/constants.ts` の `SAFARI_USER_AGENTS`) のプールからランダムに選んだ User-Agent を送ります。自動障害回復があり、生成されたブラウザー風ヘッダー (Accept、Accept-Encoding、Accept-Language、DNT、Cache-Control。Safari の User-Agent には Sec-Fetch-* ヘッダーは付きません) も付きます。プールに Chrome、Firefox、Edge、Windows、Linux の文字列はありません。プールを作成できない場合、クライアントは固定の Safari 文字列を 1 つ送ります。
 
-User-Agent をローテーションする理由はコードにも出典の文書にも書かれていないため、理由は不明として扱ってください。コードから言えるのは次の点です。3 回連続で失敗した User-Agent、または 403 や 429 を返された User-Agent は 5 分間無効になり、クライアントは別のものに切り替えます (`src/utils/user-agent-pool.ts`)。プールが Safari-on-macOS だけなのは、プールが定義している文字列がそれらだけだからであり、文書化された要件があるからではありません。
+ヘッダーをブラウザー風にしている理由: コードのコメントは、リクエストを「本物らしく見せる」(look authentic) こと、「検出されるリスクを減らす」(reduce detection risk) ことを目的として挙げています (`src/constants/browser-headers.ts`、`src/utils/http-headers-generator.ts`)。つまり、自動リクエストだと Apple に認識されにくくするためです。通常の User-Agent を Apple が拒否することを示すテストはありません。値はお使いのマシンの設定ではありません。Accept-Language は 8 個の既定値を順に使い (`DEFAULT_ACCEPT_LANGUAGE` が使われるのは `DISABLE_LANGUAGE_ROTATION=true` のときだけです)、DNT は `1` か `0` をランダムに送ります (`DISABLE_DNT=true` で省略)。3 回連続で失敗した User-Agent、または 403 や 429 を返された User-Agent は 5 分間無効になり、クライアントは別のものに切り替えます (`src/utils/user-agent-pool.ts`)。プールが Safari-on-macOS だけなのは、プールが定義している文字列がそれらだけだからであり、文書化された要件があるからではありません。
 
 `search_apple_docs` のバックエンド呼び出し (文書化されていない検索エンドポイントへの POST) は、さらに `https://developer.apple.com` の `Origin` ヘッダーと、クエリに対する developer.apple.com の検索ページを指す `Referer` ヘッダーも送ります。理由(推測であり、テストで確認していません): このエンドポイントは developer.apple.com の検索ページが自身の JavaScript から呼び出すものであり、Apple はその仕様を公開しておらず、`docs-librarian` コマンドはそのページと同じ方法で呼び出しています；これらのヘッダーがない要求をエンドポイントが拒否することを示すテストはありません。このエンドポイントに認証や Cookie は不要です。
 

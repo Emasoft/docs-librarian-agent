@@ -1,10 +1,10 @@
 ---
 trdd-id: GZECHF9J
 title: Land the CPV exclude_paths fix and release CPV
-column: backburner
-status: tasked
+column: cancelled
+status: archived
 created: 2026-10-01T06:50:43+0200
-updated: 2026-10-01T18:24:03+0200
+updated: 2026-12-25T07:16:57+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: infra
@@ -36,3 +36,4 @@ Acceptance:
 - 2026-10-01T06:50:44+0200 — column → human_review by user. user approved board plan
 - 2026-10-01: no longer gates this repo — data/wwdc was removed (9abe2dd). Still a real CPV bug (claude-plugins-validation #237, PRs #234/#238).
 - 2026-10-01T18:24:03+0200 — column → backburner by main-agent@apple-docs-mcp. no longer gates this repo
+- 2026-12-25T07:16:57+0100 — CANCELLED by main-agent@apple-docs-mcp. moot: CPV issue 237 closed as not planned and PRs 234 and 238 closed on 2026-12-07; it no longer gates this repo.

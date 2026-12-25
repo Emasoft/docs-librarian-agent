@@ -354,7 +354,7 @@ docs-librarian-agent/
 
 ## WWDC 데이터
 
-WWDC 비디오 데이터(2014-2026)는 **플러그인에 포함되어 있지 않습니다**. WWDC 도구를 처음 호출하면 플러그인의 데이터 릴리스에서 아카이브 하나(약 11 MB: 1,400개 이상의 세션과 전체 대본, 19개 주제 카테고리)를 다운로드하고 SHA-256을 검증한 뒤 `~/.cache/docs-librarian-cache/wwdc-data/v2`에 풉니다(`DOCS_LIBRARIAN_CACHE_DIR`가 설정된 경우 그 아래의 `wwdc-data/v2`). 이후 호출은 어느 세션에서든 디스크에서 읽습니다. `docs-librarian` 명령 시작과 다른 모든 도구는 다운로드하지 않습니다. 비디오, 슬라이드, 샘플 프로젝트는 다운로드되지 않으며 WWDC 도구는 링크만 반환합니다.
+WWDC 비디오 데이터(2014-2026)는 **플러그인에 포함되어 있지 않습니다**. WWDC 도구를 처음 호출하면 플러그인의 데이터 릴리스에서 아카이브 하나(약 11 MB: 1,400개 이상의 세션과 전체 대본, 19개 주제 카테고리)를 다운로드하고 SHA-256을 검증한 뒤 `~/.cache/docs-librarian-cache/wwdc-data/v2`에 풉니다(`DOCS_LIBRARIAN_CACHE_DIR`가 설정된 경우 그 아래의 `wwdc-data/v2`). 이후 1시간 안의 호출은 어느 세션에서든 디스크에서 읽습니다. 1시간이 지나면 어떤 `docs-librarian` 명령이든 이 데이터를 삭제하고, 다음 WWDC 호출에서 다시 다운로드합니다(시간은 `DOCS_LIBRARIAN_CACHE_MAX_AGE_S`로 바꿀 수 있습니다). `docs-librarian` 명령 시작과 다른 모든 도구는 다운로드하지 않습니다. 비디오, 슬라이드, 샘플 프로젝트는 다운로드되지 않으며 WWDC 도구는 링크만 반환합니다.
 
 **입력 검사.** WWDC 도구는 파일 경로를 만들기 전에 식별자를 검증합니다. `year`는 정확히 4자리 숫자여야 하고(`list_wwdc_videos`와 `browse_wwdc_topics`는 `all`도 받습니다), `videoId`는 숫자만, `topicId`는 소문자, 숫자, 하이픈만 허용됩니다. 그 밖의 값은 오류입니다.
 
@@ -398,7 +398,7 @@ export DOCS_LIBRARIAN_WWDC_DATA_DIR=/path/to/wwdc-data
 
 **User-Agent와 요청 헤더.** `docs-librarian` 명령이 자체 HTTP 클라이언트를 통해 보내는 요청(예: Apple 문서와 검색 요청)에는 Safari-on-macOS 문자열 25개(macOS 12부터 macOS 26 베타까지, Safari 15부터 Safari 19 베타까지, `src/utils/constants.ts`의 `SAFARI_USER_AGENTS`)로 이루어진 풀에서 무작위로 고른 User-Agent가 담기며, 자동 장애 복구가 적용됩니다. 여기에 생성된 브라우저 형식 헤더(Accept, Accept-Encoding, Accept-Language, DNT, Cache-Control. Safari User-Agent에는 Sec-Fetch-* 헤더가 붙지 않습니다)가 더해집니다. 풀에는 Chrome, Firefox, Edge, Windows, Linux 문자열이 없습니다. 풀을 만들 수 없으면 클라이언트는 고정된 Safari 문자열 하나를 보냅니다.
 
-User-Agent를 돌려 쓰는 이유는 코드에도 출처 문서에도 적혀 있지 않으므로, 그 이유는 알 수 없는 것으로 다루십시오. 코드에서 확인되는 것은 다음과 같습니다. 연속 3회 실패한 User-Agent, 또는 403이나 429를 받은 User-Agent는 5분 동안 비활성화되고 클라이언트는 다른 것으로 넘어갑니다 (`src/utils/user-agent-pool.ts`). 풀이 Safari-on-macOS로만 이루어진 것은 풀이 정의하는 문자열이 그것들뿐이기 때문이며, 문서화된 요구 사항이 있어서가 아닙니다.
+헤더를 브라우저처럼 보이게 하는 이유: 코드 주석은 요청을 "진짜처럼 보이게"(look authentic) 하고 "탐지 위험을 줄이는"(reduce detection risk) 것을 목적으로 밝히고 있습니다 (`src/constants/browser-headers.ts`, `src/utils/http-headers-generator.ts`). 즉, Apple이 자동화된 요청으로 인식할 가능성을 낮추기 위한 것입니다. 일반 User-Agent를 Apple이 거부한다는 테스트는 없습니다. 값은 사용자 컴퓨터의 설정이 아닙니다. Accept-Language는 미리 정해진 8개 값을 차례로 사용하고(`DEFAULT_ACCEPT_LANGUAGE`는 `DISABLE_LANGUAGE_ROTATION=true`일 때만 쓰입니다), DNT는 `1` 또는 `0`을 무작위로 보냅니다(`DISABLE_DNT=true`로 생략). 연속 3회 실패한 User-Agent, 또는 403이나 429를 받은 User-Agent는 5분 동안 비활성화되고 클라이언트는 다른 것으로 넘어갑니다 (`src/utils/user-agent-pool.ts`). 풀이 Safari-on-macOS로만 이루어진 것은 풀이 정의하는 문자열이 그것들뿐이기 때문이며, 문서화된 요구 사항이 있어서가 아닙니다.
 
 `search_apple_docs` 백엔드 호출(문서화되지 않은 검색 엔드포인트로 보내는 POST)은 추가로 `https://developer.apple.com`의 `Origin` 헤더와, 질의에 대한 developer.apple.com 검색 페이지를 가리키는 `Referer` 헤더도 보냅니다. 이유(추정이며 테스트로 확인하지 않음): 이 엔드포인트는 developer.apple.com 검색 페이지가 자체 JavaScript에서 호출하는 것이고, Apple은 이에 대한 명세를 공개하지 않으며, `docs-librarian` 명령은 그 페이지와 같은 방식으로 호출합니다; 이 헤더가 없는 요청을 엔드포인트가 거부한다는 테스트는 없습니다. 이 엔드포인트에는 인증이나 쿠키가 필요하지 않습니다.
 

@@ -1,10 +1,10 @@
 ---
 trdd-id: 3LSMA9YE
 title: Investigate a stdio-shutdown test timeout seen once under mixed load
-column: backburner
-status: tasked
+column: cancelled
+status: archived
 created: 2026-10-01T11:09:32+0200
-updated: 2026-10-01T11:10:44+0200
+updated: 2026-12-25T07:16:51+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: bugfix
@@ -25,6 +25,7 @@ approval-datetime: 2026-10-01T11:09:32+0200
 ## Approval log
 
 - 2026-10-01T11:09:32+0200 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-12-25T07:16:51+0100 — CANCELLED by main-agent@apple-docs-mcp. moot: the stdio server and tests/stdio-shutdown.test.ts were removed (ca0d1f2, 926d2a4); checked 2026-12-25, 0 references.
 
 ## Evidence
 

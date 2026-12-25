@@ -1,10 +1,10 @@
 ---
 trdd-id: MXIYJEC7
 title: Confirm or reverse the lazy warm-up policy shipped in 6.0.0
-column: backburner
-status: tasked
+column: cancelled
+status: archived
 created: 2026-12-04T21:50:32+0100
-updated: 2026-12-04T21:50:32+0100
+updated: 2026-12-25T07:16:54+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: docs
@@ -44,3 +44,4 @@ src/tools/handlers.ts::startLazyWarmUp is the single call site; moving the warm-
 ## Approval log
 
 - 2026-12-04T21:50:32+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-12-25T07:16:54+0100 — CANCELLED by main-agent@apple-docs-mcp. moot: the warm-up code was deleted (c8ba4c7), no policy is left to choose; checked 2026-12-25, 0 references.

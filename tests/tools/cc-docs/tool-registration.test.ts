@@ -42,6 +42,7 @@ jest.mock('../../../src/tools/cc-docs/live-index.js', () => ({
 
 // The search pipeline (corpus, recall, report) is not mocked: search-handler.test.ts runs it against a fake network.
 
+import { makeWorld, pageBody } from '../../helpers/fake-docs-network.js';
 import { toolDefinitions } from '../../../src/tools/definitions.js';
 import { handleToolCall, toolHandlers } from '../../../src/tools/handlers.js';
 import {
@@ -52,7 +53,6 @@ import { searchClaudeCodeDocsSchema } from '../../../src/schemas/cc-docs.schema.
 import {
   CC_CHANGELOG_SEARCH_DEFAULT_LATEST,
   CC_DOCS_CORPUS_CACHE_DIR_ENV,
-  CC_DOCS_FULL_URL,
   CC_DOCS_MAX_ENCODED_QUERY_CHARS,
   CC_DOCS_RECALL_CONFIG,
   CC_DOCS_REPORTS_DIR_ENV,
@@ -319,59 +319,14 @@ describe('cc-docs handler registration and dispatch (TRDD-WXJTXCAY increment 2)'
 
   // The success dispatch through the registry, with no mocked search stage: handleToolCall -> schema defaults -> handler -> a fake network behind global.fetch.
   // WHY global.fetch and not fetchImpl: handleToolCall gives the handler no fetchImpl, and fetchLiveIndex, loadDocsCorpus and selectWithJev all resolve globalThis.fetch per call.
-  // The fake below is a reduced copy of makeWorld in search-handler.test.ts (stage detection, Jev answers, index and full-text bodies): when the request shapes change, change both.
   it('dispatches search_claude_code_docs through handleToolCall with the schema defaults: a Best match line, an existing report, exactly 3 pages kept and exactly 5 sections listed', async () => {
-    const base = 'https://code.claude.com/docs/en/';
     const slugs = ['a', 'b', 'c', 'd', 'e'];
-    const pageScores: Record<string, number> = { a: 0.9, b: 0.8, c: 0.7, d: 0.6, e: 0.5 };
-    const indexBody = [
-      '# Claude Code documentation',
-      '',
-      '> Test index.',
-      '',
-      '## Test pages',
-      '',
-      ...slugs.map(slug => `- [Title ${slug}](${base}${slug}.md): Summary of ${slug}`),
-      '',
-    ].join('\n');
     // Two HIT sections per page: three kept pages give six passing sections, so maxResults 5 is what limits the listing.
-    const fullBody = slugs
-      .map(slug => `# Title ${slug}\nSource: ${base}${slug}\n\nIntro of ${slug}.\n\n## Alpha\n\nHIT alpha ${slug}.\n\n## Beta\n\nHIT beta ${slug}.\n`)
-      .join('\n');
-    const fakeFetch = (input: string, init: RequestInit = {}): Promise<Response> => {
-      const url = String(input);
-      if (url.startsWith('https://openrouter.ai/api/v1/systemone')) {
-        let rows: Array<{ id: string; title: string; evidence?: string }>;
-        try {
-          rows = (JSON.parse(init.body as string) as { state: { rows: typeof rows } }).state.rows;
-        } catch (error) {
-          // A request the fake cannot read must fail the test, never score as a normal answer.
-          return Promise.reject(new Error(`unreadable Jev request body: ${String(error)}`));
-        }
-        const sectionPass = !(rows[0]?.evidence ?? 'Sections: ').startsWith('Sections: ');
-        const answers: Record<string, unknown> = {};
-        for (const row of rows) {
-          const score = sectionPass ? ((row.evidence ?? '').includes('HIT') ? 0.9 : 0.1) : (pageScores[row.title.replace(/^Title /, '')] ?? 0.1);
-          answers[`${row.id}.match`] = { type: 'noul', noul: score };
-        }
-        return Promise.resolve(new Response(JSON.stringify({ answers, usage: { input_tokens: 10 }, cost: 0.0001 }), { status: 200 }));
-      }
-      if (url === CC_DOCS_FULL_URL) {
-        return Promise.resolve(new Response(fullBody, { status: 200, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Last-Modified': 'Sat, 28 Nov 2026 10:00:00 GMT' } }));
-      }
-      if (url.startsWith('https://code.claude.com/docs/llms.txt')) {
-        return Promise.resolve({
-          ok: true,
-          status: 200,
-          statusText: 'OK',
-          headers: new Headers({ 'Content-Type': 'text/plain; charset=utf-8' }),
-          url,
-          redirected: false,
-          text: () => Promise.resolve(indexBody),
-        } as unknown as Response);
-      }
-      return Promise.reject(new Error(`unexpected request to ${url}`));
-    };
+    const world = makeWorld({
+      slugs,
+      pages: Object.fromEntries(slugs.map(slug => [slug, pageBody(`Title ${slug}`, [['Alpha', `HIT alpha ${slug}.`], ['Beta', `HIT beta ${slug}.`]])])),
+      pageScore: { a: 0.9, b: 0.8, c: 0.7, d: 0.6, e: 0.5 },
+    });
 
     const cacheDir = mkdtempSync(path.join(os.tmpdir(), 'cc-docs-dispatch-cache-'));
     const reportsDir = mkdtempSync(path.join(os.tmpdir(), 'cc-docs-dispatch-reports-'));
@@ -382,7 +337,7 @@ describe('cc-docs handler registration and dispatch (TRDD-WXJTXCAY increment 2)'
       process.env[CC_DOCS_CORPUS_CACHE_DIR_ENV] = cacheDir;
       process.env[CC_DOCS_REPORTS_DIR_ENV] = reportsDir;
       process.env.DOCS_LIBRARIAN_JEV_PROVIDER = 'openrouter';
-      global.fetch = fakeFetch as unknown as typeof fetch;
+      global.fetch = world.fetchImpl;
       jevScoreCache.clear();
       mockedFetchLiveIndex.mockImplementation(
         jest.requireActual<{ fetchLiveIndex: typeof fetchLiveIndex }>('../../../src/tools/cc-docs/live-index.js').fetchLiveIndex,
@@ -402,6 +357,8 @@ describe('cc-docs handler registration and dispatch (TRDD-WXJTXCAY increment 2)'
       expect(kept).not.toBeNull();
       expect(kept![1].split(', ')).toHaveLength(3);
       expect(text.split('\n').filter(l => /^\d+\. /.test(l))).toHaveLength(5);
+      // makeWorld classes every unknown URL as a page: a search must make no such request.
+      expect(world.stageCalls('page')).toHaveLength(0);
     } finally {
       global.fetch = realFetch;
       mockedFetchLiveIndex.mockReset();
