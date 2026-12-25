@@ -1,10 +1,10 @@
 ---
 trdd-id: DUQFHSHE
 title: Ship a pure command-line version of the docs librarian next to the MCP server
-column: dev
-status: tasked
+column: complete
+status: archived
 created: 2026-12-10T15:23:57+0100
-updated: 2026-12-12T11:07:25+0100
+updated: 2026-12-25T13:52:45+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -30,10 +30,12 @@ approval-datetime: 2026-12-10T15:23:57+0100
 User, 2026-12-10, verbatim: "what the hell is going on? why the mcp is down? and why there is no alternative pure cli version of the service as i asked you to implement? mcp are waste of tokens. cli tools are better. and they do not works like now:" followed by the error that the apple-docs MCP server had disconnected.
 
 Facts checked 2026-12-10: package.json has no bin entry; no earlier card for a CLI was found by a trddgrep search. The tools already dispatch through handleToolCall (src/tools/handlers.ts:499) with toolDefinitions (src/tools/definitions.ts:63), so a CLI can be a thin entry point that reuses both. It must ship prebuilt in the plugin, and the skills must tell agents to use it.
+2026-12-25 DONE. The command line is the only entry point (TRDD-OTFCMOYK) and its files are committed: 92 modules under servers/apple-docs, no library inside. Kept in bin/ (option A), because the skills call the bare command name. The release and the removal of the old plugin copy are tracked in TRDD-OTFCMOYK.
 
 ## Approval log
 
 - 2026-12-10T15:23:57+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-12-25T13:52:45+0100 — COMPLETE by main-agent@apple-docs-mcp. command line shipped in the committed files.
 
 ## Notes and lessons learned
 
@@ -42,3 +44,8 @@ Facts checked 2026-12-10: package.json has no bin entry; no earlier card for a C
 - 2026-12-10 correction of the note above: its 72h counts filtered by file date, not event date. By event date: 60 calls, 4 failed (1 server disconnected, 1 result too large, 2 sectionIds found in no earlier result). Four installed 6.0.1 skills ran successfully in fresh sessions; dla-cc-changelog refused 'latest 2' (fixed in the tree).
 - 2026-12-11 correction: three installed 6.0.1 skills succeeded, not four (dla-ask-the-librarian, dla-cc-docs-search, dla-apple-docs-search); the fourth, dla-cc-changelog, refused 'latest 2'.
 - 2026-12-11: TRDD-LW4HKTS8 (endpoint fallback) shared uncommitted files with this card (now committed in 4c0be41 and 9596859, bundle staged); the instruction that follows is historical and was split (cc-docs-report.ts, definitions.ts, README.md, skills, tool-registration.test.ts, the bundle). Commit both together: add src/tools/cc-docs/cc-docs-endpoint.ts, cc-docs-handlers.ts, definitions.ts, tests/tools/cc-docs/cc-docs-endpoint.test.ts, search-handler.test.ts, the LW4HKTS8 card and its report under reports/cc-search-endpoint/.
+
+## Acceptance criteria
+
+- [x] Every tool runs from the command line with no MCP server; tests/cli.test.ts and tests/standalone-bundle.test.ts
+- [x] The skills tell agents the command to run

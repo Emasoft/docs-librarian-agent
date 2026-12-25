@@ -1,10 +1,10 @@
 ---
 trdd-id: LW4HKTS8
 title: Use the official Claude Code docs search endpoint in the docs search
-column: dev
-status: tasked
+column: complete
+status: archived
 created: 2026-12-11T07:44:52+0100
-updated: 2026-12-12T11:07:28+0100
+updated: 2026-12-25T13:52:33+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -31,10 +31,12 @@ User, 2026-12-11, verbatim: "important update for the anthropic documentation: t
 Measured 2026-12-11, one question (how do I install plugin dependencies), host overloaded. Endpoint: HTTP 200, text/markdown, 0.6 s, no API key, 21419 bytes; each result has a title, a Source URL (often with an anchor), Path, Score and the section text. Our docs-librarian claude: 14 s, 6976 bytes inline plus a report file, USD 0.0056, needs a Jev key. Both returned relevant sections; they ranked them differently. One question is not a relevance comparison.
 
 Proposal: treat the endpoint as a candidate. First compare it with our search on the recall labels in scripts_dev/pass1-recall-labels.json; change a default only if it ranks at least as well. Open design point: map each result URL to a sectionId, or state that the report file holds excerpts. Treat the returned text as untrusted web data. Not checked: result limit parameters, rate limits, whether the changelog is covered, behaviour with no match.
+2026-12-25 DONE. The open question is decided by the agent (owner, 2026-12-25: decide yourself on everything): when Jev fails, llm-ext scores a shortlist (TRDD-4ZA7GM1I), and when that gives no answer the docs site search answers and names the Jev error. The bundle is committed.
 
 ## Approval log
 
 - 2026-12-11T07:44:52+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-12-25T13:52:33+0100 — COMPLETE by main-agent@apple-docs-mcp. endpoint answers whenever Jev cannot.
 
 ## Notes and lessons learned
 
@@ -49,3 +51,8 @@ Proposal: treat the endpoint as a candidate. First compare it with our search on
 - 2026-12-11 correction: the note that the endpoint missed our top section is wrong. Its result plugins/loading#when-the-dependency-install-fails-or-is-skipped is a subsection INSIDE that section. Endpoint anchors are finer than our sectionIds, so score it by containment.
 - 2026-12-11 measured on the 20 labelled queries that have an expected section (reports_dev/cc-search-endpoint/measure.json, cost USD 0.30): Jev search top1 10, top5 18; endpoint (after the mapping fix) top1 7, top5 11, top10 13; no query where only the endpoint found it. Decision: Jev stays the default; the endpoint is used only when Jev is off.
 - 2026-12-11 BUILT, committed locally in 4c0be41 (bundle staged), not released: src/tools/cc-docs/cc-docs-endpoint.ts, handler fallback, writeReportText, description, dla-cc-docs-search and menu skills, README (translations not edited), bundle. Passed: tsc, eslint, test files cc-docs-endpoint, search-handler, cc-docs-report, report-prune, tool-registration, skill-tool-names, skill-frontmatter, bundle-freshness, standalone-bundle, cli. Full suite NOT run. Live no-key run through bin/docs-librarian worked.
+
+## Acceptance criteria
+
+- [x] The endpoint is compared with the Jev search on labelled queries before any default changes (Jev 18 of 20, endpoint 11 of 20 in the top 5)
+- [x] The docs search answers with no key, and with a key whose service fails; tests in tests/tools/cc-docs/search-handler.test.ts
