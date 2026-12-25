@@ -272,6 +272,8 @@ claude plugin uninstall docs-librarian-agent
 
 这些工具以 `docs-librarian` 命令运行。搜索时，Apple 开发者文档用 `docs-librarian apple "NavigationStack"`，Claude Code 文档用 `docs-librarian claude "hooks"`。其他操作先运行 `docs-librarian list`、`docs-librarian help <tool>`，再运行 `docs-librarian <tool> --flag value`。插件的 `bin/docs-librarian` 在 Claude Code 的 Bash 工具中位于 PATH 上，需要 Node 22 或更高版本。您无需输入这些命令：描述您的需求，Claude 会运行相应工具。
 
+**启动提示。** 插件的一个钩子会在每个会话和子代理开始时加入一段简短说明（约 100 个 token），指出哪个命令搜索 Claude Code 文档，哪个命令搜索 Apple 文档。没有它时，代理常常去搜索网页，或在 Apple 文档中查找 Claude Code 的功能。
+
 | 工具 | 描述 | 主要功能 |
 |------|------|----------|
 | `search_apple_docs` | 搜索 Apple 开发者文档 | 官方搜索 API，查找特定 API、类、方法 |

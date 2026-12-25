@@ -272,6 +272,8 @@ claude plugin uninstall docs-librarian-agent
 
 ツールは `docs-librarian` コマンドとして実行します。検索するには、Apple 開発者ドキュメントは `docs-librarian apple "NavigationStack"`、Claude Code ドキュメントは `docs-librarian claude "hooks"` を使います。それ以外は `docs-librarian list`、`docs-librarian help <tool>` の後に `docs-librarian <tool> --flag value` を実行します。プラグインの `bin/docs-librarian` は Claude Code の Bash ツールで PATH 上にあり、Node 22 以降が必要です。これらのコマンドを入力する必要はありません。必要なことを伝えれば Claude がツールを実行します。
 
+**開始時の案内。** プラグインのフックが、すべてのセッションとサブエージェントに短い案内 (約 100 トークン) を追加します。どのコマンドが Claude Code のドキュメントを検索し、どのコマンドが Apple のドキュメントを検索するかを示すものです。これがないと、エージェントはウェブを検索したり、Claude Code の機能を Apple のドキュメントで探したりすることがよくありました。
+
 | ツール | 説明 | 主要機能 |
 |--------|------|----------|
 | `search_apple_docs` | Apple 開発者ドキュメント検索 | 公式検索 API、特定の API・クラス・メソッドの検索 |

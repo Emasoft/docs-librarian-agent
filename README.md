@@ -272,6 +272,8 @@ To ask it yourself, run `/dla-ask-the-librarian <question>` (full form `/docs-li
 
 The tools run as the `docs-librarian` command. To search: `docs-librarian apple "NavigationStack"` for Apple developer docs, `docs-librarian claude "hooks"` for Claude Code docs. For everything else: `docs-librarian list`, `docs-librarian help <tool>`, then `docs-librarian <tool> --flag value`. The plugin's `bin/docs-librarian` is on PATH in Claude Code's Bash tool and needs Node 22 or later. You never have to type these commands: describe what you need and Claude runs the tool.
 
+**Reminder at the start.** A hook of the plugin adds a short note (about 100 tokens) to every session and subagent: which command searches the Claude Code docs, which one the Apple docs. Without it, agents often searched the web, or looked for Claude Code features in the Apple docs.
+
 | Tool | Description | Key Features |
 |------|-------------|--------------|
 | `search_apple_docs` | Search Apple Developer Documentation | Official search API, find specific APIs, classes, methods |

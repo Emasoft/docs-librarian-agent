@@ -272,6 +272,8 @@ claude plugin uninstall docs-librarian-agent
 
 도구는 `docs-librarian` 명령으로 실행합니다. 검색하려면 Apple 개발자 문서는 `docs-librarian apple "NavigationStack"`, Claude Code 문서는 `docs-librarian claude "hooks"`를 사용합니다. 그 밖의 작업은 `docs-librarian list`, `docs-librarian help <tool>`을 실행한 뒤 `docs-librarian <tool> --flag value`를 실행합니다. 플러그인의 `bin/docs-librarian`은 Claude Code의 Bash 도구에서 PATH에 있으며 Node 22 이상이 필요합니다. 이 명령을 직접 입력할 필요는 없습니다. 필요한 내용을 설명하면 Claude가 도구를 실행합니다.
 
+**시작할 때의 안내.** 플러그인의 훅이 모든 세션과 서브에이전트에 짧은 안내(약 100토큰)를 추가합니다. 어떤 명령이 Claude Code 문서를 검색하고 어떤 명령이 Apple 문서를 검색하는지 알려 줍니다. 이 안내가 없으면 에이전트가 웹을 검색하거나 Claude Code 기능을 Apple 문서에서 찾는 일이 많았습니다.
+
 | 도구 | 설명 | 주요 기능 |
 |------|------|----------|
 | `search_apple_docs` | Apple 개발자 문서 검색 | 공식 검색 API, 특정 API/클래스/메서드 검색 |
