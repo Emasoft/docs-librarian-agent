@@ -93,17 +93,26 @@ describe('command line', () => {
     expect((await run('claude', 'PreToolUse hook')).stdout).toBe('No results.\n');
   });
 
-  it('covers every tool that takes a search text, apart from the Claude Code ones', async () => {
-    for (const tool of toolDefinitions) {
-      const params = Object.keys(tool.inputSchema.properties ?? {});
-      const name = params.find((param) => ['query', 'searchQuery', 'namePattern'].includes(param));
-      if (name === undefined) {
-        continue;
+  // Every tool is named here or carries the notice, so a new tool fails this test until somebody decides which it is.
+  it('carries the notice on every tool except the Claude Code ones and those that read or list one named thing', async () => {
+    const withoutNotice = [
+      'get_apple_doc_content', 'get_apple_design_content', 'download_apple_design_resource', 'list_technologies', 'get_related_apis',
+      'resolve_references_batch', 'get_platform_compatibility', 'find_similar_apis', 'get_wwdc_video', 'browse_wwdc_topics',
+      'find_related_wwdc_videos', 'list_wwdc_years', 'get_apple_sdk_changelog', 'search_claude_code_docs',
+      'get_claude_code_doc_content', 'get_claude_code_changelog', 'search_claude_code_changelog',
+    ];
+    const found: string[] = [];
+    for (const { name, inputSchema } of toolDefinitions) {
+      const properties = inputSchema.properties as Record<string, { type?: string; enum?: string[] }>;
+      const required = (inputSchema.required ?? []).flatMap((param) => [
+        `--${param}`, properties[param].enum?.[0] ?? (properties[param].type === 'string' ? 'x' : '1'),
+      ]);
+      const { stdout } = await run(name, ...required);
+      if (!stdout.startsWith('This searched Apple')) {
+        found.push(name);
       }
-      const required = (tool.inputSchema.required ?? []).filter((param) => param !== name).flatMap((param) => [`--${param}`, 'x']);
-      const { stdout } = await run(tool.name, `--${name}`, 'x', ...required);
-      expect([tool.name, stdout.startsWith('This searched Apple')]).toEqual([tool.name, !tool.name.includes('claude_code')]);
     }
+    expect(found.sort()).toEqual(withoutNotice.sort());
   });
 
   it('does not search when a shortcut gets no text or asks for help', async () => {
