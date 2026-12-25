@@ -106,6 +106,19 @@ const JEV_CONFIG = {
   DEFAULT_PRICE_PER_MTOK: 0.042
   // USD per million input tokens (jgrep default); used only when the provider reports no cost
 };
+const LLM_EXT_CONFIG = {
+  ENABLE_ENV: "DOCS_LIBRARIAN_LLM_EXT_FALLBACK",
+  // 0 = never run llm-ext
+  COMMAND: "llm-ext",
+  // 8 = the default request limit of an llm-ext profile (one request a row), and about 20-30 s on the local model.
+  MAX_ROWS: 8,
+  MAX_ROW_CHARS: 1500,
+  // Two passes of a Claude Code docs search must fit WIDE_RECALL_CONFIG.DEADLINE_MS. Measured 2026-12-25 on a host at eight times
+  // its CPU capacity: the local model gave no answer in 70 s, so a longer wait would only delay the error.
+  TIMEOUT_S: 45,
+  EXIT_GRACE_S: 5,
+  TIMEOUT_EXIT_CODE: 124
+};
 const RANKING_CONFIG = {
   // relevance is the default: it never ranked the expected result worse than classic (41 examples; docs 3 better/0 worse/19 same, WWDC 14/0/5), see reports/eval/20261002_012902+0200-routes-ABCD-full.md
   DEFAULT_DOCS: "relevance",
@@ -511,6 +524,7 @@ export {
   HTTP_BODY_MAX_BYTES,
   JEV_CONFIG,
   LEGACY_CLEANUP_MARKER_FILE,
+  LLM_EXT_CONFIG,
   PASS2_PAYLOAD_CAP_BYTES,
   PROCESSING_LIMITS,
   RANKING_CONFIG,

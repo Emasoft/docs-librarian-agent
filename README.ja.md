@@ -391,6 +391,7 @@ export DOCS_LIBRARIAN_WWDC_DATA_DIR=/path/to/wwdc-data
 | `DOCS_LIBRARIAN_RANKING` | `search_apple_docs` と `search_wwdc_content` のデフォルトのランキングルート: `classic` または `relevance` (下記参照) | `relevance` |
 | `DOCS_LIBRARIAN_JEV_RERANK` | プロバイダーのキーが見つかれば Jev セマンティック選択はデフォルトで有効。`0` でオフ、`1` で必須にします (下記参照)。それ以外の値はエラーです | 未設定 (キーが見つかれば Jev オン) |
 | `DOCS_LIBRARIAN_JEV_PROVIDER` | Jev プロバイダー: `typesafe`、`openrouter`、`gateway`。未設定の場合、`OPENROUTER_API_KEY` があればそれを、なければ `TYPESAFE_API_KEY` を使用 | 自動検出 |
+| `DOCS_LIBRARIAN_LLM_EXT_FALLBACK` | `0` にすると、Jev が失敗しても [llm-ext](https://github.com/Emasoft/llm-externalizer-plugin) を実行しません (下記参照) | 未設定 (インストールされていれば llm-ext を使用) |
 | `TYPESAFE_API_KEY` | `typesafe` プロバイダー用の API キー | なし |
 | `OPENROUTER_API_KEY` | `openrouter` プロバイダー用の API キー | なし |
 | `JEV_GATEWAY_URL`、`JEV_GATEWAY_API_KEY` | `gateway` プロバイダー用の URL と API キー | なし |
@@ -408,6 +409,8 @@ Claude Code のドキュメントと変更履歴の読み取り、Apple SDK リ�
 `search_wwdc_content` と `search_apple_docs` は、Jev 関連度スコアリングサービスを使って結果をクエリに最も合致する少数 (デフォルト 5 件、最大 20 件) に絞り込み、それぞれに関連度スコアを付けて表示できます。キーが見つかればデフォルトで有効です。`OPENROUTER_API_KEY` が設定されていればそれを使い、なければ `TYPESAFE_API_KEY` を使います。または `DOCS_LIBRARIAN_JEV_PROVIDER` でプロバイダーを選び、そのプロバイダーのキー (`TYPESAFE_API_KEY`、`OPENROUTER_API_KEY`、または `JEV_GATEWAY_URL` と `JEV_GATEWAY_API_KEY`。`gateway` は明示的に設定した場合のみ使用) を設定します。**環境にこれらのキーがあれば、検索のたびに Jev のクレジットを消費します。** `docs-librarian` コマンドは起動時にこれについての通知を出力しません。キーの有無にかかわらず Jev をオフにするには `DOCS_LIBRARIAN_JEV_RERANK=0` を設定します。解決可能なプロバイダーがないのに `DOCS_LIBRARIAN_JEV_RERANK=1` を設定した場合、および `0` と `1` 以外の値はエラーです。キーが見つからない場合、Jev はオフになり、Apple と WWDC の検索は選択なしで実行されます。
 
 他のツール用にこれらのキーのいずれかをエクスポートしていて、Jev を使いたくない場合は、`DOCS_LIBRARIAN_JEV_RERANK=0` を設定してください。
+
+Jev の呼び出しが失敗し (クレジット切れ、オフライン、その他のエラー)、`llm-ext` コマンドがインストールされている場合は、代わりに `llm-ext` が 8 件の候補 (検索の最初の結果と、クエリと共通する単語が最も多いもの) を採点します。使われるのは、ご自身の `llm-ext` の分類プロファイルか、そのローカルモデルです。回答の `Jev:` 行にその旨と理由が示されます。`llm-ext` がないか、45 秒以内に回答しない場合、検索は Jev のエラーで失敗します。
 
 - **ランキングルート:** 両ツールとも `ranking` (`classic` または `relevance`) を受け付けます。デフォルトは `relevance` で、`DOCS_LIBRARIAN_RANKING` で上書きでき、ツールの引数が両方より優先されます。`classic` は従来の動作で、`search_apple_docs` では従来の検索とグループ化、`search_wwdc_content` では部分文字列マッチです。`relevance` は広範リコールです。`search_apple_docs` で Jev 選択がオフのときは `classic` と同じ 1 回の検索を行い、結果の並び順とグループ化だけが変わります。広範リコールは選択がオンのときだけ行われ、クエリから派生した最大 6 個のサブクエリと、上位ヒットと同じドキュメント階層のページから Jev が選びます。`search_wwdc_content` では緩やかなマッチ (クエリの単語のいずれか、前方一致、1 文字までの誤字を許容) を使い、ビデオがカバーするクエリ単語の数で順位付けします。以下のレイテンシの数値は、新しいプロセスでの最初の呼び出しのものです (各クエリを新しいプロセスで実行したため、どの数値にもプロセスの起動と最初のネットワーク接続の時間が含まれます)。`docs-librarian` コマンドは呼び出しのたびに新しいプロセスを起動するため、この起動コストを毎回支払います。`search_apple_docs` (実際の Apple へのリクエストを行います) の中央値は、選択オフでは両ルートとも約 12 秒、選択オンの `relevance` では約 15 秒 (p90 は約 25 秒) です。`search_wwdc_content` はローカルデータで動作し、その最初の呼び出しでは `relevance` は `classic` の約 1.5〜3 倍の時間がかかります (選択オフの中央値は約 8 秒、`classic` は約 5 秒)。最悪のケースはデータファイルをディスクから初めて読み込むときで、「SwiftUI」のような広い単語 1 語のクエリで最大約 45 秒かかりますが、ファイルがキャッシュされた後は同じクエリが約 8〜11 秒でした。選択オンの `relevance` では、120 秒の期限が上限です。
 - **先頭結果と評価:** `relevance` ルートでは、`search_apple_docs` の選択は常に元のクエリの検索の先頭結果を (固定として表示して) 最初に残し、残りの枠を Jev が埋めます。完全な一覧は `select: false` で確認できます。`ranking: 'classic'` で選択がオンの場合、`search_apple_docs` は従来の固定なし・グループ化された出力を表示します。20 クエリの評価では、WWDC の選択により正しいセッションが上位 5 件に入ったのは 8/8 件 (選択なしでは 5/8 件) で、Apple ドキュメントでは通常の検索の先頭結果がたいてい正解だったため、`relevance` ルートでは常に残します。

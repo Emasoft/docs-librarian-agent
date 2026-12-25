@@ -391,6 +391,7 @@ export DOCS_LIBRARIAN_WWDC_DATA_DIR=/path/to/wwdc-data
 | `DOCS_LIBRARIAN_RANKING` | `search_apple_docs` 和 `search_wwdc_content` 的默认排序路线：`classic` 或 `relevance`（见下文） | `relevance` |
 | `DOCS_LIBRARIAN_JEV_RERANK` | 找到提供方密钥时默认开启 Jev 语义筛选；设为 `0` 关闭，设为 `1` 表示必须开启（见下文）；其他任何值都会报错 | 未设置（找到密钥时 Jev 开启） |
 | `DOCS_LIBRARIAN_JEV_PROVIDER` | Jev 提供方：`typesafe`、`openrouter` 或 `gateway`；未设置时，有 `OPENROUTER_API_KEY` 就用它，否则用 `TYPESAFE_API_KEY` | 自动检测 |
+| `DOCS_LIBRARIAN_LLM_EXT_FALLBACK` | 设为 `0` 时，即使 Jev 失败也不运行 [llm-ext](https://github.com/Emasoft/llm-externalizer-plugin)（见下文） | 未设置（已安装时使用 llm-ext） |
 | `TYPESAFE_API_KEY` | `typesafe` 提供方的 API 密钥 | 无 |
 | `OPENROUTER_API_KEY` | `openrouter` 提供方的 API 密钥 | 无 |
 | `JEV_GATEWAY_URL`、`JEV_GATEWAY_API_KEY` | `gateway` 提供方的 URL 和 API 密钥 | 无 |
@@ -408,6 +409,8 @@ Claude Code 文档和更新日志的读取、Apple SDK 发行说明的读取、W
 `search_wwdc_content` 和 `search_apple_docs` 可以使用 Jev 相关度评分服务，把结果缩小为与查询最匹配的少数几条（默认 5 条，最多 20 条），并为每条显示相关度分数。只要找到密钥就默认开启：设置了 `OPENROUTER_API_KEY` 时使用它，否则使用 `TYPESAFE_API_KEY`；也可以用 `DOCS_LIBRARIAN_JEV_PROVIDER` 选择提供方并设置该提供方的密钥（`TYPESAFE_API_KEY`、`OPENROUTER_API_KEY`，或 `JEV_GATEWAY_URL` 加 `JEV_GATEWAY_API_KEY`；`gateway` 仅在显式设置时使用）。**环境中只要有这类密钥，每次搜索都会消耗 Jev 额度。** `docs-librarian` 命令启动时不会为此打印任何提示。设置 `DOCS_LIBRARIAN_JEV_RERANK=0` 可在任何密钥存在时关闭 Jev。设置 `DOCS_LIBRARIAN_JEV_RERANK=1` 但无法解析出提供方，以及取 `0`、`1` 以外的值，都会报错。找不到密钥时，Jev 关闭，Apple 和 WWDC 搜索不做筛选直接运行。
 
 如果你为其他工具导出了这些密钥之一，但不想使用 Jev，请设置 `DOCS_LIBRARIAN_JEV_RERANK=0`。
+
+当 Jev 调用失败（额度用尽、离线或任何错误）且已安装 `llm-ext` 命令时，改由 `llm-ext` 为 8 个候选评分：搜索的第一条结果，以及与查询共有单词最多的候选。它使用您自己的 `llm-ext` 分类配置或其本地模型。答案中的 `Jev:` 行会说明这一点及原因。如果没有 `llm-ext`，或它在 45 秒内没有回答，搜索会以 Jev 的错误失败。
 
 - **排序路线：** 两个工具都接受 `ranking`：`classic` 或 `relevance`。默认是 `relevance`；`DOCS_LIBRARIAN_RANKING` 可覆盖默认值，工具参数优先于两者。`classic` 是原有行为：`search_apple_docs` 使用原有的搜索和分组，`search_wwdc_content` 使用子串匹配。`relevance` 是广召回。对 `search_apple_docs`，关闭 Jev 筛选时，它与 `classic` 执行同一次搜索，只改变结果的排序和分组；广召回仅在开启筛选时发生：最多 6 个由您的查询派生的子查询，加上与最佳命中位于同一文档层级的页面，再由 Jev 从中挑选。对 `search_wwdc_content`，它使用宽松匹配（任一查询词、前缀、容忍一处拼写错误），按视频覆盖的查询词数量排序。下面的延迟数字是全新进程中第一次调用的耗时（每个查询都在全新的进程中运行，因此每个数字都包含进程启动和首批网络连接的时间）。每条 `docs-librarian` 命令都会启动一个全新的进程，因此每次调用都要付出这笔启动开销。`search_apple_docs`（会发出真实的 Apple 请求）的中位数：关闭筛选时两条路线都约为 12 秒，开启筛选的 `relevance` 约为 15 秒（p90 约 25 秒）。`search_wwdc_content` 基于本地数据运行，在这第一次调用中 `relevance` 耗时约为 `classic` 的 1.5-3 倍（关闭筛选时中位数约 8 秒对 5 秒）。最坏的情况是首次从磁盘读取数据文件：像 “SwiftUI” 这样宽泛的单词查询最长可达约 45 秒，而文件缓存之后同一查询约需 8-11 秒。对开启筛选的 `relevance`，上限是 120 秒的截止时间。
 - **首条结果与评测：** 在 `relevance` 路线上，`search_apple_docs` 的筛选始终把原始查询的直接首条结果（标记为置顶）放在最前，其余名额由 Jev 填充；传 `select: false` 可查看完整列表。使用 `ranking: 'classic'` 且开启筛选时，`search_apple_docs` 输出原有的未置顶、分组的结果。在 20 个查询的评测中，WWDC 筛选使正确的会话在前 5 名中出现了 8/8 次，而未筛选时为 5/8；对于 Apple 文档，直接搜索的首条结果通常已经正确，因此 `relevance` 路线始终保留它。

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
-import { JEV_CONFIG, WIDE_RECALL_CONFIG } from "./constants.js";
+import { JEV_CONFIG, LLM_EXT_CONFIG, WIDE_RECALL_CONFIG } from "./constants.js";
 import { jevScoreCache } from "./cache.js";
+import { isLlmExtAllowed, rankWithLlmExt, shortlist } from "./llm-ext-rank.js";
 import { AppError, ErrorType } from "../types/error.js";
 const matchStatement = (query, source = "docs") => source === "wwdc" ? `This WWDC session is what a developer looking for ${JSON.stringify(query)} should watch.` : source === "cc-changelog-block" ? `This version of the Claude Code changelog is what a developer looking for ${JSON.stringify(query)} should read. Its "title" names the version and ends in "window N/M" (a long version is split into windows), its "summary" is the release date, and its "evidence" is part of that version's release notes.` : source === "cc-docs-section" ? `This section of a Claude Code documentation page is what a developer looking for ${JSON.stringify(query)} should read. Its "title" is a breadcrumb ending in "window N/M", its "evidence" is part of that section's text, and its "topics" value is a list of the page's topic paths, separated by " | " (the first one is the primary path).` : source === "cc-docs-page-headings" ? `This Claude Code documentation page is what a developer looking for ${JSON.stringify(query)} should read. Its "topics" value is a list of the topic paths the page is filed under, separated by " | " (the first one is the primary path), and its "evidence" lists the page section headings in document order, after "Sections: ", separated by "; ".` : source === "cc-docs" ? `This Claude Code documentation page is what a developer looking for ${JSON.stringify(query)} should read. Its "topics" value is a list of the topic paths the page is filed under, separated by " | " (the first one is the primary path).` : `This is the result a developer searching Apple developer documentation for ${JSON.stringify(query)} wants.`;
 const RETRYABLE = /* @__PURE__ */ new Set([408, 429, 500, 502, 503, 504, 529]);
@@ -180,15 +181,21 @@ async function postBatch(rows, statement, backend, fetchImpl, sleep, signal) {
 function attemptSignal(timeoutMs, signal) {
   const controller = new AbortController();
   const ms = Math.max(1, Math.floor(timeoutMs));
-  const timer = setTimeout(() => controller.abort(new DOMException(`The operation timed out after ${ms} ms`, "TimeoutError")), ms);
+  const timer = setTimeout(() => controller.abort(timeoutError(ms)), ms);
   return {
     signal: signal === void 0 ? controller.signal : AbortSignal.any([controller.signal, signal]),
     dispose: () => clearTimeout(timer)
   };
 }
+function timeoutError(ms) {
+  const error = new Error(`The operation timed out after ${ms} ms`);
+  error.name = "TimeoutError";
+  return error;
+}
 function callerAbortError(signal) {
   const reason = signal.reason;
-  if (reason instanceof Error || reason instanceof DOMException) {
+  const isErrorLike = typeof reason === "object" && reason !== null && "name" in reason && "message" in reason;
+  if (reason instanceof Error || isErrorLike) {
     return reason;
   }
   const text = String(reason);
@@ -262,7 +269,52 @@ function pinDirectTop(jev, maxResults) {
   return [{ index: 0, score: jev.scores[0] }, ...rest];
 }
 async function selectWithJev(query, candidates, opts = {}) {
-  const maxResults = Math.min(Math.max(opts.maxResults ?? JEV_CONFIG.DEFAULT_MAX_RESULTS, 1), JEV_CONFIG.MAX_RESULTS);
+  try {
+    return await scoreWithJev(query, candidates, opts);
+  } catch (error) {
+    throwIfCallerAborted(opts.signal);
+    const rank = opts.rankFallback ?? (isLlmExtAllowed() ? rankWithLlmExt : void 0);
+    if (rank === void 0 || !(error instanceof AppError) || error.type === ErrorType.INVALID_INPUT) {
+      throw error;
+    }
+    return await scoreWithLlmExt(query, candidates, opts, rank, error);
+  }
+}
+async function scoreWithLlmExt(query, candidates, opts, rank, jevFailure) {
+  const rows = candidates.slice(0, WIDE_RECALL_CONFIG.MAX_CANDIDATES);
+  const texts = rows.map(({ title, topics, summary, evidence, url }) => [title, topics, summary, evidence, url].filter(Boolean).join("\n").slice(0, LLM_EXT_CONFIG.MAX_ROW_CHARS));
+  const asked = shortlist(query, texts, LLM_EXT_CONFIG.MAX_ROWS);
+  const scores = new Array(rows.length).fill(0);
+  try {
+    const answers = await rank(query, asked.map((index) => texts[index]), opts.signal);
+    asked.forEach((index, position) => {
+      scores[index] = answers[position];
+    });
+  } catch (error) {
+    throwIfCallerAborted(opts.signal);
+    if (error.code === "ENOENT") {
+      throw jevFailure;
+    }
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new AppError({ type: jevFailure.type, message: `${jevFailure.message} The llm-ext fallback failed too: ${reason}.`, suggestions: jevFailure.suggestions });
+  }
+  return {
+    ...selectionOf(scores, opts.maxResults),
+    scored: asked.length,
+    scores,
+    requests: 0,
+    inputTokens: 0,
+    costUsd: 0,
+    costEstimated: false,
+    fallback: `not available (${jevFailure.message}); llm-ext scored ${asked.length} of ${rows.length} candidates, chosen by the words they share with the query`
+  };
+}
+function selectionOf(scores, maxResults) {
+  const picked = pickTop(scores, Math.min(Math.max(maxResults ?? JEV_CONFIG.DEFAULT_MAX_RESULTS, 1), JEV_CONFIG.MAX_RESULTS));
+  const best = picked.selected[0]?.score;
+  return { ...picked, weakMatch: !picked.noStrongMatch && best !== void 0 && best < JEV_CONFIG.WEAK_MATCH };
+}
+async function scoreWithJev(query, candidates, opts) {
   const backend = resolveJevBackend(opts.env ?? process.env);
   if (backend === void 0) {
     throw jevError(ErrorType.INVALID_INPUT, `Jev is off: ${JEV_OFF_REASON}.`, ["Set select: false to skip Jev."]);
@@ -307,11 +359,8 @@ async function selectWithJev(query, candidates, opts = {}) {
     }
   };
   await Promise.all(Array.from({ length: Math.min(JEV_CONFIG.MAX_CONCURRENT_BATCHES, batches.length) }, worker));
-  const picked = pickTop(scores, maxResults);
-  const best = picked.selected[0]?.score;
   return {
-    ...picked,
-    weakMatch: !picked.noStrongMatch && best !== void 0 && best < JEV_CONFIG.WEAK_MATCH,
+    ...selectionOf(scores, opts.maxResults),
     scored: rows.length,
     scores,
     requests: batches.length,
@@ -324,6 +373,9 @@ const groupThousands = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
 function formatJevUsage(jev) {
   if (jev === void 0) {
     return "Jev: not called";
+  }
+  if (jev.fallback !== void 0) {
+    return `Jev: ${jev.fallback}`;
   }
   if (jev.requests === 0) {
     return "Jev: 0 requests (all scores cached)";

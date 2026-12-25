@@ -58,12 +58,13 @@ function topPagesByScore(scores, n) {
   return scores.map((score, index) => ({ score, index })).sort((a, b) => b.score - a.score || a.index - b.index).slice(0, n).map((entry) => entry.index);
 }
 const ZERO_COST = { requests: 0, inputTokens: 0, costUsd: 0, costEstimated: false };
-const costOf = (jev) => ({ requests: jev.requests, inputTokens: jev.inputTokens, costUsd: jev.costUsd, costEstimated: jev.costEstimated });
+const costOf = (jev) => ({ requests: jev.requests, inputTokens: jev.inputTokens, costUsd: jev.costUsd, costEstimated: jev.costEstimated, fallback: jev.fallback });
 const addCost = (a, b) => ({
   requests: a.requests + b.requests,
   inputTokens: a.inputTokens + b.inputTokens,
   costUsd: a.costUsd + b.costUsd,
-  costEstimated: a.costEstimated || b.costEstimated
+  costEstimated: a.costEstimated || b.costEstimated,
+  fallback: a.fallback ?? b.fallback
 });
 function windowText(recalled, window) {
   const { byteRange, text } = recalled.unit;

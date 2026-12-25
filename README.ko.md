@@ -391,6 +391,7 @@ export DOCS_LIBRARIAN_WWDC_DATA_DIR=/path/to/wwdc-data
 | `DOCS_LIBRARIAN_RANKING` | `search_apple_docs`와 `search_wwdc_content`의 기본 랭킹 경로: `classic` 또는 `relevance`(아래 참조) | `relevance` |
 | `DOCS_LIBRARIAN_JEV_RERANK` | 제공자 키가 발견되면 Jev 시맨틱 선택이 기본으로 켜집니다. `0`이면 끄고 `1`이면 필수로 요구합니다(아래 참조). 그 외의 값은 오류입니다 | 미설정(키가 발견되면 Jev 켜짐) |
 | `DOCS_LIBRARIAN_JEV_PROVIDER` | Jev 제공자: `typesafe`, `openrouter` 또는 `gateway`. 설정하지 않으면 `OPENROUTER_API_KEY`가 있을 때 그것을, 없으면 `TYPESAFE_API_KEY`를 사용 | 자동 감지 |
+| `DOCS_LIBRARIAN_LLM_EXT_FALLBACK` | `0`이면 Jev가 실패해도 [llm-ext](https://github.com/Emasoft/llm-externalizer-plugin)를 실행하지 않습니다(아래 참조) | 미설정(설치되어 있으면 llm-ext 사용) |
 | `TYPESAFE_API_KEY` | `typesafe` 제공자용 API 키 | 없음 |
 | `OPENROUTER_API_KEY` | `openrouter` 제공자용 API 키 | 없음 |
 | `JEV_GATEWAY_URL`, `JEV_GATEWAY_API_KEY` | `gateway` 제공자용 URL과 API 키 | 없음 |
@@ -408,6 +409,8 @@ Claude Code 문서와 변경 내역 읽기, Apple SDK 릴리스 노트 읽기, W
 `search_wwdc_content`와 `search_apple_docs`는 Jev 관련도 점수 서비스를 사용해 결과를 쿼리와 가장 잘 맞는 소수(기본 5개, 최대 20개)로 좁히고, 각 결과에 관련도 점수를 함께 표시할 수 있습니다. 키가 발견되면 기본으로 켜집니다. `OPENROUTER_API_KEY`가 설정되어 있으면 그것을, 없으면 `TYPESAFE_API_KEY`를 사용합니다. 또는 `DOCS_LIBRARIAN_JEV_PROVIDER`로 제공자를 선택하고 해당 제공자의 키(`TYPESAFE_API_KEY`, `OPENROUTER_API_KEY`, 또는 `JEV_GATEWAY_URL`과 `JEV_GATEWAY_API_KEY`. `gateway`는 명시적으로 설정한 경우에만 사용)를 설정합니다. **환경에 이런 키가 있으면 검색할 때마다 Jev 크레딧이 소모됩니다.** `docs-librarian` 명령은 시작할 때 이에 대한 안내를 출력하지 않습니다. 키가 있어도 Jev를 끄려면 `DOCS_LIBRARIAN_JEV_RERANK=0`을 설정하세요. 확인 가능한 제공자가 없는데 `DOCS_LIBRARIAN_JEV_RERANK=1`을 설정한 경우와 `0`, `1` 이외의 값은 오류입니다. 키를 찾지 못하면 Jev는 꺼지고 Apple 및 WWDC 검색은 선택 없이 실행됩니다.
 
 다른 도구를 위해 이 키 중 하나를 내보냈고 Jev를 쓰고 싶지 않다면 `DOCS_LIBRARIAN_JEV_RERANK=0`을 설정하세요.
+
+Jev 호출이 실패하고(크레딧 부족, 오프라인, 기타 오류) `llm-ext` 명령이 설치되어 있으면, 대신 `llm-ext`가 후보 8개(검색의 첫 번째 결과와 쿼리와 공통 단어가 가장 많은 후보)에 점수를 매깁니다. 사용자의 `llm-ext` 분류 프로필 또는 로컬 모델을 사용합니다. 답변의 `Jev:` 줄에 그 사실과 이유가 표시됩니다. `llm-ext`가 없거나 45초 안에 응답하지 않으면 검색은 Jev 오류로 실패합니다.
 
 - **랭킹 경로:** 두 도구 모두 `ranking`(`classic` 또는 `relevance`)을 받습니다. 기본값은 `relevance`이며 `DOCS_LIBRARIAN_RANKING`으로 덮어쓸 수 있고, 도구 인수가 둘 다보다 우선합니다. `classic`은 기존 동작으로, `search_apple_docs`에서는 기존 검색과 그룹화, `search_wwdc_content`에서는 부분 문자열 일치입니다. `relevance`는 넓은 리콜입니다. `search_apple_docs`에서 Jev 선택이 꺼져 있으면 `classic`과 같은 검색을 한 번 수행하고 결과의 정렬과 그룹화만 바뀝니다. 넓은 리콜은 선택이 켜져 있을 때만 일어나며, 쿼리에서 파생한 최대 6개의 하위 쿼리와 상위 결과와 같은 문서 계층의 페이지 중에서 Jev가 고릅니다. `search_wwdc_content`에서는 느슨한 일치(쿼리 단어 중 하나, 접두사, 오타 한 글자 허용)를 사용하고 비디오가 포함하는 쿼리 단어 수로 순위를 매깁니다. 아래 지연 시간 수치는 새 프로세스의 첫 번째 호출에 대한 것입니다(각 쿼리를 새 프로세스에서 실행했으므로 모든 수치에 프로세스 시작과 첫 네트워크 연결 시간이 포함됩니다). `docs-librarian` 명령은 호출할 때마다 새 프로세스를 시작하므로 이 시작 비용을 매번 치릅니다. `search_apple_docs`(실제 Apple 요청을 보냄)의 중앙값은 선택이 꺼져 있을 때 두 경로 모두 약 12초, 선택이 켜진 `relevance`에서는 약 15초(p90은 약 25초)입니다. `search_wwdc_content`는 로컬 데이터로 동작하며, 그 첫 번째 호출에서 `relevance`는 `classic`보다 약 1.5~3배 걸립니다(선택이 꺼져 있을 때 중앙값 약 8초 대 5초). 최악의 경우는 데이터 파일을 디스크에서 처음 읽을 때로, "SwiftUI" 같은 넓은 한 단어 쿼리는 최대 약 45초가 걸리지만 파일이 캐시된 뒤에는 같은 쿼리가 약 8~11초였습니다. 선택이 켜진 `relevance`의 상한은 120초의 제한 시간입니다.
 - **첫 번째 결과와 평가:** `relevance` 경로에서는 `search_apple_docs`의 선택이 항상 원래 쿼리의 검색 첫 번째 결과를 (고정으로 표시해) 맨 앞에 유지하고 나머지 자리를 Jev가 채웁니다. 전체 목록은 `select: false`로 확인할 수 있습니다. `ranking: 'classic'`에 선택이 켜져 있으면 `search_apple_docs`는 기존의 고정 없는 그룹화된 출력을 표시합니다. 20개 쿼리 평가에서 WWDC 선택은 올바른 세션을 상위 5개에 8/8번 올렸고(선택 없이는 5/8), Apple 문서에서는 직접 검색의 첫 번째 결과가 대체로 이미 정답이었으므로 `relevance` 경로에서는 항상 유지합니다.

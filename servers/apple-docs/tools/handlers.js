@@ -269,7 +269,7 @@ const toolHandlers = {
     );
   },
   // WWDC tools
-  list_wwdc_videos: async (args, _server) => {
+  list_wwdc_videos: async (args) => {
     const validatedArgs = listWWDCVideosSchema.parse(args);
     const result = await handleListWWDCVideos(
       validatedArgs.year,
@@ -279,7 +279,7 @@ const toolHandlers = {
     );
     return { content: [{ type: "text", text: result }] };
   },
-  search_wwdc_content: async (args, _server) => {
+  search_wwdc_content: async (args) => {
     const validatedArgs = searchWWDCContentSchema.parse(args);
     const result = await handleSearchWWDCContent(
       validatedArgs.query,
@@ -293,7 +293,7 @@ const toolHandlers = {
     );
     return { content: [{ type: "text", text: result }] };
   },
-  get_wwdc_video: async (args, _server) => {
+  get_wwdc_video: async (args) => {
     const validatedArgs = getWWDCVideoSchema.parse(args);
     const result = await handleGetWWDCVideo(
       validatedArgs.year,
@@ -303,7 +303,7 @@ const toolHandlers = {
     );
     return { content: [{ type: "text", text: result }] };
   },
-  get_wwdc_code_examples: async (args, _server) => {
+  get_wwdc_code_examples: async (args) => {
     const validatedArgs = getWWDCCodeExamplesSchema.parse(args);
     const result = await handleGetWWDCCodeExamples(
       validatedArgs.framework,
@@ -314,7 +314,7 @@ const toolHandlers = {
     );
     return { content: [{ type: "text", text: result }] };
   },
-  browse_wwdc_topics: async (args, _server) => {
+  browse_wwdc_topics: async (args) => {
     const validatedArgs = browseWWDCTopicsSchema.parse(args);
     const result = await handleBrowseWWDCTopics(
       validatedArgs.topicId,
@@ -324,7 +324,7 @@ const toolHandlers = {
     );
     return { content: [{ type: "text", text: result }] };
   },
-  find_related_wwdc_videos: async (args, _server) => {
+  find_related_wwdc_videos: async (args) => {
     const validatedArgs = findRelatedWWDCVideosSchema.parse(args);
     const result = await handleFindRelatedWWDCVideos(
       validatedArgs.videoId,
@@ -336,12 +336,12 @@ const toolHandlers = {
     );
     return { content: [{ type: "text", text: result }] };
   },
-  list_wwdc_years: async (_args, _server) => {
+  list_wwdc_years: async () => {
     const result = await handleListWWDCYears();
     return { content: [{ type: "text", text: result }] };
   },
   // Claude Code docs tools
-  search_claude_code_docs: async (args, _server) => {
+  search_claude_code_docs: async (args) => {
     const validatedArgs = searchClaudeCodeDocsSchema.parse(args);
     const result = await handleSearchClaudeCodeDocs(
       validatedArgs.query,
@@ -351,22 +351,22 @@ const toolHandlers = {
     );
     return { content: [{ type: "text", text: result }] };
   },
-  get_claude_code_doc_content: async (args, _server) => {
+  get_claude_code_doc_content: async (args) => {
     const validatedArgs = getClaudeCodeDocContentSchema.parse(args);
     const result = await handleGetClaudeCodeDocContent(validatedArgs.url, validatedArgs.sectionId);
     return { content: [{ type: "text", text: result }] };
   },
-  get_claude_code_changelog: async (args, _server) => {
+  get_claude_code_changelog: async (args) => {
     const validatedArgs = getClaudeCodeChangelogSchema.parse(args);
     const result = await handleGetClaudeCodeChangelog(validatedArgs);
     return { content: [{ type: "text", text: result }] };
   },
-  get_apple_sdk_changelog: async (args, _server) => {
+  get_apple_sdk_changelog: async (args) => {
     const validatedArgs = getAppleSdkChangelogSchema.parse(args);
     const result = await readAppleSdkChangelog(validatedArgs);
     return { content: [{ type: "text", text: result }] };
   },
-  search_claude_code_changelog: async (args, _server) => {
+  search_claude_code_changelog: async (args) => {
     const validatedArgs = searchClaudeCodeChangelogSchema.parse(args);
     const { query, ...request } = validatedArgs;
     const result = await handleSearchClaudeCodeChangelog(query, request);

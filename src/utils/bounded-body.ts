@@ -1,3 +1,4 @@
+import type { ReadableStream } from 'node:stream/web';
 import { AppError, ErrorType } from '../types/error.js';
 
 /**

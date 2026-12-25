@@ -30,9 +30,10 @@ const NAMED_CHARACTERS = new Map(Object.entries({
   ensp: "\u2002",
   emsp: "\u2003",
   thinsp: "\u2009",
-  shy: "\xAD",
-  zwnj: "\u200C",
-  zwj: "\u200D",
+  shy: "",
+  zwnj: "",
+  zwj: "",
+  // invisible: they would only break a search for the word around them
   ndash: "\u2013",
   mdash: "\u2014",
   lsquo: "\u2018",

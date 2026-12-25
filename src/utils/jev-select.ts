@@ -4,12 +4,14 @@
  * Ported in design from jgrep's `--rows` mode (https://github.com/kyu1204/jgrep, MIT, npm `jevgrep`):
  * rows batched 16 per System One request, one `noul` question per row, full-jitter retries.
  * Fail fast by design: any batch failure after its retries fails the whole selection, because a
- * partially scored candidate set makes top-k unsound. No unranked fallback.
+ * partially scored candidate set makes top-k unsound. No unranked fallback: when the provider fails, llm-ext scores a
+ * shortlist (llm-ext-rank.ts) and the usage line says so; when that fails too, the selection fails.
  */
 
 import { createHash } from 'node:crypto';
-import { JEV_CONFIG, WIDE_RECALL_CONFIG } from './constants.js';
+import { JEV_CONFIG, LLM_EXT_CONFIG, WIDE_RECALL_CONFIG } from './constants.js';
 import { jevScoreCache } from './cache.js';
+import { isLlmExtAllowed, rankWithLlmExt, shortlist, type RankTexts } from './llm-ext-rank.js';
 import { AppError, ErrorType } from '../types/error.js';
 
 /** Explicit fields only: never spread a domain object, an `id` field would overwrite the Jev row id. */
@@ -43,6 +45,8 @@ export interface JevResult {
   costUsd: number;
   /** True when at least one batch reported no cost and it was estimated from inputTokens. */
   costEstimated: boolean;
+  /** Set when the provider failed and llm-ext scored a shortlist instead: what happened, for the usage line. Rows outside it have score 0. */
+  fallback?: string;
 }
 
 export interface JevOptions {
@@ -55,6 +59,8 @@ export interface JevOptions {
   signal?: AbortSignal;
   /** Receives the caller's signal so a timer-based sleep can clear itself when the call aborts (TRDD-3MEZ7S9S). */
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
+  /** Test seam for the llm-ext fallback; the default runs the llm-ext command unless the user turned it off. */
+  rankFallback?: RankTexts;
 }
 
 type ProviderName = keyof typeof JEV_CONFIG.PROVIDERS;
@@ -310,11 +316,17 @@ async function postBatch(
 function attemptSignal(timeoutMs: number, signal?: AbortSignal): { signal: AbortSignal; dispose: () => void } {
   const controller = new AbortController();
   const ms = Math.max(1, Math.floor(timeoutMs));
-  const timer = setTimeout(() => controller.abort(new DOMException(`The operation timed out after ${ms} ms`, 'TimeoutError')), ms);
+  const timer = setTimeout(() => controller.abort(timeoutError(ms)), ms);
   return {
     signal: signal === undefined ? controller.signal : AbortSignal.any([controller.signal, signal]),
     dispose: () => clearTimeout(timer),
   };
+}
+/** Named like the reason of AbortSignal.timeout. */
+function timeoutError(ms: number): Error {
+  const error = new Error(`The operation timed out after ${ms} ms`);
+  error.name = 'TimeoutError';
+  return error;
 }
 /**
  * The caller's abort reason as an Error. WHY (TRDD-3MEZ7S9S): AbortController.abort('text') makes the reason a
@@ -323,9 +335,10 @@ function attemptSignal(timeoutMs: number, signal?: AbortSignal): { signal: Abort
  */
 function callerAbortError(signal: AbortSignal): Error {
   const reason: unknown = signal.reason;
-  // DOMException is checked explicitly: under some runtimes (jest's sandbox) it is not an Error subclass.
-  if (reason instanceof Error || reason instanceof DOMException) {
-    return reason;
+  // By shape, not only instanceof: in jest's sandbox a DOMException is not an Error subclass.
+  const isErrorLike = typeof reason === 'object' && reason !== null && 'name' in reason && 'message' in reason;
+  if (reason instanceof Error || isErrorLike) {
+    return reason as Error;
   }
   const text = String(reason);
   return jevError(/timeout|timed out|deadline/i.test(text) ? ErrorType.TIMEOUT : ErrorType.UNKNOWN, `cancelled by the caller: ${text}`);
@@ -419,8 +432,61 @@ export function pinDirectTop(jev: JevResult, maxResults?: number): JevSelection[
   return [{ index: 0, score: jev.scores[0] }, ...rest];
 }
 
+/**
+ * Scores the candidates with Jev and picks the best. When the provider fails (no credit, offline, any error), llm-ext scores a
+ * shortlist instead; a wrong configuration or a caller's abort is never answered that way.
+ */
 export async function selectWithJev(query: string, candidates: JevRow[], opts: JevOptions = {}): Promise<JevResult> {
-  const maxResults = Math.min(Math.max(opts.maxResults ?? JEV_CONFIG.DEFAULT_MAX_RESULTS, 1), JEV_CONFIG.MAX_RESULTS);
+  try {
+    return await scoreWithJev(query, candidates, opts);
+  } catch (error) {
+    throwIfCallerAborted(opts.signal);
+    const rank = opts.rankFallback ?? (isLlmExtAllowed() ? rankWithLlmExt : undefined);
+    if (rank === undefined || !(error instanceof AppError) || error.type === ErrorType.INVALID_INPUT) {
+      throw error;
+    }
+    return await scoreWithLlmExt(query, candidates, opts, rank, error);
+  }
+}
+
+async function scoreWithLlmExt(query: string, candidates: JevRow[], opts: JevOptions, rank: RankTexts, jevFailure: AppError): Promise<JevResult> {
+  const rows = candidates.slice(0, WIDE_RECALL_CONFIG.MAX_CANDIDATES);
+  const texts = rows.map(({ title, topics, summary, evidence, url }) =>
+    [title, topics, summary, evidence, url].filter(Boolean).join('\n').slice(0, LLM_EXT_CONFIG.MAX_ROW_CHARS));
+  const asked = shortlist(query, texts, LLM_EXT_CONFIG.MAX_ROWS);
+  const scores = new Array<number>(rows.length).fill(0);
+  try {
+    const answers = await rank(query, asked.map((index) => texts[index]), opts.signal);
+    asked.forEach((index, position) => {
+      scores[index] = answers[position];
+    });
+  } catch (error) {
+    throwIfCallerAborted(opts.signal);
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      throw jevFailure; // llm-ext is not installed
+    }
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new AppError({ type: jevFailure.type, message: `${jevFailure.message} The llm-ext fallback failed too: ${reason}.`, suggestions: jevFailure.suggestions });
+  }
+  return {
+    ...selectionOf(scores, opts.maxResults),
+    scored: asked.length,
+    scores,
+    requests: 0,
+    inputTokens: 0,
+    costUsd: 0,
+    costEstimated: false,
+    fallback: `not available (${jevFailure.message}); llm-ext scored ${asked.length} of ${rows.length} candidates, chosen by the words they share with the query`,
+  };
+}
+
+function selectionOf(scores: number[], maxResults: number | undefined): Pick<JevResult, 'selected' | 'noStrongMatch' | 'weakMatch'> {
+  const picked = pickTop(scores, Math.min(Math.max(maxResults ?? JEV_CONFIG.DEFAULT_MAX_RESULTS, 1), JEV_CONFIG.MAX_RESULTS));
+  const best = picked.selected[0]?.score;
+  return { ...picked, weakMatch: !picked.noStrongMatch && best !== undefined && best < JEV_CONFIG.WEAK_MATCH };
+}
+
+async function scoreWithJev(query: string, candidates: JevRow[], opts: JevOptions): Promise<JevResult> {
   const backend = resolveJevBackend(opts.env ?? process.env);
   if (backend === undefined) {
     throw jevError(ErrorType.INVALID_INPUT, `Jev is off: ${JEV_OFF_REASON}.`, ['Set select: false to skip Jev.']);
@@ -473,11 +539,8 @@ export async function selectWithJev(query: string, candidates: JevRow[], opts: J
   };
   await Promise.all(Array.from({ length: Math.min(JEV_CONFIG.MAX_CONCURRENT_BATCHES, batches.length) }, worker));
 
-  const picked = pickTop(scores, maxResults);
-  const best = picked.selected[0]?.score;
   return {
-    ...picked,
-    weakMatch: !picked.noStrongMatch && best !== undefined && best < JEV_CONFIG.WEAK_MATCH,
+    ...selectionOf(scores, opts.maxResults),
     scored: rows.length,
     scores,
     requests: batches.length,
@@ -490,9 +553,12 @@ export async function selectWithJev(query: string, candidates: JevRow[], opts: J
 const groupThousands = (n: number): string => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
 /** One-line Jev cost for the tool output; undefined jev = the route never called Jev (e.g. maxResults 1). */
-export function formatJevUsage(jev: Pick<JevResult, 'requests' | 'inputTokens' | 'costUsd' | 'costEstimated'> | undefined): string {
+export function formatJevUsage(jev: Pick<JevResult, 'requests' | 'inputTokens' | 'costUsd' | 'costEstimated' | 'fallback'> | undefined): string {
   if (jev === undefined) {
     return 'Jev: not called';
+  }
+  if (jev.fallback !== undefined) {
+    return `Jev: ${jev.fallback}`;
   }
   if (jev.requests === 0) {
     return 'Jev: 0 requests (all scores cached)';

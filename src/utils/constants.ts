@@ -103,6 +103,20 @@ export const JEV_CONFIG = {
   DEFAULT_PRICE_PER_MTOK: 0.042, // USD per million input tokens (jgrep default); used only when the provider reports no cost
 } as const;
 
+// Second ranker, used only when the Jev provider fails (src/utils/llm-ext-rank.ts).
+export const LLM_EXT_CONFIG = {
+  ENABLE_ENV: 'DOCS_LIBRARIAN_LLM_EXT_FALLBACK', // 0 = never run llm-ext
+  COMMAND: 'llm-ext',
+  // 8 = the default request limit of an llm-ext profile (one request a row), and about 20-30 s on the local model.
+  MAX_ROWS: 8,
+  MAX_ROW_CHARS: 1500,
+  // Two passes of a Claude Code docs search must fit WIDE_RECALL_CONFIG.DEADLINE_MS. Measured 2026-12-25 on a host at eight times
+  // its CPU capacity: the local model gave no answer in 70 s, so a longer wait would only delay the error.
+  TIMEOUT_S: 45,
+  EXIT_GRACE_S: 5,
+  TIMEOUT_EXIT_CODE: 124,
+} as const;
+
 // Ranking route of the search tools: 'classic' = the original behaviour (byte-identical), 'relevance' = wide recall + Jev.
 // Precedence: tool argument, then ENV, then the per-tool default (flipped only on the comparison-harness verdict).
 export const RANKING_CONFIG = {

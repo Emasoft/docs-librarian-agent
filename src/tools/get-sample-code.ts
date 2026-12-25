@@ -1,3 +1,4 @@
+import { ReadableStream } from 'node:stream/web';
 import { APPLE_URLS, ERROR_MESSAGES, HTTP_BODY_MAX_BYTES, REQUEST_CONFIG } from '../utils/constants.js';
 import { AppError, ErrorType } from '../types/error.js';
 import { readBoundedText } from '../utils/bounded-body.js';

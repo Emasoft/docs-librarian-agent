@@ -59,6 +59,9 @@ for (const name of JEV_ENV_NAMES) {
   delete process.env[name];
 }
 
+// The llm-ext fallback would run the developer's real llm-ext in every test of a failing provider.
+process.env.DOCS_LIBRARIAN_LLM_EXT_FALLBACK = '0';
+
 // Mock console.error to avoid noise in tests
 const originalConsoleError = console.error;
 

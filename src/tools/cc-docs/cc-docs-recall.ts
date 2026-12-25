@@ -107,15 +107,18 @@ export interface RecallCost {
   inputTokens: number;
   costUsd: number;
   costEstimated: boolean;
+  /** See JevResult.fallback. */
+  fallback?: string;
 }
 
 const ZERO_COST: RecallCost = { requests: 0, inputTokens: 0, costUsd: 0, costEstimated: false };
-const costOf = (jev: JevResult): RecallCost => ({ requests: jev.requests, inputTokens: jev.inputTokens, costUsd: jev.costUsd, costEstimated: jev.costEstimated });
+const costOf = (jev: JevResult): RecallCost => ({ requests: jev.requests, inputTokens: jev.inputTokens, costUsd: jev.costUsd, costEstimated: jev.costEstimated, fallback: jev.fallback });
 const addCost = (a: RecallCost, b: RecallCost): RecallCost => ({
   requests: a.requests + b.requests,
   inputTokens: a.inputTokens + b.inputTokens,
   costUsd: a.costUsd + b.costUsd,
   costEstimated: a.costEstimated || b.costEstimated,
+  fallback: a.fallback ?? b.fallback,
 });
 
 /** One scored window of a section: its range in the STRIPPED page text (see Pass2Window.range), its label and its Jev score. */

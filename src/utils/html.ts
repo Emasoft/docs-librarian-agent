@@ -47,7 +47,7 @@ const PARAGRAPH_LIMITS = words('button td th caption table html object');
 
 const NAMED_CHARACTERS = new Map<string, string>(Object.entries({
   amp: '&', lt: '<', gt: '>', quot: '"', apos: "'",
-  nbsp: '\u00a0', ensp: '\u2002', emsp: '\u2003', thinsp: '\u2009', shy: '\u00ad', zwnj: '\u200c', zwj: '\u200d',
+  nbsp: '\u00a0', ensp: '\u2002', emsp: '\u2003', thinsp: '\u2009', shy: '', zwnj: '', zwj: '', // invisible: they would only break a search for the word around them
   ndash: '–', mdash: '—', lsquo: '‘', rsquo: '’', sbquo: '‚', ldquo: '“', rdquo: '”', bdquo: '„',
   laquo: '«', raquo: '»', lsaquo: '‹', rsaquo: '›', hellip: '…', bull: '•', middot: '·', dagger: '†', Dagger: '‡',
   copy: '©', reg: '®', trade: '™', sect: '§', para: '¶', deg: '°', micro: 'µ', ordf: 'ª', ordm: 'º',
