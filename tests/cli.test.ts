@@ -51,6 +51,21 @@ describe('command line', () => {
     expect(lines.find((line) => line.startsWith('get_apple_sdk_changelog'))).not.toMatch(/incl\.$/);
   });
 
+  it('names an old APPLE_DOCS_MCP_ variable on stderr, never its value, and still runs', async () => {
+    let stderr = '';
+    const code = await runCli(['list'], server, {
+      env: { CLAUDE_PROJECT_DIR: projectDir, APPLE_DOCS_MCP_RANKING: 'private-value' },
+      stdout: () => undefined,
+      stderr: (text) => {
+        stderr += text;
+      },
+    });
+
+    expect(code).toBe(0);
+    expect(stderr).toBe('APPLE_DOCS_MCP_RANKING is no longer read; use DOCS_LIBRARIAN_RANKING.\n');
+    expect((await run('list')).stderr).toBe('');
+  });
+
   it('prints the parameters of a tool', async () => {
     const { code, stdout } = await run('help', 'search_apple_docs');
 
