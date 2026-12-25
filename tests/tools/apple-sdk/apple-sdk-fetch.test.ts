@@ -127,6 +127,8 @@ describe('fetchAppleSdkJson', () => {
       'https://user@developer.apple.com/tutorials/data/documentation/x.json',
       withPassword.toString(),
       'https://developer.apple.com/tutorials/data/documentation/x.json#part',
+      'https://developer.apple.com/tutorials/data/documentation/x.json?',
+      'https://developer.apple.com/tutorials/data/documentation/x.json#',
       'https://developer.apple.com:8443/tutorials/data/documentation/x.json',
       'https://developer.apple.com/tutorials/data/documentation/x.html',
       'not a url',
