@@ -287,7 +287,7 @@ async function renderContent(
 const APPLE_SEARCHES = new Set([
   'search_apple_docs', 'search_wwdc_content', 'search_apple_design_docs', 'search_framework_symbols',
   'get_sample_code', 'get_technology_overviews', 'get_documentation_updates', 'list_apple_design_resources',
-  'get_apple_design_examples',
+  'get_apple_design_examples', 'list_wwdc_videos', 'get_wwdc_code_examples',
 ]);
 // WHY on every search: agents looked for Claude Code features here, found nothing, and took them for missing (owner, 2026-12-25).
 const APPLE_ONLY_NOTICE = 'This searched Apple developer documentation only. It says nothing about Claude Code (hooks, mods, plugins, '

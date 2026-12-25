@@ -238,7 +238,9 @@ const APPLE_SEARCHES = /* @__PURE__ */ new Set([
   "get_technology_overviews",
   "get_documentation_updates",
   "list_apple_design_resources",
-  "get_apple_design_examples"
+  "get_apple_design_examples",
+  "list_wwdc_videos",
+  "get_wwdc_code_examples"
 ]);
 const APPLE_ONLY_NOTICE = 'This searched Apple developer documentation only. It says nothing about Claude Code (hooks, mods, plugins, skills, agents, MCP, settings, CLI): for that, run docs-librarian claude "your question".';
 async function callTool(tool, argv, server, io) {
