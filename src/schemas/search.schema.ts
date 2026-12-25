@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 import { JEV_CONFIG } from '../utils/constants.js';
 import { RANKINGS } from '../utils/ranking.js';
 

@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 export const getPlatformCompatibilitySchema = z.object({
   apiUrl: z.string().describe('The Apple Developer Documentation API URL to analyze platform compatibility for'),

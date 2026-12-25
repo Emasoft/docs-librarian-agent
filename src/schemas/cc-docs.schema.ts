@@ -7,7 +7,7 @@
  * value is rejected with an error, never clamped.
  */
 
-import { z } from 'zod';
+import * as z from 'zod';
 import {
   CC_CHANGELOG_SEARCH_DEFAULT_LATEST,
   CC_DOCS_MAX_ENCODED_QUERY_CHARS,

@@ -6,7 +6,7 @@
  * by definitions.ts so the JSON schema and the zod .describe cannot drift.
  */
 
-import { z } from 'zod';
+import * as z from 'zod';
 import { APPLE_SDK_PLATFORM_SOURCE, type AppleSdkPlatform } from '../tools/apple-sdk/apple-sdk-index.js';
 import { APPLE_SDK_MAX_PAGES } from '../utils/constants.js';
 

@@ -2,7 +2,7 @@
  * Zod schemas for WWDC tools
  */
 
-import { z } from 'zod';
+import * as z from 'zod';
 import { API_LIMITS, JEV_CONFIG } from '../utils/constants.js';
 import { RANKINGS } from '../utils/ranking.js';
 

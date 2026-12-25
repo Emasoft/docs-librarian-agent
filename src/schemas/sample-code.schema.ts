@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 import { API_LIMITS } from '../utils/constants.js';
 
 export const getSampleCodeSchema = z.object({
