@@ -4,7 +4,7 @@ title: Add a query parameter to search_framework_symbols and select with Jev
 column: backburner
 status: tasked
 created: 2026-10-01T09:44:33+0200
-updated: 2026-10-01T09:44:33+0200
+updated: 2026-12-25T10:09:52+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: feature
@@ -24,3 +24,7 @@ search_framework_symbols has no natural-language query (inputs: framework, symbo
 ## Approval log
 
 - 2026-10-01T09:44:33+0200 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+
+## Design
+
+2026-12-25 measured (scripts_dev/sym-proto.mjs, 14 plain-English questions with known answers over swiftui 7,273, uikit 11,643 and foundation 13,353 unique symbols). A word match on title plus topic group (camel case split, rare words weigh more) has a right symbol in its top 256 for 14 of 14 and in its top 5 for 9. Jev on the top 256: top 1 in 9, top 5 in 13, USD 0.0007 a search, under 1.5 s. Jev on the top 1,024: the same 9 and 13 at four times the cost. Decision: shortlist 256, Jev when it is on, the word order when it is off.
