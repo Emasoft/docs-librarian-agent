@@ -1,8 +1,8 @@
 # Dependency updates. pnpm projects use the "npm" ecosystem (it reads pnpm-lock.yaml).
 #
 # MAINTAINER NOTES
-# * The plugin ships ONE committed esbuild bundle (servers/apple-docs/index.js) that
-#   inlines @modelcontextprotocol/sdk, cheerio and zod. A bump of any bundled
+# * The plugin ships a committed esbuild bundle (servers/apple-docs/: index.js and the
+#   files it loads) that inlines cheerio and zod. A bump of any bundled
 #   dependency (or of esbuild) changes the bundle, so the PR fails
 #   tests/bundle-freshness.test.ts until `pnpm build` is run and the regenerated
 #   servers/apple-docs/ files are committed to the PR branch.

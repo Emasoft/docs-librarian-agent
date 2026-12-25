@@ -11,7 +11,7 @@ name: CI
 #
 # pnpm: pnpm/action-setup reads the exact version from package.json
 # "packageManager" (no version pinned here, so the two cannot drift). The
-# committed bundle servers/apple-docs/index.js embeds pnpm virtual-store folder
+# committed bundle under servers/apple-docs/ embeds pnpm virtual-store folder
 # names in its path comments, so CI must install with the same pnpm the bundle
 # was built with; tests/bundle-freshness.test.ts fails if they disagree.
 # Never use `npm ci` or `cache: npm` here: there is no npm lockfile on purpose

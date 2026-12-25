@@ -85,12 +85,12 @@ pnpm test -- --verbose
 ## Plugin Guard Tests
 
 This repository is a Claude Code plugin whose runtime is one committed bundle
-(`servers/apple-docs/index.js`). These tests protect that delivery path:
+(`servers/apple-docs/`: `index.js` and the files it loads). These tests protect that delivery path:
 
-- `bundle-freshness.test.ts`: a fresh build of `src/` must be byte-identical to the
-  committed bundle and license file (fails with "run `pnpm build` and commit the bundle").
-- `standalone-bundle.test.ts`: the bundle, copied next to `data/` with no `node_modules`,
-  completes an MCP `initialize`, `tools/list` and an offline WWDC `tools/call`.
+- `bundle-freshness.test.ts`: a fresh build of `src/` must give the same set of files, byte for
+  byte, as the committed bundle and license file (fails with "run `pnpm build` and commit the bundle").
+- `standalone-bundle.test.ts`: the files git ships, copied to a folder with no `node_modules`,
+  all load, list the tools and run an offline WWDC tool call; no import points at a missing file.
 - `plugin-lockfile-guard.test.ts`: no npm or bun lockfile at the repo root (Claude Code
   would run `npm ci` with every devDependency on each user's machine).
 - `cheerio-usage-guard.test.ts`: `src/` uses only `cheerio.load`, the one member the
