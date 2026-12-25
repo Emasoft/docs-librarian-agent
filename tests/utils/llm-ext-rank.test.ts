@@ -99,6 +99,11 @@ describe('selectWithJev when the provider fails', () => {
     expect(usage).toContain('llm-ext scored 8 of 20 candidates');
   });
 
+  it('keeps the cost of a pass that was answered before the provider failed', () => {
+    const line = formatJevUsage({ requests: 14, inputTokens: 40000, costUsd: 0.0016, costEstimated: false, fallback: 'not available (HTTP 402)' });
+    expect(line).toBe('Jev: 14 requests, 40 000 input tokens, $0.0016; then not available (HTTP 402)');
+  });
+
   it('names both failures when llm-ext fails too', async () => {
     await expect(selectWithJev('sound', rows, options(() => Promise.reject(new Error('exit code 3')))))
       .rejects.toThrow(/HTTP 402.*llm-ext fallback failed too: exit code 3/s);

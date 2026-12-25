@@ -563,12 +563,14 @@ export function formatJevUsage(jev: Pick<JevResult, 'requests' | 'inputTokens' |
   if (jev === undefined) {
     return 'Jev: not called';
   }
-  if (jev.fallback !== undefined) {
+  // Requests beside a fallback: the first pass of a search was answered and paid for before the service failed.
+  const failure = jev.fallback === undefined ? '' : `; then ${jev.fallback}`;
+  if (jev.requests === 0 && jev.fallback !== undefined) {
     return `Jev: ${jev.fallback}`;
   }
   if (jev.requests === 0) {
     return 'Jev: 0 requests (all scores cached)';
   }
   const requests = `${jev.requests} request${jev.requests === 1 ? '' : 's'}`;
-  return `Jev: ${requests}, ${groupThousands(jev.inputTokens)} input tokens, $${jev.costUsd.toFixed(4)}${jev.costEstimated ? ' (estimated)' : ''}`;
+  return `Jev: ${requests}, ${groupThousands(jev.inputTokens)} input tokens, $${jev.costUsd.toFixed(4)}${jev.costEstimated ? ' (estimated)' : ''}${failure}`;
 }

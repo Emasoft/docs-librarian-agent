@@ -377,14 +377,15 @@ function formatJevUsage(jev) {
   if (jev === void 0) {
     return "Jev: not called";
   }
-  if (jev.fallback !== void 0) {
+  const failure = jev.fallback === void 0 ? "" : `; then ${jev.fallback}`;
+  if (jev.requests === 0 && jev.fallback !== void 0) {
     return `Jev: ${jev.fallback}`;
   }
   if (jev.requests === 0) {
     return "Jev: 0 requests (all scores cached)";
   }
   const requests = `${jev.requests} request${jev.requests === 1 ? "" : "s"}`;
-  return `Jev: ${requests}, ${groupThousands(jev.inputTokens)} input tokens, $${jev.costUsd.toFixed(4)}${jev.costEstimated ? " (estimated)" : ""}`;
+  return `Jev: ${requests}, ${groupThousands(jev.inputTokens)} input tokens, $${jev.costUsd.toFixed(4)}${jev.costEstimated ? " (estimated)" : ""}${failure}`;
 }
 export {
   JEV_OFF_REASON,
