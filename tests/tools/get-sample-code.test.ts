@@ -1,14 +1,26 @@
 import { APPLE_URLS, ERROR_MESSAGES, REQUEST_CONFIG } from '../../src/utils/constants';
 import { ErrorType } from '../../src/types/error';
+import type { generateUrlCacheKey } from '../../src/utils/cache';
+import type { httpClient } from '../../src/utils/http-client';
 
 // Mock the modules
 jest.mock('../../src/utils/http-client');
 jest.mock('../../src/utils/cache');
 
+type HttpGet = typeof httpClient.get;
+type GenerateUrlCacheKey = typeof generateUrlCacheKey;
+
+// A body-less Response, so the handler takes its json() path.
+function jsonResponse(payload: unknown): Response {
+  const response = new Response(null);
+  jest.spyOn(response, 'json').mockResolvedValue(payload);
+  return response;
+}
+
 describe('handleGetSampleCode', () => {
-  let mockHttpClient: any;
+  let mockHttpClient: { get: jest.Mock<ReturnType<HttpGet>, Parameters<HttpGet>> };
   let mockSampleCodeCache: any;
-  let mockGenerateUrlCacheKey: jest.Mock;
+  let mockGenerateUrlCacheKey: jest.Mock<string, Parameters<GenerateUrlCacheKey>>;
 
   // Sample data
   const mockSampleCodeContent = {
@@ -121,7 +133,7 @@ describe('handleGetSampleCode', () => {
 
     // Setup HTTP client mock
     mockHttpClient = {
-      get: jest.fn(),
+      get: jest.fn<ReturnType<HttpGet>, Parameters<HttpGet>>(),
     };
     jest.doMock('../../src/utils/http-client', () => ({
       httpClient: mockHttpClient,
@@ -132,7 +144,7 @@ describe('handleGetSampleCode', () => {
       get: jest.fn().mockReturnValue(null),
       set: jest.fn(),
     };
-    mockGenerateUrlCacheKey = jest.fn().mockImplementation((prefix, params) => {
+    mockGenerateUrlCacheKey = jest.fn<string, Parameters<GenerateUrlCacheKey>>().mockImplementation((prefix, params) => {
       return `${prefix}:${JSON.stringify(params)}`;
     });
     jest.doMock('../../src/utils/cache', () => ({
@@ -144,14 +156,8 @@ describe('handleGetSampleCode', () => {
   it('should fetch and return sample code data', async () => {
     // Mock HTTP responses
     mockHttpClient.get
-      .mockResolvedValueOnce({
-        ok: true,
-        json: jest.fn().mockResolvedValue(mockSampleCodeContent),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        json: jest.fn().mockResolvedValue(mockSampleCodeIndex),
-      });
+      .mockResolvedValueOnce(jsonResponse(mockSampleCodeContent))
+      .mockResolvedValueOnce(jsonResponse(mockSampleCodeIndex));
 
     // Re-import to get mocked version
     const { handleGetSampleCode } = await import('../../src/tools/get-sample-code');
@@ -176,14 +182,8 @@ describe('handleGetSampleCode', () => {
 
   it('should filter by framework', async () => {
     mockHttpClient.get
-      .mockResolvedValueOnce({
-        ok: true,
-        json: jest.fn().mockResolvedValue(mockSampleCodeContent),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        json: jest.fn().mockResolvedValue(mockSampleCodeIndex),
-      });
+      .mockResolvedValueOnce(jsonResponse(mockSampleCodeContent))
+      .mockResolvedValueOnce(jsonResponse(mockSampleCodeIndex));
 
     const { handleGetSampleCode } = await import('../../src/tools/get-sample-code');
     const result = await handleGetSampleCode('SwiftUI');
@@ -203,14 +203,8 @@ describe('handleGetSampleCode', () => {
 
   it('should filter beta samples when beta=exclude', async () => {
     mockHttpClient.get
-      .mockResolvedValueOnce({
-        ok: true,
-        json: jest.fn().mockResolvedValue(mockSampleCodeContent),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        json: jest.fn().mockResolvedValue(mockSampleCodeIndex),
-      });
+      .mockResolvedValueOnce(jsonResponse(mockSampleCodeContent))
+      .mockResolvedValueOnce(jsonResponse(mockSampleCodeIndex));
 
     const { handleGetSampleCode } = await import('../../src/tools/get-sample-code');
     const result = await handleGetSampleCode(undefined, 'exclude');
@@ -236,14 +230,8 @@ describe('handleGetSampleCode', () => {
 
   it('should cache results after fetching', async () => {
     mockHttpClient.get
-      .mockResolvedValueOnce({
-        ok: true,
-        json: jest.fn().mockResolvedValue(mockSampleCodeContent),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        json: jest.fn().mockResolvedValue(mockSampleCodeIndex),
-      });
+      .mockResolvedValueOnce(jsonResponse(mockSampleCodeContent))
+      .mockResolvedValueOnce(jsonResponse(mockSampleCodeIndex));
 
     const { handleGetSampleCode } = await import('../../src/tools/get-sample-code');
     await handleGetSampleCode('SwiftUI', 'exclude', 'test', 10);
@@ -265,10 +253,7 @@ describe('handleGetSampleCode', () => {
   });
 
   it('should handle non-200 status codes', async () => {
-    mockHttpClient.get.mockResolvedValueOnce({
-      ok: false,
-      statusText: 'Not Found',
-    });
+    mockHttpClient.get.mockResolvedValueOnce(new Response(null, { status: 404, statusText: 'Not Found' }));
 
     const { handleGetSampleCode } = await import('../../src/tools/get-sample-code');
     await expect(handleGetSampleCode()).rejects.toThrow('Failed to fetch sample code content: Not Found');

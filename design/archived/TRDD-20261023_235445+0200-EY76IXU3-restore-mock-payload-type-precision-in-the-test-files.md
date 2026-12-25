@@ -1,10 +1,10 @@
 ---
 trdd-id: EY76IXU3
 title: Restore mock payload type precision in the test files
-column: backburner
-status: tasked
+column: complete
+status: archived
 created: 2026-10-23T23:54:45+0200
-updated: 2026-10-23T23:54:45+0200
+updated: 2026-12-25T15:13:50+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: refactor
@@ -50,3 +50,10 @@ See TRDD-A3YGP6I1, bullet THE ALTERNATIVE ROUTE: convert the load-bearing bare `
 ## Approval log
 
 - 2026-10-23T23:54:45+0200 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-12-25T15:13:50+0100 — COMPLETE by main-agent@apple-docs-mcp. payload mocks typed.
+
+## Acceptance criteria
+
+- [x] 2026-12-25: the mocks that carry a payload are typed against the real functions (typed sites 15 to 71); what stays unchecked, and why, is in reports/sonnet-worker/20261225_144508+0100-typed-mocks.md
+- [x] Typing found a vacuous WWDC test (its flags made the classic search skip every video); it now uses true flags
+- [x] typecheck, eslint and the changed test files pass

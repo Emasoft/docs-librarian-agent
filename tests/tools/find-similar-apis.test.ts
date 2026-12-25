@@ -3,12 +3,13 @@ import { handleFindSimilarApis } from '../../src/tools/find-similar-apis.js';
 import { httpClient } from '../../src/utils/http-client.js';
 import { convertToJsonApiUrl } from '../../src/utils/url-converter.js';
 import { mockedObject } from '../helpers/test-helpers.js';
+import type { isValidAppleDeveloperUrl } from '../../src/utils/url-converter.js';
 
 jest.mock('../../src/utils/http-client.js');
 jest.mock('../../src/utils/url-converter.js', () => ({
   convertToJsonApiUrl: jest.fn(),
   convertToJsonUrl: jest.fn(),
-  isValidAppleDeveloperUrl: jest.fn().mockReturnValue(true),
+  isValidAppleDeveloperUrl: jest.fn<ReturnType<typeof isValidAppleDeveloperUrl>, Parameters<typeof isValidAppleDeveloperUrl>>().mockReturnValue(true),
 }));
 
 const mockHttpClient = httpClient as jest.Mocked<typeof httpClient>;

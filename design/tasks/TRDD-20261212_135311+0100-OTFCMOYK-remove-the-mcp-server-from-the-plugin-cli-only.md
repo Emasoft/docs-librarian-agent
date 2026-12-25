@@ -4,7 +4,7 @@ title: Remove the MCP server from the plugin, CLI only
 column: todo
 status: tasked
 created: 2026-12-12T13:53:11+0100
-updated: 2026-12-25T13:53:01+0100
+updated: 2026-12-25T15:13:54+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: refactor
@@ -43,6 +43,7 @@ Plan: A remove the stdio server (src, tests, package.json, README); B agent file
 2026-12-25 09:18 RESULT: UBS finished on the split prototype in 255 s: 372 files scanned, 3 critical, all known: the Apple URL check (fixed in ffa998d after that build), zod mergeDefs and css-select aliases (third-party, need the owner to accept a ubs:ignore marker or advisory mode). Restored: an old APPLE_DOCS_MCP_ variable is named on stderr (4477c6e). The hook scans only the staged files, so the build can also be committed in groups.
 2026-12-25 split build DONE in scripts/build-bundle.mjs with its tests (174 files, largest 5,814 lines, 1.6 MB; same output as a single-file build on 14 of 16 live commands, the other two differ by a timestamp and by Apple's own varying search results). UBS on exactly this output: complete, 174 files, 288 s, 2 critical, both false: zod mergeDefs (delete __proto__) and css-select aliases (password selector). The output is in builds_dev/real, NOT in servers/ (an auto-commit could take index.js without its chunks). NEXT, needs the owner: accept a ubs:ignore marker on those two lines, added by the build and failing it if the line text changes; then pnpm build, commit servers/, full suite, CPV strict, major release, install.
 2026-12-25 SUPERSEDES the bundle lines above: nothing is bundled any more. zod and cheerio are replaced by src/utils/schema.ts and src/utils/html.ts (compared with the originals: 49,834 inputs, and 45 live pages with 47,570 elements, no difference), and the build writes one file for each source module and refuses any other import. Commits 1e92ebd, dd1bf20, 51f4a2c. No ubs:ignore marker, no exclusion and no raised limit was needed. LEFT: strict validation, full suite, major release, install, live check.
+2026-12-25 correction to TRDD-4ZA7GM1I: its two live runs gave the search a bad key but gave llm-ext its own valid key. When both share one key without credit, only the llm-ext local model is left, and that gave no answer in 70 s on this loaded host. Then the Claude Code docs search uses the docs site; the other searches end in the Jev error.
 
 ## Approval log
 

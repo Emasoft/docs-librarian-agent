@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from '@jest/globals';
 import { handleListTechnologies } from '../../src/tools/list-technologies.js';
 import { httpClient } from '../../src/utils/http-client.js';
 import { mockedObject } from '../helpers/test-helpers.js';
+import type { generateUrlCacheKey } from '../../src/utils/cache.js';
 
 jest.mock('../../src/utils/http-client.js');
 jest.mock('../../src/utils/cache.js', () => ({
@@ -9,7 +10,7 @@ jest.mock('../../src/utils/cache.js', () => ({
     get: jest.fn(),
     set: jest.fn(),
   },
-  generateUrlCacheKey: jest.fn().mockImplementation((url, params) => `${String(url)}-${JSON.stringify(params)}`),
+  generateUrlCacheKey: jest.fn<ReturnType<typeof generateUrlCacheKey>, Parameters<typeof generateUrlCacheKey>>().mockImplementation((url, params) => `${String(url)}-${JSON.stringify(params)}`),
 }));
 
 const mockHttpClient = httpClient as jest.Mocked<typeof httpClient>;

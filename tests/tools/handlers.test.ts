@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach } from '@jest/globals';
 import { handleToolCall, toolHandlers } from '../../src/tools/handlers.js';
 import * as schemas from '../../src/schemas/index.js';
 import { contentText } from '../helpers/test-helpers.js';
+import type DocsLibrarian from '../../src/index.js';
+import type * as wwdc from '../../src/tools/wwdc/wwdc-handlers.js';
 
 // Mock all tool implementations
 jest.mock('../../src/tools/search-parser.js');
@@ -21,14 +23,17 @@ jest.mock('../../src/utils/wwdc-data-source.js');
 
 // Mock WWDC handlers
 jest.mock('../../src/tools/wwdc/wwdc-handlers.js', () => ({
-  handleListWWDCVideos: jest.fn().mockResolvedValue('WWDC Videos'),
-  handleSearchWWDCContent: jest.fn().mockResolvedValue('WWDC Search Results'),
-  handleGetWWDCVideo: jest.fn().mockResolvedValue('WWDC Video Details'),
-  handleGetWWDCCodeExamples: jest.fn().mockResolvedValue('WWDC Code Examples'),
-  handleBrowseWWDCTopics: jest.fn().mockResolvedValue('WWDC Topics'),
-  handleFindRelatedWWDCVideos: jest.fn().mockResolvedValue('Related WWDC Videos'),
-  handleListWWDCYears: jest.fn().mockResolvedValue('WWDC Years'),
+  handleListWWDCVideos: jest.fn<ReturnType<Wwdc['handleListWWDCVideos']>, Parameters<Wwdc['handleListWWDCVideos']>>().mockResolvedValue('WWDC Videos'),
+  handleSearchWWDCContent: jest.fn<ReturnType<Wwdc['handleSearchWWDCContent']>, Parameters<Wwdc['handleSearchWWDCContent']>>().mockResolvedValue('WWDC Search Results'),
+  handleGetWWDCVideo: jest.fn<ReturnType<Wwdc['handleGetWWDCVideo']>, Parameters<Wwdc['handleGetWWDCVideo']>>().mockResolvedValue('WWDC Video Details'),
+  handleGetWWDCCodeExamples: jest.fn<ReturnType<Wwdc['handleGetWWDCCodeExamples']>, Parameters<Wwdc['handleGetWWDCCodeExamples']>>().mockResolvedValue('WWDC Code Examples'),
+  handleBrowseWWDCTopics: jest.fn<ReturnType<Wwdc['handleBrowseWWDCTopics']>, Parameters<Wwdc['handleBrowseWWDCTopics']>>().mockResolvedValue('WWDC Topics'),
+  handleFindRelatedWWDCVideos: jest.fn<ReturnType<Wwdc['handleFindRelatedWWDCVideos']>, Parameters<Wwdc['handleFindRelatedWWDCVideos']>>().mockResolvedValue('Related WWDC Videos'),
+  handleListWWDCYears: jest.fn<ReturnType<Wwdc['handleListWWDCYears']>, Parameters<Wwdc['handleListWWDCYears']>>().mockResolvedValue('WWDC Years'),
 }));
+
+type Wwdc = typeof wwdc;
+type Server = DocsLibrarian;
 
 describe('Tool Handlers', () => {
   let mockServer: any;
@@ -38,49 +43,49 @@ describe('Tool Handlers', () => {
 
     // Create a mock server with all required methods
     mockServer = {
-      searchAppleDocs: jest.fn().mockResolvedValue({
+      searchAppleDocs: jest.fn<ReturnType<Server['searchAppleDocs']>, Parameters<Server['searchAppleDocs']>>().mockResolvedValue({
         content: [{ type: 'text', text: 'Search results' }],
       }),
-      getAppleDocContent: jest.fn().mockResolvedValue({
+      getAppleDocContent: jest.fn<ReturnType<Server['getAppleDocContent']>, Parameters<Server['getAppleDocContent']>>().mockResolvedValue({
         content: [{ type: 'text', text: 'Doc content' }],
       }),
-      listTechnologies: jest.fn().mockResolvedValue({
+      listTechnologies: jest.fn<ReturnType<Server['listTechnologies']>, Parameters<Server['listTechnologies']>>().mockResolvedValue({
         content: [{ type: 'text', text: 'Technologies list' }],
       }),
-      searchFrameworkSymbols: jest.fn().mockResolvedValue({
+      searchFrameworkSymbols: jest.fn<ReturnType<Server['searchFrameworkSymbols']>, Parameters<Server['searchFrameworkSymbols']>>().mockResolvedValue({
         content: [{ type: 'text', text: 'Framework symbols' }],
       }),
-      getRelatedApis: jest.fn().mockResolvedValue({
+      getRelatedApis: jest.fn<ReturnType<Server['getRelatedApis']>, Parameters<Server['getRelatedApis']>>().mockResolvedValue({
         content: [{ type: 'text', text: 'Related APIs' }],
       }),
-      resolveReferencesBatch: jest.fn().mockResolvedValue({
+      resolveReferencesBatch: jest.fn<ReturnType<Server['resolveReferencesBatch']>, Parameters<Server['resolveReferencesBatch']>>().mockResolvedValue({
         content: [{ type: 'text', text: 'Resolved references' }],
       }),
-      getPlatformCompatibility: jest.fn().mockResolvedValue({
+      getPlatformCompatibility: jest.fn<ReturnType<Server['getPlatformCompatibility']>, Parameters<Server['getPlatformCompatibility']>>().mockResolvedValue({
         content: [{ type: 'text', text: 'Platform compatibility' }],
       }),
-      findSimilarApis: jest.fn().mockResolvedValue({
+      findSimilarApis: jest.fn<ReturnType<Server['findSimilarApis']>, Parameters<Server['findSimilarApis']>>().mockResolvedValue({
         content: [{ type: 'text', text: 'Similar APIs' }],
       }),
-      getDocumentationUpdates: jest.fn().mockResolvedValue({
+      getDocumentationUpdates: jest.fn<ReturnType<Server['getDocumentationUpdates']>, Parameters<Server['getDocumentationUpdates']>>().mockResolvedValue({
         content: [{ type: 'text', text: 'Documentation updates' }],
       }),
-      getTechnologyOverviews: jest.fn().mockResolvedValue({
+      getTechnologyOverviews: jest.fn<ReturnType<Server['getTechnologyOverviews']>, Parameters<Server['getTechnologyOverviews']>>().mockResolvedValue({
         content: [{ type: 'text', text: 'Technology overviews' }],
       }),
-      getSampleCode: jest.fn().mockResolvedValue({
+      getSampleCode: jest.fn<ReturnType<Server['getSampleCode']>, Parameters<Server['getSampleCode']>>().mockResolvedValue({
         content: [{ type: 'text', text: 'Sample code' }],
       }),
-      searchAppleDesignDocs: jest.fn().mockResolvedValue({
+      searchAppleDesignDocs: jest.fn<ReturnType<Server['searchAppleDesignDocs']>, Parameters<Server['searchAppleDesignDocs']>>().mockResolvedValue({
         content: [{ type: 'text', text: 'Design search results' }],
       }),
-      getAppleDesignContent: jest.fn().mockResolvedValue({
+      getAppleDesignContent: jest.fn<ReturnType<Server['getAppleDesignContent']>, Parameters<Server['getAppleDesignContent']>>().mockResolvedValue({
         content: [{ type: 'text', text: 'Design content' }],
       }),
-      listAppleDesignResources: jest.fn().mockResolvedValue({
+      listAppleDesignResources: jest.fn<ReturnType<Server['listAppleDesignResources']>, Parameters<Server['listAppleDesignResources']>>().mockResolvedValue({
         content: [{ type: 'text', text: 'Design resources' }],
       }),
-      downloadAppleDesignResource: jest.fn().mockResolvedValue({
+      downloadAppleDesignResource: jest.fn<ReturnType<Server['downloadAppleDesignResource']>, Parameters<Server['downloadAppleDesignResource']>>().mockResolvedValue({
         content: [
           { type: 'text', text: 'Downloaded resource' },
           {
@@ -91,7 +96,7 @@ describe('Tool Handlers', () => {
           },
         ],
       }),
-      getAppleDesignExamples: jest.fn().mockResolvedValue({
+      getAppleDesignExamples: jest.fn<ReturnType<Server['getAppleDesignExamples']>, Parameters<Server['getAppleDesignExamples']>>().mockResolvedValue({
         content: [
           { type: 'text', text: 'Design examples' },
           {

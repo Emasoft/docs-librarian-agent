@@ -209,17 +209,37 @@ describe('findEvidence', () => {
 
 describe('handleSearchWWDCContent ranking routes', () => {
   beforeEach(() => {
-    (loadGlobalMetadata as jest.Mock).mockResolvedValue({ years: ['2024'] });
-    (loadYearIndex as jest.Mock).mockResolvedValue({
-      videos: corpusVideos.map(v => ({ id: v.id, dataFile: `videos/2024-${v.id}.json` })),
+    jest.mocked(loadGlobalMetadata).mockResolvedValue({
+      version: '1.0',
+      lastUpdated: '2025-01-01',
+      totalVideos: corpusVideos.length,
+      topics: [],
+      years: ['2024'],
+      statistics: { byTopic: {}, byYear: {}, videosWithCode: 0, videosWithTranscript: 0, videosWithResources: 0 },
     });
-    (loadVideoData as jest.Mock).mockImplementation(async (_y: string, id: string) =>
-      corpusVideos.find(v => v.id === id));
+    jest.mocked(loadYearIndex).mockResolvedValue({
+      year: '2024',
+      videoCount: corpusVideos.length,
+      topics: [],
+      videos: corpusVideos.map(({ id, year, title, topics, duration, url }) => (
+        { id, year, title, topics, duration, hasCode: true, hasTranscript: true, url, dataFile: `videos/2024-${id}.json` })),
+    });
+    jest.mocked(loadVideoData).mockImplementation(async (_y: string, id: string) => {
+      const found = corpusVideos.find(v => v.id === id);
+      if (!found) {
+        throw new Error(`Video not found: ${id}`);
+      }
+      return found;
+    });
   });
 
-  it('classic finds nothing for "Observation macro"', async () => {
-    const out = await handleSearchWWDCContent('Observation macro', 'both', undefined, undefined, 5, false, undefined, 'classic');
-    expect(out).toBe('No content found containing "Observation macro".');
+  it('classic needs the exact text; relevance forgives a typo', async () => {
+    const found = await handleSearchWWDCContent('Observation macro', 'both', undefined, undefined, 5, false, undefined, 'classic');
+    expect(found).toContain('(ASL)'); // its transcript holds the phrase, and classic keeps the ASL twin
+    const out = await handleSearchWWDCContent('Observtion macro', 'both', undefined, undefined, 5, false, undefined, 'classic');
+    expect(out).toBe('No content found containing "Observtion macro".');
+    const relevant = await handleSearchWWDCContent('Observtion macro', 'both', undefined, undefined, 5, false, undefined, 'relevance');
+    expect(relevant).toContain('## [Discover Observation in SwiftUI]');
   });
 
   it('relevance finds it, drops the ASL twin and labels partial matches', async () => {

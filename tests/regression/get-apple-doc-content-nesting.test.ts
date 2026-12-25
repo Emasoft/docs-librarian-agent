@@ -40,7 +40,7 @@ jest.mock('../../src/utils/http-client.js', () => ({
   httpClient: {
     getText: jest.fn<ReturnType<typeof httpClient.getText>, Parameters<typeof httpClient.getText>>().mockResolvedValue('<html><body><ul class="search-results"></ul></body></html>'),
     getJson: jest.fn().mockResolvedValue({}),
-    get: jest.fn<ReturnType<typeof httpClient.get>, Parameters<typeof httpClient.get>>().mockResolvedValue(new Response('{}')),
+    get: jest.fn<ReturnType<typeof httpClient.get>, Parameters<typeof httpClient.get>>().mockImplementation(async () => new Response('{}')),
   },
 }));
 

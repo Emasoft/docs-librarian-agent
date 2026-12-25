@@ -10,8 +10,8 @@ strictDepBuilds: true
 
 # Development only: no dependency reaches a user (scripts/build-bundle.mjs).
 overrides:
-  # cross-spawn (pulled in by eslint and jest): command injection on Windows when spawning batch files. CVE-2026-137199
-  # (fixed in 7.1.0), CVE-2026-137197 (fixed in 7.1.1). trivy in CI Mega-Linter blocks on it.
+  # Pulled in by eslint and jest. CVE-2026-137199 (fixed in 7.1.0) and CVE-2026-137197 (fixed in 7.1.1), both on Windows only.
+  # trivy in CI Mega-Linter blocks on them.
   cross-spawn: ^7.1.1
 
 # The only versions the lockfile resolves for an old transitive development dependency (semver 6.x via babel/jest,
