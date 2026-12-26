@@ -53,5 +53,7 @@ describe('per-run temp parent', () => {
     expect(path.basename(runDir as string).startsWith('docs-librarian-test-run-')).toBe(true);
     expect(existsSync(runDir as string)).toBe(true);
     expect(path.dirname(process.env.DOCS_LIBRARIAN_CACHE_DIR as string)).toBe(runDir);
+    // Every other test folder too: a killed run then leaves one folder, which the next run knows by name.
+    expect(os.tmpdir()).toBe(runDir);
   });
 });

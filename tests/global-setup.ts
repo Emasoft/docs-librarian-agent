@@ -35,4 +35,8 @@ export default async function globalSetup(): Promise<void> {
   const runDir = path.join(tmpRoot, `${TEST_RUN_DIR_PREFIX}${process.pid}-${Date.now()}`);
   mkdirSync(runDir, { recursive: true });
   process.env.DLA_TEST_RUN_DIR = runDir;
+  // WHY TMPDIR too: about twenty test files make folders of their own in os.tmpdir(). A killed run never cleans them up, and the
+  // sweep above does not know their names; inside the run parent they go with it.
+  process.env.DLA_TEST_ORIGINAL_TMPDIR = process.env.TMPDIR ?? '';
+  process.env.TMPDIR = runDir;
 }
