@@ -15,16 +15,31 @@ import { sweepStaleTempDirs } from './helpers/temp-sweep';
 
 export const TEST_RUN_DIR_PREFIX = 'docs-librarian-test-run-';
 
-// The four legacy prefixes of tests/setup.ts (from before the run parent), the run parent itself, and the temp
-// prefixes other tests use.
+// The run parent, then the names tests used straight in the temp folder before everything went inside the run parent
+// (TRDD-R9SLWZJ1). New tests need no entry here. WHY some old names are missing (llm-ext-, cache-sweep-, temp-sweep-test-,
+// legacy-cleanup-test-, cheerio-guard-, publish-candidate-): they do not name this project, and the temp folder is shared. On
+// 2026-12-26 it held an llm-ext-... folder of another tool, which this sweep would have deleted.
 const STALE_PREFIXES = [
-  'apple-docs-cc-changelog-setup-',
-  'apple-docs-cc-extended-setup-',
-  'apple-docs-cc-corpus-setup-',
-  'docs-librarian-cache-setup-',
   TEST_RUN_DIR_PREFIX,
+  'apple-design-test-',
+  'apple-docs-bundle-',
+  'apple-docs-cc-',
   'apple-docs-plugin-',
+  'apple-docs-typecheck-',
+  'cc-docs-dispatch-cache-',
+  'cc-docs-dispatch-reports-',
+  'cc-docs-prune-explicit-',
+  'cc-docs-prune-test-',
+  'cc-docs-report-project-',
+  'cc-docs-report-test-',
+  'cc-docs-search-cache-',
+  'cc-docs-search-reports-',
   'dla-spawn-',
+  'docs-corpus-test-',
+  'docs-librarian-cache-setup-',
+  'docs-librarian-cli-',
+  'wwdc-install-test-',
+  'wwdc-traversal-',
 ];
 
 const ONE_HOUR_MS = 3600000;
@@ -35,8 +50,8 @@ export default async function globalSetup(): Promise<void> {
   const runDir = path.join(tmpRoot, `${TEST_RUN_DIR_PREFIX}${process.pid}-${Date.now()}`);
   mkdirSync(runDir, { recursive: true });
   process.env.DLA_TEST_RUN_DIR = runDir;
-  // WHY TMPDIR too: about twenty test files make folders of their own in os.tmpdir(). A killed run never cleans them up, and the
-  // sweep above does not know their names; inside the run parent they go with it.
+  // WHY TMPDIR too: many test files make folders of their own in os.tmpdir(), and a killed run never cleans them up. Inside
+  // the run parent they go with it, whatever their names are.
   process.env.DLA_TEST_ORIGINAL_TMPDIR = process.env.TMPDIR ?? '';
   process.env.TMPDIR = runDir;
 }

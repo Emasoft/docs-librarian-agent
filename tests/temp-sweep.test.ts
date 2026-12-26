@@ -5,6 +5,7 @@
 import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import globalTeardown from './global-teardown.js';
 import { sweepStaleTempDirs } from './helpers/temp-sweep.js';
 
 describe('sweepStaleTempDirs', () => {
@@ -55,5 +56,61 @@ describe('per-run temp parent', () => {
     expect(path.dirname(process.env.DOCS_LIBRARIAN_CACHE_DIR as string)).toBe(runDir);
     // Every other test folder too: a killed run then leaves one folder, which the next run knows by name.
     expect(os.tmpdir()).toBe(runDir);
+  });
+});
+
+describe('globalTeardown', () => {
+  // Only the three names it reads or sets are saved and put back: the rest of the run still needs the real run parent.
+  const NAMES = ['DLA_TEST_RUN_DIR', 'DLA_TEST_ORIGINAL_TMPDIR', 'TMPDIR'] as const;
+  let saved: Array<string | undefined>;
+  let root: string;
+
+  beforeEach(() => {
+    saved = NAMES.map(name => process.env[name]);
+    root = mkdtempSync(path.join(os.tmpdir(), 'teardown-test-'));
+  });
+
+  afterEach(() => {
+    NAMES.forEach((name, index) => {
+      const value = saved[index];
+      if (value === undefined) {
+        delete process.env[name];
+      } else {
+        process.env[name] = value;
+      }
+    });
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  /** Makes `name` under root, publishes it as the run parent and runs the teardown on it. */
+  const tearDown = async (name: string, originalTmpdir: string): Promise<string> => {
+    const runDir = path.join(root, name);
+    mkdirSync(runDir);
+    process.env.DLA_TEST_RUN_DIR = runDir;
+    process.env.DLA_TEST_ORIGINAL_TMPDIR = originalTmpdir;
+    process.env.TMPDIR = runDir;
+    await globalTeardown();
+    return runDir;
+  };
+
+  // Watch mode runs setup again in the same process: with TMPDIR left inside the removed parent, the next parent would go there.
+  it('removes the run parent and gives TMPDIR its earlier value back', async () => {
+    const runDir = await tearDown('docs-librarian-test-run-1', '/earlier/tmp');
+
+    expect(existsSync(runDir)).toBe(false);
+    expect(process.env.TMPDIR).toBe('/earlier/tmp');
+  });
+
+  it('unsets TMPDIR when it was not set before the run', async () => {
+    await tearDown('docs-librarian-test-run-2', '');
+
+    expect(process.env.TMPDIR).toBeUndefined();
+  });
+
+  it('leaves a folder that is not a run parent alone', async () => {
+    const other = await tearDown('some-other-folder', '/earlier/tmp');
+
+    expect(existsSync(other)).toBe(true);
+    expect(process.env.TMPDIR).toBe(other);
   });
 });
