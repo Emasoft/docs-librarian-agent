@@ -1,10 +1,10 @@
 ---
 trdd-id: OTFCMOYK
 title: Remove the MCP server from the plugin, CLI only
-column: todo
+column: blocked
 status: tasked
 created: 2026-12-12T13:53:11+0100
-updated: 2026-12-26T01:36:38+0100
+updated: 2026-12-26T02:06:59+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: refactor
@@ -15,6 +15,9 @@ mandated-by: none
 approved: true
 approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-12-12T13:53:11+0100
+unblock-when: [decision:owner-chooses-A-or-B-for-the-long-commit-titles]
+review-after: 2026-12-28
+pre-block-column: todo
 ---
 
 # Remove the MCP server from the plugin, CLI only
@@ -50,6 +53,7 @@ Plan: A remove the stdio server (src, tests, package.json, README); B agent file
 ## Approval log
 
 - 2026-12-12T13:53:11+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
+- 2026-12-26T02:06:59+0100 — column → blocked by main-agent@apple-docs-mcp. publish 7.0.0 needs the owner's choice: A shorten the 11 commit titles over 100 characters (rewrites unreleased commits), or B publish as is
 
 ## Acceptance criteria
 

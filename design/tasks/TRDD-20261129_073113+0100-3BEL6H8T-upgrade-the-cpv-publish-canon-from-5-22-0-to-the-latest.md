@@ -1,10 +1,10 @@
 ---
 trdd-id: 3BEL6H8T
 title: Upgrade the CPV publish canon from 5.22.0 to the latest
-column: testing
+column: blocked
 status: tasked
 created: 2026-11-29T07:31:13+0100
-updated: 2026-12-25T16:36:40+0100
+updated: 2026-12-26T02:06:38+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: infra
@@ -16,6 +16,9 @@ approved: true
 approval-judge: main-agent@apple-docs-mcp
 approval-datetime: 2026-11-29T07:31:13+0100
 implementation-commits: [5aa8ee6, 90fdbce]
+unblock-when: [decision:owner-chooses-A-or-B-for-the-long-commit-titles]
+review-after: 2026-12-28
+pre-block-column: testing
 ---
 
 # Upgrade the CPV publish canon from 5.22.0 to the latest
@@ -27,6 +30,7 @@ publish.py --canon-version on 2026-11-29 reports installed canon 5.22.0, latest 
 - 2026-11-29T07:31:13+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
 - 2026-12-25T08:10:06+0100 — column → dev by main-agent@apple-docs-mcp. started 2026-12-25: installed canon 5.22.0, latest 5.39.7
 - 2026-12-25T09:06:40+0100 — column → testing by main-agent@apple-docs-mcp. upgrade done and reviewed; gate and CI runs left
+- 2026-12-26T02:06:38+0100 — column → blocked by main-agent@apple-docs-mcp. publish 7.0.0 needs the owner's choice: A shorten the 11 commit titles over 100 characters (rewrites unreleased commits), or B publish as is
 
 ## Notes and lessons learned
 
