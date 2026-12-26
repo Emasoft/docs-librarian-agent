@@ -3,8 +3,10 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 const root = path.resolve(__dirname, '..');
-const runHook = (input: string): { status: number | null; stdout: string } =>
-  spawnSync(process.execPath, [path.join(root, 'scripts', 'remind-docs-routing.mjs')], { input, encoding: 'utf8', timeout: 60_000 });
+const runHook = (input: string, note?: string): { status: number | null; stdout: string } =>
+  spawnSync(process.execPath, [path.join(root, 'scripts', 'remind-docs-routing.mjs')], {
+    input, encoding: 'utf8', timeout: 60_000, env: { PATH: process.env.PATH, ...(note === undefined ? {} : { DOCS_LIBRARIAN_ROUTING_NOTE: note }) },
+  });
 
 describe('docs routing reminder hook', () => {
   it.each([
@@ -27,6 +29,12 @@ describe('docs routing reminder hook', () => {
     ['no input', ''],
   ])('adds nothing and does not fail for %s', (_name, input) => {
     expect(runHook(input)).toMatchObject({ status: 0, stdout: '' });
+  });
+
+  it('adds nothing when the user turned it off, and only then', () => {
+    const input = JSON.stringify({ hook_event_name: 'SessionStart', source: 'startup' });
+    expect(runHook(input, '0')).toMatchObject({ status: 0, stdout: '' });
+    expect(runHook(input, '1').stdout).toContain('docs-librarian claude');
   });
 
   it('is registered for both events', () => {

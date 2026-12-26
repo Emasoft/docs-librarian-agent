@@ -4,7 +4,7 @@ title: Remove the MCP server from the plugin, CLI only
 column: todo
 status: tasked
 created: 2026-12-12T13:53:11+0100
-updated: 2026-12-26T00:44:45+0100
+updated: 2026-12-26T01:36:38+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: refactor
@@ -45,6 +45,7 @@ Plan: A remove the stdio server (src, tests, package.json, README); B agent file
 2026-12-25 SUPERSEDES the bundle lines above: nothing is bundled any more. zod and cheerio are replaced by src/utils/schema.ts and src/utils/html.ts (compared with the originals: 49,834 inputs, and 45 live pages with 47,570 elements, no difference), and the build writes one file for each source module and refuses any other import. Commits 1e92ebd, dd1bf20, 51f4a2c. No ubs:ignore marker, no exclusion and no raised limit was needed. LEFT: strict validation, full suite, major release, install, live check.
 2026-12-25 correction to TRDD-4ZA7GM1I: its two live runs gave the search a bad key but gave llm-ext its own valid key. When both share one key without credit, only the llm-ext local model is left, and that gave no answer in 70 s on this loaded host. Then the Claude Code docs search uses the docs site; the other searches end in the Jev error.
 2026-12-26 agents did not use this plugin: in 9 headless sessions with documentation questions that do not name the product, 2 used it; with a short note at the start of the session, 8 did, all in the right documentation. The note is now a hook of the plugin for sessions and subagents (scripts/remind-docs-routing.mjs). With the plugin itself, 5 of 5 sessions, 2 of them through a subagent, went to the right search. They run the command directly instead of loading the skill, so the criterion about the skills is replaced by one about the documentation that is searched.
+2026-12-26 correction: the first comparison (2 of 9 and 8 of 9) used different time limits, and one of its runs had stopped at an unrelated skill. Repeated with the plugin itself, one limit of 170 s and the two sides alternating, 10 questions each on Haiku, Sonnet and Opus: with the note 10 of 10 went to this plugin and the right documentation, without it 1 of 10 (5 used mods-doc skills of another plugin plus 1 more on Sonnet, 1 web search, 2 made no lookup in the time). DOCS_LIBRARIAN_ROUTING_NOTE=0 turns the note off.
 
 ## Approval log
 

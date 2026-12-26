@@ -272,7 +272,7 @@ claude plugin uninstall docs-librarian-agent
 
 ツールは `docs-librarian` コマンドとして実行します。検索するには、Apple 開発者ドキュメントは `docs-librarian apple "NavigationStack"`、Claude Code ドキュメントは `docs-librarian claude "hooks"` を使います。それ以外は `docs-librarian list`、`docs-librarian help <tool>` の後に `docs-librarian <tool> --flag value` を実行します。プラグインの `bin/docs-librarian` は Claude Code の Bash ツールで PATH 上にあり、Node 22 以降が必要です。これらのコマンドを入力する必要はありません。必要なことを伝えれば Claude がツールを実行します。
 
-**開始時の案内。** プラグインのフックが、すべてのセッションとサブエージェントに短い案内 (約 100 トークン) を追加します。どのコマンドが Claude Code のドキュメントを検索し、どのコマンドが Apple のドキュメントを検索するかを示すものです。これがないと、エージェントはウェブを検索したり、Claude Code の機能を Apple のドキュメントで探したりすることがよくありました。
+**開始時の案内。** プラグインのフックが、すべてのセッションとサブエージェントに短い案内 (約 100 トークン) を追加します。どのコマンドが Claude Code のドキュメントを検索し、どのコマンドが Apple のドキュメントを検索するかを示すものです。これがないと、エージェントはウェブを検索したり、Claude Code の機能を Apple のドキュメントで探したりすることがよくありました。 `DOCS_LIBRARIAN_ROUTING_NOTE=0` でオフにできます。
 
 | ツール | 説明 | 主要機能 |
 |--------|------|----------|
@@ -400,6 +400,7 @@ export DOCS_LIBRARIAN_WWDC_DATA_DIR=/path/to/wwdc-data
 | `DOCS_LIBRARIAN_JEV_RERANK` | プロバイダーのキーが見つかれば Jev セマンティック選択はデフォルトで有効。`0` でオフ、`1` で必須にします (下記参照)。それ以外の値はエラーです | 未設定 (キーが見つかれば Jev オン) |
 | `DOCS_LIBRARIAN_JEV_PROVIDER` | Jev プロバイダー: `typesafe`、`openrouter`、`gateway`。未設定の場合、`OPENROUTER_API_KEY` があればそれを、なければ `TYPESAFE_API_KEY` を使用 | 自動検出 |
 | `DOCS_LIBRARIAN_LLM_EXT_FALLBACK` | `0` にすると、Jev が失敗しても [llm-ext](https://github.com/Emasoft/llm-externalizer-plugin) を実行しません (下記参照) | 未設定 (インストールされていれば llm-ext を使用) |
+| `DOCS_LIBRARIAN_ROUTING_NOTE` | `0` にすると、どのコマンドがどのドキュメントを検索するかをセッションとサブエージェントに伝える短い案内をオフにします | 未設定 (案内オン) |
 | `TYPESAFE_API_KEY` | `typesafe` プロバイダー用の API キー | なし |
 | `OPENROUTER_API_KEY` | `openrouter` プロバイダー用の API キー | なし |
 | `JEV_GATEWAY_URL`、`JEV_GATEWAY_API_KEY` | `gateway` プロバイダー用の URL と API キー | なし |

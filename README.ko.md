@@ -272,7 +272,7 @@ claude plugin uninstall docs-librarian-agent
 
 도구는 `docs-librarian` 명령으로 실행합니다. 검색하려면 Apple 개발자 문서는 `docs-librarian apple "NavigationStack"`, Claude Code 문서는 `docs-librarian claude "hooks"`를 사용합니다. 그 밖의 작업은 `docs-librarian list`, `docs-librarian help <tool>`을 실행한 뒤 `docs-librarian <tool> --flag value`를 실행합니다. 플러그인의 `bin/docs-librarian`은 Claude Code의 Bash 도구에서 PATH에 있으며 Node 22 이상이 필요합니다. 이 명령을 직접 입력할 필요는 없습니다. 필요한 내용을 설명하면 Claude가 도구를 실행합니다.
 
-**시작할 때의 안내.** 플러그인의 훅이 모든 세션과 서브에이전트에 짧은 안내(약 100토큰)를 추가합니다. 어떤 명령이 Claude Code 문서를 검색하고 어떤 명령이 Apple 문서를 검색하는지 알려 줍니다. 이 안내가 없으면 에이전트가 웹을 검색하거나 Claude Code 기능을 Apple 문서에서 찾는 일이 많았습니다.
+**시작할 때의 안내.** 플러그인의 훅이 모든 세션과 서브에이전트에 짧은 안내(약 100토큰)를 추가합니다. 어떤 명령이 Claude Code 문서를 검색하고 어떤 명령이 Apple 문서를 검색하는지 알려 줍니다. 이 안내가 없으면 에이전트가 웹을 검색하거나 Claude Code 기능을 Apple 문서에서 찾는 일이 많았습니다. `DOCS_LIBRARIAN_ROUTING_NOTE=0`으로 끌 수 있습니다.
 
 | 도구 | 설명 | 주요 기능 |
 |------|------|----------|
@@ -400,6 +400,7 @@ export DOCS_LIBRARIAN_WWDC_DATA_DIR=/path/to/wwdc-data
 | `DOCS_LIBRARIAN_JEV_RERANK` | 제공자 키가 발견되면 Jev 시맨틱 선택이 기본으로 켜집니다. `0`이면 끄고 `1`이면 필수로 요구합니다(아래 참조). 그 외의 값은 오류입니다 | 미설정(키가 발견되면 Jev 켜짐) |
 | `DOCS_LIBRARIAN_JEV_PROVIDER` | Jev 제공자: `typesafe`, `openrouter` 또는 `gateway`. 설정하지 않으면 `OPENROUTER_API_KEY`가 있을 때 그것을, 없으면 `TYPESAFE_API_KEY`를 사용 | 자동 감지 |
 | `DOCS_LIBRARIAN_LLM_EXT_FALLBACK` | `0`이면 Jev가 실패해도 [llm-ext](https://github.com/Emasoft/llm-externalizer-plugin)를 실행하지 않습니다(아래 참조) | 미설정(설치되어 있으면 llm-ext 사용) |
+| `DOCS_LIBRARIAN_ROUTING_NOTE` | `0`이면 어떤 명령이 어떤 문서를 검색하는지 세션과 서브에이전트에 알리는 짧은 안내를 끕니다 | 미설정(안내 켜짐) |
 | `TYPESAFE_API_KEY` | `typesafe` 제공자용 API 키 | 없음 |
 | `OPENROUTER_API_KEY` | `openrouter` 제공자용 API 키 | 없음 |
 | `JEV_GATEWAY_URL`, `JEV_GATEWAY_API_KEY` | `gateway` 제공자용 URL과 API 키 | 없음 |

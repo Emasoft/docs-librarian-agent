@@ -272,7 +272,7 @@ claude plugin uninstall docs-librarian-agent
 
 这些工具以 `docs-librarian` 命令运行。搜索时，Apple 开发者文档用 `docs-librarian apple "NavigationStack"`，Claude Code 文档用 `docs-librarian claude "hooks"`。其他操作先运行 `docs-librarian list`、`docs-librarian help <tool>`，再运行 `docs-librarian <tool> --flag value`。插件的 `bin/docs-librarian` 在 Claude Code 的 Bash 工具中位于 PATH 上，需要 Node 22 或更高版本。您无需输入这些命令：描述您的需求，Claude 会运行相应工具。
 
-**启动提示。** 插件的一个钩子会在每个会话和子代理开始时加入一段简短说明（约 100 个 token），指出哪个命令搜索 Claude Code 文档，哪个命令搜索 Apple 文档。没有它时，代理常常去搜索网页，或在 Apple 文档中查找 Claude Code 的功能。
+**启动提示。** 插件的一个钩子会在每个会话和子代理开始时加入一段简短说明（约 100 个 token），指出哪个命令搜索 Claude Code 文档，哪个命令搜索 Apple 文档。没有它时，代理常常去搜索网页，或在 Apple 文档中查找 Claude Code 的功能。设置 `DOCS_LIBRARIAN_ROUTING_NOTE=0` 可将其关闭。
 
 | 工具 | 描述 | 主要功能 |
 |------|------|----------|
@@ -400,6 +400,7 @@ export DOCS_LIBRARIAN_WWDC_DATA_DIR=/path/to/wwdc-data
 | `DOCS_LIBRARIAN_JEV_RERANK` | 找到提供方密钥时默认开启 Jev 语义筛选；设为 `0` 关闭，设为 `1` 表示必须开启（见下文）；其他任何值都会报错 | 未设置（找到密钥时 Jev 开启） |
 | `DOCS_LIBRARIAN_JEV_PROVIDER` | Jev 提供方：`typesafe`、`openrouter` 或 `gateway`；未设置时，有 `OPENROUTER_API_KEY` 就用它，否则用 `TYPESAFE_API_KEY` | 自动检测 |
 | `DOCS_LIBRARIAN_LLM_EXT_FALLBACK` | 设为 `0` 时，即使 Jev 失败也不运行 [llm-ext](https://github.com/Emasoft/llm-externalizer-plugin)（见下文） | 未设置（已安装时使用 llm-ext） |
+| `DOCS_LIBRARIAN_ROUTING_NOTE` | 设为 `0` 时，关闭告诉会话和子代理哪个命令搜索哪个文档的简短说明 | 未设置（说明开启） |
 | `TYPESAFE_API_KEY` | `typesafe` 提供方的 API 密钥 | 无 |
 | `OPENROUTER_API_KEY` | `openrouter` 提供方的 API 密钥 | 无 |
 | `JEV_GATEWAY_URL`、`JEV_GATEWAY_API_KEY` | `gateway` 提供方的 URL 和 API 密钥 | 无 |

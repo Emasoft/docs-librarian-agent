@@ -272,7 +272,7 @@ To ask it yourself, run `/dla-ask-the-librarian <question>` (full form `/docs-li
 
 The tools run as the `docs-librarian` command. To search: `docs-librarian apple "NavigationStack"` for Apple developer docs, `docs-librarian claude "hooks"` for Claude Code docs. For everything else: `docs-librarian list`, `docs-librarian help <tool>`, then `docs-librarian <tool> --flag value`. The plugin's `bin/docs-librarian` is on PATH in Claude Code's Bash tool and needs Node 22 or later. You never have to type these commands: describe what you need and Claude runs the tool.
 
-**Reminder at the start.** A hook of the plugin adds a short note (about 100 tokens) to every session and subagent: which command searches the Claude Code docs, which one the Apple docs. Without it, agents often searched the web, or looked for Claude Code features in the Apple docs.
+**Reminder at the start.** A hook of the plugin adds a short note (about 100 tokens) to every session and subagent: which command searches the Claude Code docs, which one the Apple docs. Without it, agents often searched the web, or looked for Claude Code features in the Apple docs. Set `DOCS_LIBRARIAN_ROUTING_NOTE=0` to turn it off.
 
 | Tool | Description | Key Features |
 |------|-------------|--------------|
@@ -400,6 +400,7 @@ The `docs-librarian` command reads these optional environment variables when it 
 | `DOCS_LIBRARIAN_JEV_RERANK` | Jev semantic selection is on by default when a provider key is found; set to `0` to turn it off, `1` to require it (see below); any other value is an error | Unset (Jev on when a key is found) |
 | `DOCS_LIBRARIAN_JEV_PROVIDER` | Jev provider: `typesafe`, `openrouter` or `gateway`; when unset, `OPENROUTER_API_KEY` is used if set, else `TYPESAFE_API_KEY` | Auto-detected |
 | `DOCS_LIBRARIAN_LLM_EXT_FALLBACK` | `0` never runs [llm-ext](https://github.com/Emasoft/llm-externalizer-plugin) when Jev fails (see below) | Unset (llm-ext is used when it is installed) |
+| `DOCS_LIBRARIAN_ROUTING_NOTE` | `0` turns off the short note that tells sessions and subagents which command searches which docs | Unset (note on) |
 | `TYPESAFE_API_KEY` | API key for the `typesafe` provider | None |
 | `OPENROUTER_API_KEY` | API key for the `openrouter` provider | None |
 | `JEV_GATEWAY_URL`, `JEV_GATEWAY_API_KEY` | URL and API key for the `gateway` provider | None |
