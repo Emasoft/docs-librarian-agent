@@ -101,7 +101,7 @@ describe('globalTeardown', () => {
     expect(process.env.TMPDIR).toBe('/earlier/tmp');
   });
 
-  it('unsets TMPDIR when it was not set before the run', async () => {
+  it('removes TMPDIR when it was not set before the run', async () => {
     await tearDown('docs-librarian-test-run-2', '');
 
     expect(process.env.TMPDIR).toBeUndefined();
