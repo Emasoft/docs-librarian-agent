@@ -4,7 +4,7 @@ title: Upgrade the CPV publish canon from 5.22.0 to the latest
 column: blocked
 status: tasked
 created: 2026-11-29T07:31:13+0100
-updated: 2026-12-26T02:06:38+0100
+updated: 2026-12-26T02:08:31+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: infra
@@ -19,6 +19,8 @@ implementation-commits: [5aa8ee6, 90fdbce]
 unblock-when: [decision:owner-chooses-A-or-B-for-the-long-commit-titles]
 review-after: 2026-12-28
 pre-block-column: testing
+blocker-probe: git ls-remote --tags origin refs/tags/v7.0.0
+blocker-holds-if: not-match:refs/tags/v7.0.0
 ---
 
 # Upgrade the CPV publish canon from 5.22.0 to the latest

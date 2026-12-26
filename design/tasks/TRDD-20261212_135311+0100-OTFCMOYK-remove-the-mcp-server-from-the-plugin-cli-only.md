@@ -4,7 +4,7 @@ title: Remove the MCP server from the plugin, CLI only
 column: blocked
 status: tasked
 created: 2026-12-12T13:53:11+0100
-updated: 2026-12-26T02:06:59+0100
+updated: 2026-12-26T02:08:42+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: refactor
@@ -18,6 +18,9 @@ approval-datetime: 2026-12-12T13:53:11+0100
 unblock-when: [decision:owner-chooses-A-or-B-for-the-long-commit-titles]
 review-after: 2026-12-28
 pre-block-column: todo
+blocked-by: [3BEL6H8T]
+blocker-probe: git ls-remote --tags origin refs/tags/v7.0.0
+blocker-holds-if: not-match:refs/tags/v7.0.0
 ---
 
 # Remove the MCP server from the plugin, CLI only
