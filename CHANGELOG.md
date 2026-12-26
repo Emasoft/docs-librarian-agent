@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [7.0.0] — 2026-12-25
+## [7.0.0] — 2026-12-26
 
 ### Bug Fixes
 
@@ -14,6 +14,10 @@ All notable changes to this project will be documented in this file.
 - **cli:** Name old APPLE_DOCS_MCP_ variables on stderr (TRDD-OTFCMOYK) (4477c6e)
 - **search:** No off-topic rows behind a weak best result (TRDD-BMP1UIS8) (1f9d738)
 - **search:** Keep the cost line when Jev fails between two passes (TRDD-4ZA7GM1I) (463a4b1)
+- **cli:** Every Apple search says it does not cover Claude Code (TRDD-OTFCMOYK) (e6389a6)
+- **cli:** The Apple-only notice covers every Apple search tool (TRDD-OTFCMOYK) (533ddaa)
+- **cli:** The notice also covers the two WWDC keyword lists (TRDD-OTFCMOYK) (dc89e94)
+- **ci:** The spelling check skips card ids in file names as GitHub sees them (TRDD-3BEL6H8T) (f2a11cb)
 
 ### Documentation
 
@@ -43,6 +47,10 @@ All notable changes to this project will be documented in this file.
 - **reports:** Typed mocks, final state (TRDD-EY76IXU3) (77b3be8)
 - **readme:** What changes when upgrading from 6.x (TRDD-OTFCMOYK) (b66be40)
 - **design:** The release gate passes (TRDD-3BEL6H8T) (c8c98d8)
+- **design:** Both release cards wait for the owner's title choice (TRDD-3BEL6H8T) (7d6f0b9)
+- **design:** How to tell that the release block is over (TRDD-3BEL6H8T) (0a5df5c)
+- **design:** The temp sweep card is done, with its evidence (TRDD-R9SLWZJ1) (e987637)
+- **design:** Both ways past the title check are now tested (TRDD-3BEL6H8T) (c57de4a)
 
 ### Features
 
@@ -54,6 +62,8 @@ All notable changes to this project will be documented in this file.
 - Delete everything the tool downloaded at runtime after 1 hour (TRDD-3RYA5WEJ) (82022d4)
 - **search:** Llm-ext scores a shortlist when Jev fails (TRDD-4ZA7GM1I) (6061922)
 - **cc-docs:** The docs site search answers when Jev and llm-ext cannot (TRDD-LW4HKTS8) (a30d0fb)
+- **hooks:** Sessions and subagents are told which docs search to use (TRDD-OTFCMOYK) (1248bb4)
+- **hooks:** The docs routing note can be turned off (TRDD-OTFCMOYK) (add66f5)
 
 ### Miscellaneous Tasks
 
@@ -63,6 +73,7 @@ All notable changes to this project will be documented in this file.
 - Install the CPV 5.39.7 pre-push hook (TRDD-3BEL6H8T) (3008b87)
 - **publish:** Lint every Python file with the canonical ruff config (TRDD-3BEL6H8T) (e51637e)
 - Cancel the symbol search and clear the small release-check findings (TRDD-XVSVD8V3, TRDD-3BEL6H8T) (c2252cb)
+- **spelling:** The last unknown word in a file name (TRDD-3BEL6H8T) (83a89fe)
 
 ### Refactor
 
@@ -86,6 +97,12 @@ All notable changes to this project will be documented in this file.
 - **tools:** Type jest mocks instead of casting to jest.Mock (1664b92)
 - Type the mocks that carry a payload, fix a vacuous WWDC test (TRDD-EY76IXU3) (0fc182b)
 - One shared Jev test environment, no scanner marks on fake keys (TRDD-R62UZLLT) (3a76046)
+- **cli:** The Apple-only notice; spelling list for file names (TRDD-OTFCMOYK) (31cb20c)
+- **cli:** Every tool with a search text carries the notice (TRDD-OTFCMOYK) (0e16fea)
+- **cli:** The image example result follows the notice (TRDD-OTFCMOYK) (b6b46bd)
+- **cli:** Every tool is classed as with or without the notice (TRDD-OTFCMOYK) (0561be0)
+- Every temp folder of a run goes inside its run folder (TRDD-09IQYO4G) (b1f65b3)
+- The temp sweep knows the folder names of single test files (TRDD-R9SLWZJ1) (eef833a)
 
 ### Build
 
