@@ -39,6 +39,7 @@
   ],
   "ignoreRegExpList": [
     "TRDD-[A-Z0-9]{8}",
+    "TRDD \\d{8} \\d{6} \\d{4} [A-Z0-9]{8}(?= )",
     "design/[\\w./+-]+"
   ],
   "words": [

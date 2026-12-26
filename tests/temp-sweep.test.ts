@@ -12,7 +12,7 @@ describe('sweepStaleTempDirs', () => {
   let root: string;
 
   beforeAll(() => {
-    root = mkdtempSync(path.join(process.env.DLA_TEST_RUN_DIR || os.tmpdir(), 'temp-sweep-test-'));
+    root = mkdtempSync(path.join(os.tmpdir(), 'temp-sweep-test-'));
   });
 
   afterAll(() => {
