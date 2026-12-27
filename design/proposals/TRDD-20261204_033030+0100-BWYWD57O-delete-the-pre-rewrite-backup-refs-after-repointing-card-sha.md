@@ -1,10 +1,10 @@
 ---
 trdd-id: BWYWD57O
 title: Delete the pre-rewrite backup refs after repointing card SHAs
-column: proposal
+column: refused
 status: proposed
 created: 2026-12-04T03:30:30+0100
-updated: 2026-12-04T03:34:00+0100
+updated: 2026-12-27T10:29:53+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: infra
@@ -20,7 +20,9 @@ Prerequisite found 2026-12-04 (reports_dev/testing-card-triage/20261204_032221+0
 Steps: repoint the SHAs (trddgrep set per card); verify none of the 8 old SHAs remain in design/; after user approval, delete both refs (the git safety guard needs the user's OTP).
 
 ## Approval log
+- 2026-12-27T10:29:53+0100 — REFUSED by main-agent@apple-docs-mcp (min-approval-requirement: user). keeping the backup costs 266 KB on this machine; deleting it cannot be undone.
 
 ## Verification
 
 - 2026-12-04, main agent first-hand: each of the 8 pairs has identical git patch-id --stable, and each new SHA is an ancestor of v6.0.0 (merge-base --is-ancestor exit 0).
+- 2026-12-27, decided by the main agent after the owner said: decide yourself, based on verified facts. The refs are kept. Measured: 29 commits exist only on them, they take 266 KB, neither ref is on GitHub, and the eight old commit ids are still named in archived cards, which may not be edited. Deleting could not be undone and would free nothing worth having.

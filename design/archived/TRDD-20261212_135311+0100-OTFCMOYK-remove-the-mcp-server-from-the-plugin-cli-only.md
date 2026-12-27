@@ -1,10 +1,10 @@
 ---
 trdd-id: OTFCMOYK
 title: Remove the MCP server from the plugin, CLI only
-column: blocked
-status: tasked
+column: complete
+status: archived
 created: 2026-12-12T13:53:11+0100
-updated: 2026-12-26T02:08:42+0100
+updated: 2026-12-26T08:29:00+0100
 current-owner: main-agent@apple-docs-mcp
 created-by: main-agent@apple-docs-mcp
 task-type: refactor
@@ -18,7 +18,7 @@ approval-datetime: 2026-12-12T13:53:11+0100
 unblock-when: [decision:owner-chooses-A-or-B-for-the-long-commit-titles]
 review-after: 2026-12-28
 pre-block-column: todo
-blocked-by: [3BEL6H8T]
+blocked-by: []
 blocker-probe: git ls-remote --tags origin refs/tags/v7.0.0
 blocker-holds-if: not-match:refs/tags/v7.0.0
 ---
@@ -52,15 +52,17 @@ Plan: A remove the stdio server (src, tests, package.json, README); B agent file
 2026-12-25 correction to TRDD-4ZA7GM1I: its two live runs gave the search a bad key but gave llm-ext its own valid key. When both share one key without credit, only the llm-ext local model is left, and that gave no answer in 70 s on this loaded host. Then the Claude Code docs search uses the docs site; the other searches end in the Jev error.
 2026-12-26 agents did not use this plugin: in 9 headless sessions with documentation questions that do not name the product, 2 used it; with a short note at the start of the session, 8 did, all in the right documentation. The note is now a hook of the plugin for sessions and subagents (scripts/remind-docs-routing.mjs). With the plugin itself, 5 of 5 sessions, 2 of them through a subagent, went to the right search. They run the command directly instead of loading the skill, so the criterion about the skills is replaced by one about the documentation that is searched.
 2026-12-26 correction: the first comparison (2 of 9 and 8 of 9) used different time limits, and one of its runs had stopped at an unrelated skill. Repeated with the plugin itself, one limit of 170 s and the two sides alternating, 10 questions each on Haiku, Sonnet and Opus: with the note 10 of 10 went to this plugin and the right documentation, without it 1 of 10 (5 used mods-doc skills of another plugin plus 1 more on Sonnet, 1 web search, 2 made no lookup in the time). DOCS_LIBRARIAN_ROUTING_NOTE=0 turns the note off.
+2026-12-26 RELEASED: 7.0.0 is on main (aa7dfd0) and installed from emasoft-plugins at user scope. Live check with it, 4 fresh sessions, limit 300 s, one run each: a Claude Code question went to docs-librarian claude and an Apple question to docs-librarian apple, once in the main session (Haiku) and once through a general-purpose subagent (Sonnet). 4 of 4 right. The Claude Code subagent session reached the limit after the subagent had found the answer, so its final reply is missing. Limits of this check: every prompt asked for a lookup in the documentation, and docs-librarian was the only Bash command allowed in advance; the comparison with and without the note is the earlier one of 10 questions. CI on main: all jobs green, Commitlint does not run there.
 
 ## Approval log
 
 - 2026-12-12T13:53:11+0100 — MANDATE issued by main-agent@apple-docs-mcp (min-approval-requirement: none). Pre-approved: issuer authority >= required approver. No approval request was sent.
 - 2026-12-26T02:06:59+0100 — column → blocked by main-agent@apple-docs-mcp. publish 7.0.0 needs the owner's choice: A shorten the 11 commit titles over 100 characters (rewrites unreleased commits), or B publish as is
+- 2026-12-26T08:29:00+0100 — COMPLETE by main-agent@apple-docs-mcp. released, installed and checked live on 2026-12-26.
 
 ## Acceptance criteria
 
 - [x] No MCP server in the plugin: no .mcp.json, no SDK, no server class
 - [x] The shipped files are committed and current (tests/bundle-freshness.test.ts)
-- [ ] Released as a major version and installed on this machine
-- [ ] Fresh sessions and subagents search the Claude Code docs for a Claude Code question and the Apple docs for an Apple question, with the released plugin
+- [x] Released as a major version and installed on this machine
+- [x] Fresh sessions and subagents search the Claude Code docs for a Claude Code question and the Apple docs for an Apple question, with the released plugin
