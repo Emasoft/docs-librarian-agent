@@ -14,10 +14,8 @@ overrides:
   # trivy in CI Mega-Linter blocks on them.
   cross-spawn: ^7.1.1
 
-# The only versions the lockfile resolves for an old transitive development dependency (semver 6.x via babel/jest,
-# undici-types 6.x via @types/node 22).
+# The only version the lockfile resolves for an old transitive development dependency (@types/node 22).
 trustPolicyExclude:
-  - 'semver@6.3.1'
   - 'undici-types@6.21.0'
 # esbuild and unrs-resolver are transitive dev-tooling deps whose postinstall
 # build scripts are not needed: tsc, eslint, jest, and the build all pass

@@ -4,7 +4,7 @@
   "private": true,
   "description": "Documentation librarian for Claude Code: searches Apple developer docs (APIs, HIG, WWDC videos, SDK release notes) and the Claude Code docs and changelog through a bundled command line, and answers through a librarian agent that returns only the answer and its sources",
   "type": "module",
-  "packageManager": "pnpm@12.8.1",
+  "packageManager": "pnpm@12.30.1",
   "engines": {
     "node": ">=22"
   },
