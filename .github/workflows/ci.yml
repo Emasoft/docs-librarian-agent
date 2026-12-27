@@ -13,6 +13,11 @@ name: CI
 # "packageManager" (no version pinned here, so the two cannot drift).
 # Never use `npm ci` or `cache: npm` here: there is no npm lockfile on purpose
 # (see tests/plugin-lockfile-guard.test.ts).
+#
+# No caches in any job (zizmor cache-poisoning, HIGH): the checks of a release run
+# here on the staging branch, so files restored from a cache would take part in the
+# decision to release. The runs of 7.0.0 showed no gain from them: the validation
+# took 99 to 102 s with caches here and 66 s without them in release.yml.
 
 on:
   push:
@@ -53,7 +58,7 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
-          cache: pnpm
+          package-manager-cache: false
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -130,10 +135,9 @@ jobs:
           persist-credentials: false
 
       - name: Install uv
-        # enable-cache keeps the cold `uvx --from git+...` build of CPV warm.
         uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
-          enable-cache: true
+          enable-cache: false
 
       - name: Set up Python
         run: uv python install 3.12
@@ -147,7 +151,7 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
-          cache: pnpm
+          package-manager-cache: false
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -170,16 +174,6 @@ jobs:
           fi
           npm install --ignore-scripts --no-fund --prefix "$RUNNER_TEMP/oxlint" oxlint@1.51.0
           echo "$RUNNER_TEMP/oxlint/node_modules/.bin" >> "$GITHUB_PATH"
-
-      # Cross-run CPV scan-cache; the key changes whenever the validator's own
-      # source hashes change, restore-keys still hits a same-OS warm cache.
-      - name: Restore CPV scan-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/cpv
-          key: cpv-scan-cache-${{ runner.os }}-${{ hashFiles('**/.cpv-self-hashes.json') }}
-          restore-keys: |
-            cpv-scan-cache-${{ runner.os }}-
 
       - name: Run plugin validation (remote CPV, --strict)
         # Fetches CPV from GitHub via uvx, pinned to a tag so a stricter future
@@ -240,7 +234,7 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
-          cache: pnpm
+          package-manager-cache: false
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
