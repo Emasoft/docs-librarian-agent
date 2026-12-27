@@ -72,6 +72,7 @@
     "librarian",
     "macos",
     "main",
+    "minimatch",
     "misnested",
     "nfkq",
     "outbase",
