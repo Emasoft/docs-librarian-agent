@@ -13,6 +13,10 @@ overrides:
   # Pulled in by eslint and jest. CVE-2026-137199 (fixed in 7.1.0) and CVE-2026-137197 (fixed in 7.1.1), both on Windows only.
   # trivy in CI Mega-Linter blocks on them.
   cross-spawn: ^7.1.1
+  # jest 30.5 and test-exclude 7 ask for glob 10 and 13 and minimatch 9 and 10, whose moderate alerts are fixed only in
+  # these newer major versions. Remove both lines when jest asks for them itself (TRDD-JWMUETHP).
+  'glob@>=10 <14': ^14.0.9
+  'minimatch@>=7 <11': ^11.0.10
 
 # The only version the lockfile resolves for an old transitive development dependency (@types/node 22).
 trustPolicyExclude:
