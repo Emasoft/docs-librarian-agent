@@ -16,8 +16,8 @@ name: CI
 #
 # No caches in any job (zizmor cache-poisoning, HIGH): the checks of a release run
 # here on the staging branch, so files restored from a cache would take part in the
-# decision to release. The runs of 7.0.0 showed no gain from them: the validation
-# took 99 to 102 s with caches here and 66 s without them in release.yml.
+# decision to release. They brought no gain either: the validation step took 99 and
+# 102 s with them (runs of 7.0.0) and 103 s without them (pull request 33).
 
 on:
   push:
